@@ -1,0 +1,13 @@
+{
+  "arrangement": "row",
+  "positions": {
+    "01-mobile-login.html": {
+      "x": 0,
+      "y": 0
+    },
+    "02-desktop-login.html": {
+      "x": 470,
+      "y": 0
+    }
+  }
+}

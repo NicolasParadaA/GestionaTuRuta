@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cada flete en su lugar · Mi cuaderno de ruta</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #e2e8ef; color: #182d48; font: 16px/1.5 system-ui, sans-serif; }
+a { color: #234d81; }
+.page { max-width: 450px; margin: auto; min-height: 100vh; background: #f3f6fa; }
+header { padding: 22px 20px 18px; background: #182d48; color: #fff; }
+.topline { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: #d1deed; }
+h1 { font-size: 27px; line-height: 1.2; letter-spacing: -.7px; margin: 23px 0 7px; }
+header p { margin: 0; font-size: 14px; color: #d1deed; }
+main { padding: 18px 20px 28px; }
+h2 { font-size: 20px; margin: 0; letter-spacing: -.4px; }
+h3 { font-size: 16px; margin: 0; }
+p { margin: 0; }
+.section-title { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin: 22px 0 12px; }
+a.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 9px 12px; border-radius: 8px; border: 1px solid #9baec5; text-decoration: none; font-size: 13px; font-weight: 700; }
+.finance { border-bottom: 1px solid #bccbdd; padding-bottom: 15px; }
+.finance .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.finance strong { font-size: 26px; letter-spacing: -.7px; }
+.finance p, small { font-size: 12px; color: #4e6078; }
+.finance p { margin-top: 5px; }
+.finance nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.finance a { font-size: 13px; min-height: 44px; padding: 10px 12px; background: #e4ebf5; border-radius: 6px; }
+.trip { background: #fff; border: 1px solid #bfcee0; border-radius: 16px; overflow: hidden; }
+.trip-top { padding: 17px 18px 14px; border-bottom: 1px solid #d9e2ec; }
+.metadata { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; color: #4e6078; font-size: 12px; }
+.route { margin: 20px 0 15px; border-left: 2px solid #a6bad1; padding-left: 15px; }
+.route small { display: block; text-transform: uppercase; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+.route p { font-size: 22px; font-weight: 700; letter-spacing: -.4px; }
+.route p + small { margin-top: 12px; }
+.tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.tags span { background: #e8eef7; border-radius: 5px; padding: 5px 8px; font-size: 12px; color: #294a71; }
+.trip-body { padding: 14px 18px; }
+.observation { font-size: 13px; margin-bottom: 15px; color: #4e6078; }
+.expense { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 0; border-bottom: 1px solid #d9e2ec; font-size: 14px; }
+.expense small { display: block; }
+.expense b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.trip-total { display: flex; justify-content: space-between; gap: 10px; padding-top: 12px; font-size: 13px; }
+.general { padding: 16px; background: #fff; border: 1px dashed #8fa6c0; border-radius: 12px; }
+.general p { font-size: 13px; color: #4e6078; margin-top: 4px; }
+.general .expense { border: 0; padding-bottom: 0; }
+.registry { margin-top: 28px; }
+.registry > p { font-size: 13px; color: #4e6078; margin: 8px 0; }
+.registry details { border-top: 1px solid #bccbdd; }
+summary { min-height: 48px; padding: 13px 0; cursor: pointer; font-size: 14px; font-weight: 650; }
+label { display: block; font-size: 14px; font-weight: 600; margin: 10px 0; }
+input, select, textarea { display: block; width: 100%; min-height: 46px; margin-top: 5px; border: 1px solid #8196b0; border-radius: 8px; padding: 10px; font: inherit; color: #182d48; background: #fff; }
+textarea { min-height: 72px; resize: vertical; }
+.note { font-size: 13px; padding: 10px; background: #e4ebf5; margin: 10px 0; }
+footer { font-size: 12px; color: #4e6078; margin-top: 24px; }
+:focus-visible { outline: 3px solid #b04e13; outline-offset: 4px; }
+@media (max-width: 350px) { header, main { padding-left: 14px; padding-right: 14px; } .trip-top, .trip-body { padding-left: 14px; padding-right: 14px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+<header><div class="topline"><span>03 / Cada flete en su lugar</span><span>Datos de ejemplo</span></div><h1>Mi cuaderno de ruta</h1><p>El flete y sus gastos, juntos.</p></header>
+<main>
+<section class="finance" aria-label="Resumen acumulado en pesos chilenos">
+<div class="row"><h2>Saldo · CLP</h2><strong>$60.000</strong></div><p>Abonos $100.000 − gastos $40.000</p><p>Dinero para gastos. No es sueldo ni ganancia.</p>
+<nav aria-label="Dinero y gastos generales"><a href="#abono">Ver y anotar abonos</a><a href="#generales">Gastos sin flete</a></nav>
+</section>
+<section aria-labelledby="fletes"><div class="section-title"><h2 id="fletes">Mis fletes</h2><a class="button" href="#nuevo-flete">＋ Anotar flete</a></div>
+<article class="trip" aria-label="Flete con guía 4821">
+<div class="trip-top"><div class="metadata"><span>13 de junio de 2026</span><b>Guía 4821</b></div>
+<div class="route"><small>Origen</small><p>Quintero</p><small>Destino</small><p>Santiago</p></div>
+<div class="tags"><span>28.000 kg</span><span>Producto: ca-24 · Asfalto</span></div></div>
+<div class="trip-body"><p class="observation"><b>Observaciones</b><br>Descarga por acceso norte.</p>
+<h3>Gastos de este flete</h3>
+<div class="expense"><div>Combustible<small>13 jun · Carga de diésel</small></div><b>$25.000</b></div>
+<div class="expense"><div>Peaje<small>13 jun · Peaje de la ruta</small></div><b>$10.000</b></div>
+<div class="trip-total"><span>Total asociado</span><b>$35.000</b></div>
+</div></article>
+</section>
+<section id="generales" aria-labelledby="titulo-generales"><div class="section-title"><h2 id="titulo-generales">Fuera del flete</h2><a class="button" href="#gasto">＋ Gasto</a></div>
+<div class="general"><h3>Gastos generales</h3><p>También puedes anotar gastos sin asociarlos a un flete.</p><div class="expense"><div>Viático<small>14 jun 2026 · Sin flete<br>Detalle: almuerzo.</small></div><b>$5.000</b></div></div>
+</section>
+<section class="registry" aria-label="Ejemplos de registro"><h2>Tu próximo registro</h2><p>Campos ilustrativos: puedes explorarlos, pero no guardan datos.</p>
+<details id="nuevo-flete"><summary>Anotar flete</summary>
+<label>Fecha<input type="date" value="2026-06-13"></label><label>Número de guía<input type="text" inputmode="numeric" placeholder="4821"></label><label>Kilos (kg)<input type="number" inputmode="numeric" placeholder="28000"></label><label>Origen<input type="text" placeholder="Quintero"></label><label>Destino<input type="text" placeholder="Santiago"></label><label>Tipo de producto<input type="text" placeholder="ca-24 · Asfalto"></label><label>Observaciones<textarea placeholder="Descarga por acceso norte"></textarea></label><p class="note">Formulario ilustrativo, sin guardado.</p></details>
+<details id="abono"><summary>Abonos de la empresa</summary>
+<p class="note"><b>12 jun 2026 · +$100.000</b><br>Detalle: dinero de la empresa para gastos.</p><h3>Anotar otro abono</h3>
+<label>Fecha<input type="date" value="2026-06-12"></label><label>Monto en CLP<input type="number" inputmode="numeric" placeholder="100000"></label><label>Detalle<input type="text" placeholder="Dinero de la empresa para gastos"></label><p class="note">Formulario ilustrativo, sin guardado.</p></details>
+<details id="gasto"><summary>Anotar gasto con o sin flete</summary>
+<label>Fecha<input type="date" value="2026-06-14"></label><label>Monto en CLP<input type="number" inputmode="numeric" placeholder="5000"></label><label>Detalle del gasto<input type="text" placeholder="Viático: almuerzo"></label><label>Asociación con un flete<select><option>Sin flete · Gasto general</option><option>Guía 4821 · Quintero → Santiago</option></select></label><p class="note">Formulario ilustrativo, sin guardado.</p></details>
+</section>
+<footer>Propuesta visual · Primero la ruta, después los números.</footer>
+</main>
+</div>
+</body>
+</html>

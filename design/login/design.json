@@ -1,0 +1,20 @@
+{
+  "title": "Mi cuaderno de ruta · Ingresar",
+  "brief": "Login ilustrativo con correo y contraseña: primero móvil y luego escritorio, dos vistas del mismo diseño. Conserva la estética de los bocetos 04 y 05, el nombre provisional y el español de Chile. Aviso antes de escribir: no usar contraseñas reales. Incluye «¿Olvidaste tu contraseña?» como acción secundaria con aviso ilustrativo, sin recuperación real ni envío de correos. Sin autenticación, envío, guardado ni cambios a la demo publicada.",
+  "artboards": [
+    {
+      "file": "01-mobile-login.html",
+      "title": "Ingresar · Móvil",
+      "tradeoff": "Una tarjeta con campos apilados, control Mostrar/Ocultar contraseña separado y acción principal de ancho completo. El control visible ocupa una fila extra, a cambio de un objetivo táctil de al menos 48 px. Previsto para 390 y 320 px; comprobación visual en navegador pendiente. Validación nativa local y acceso de recuperación con aviso ilustrativo, sin inicio de sesión ni envío de correos.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-desktop-login.html",
+      "title": "Ingresar · Escritorio",
+      "tradeoff": "Mismo contenido y controles en una tarjeta de 460 px dentro del marco de 1120 px heredado. El espacio libre mantiene el foco en ingresar en vez de añadir contenido comercial. Adaptación desde 1024 px y retorno al diseño móvil en pantallas menores; comprobación visual a 1440 y 1280 px pendiente. Acceso de recuperación con aviso ilustrativo, sin autenticación real ni envío de correos.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

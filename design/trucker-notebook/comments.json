@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "g1vu7qyj",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#trips-screen > div:nth-of-type(3) > details:nth-of-type(1) > summary",
+      "excerpt": "Guía: por completar Por completar Maipú → Por completar Salida 08:10 · Llegada — · Destino pendiente",
+      "comment": "deberian tener forma de tarjetas para hacerlos mas visibles, ademas de tener sombra y color sutil que lo destaque por sobre el fondo",
+      "createdAt": "2026-11-05T23:59:49.594Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:01:10.063Z",
+      "resolvedAt": "2026-11-06T00:05:53.986Z"
+    },
+    {
+      "id": "92gwqv7l",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#trips-screen > nav > a",
+      "excerpt": "Volver al inicio",
+      "comment": "el diseño deberia ser un boton",
+      "createdAt": "2026-11-06T00:00:01.044Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:01:10.063Z",
+      "resolvedAt": "2026-11-06T00:05:53.986Z"
+    },
+    {
+      "id": "o7iglhis",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#editor-screen > div > div > div",
+      "excerpt": "Fecha N.º de guía Origen Destino Producto Kilos (kg) Hora de salida Hora de llegada Observaciones",
+      "comment": "este campo completo deberia estar sobre una tarjeta para hacerla destacar por sobre el fondo",
+      "createdAt": "2026-11-06T00:00:35.472Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:01:10.063Z",
+      "resolvedAt": "2026-11-06T00:05:53.986Z"
+    },
+    {
+      "id": "rxibe4qo",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#editor-screen > nav",
+      "excerpt": "Volver al inicio Volver a mis fletes",
+      "comment": "deberian tener forma de botones",
+      "createdAt": "2026-11-06T00:00:58.272Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:01:10.063Z",
+      "resolvedAt": "2026-11-06T00:05:53.986Z"
+    },
+    {
+      "id": "nmv9x3j2",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#editor-screen > nav > a:nth-of-type(1)",
+      "excerpt": "Volver al inicio",
+      "comment": "volver a inicio deberia tener un color gris con una flecha para inidicar visualmente que es para volver atras",
+      "createdAt": "2026-11-06T00:09:22.972Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:14:31.544Z",
+      "resolvedAt": "2026-11-06T00:29:46.990Z"
+    },
+    {
+      "id": "s34xn97i",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#editor-screen > nav > a:nth-of-type(2)",
+      "excerpt": "Volver a mis fletes",
+      "comment": "volver a mis fletes deberia tener un color contrario a volver a inicio que haga destacar que es para ir hacia los fletes con un icono indicando por ejemplo el icono de un camion",
+      "createdAt": "2026-11-06T00:09:54.173Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:14:31.544Z",
+      "resolvedAt": "2026-11-06T00:29:46.990Z"
+    },
+    {
+      "id": "cplp5ex9",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#editor-screen > div > div",
+      "excerpt": "Boceto: no guarda datos. Puedes dejar campos vacíos. Formulario ilustrativo en blanco; no modifica los fletes de ejemplo. Datos del flete Fecha N.º de guía Origen Destino Producto Kilos (kg) Hora de salida Hora de llegada Observaciones Maipú y Cono Sur son ejemplos de origen; puedes escribir otro lu",
+      "comment": "la tarjeta deberia ser blanca con el fondo un poco gris para que la tarjeta pueda destacar, ademas de darle un borde, sombra y mas redondeo",
+      "createdAt": "2026-11-06T00:10:44.468Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:14:31.544Z",
+      "resolvedAt": "2026-11-06T00:29:46.990Z"
+    },
+    {
+      "id": "nrbrzq11",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#editor-screen > details > summary",
+      "excerpt": "Gastos generales y abonos",
+      "comment": "esto deberia estar dentro de la tarjeta del boceto, a pesar de que no es afiliado al flete da mas fluidez visual",
+      "createdAt": "2026-11-06T00:11:20.187Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:14:31.544Z",
+      "resolvedAt": "2026-11-06T00:29:46.990Z"
+    },
+    {
+      "id": "w9tolbla",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#home-screen > div > div:nth-of-type(2) > a",
+      "excerpt": "Ver mis fletes",
+      "comment": "lo mismo que los comentarios de ver mis fletes, un color y un icono para dar comprension visual",
+      "createdAt": "2026-11-06T00:11:59.346Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:14:31.544Z",
+      "resolvedAt": "2026-11-06T00:29:46.990Z"
+    },
+    {
+      "id": "5djdt2k1",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#home-screen > div > div:nth-of-type(1) > a",
+      "excerpt": "Nuevo flete",
+      "comment": "lo mismo que el otro boton un color y un icono para comprension visual",
+      "createdAt": "2026-11-06T00:12:13.708Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:14:31.544Z",
+      "resolvedAt": "2026-11-06T00:29:46.990Z"
+    },
+    {
+      "id": "dqpxpv43",
+      "file": "04-progressive-trip-list.html",
+      "selector": "body > div > footer",
+      "excerpt": "Propuesta de diseño · Sin guardado ni cálculo de rendimiento. Completa un viaje a tu ritmo.",
+      "comment": "deberia haber un navbar fijo para respetar la navegacion mobile, es decir, de momento 2 botones que permanecen abajo, uno que diga nuevo flete y otro que diga ver mis fletes, cuando se haga click en uno se va a la pagina correspondiente con un color que lo destaque para mostrar que se está en esa sección",
+      "createdAt": "2026-11-06T00:14:29.694Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:14:31.544Z",
+      "resolvedAt": "2026-11-06T00:29:46.990Z"
+    },
+    {
+      "id": "mh7obtuq",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#trips-screen > div:nth-of-type(1) > a",
+      "excerpt": "Nuevo flete",
+      "comment": "asignar dentro del container donde esta alojado el boton \"Volver al inicio\"",
+      "createdAt": "2026-11-06T00:33:49.217Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:38:10.427Z",
+      "resolvedAt": "2026-11-06T00:48:08.135Z"
+    },
+    {
+      "id": "rl5szbv4",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#trips-screen > div:nth-of-type(3) > details:nth-of-type(1) > summary",
+      "excerpt": "Guía: por completar Por completar Maipú → Por completar Salida 08:10 · Llegada — · Destino pendiente",
+      "comment": "cambiar el color de las tarjetas por un color blanco",
+      "createdAt": "2026-11-06T00:34:10.912Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:38:10.427Z",
+      "resolvedAt": "2026-11-06T00:48:08.135Z"
+    },
+    {
+      "id": "rnnm2h9i",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#editor-screen > nav > a:nth-of-type(2)",
+      "excerpt": "Volver a mis fletes",
+      "comment": "volver a mis fletes debe estar al costado de vovler al inicio",
+      "createdAt": "2026-11-06T00:35:10.250Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:38:10.427Z",
+      "resolvedAt": "2026-11-06T00:48:08.135Z"
+    },
+    {
+      "id": "3ockt38u",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#editor-screen > div > div > details:nth-of-type(1) > div",
+      "excerpt": "Concepto Monto (CLP) ¿No corresponde a un viaje? Consulta «Gastos generales y abonos» más abajo.",
+      "comment": "debe haber un boton con un icono \"+\" y que diga agregar otro gasto",
+      "createdAt": "2026-11-06T00:36:20.078Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:38:10.427Z",
+      "resolvedAt": "2026-11-06T00:48:08.135Z"
+    },
+    {
+      "id": "39mhasxi",
+      "file": "04-progressive-trip-list.html",
+      "selector": "body > div > nav",
+      "excerpt": "Nuevo flete Ver mis fletes",
+      "comment": "agregar un boton que diga \"inicio\" con el icono correspondiente de un \"home\"",
+      "createdAt": "2026-11-06T00:37:40.867Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T00:38:10.427Z",
+      "resolvedAt": "2026-11-06T00:48:08.135Z"
+    },
+    {
+      "id": "k9s14g6c",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#editor-screen > div > div > details:nth-of-type(1) > summary",
+      "excerpt": "Gasto del flete · opcional",
+      "comment": "esta bien lo de haber agregado el boton de otro gasto, pero ahora debe haber un icono rojo con el icono de un basurero que ocupe el ancho de ambos inputs de concepto y monto que diga \"eliminar gasto\" con un modal que pregunte si quiere confirmar la eliminacion del gasto",
+      "createdAt": "2026-11-06T01:26:31.572Z",
+      "status": "resolved",
+      "sentAt": "2026-11-06T01:27:23.158Z",
+      "resolvedAt": "2026-11-06T01:36:52.054Z"
+    },
+    {
+      "id": "q460v8wn",
+      "file": "04-progressive-trip-list.html",
+      "selector": "#editor-screen > nav > a:nth-of-type(2)",
+      "excerpt": "Volver a mis fletes",
+      "comment": "deberia decir \"Ver mis fletes\" ya que si es primera vez que se accede a \"nuevo flete\" no deberia por que decir \"volver\" si no se a estado en esa pagina",
+      "createdAt": "2026-11-07T01:21:28.441Z",
+      "status": "resolved",
+      "sentAt": "2026-11-07T01:21:28.460Z",
+      "resolvedAt": "2026-11-07T01:24:37.999Z"
+    }
+  ]
+}

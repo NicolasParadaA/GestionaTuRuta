@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+  <title>Ingresar · Mi cuaderno de ruta · Boceto móvil</title>
+  <style>
+    :root { color-scheme: light; --ink: #202c30; --muted: #4f605c; --line: #cdd8d3; --paper: #fff; --accent: #175c50; --soft: #edf5f1; --focus: #98621b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e9eeec; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+    .app { max-width: 440px; min-height: 100vh; margin: auto; background: #eef1f0; }
+    header { padding: 24px 24px 20px; border-bottom: 1px solid var(--line); background: var(--paper); }
+    .app-name { margin: 0; font-size: 18px; font-weight: 700; }
+    .intro { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    main { padding: 32px 20px calc(32px + env(safe-area-inset-bottom, 0px)); }
+    .login-card { width: 100%; padding: 24px 20px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); box-shadow: 0 8px 24px rgb(32 44 48 / 0.12); }
+    h1 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.025em; text-wrap: balance; }
+    .notice { margin: 20px 0 24px; padding: 12px; border: 1px solid var(--line); background: var(--soft); color: var(--muted); font-size: 14px; }
+    .notice strong { color: var(--ink); }
+    .field + .field { margin-top: 20px; }
+    label { display: block; font-size: 14px; font-weight: 600; }
+    input { display: block; width: 100%; min-width: 0; min-height: 48px; margin-top: 6px; padding: 10px 12px; border: 1px solid #7c9189; border-radius: 6px; background: var(--paper); color: var(--ink); caret-color: var(--accent); font: inherit; }
+    button { min-height: 48px; border: 1px solid var(--accent); border-radius: 8px; font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .visibility { display: block; margin-top: 8px; padding: 10px 12px; background: var(--paper); color: var(--accent); }
+    .recovery { display: block; max-width: 100%; margin: 8px 0 0 auto; padding: 12px 4px; border: 0; background: transparent; color: var(--accent); text-align: right; text-decoration: underline; text-underline-offset: 4px; }
+    .recovery:is(:hover, :active) { color: #103f37; text-decoration-thickness: 2px; }
+    .primary { width: 100%; min-height: 56px; margin-top: 28px; padding: 12px 16px; background: var(--accent); color: white; font-size: 18px; }
+    .primary:active { background: #103f37; }
+    .visibility:active { background: var(--soft); }
+    #feedback { margin: 16px 0 0; color: var(--accent); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+    #feedback:empty { margin: 0; }
+    ::selection { background: #cce5d9; color: var(--ink); }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+    @media (hover: hover) { .primary:hover { background: #103f37; } .visibility:hover { background: var(--soft); } }
+    @media (max-width: 360px) { header { padding-inline: 16px; } main { padding-inline: 16px; } .login-card { padding-inline: 16px; } }
+    @media (forced-colors: active) { :focus-visible { outline-color: Highlight; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <p class="app-name">Mi cuaderno de ruta</p>
+    <p class="intro">Anota lo que sabes. Completa el resto en ruta.</p>
+  </header>
+  <main>
+    <section class="login-card" aria-labelledby="login-title">
+      <h1 id="login-title">Ingresar</h1>
+      <p class="notice" id="demo-notice"><strong>Solo es un boceto.</strong> No uses tu contraseña real. No inicia sesión, no envía ni guarda datos.</p>
+      <form id="login-form" aria-labelledby="login-title" aria-describedby="demo-notice">
+        <div class="field">
+          <label for="email">Correo electrónico</label>
+          <input id="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="field">
+          <label for="password">Contraseña</label>
+          <input id="password" type="password" autocomplete="current-password" required>
+          <button class="visibility" type="button" id="toggle-password" aria-controls="password" aria-pressed="false">Mostrar contraseña</button>
+        </div>
+        <button class="recovery" type="button" id="forgot-password" aria-controls="feedback">¿Olvidaste tu contraseña?</button>
+        <button class="primary" type="submit">Ingresar</button>
+        <p id="feedback" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+</div>
+<script>
+  (function () {
+    var password = document.getElementById('password');
+    var toggle = document.getElementById('toggle-password');
+    var form = document.getElementById('login-form');
+    var feedback = document.getElementById('feedback');
+    var recovery = document.getElementById('forgot-password');
+    toggle.addEventListener('click', function () {
+      var visible = password.type === 'password';
+      password.type = visible ? 'text' : 'password';
+      toggle.setAttribute('aria-pressed', visible ? 'true' : 'false');
+      toggle.textContent = visible ? 'Ocultar contraseña' : 'Mostrar contraseña';
+    });
+    recovery.addEventListener('click', function () {
+      feedback.textContent = 'Boceto: la recuperación de contraseña aún no está disponible. No se envió ningún correo.';
+    });
+    form.addEventListener('input', function () { feedback.textContent = ''; });
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      feedback.textContent = '';
+      if (!form.checkValidity()) return;
+      feedback.textContent = 'Boceto: no se inició sesión ni se enviaron datos.';
+    });
+  })();
+</script>
+</body>
+</html>

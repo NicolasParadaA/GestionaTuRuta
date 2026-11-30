@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saldo a mano · Mi cuaderno de ruta</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #e7ece9; color: #182f29; font: 16px/1.5 system-ui, sans-serif; }
+a { color: inherit; }
+.page { max-width: 450px; margin: auto; min-height: 100vh; background: #f6f8f5; }
+header, main { padding: 22px 20px; }
+header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; gap: 12px; }
+.brand { font-size: 14px; font-weight: 750; }
+.demo { font-size: 12px; color: #465d53; border: 1px solid #b4c5ba; padding: 5px 8px; border-radius: 6px; }
+h1 { font-size: 25px; line-height: 1.2; margin: 0 0 20px; letter-spacing: -.6px; }
+h2 { font-size: 18px; margin: 24px 0 12px; }
+h3, p { margin: 0; }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 1.3px; margin-bottom: 7px; }
+.balance { background: #163e32; color: #fff; border-radius: 22px; padding: 23px; }
+.amount { font-size: clamp(36px, 10vw, 46px); font-weight: 750; letter-spacing: -1.5px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.balance p { color: #d5e6dc; font-size: 13px; margin-top: 10px; }
+.totals { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border-top: 1px solid #608273; margin-top: 20px; padding-top: 14px; font-size: 13px; }
+.totals strong { display: block; color: #fff; font-size: 18px; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 24px; }
+.actions a { background: #dfebdf; border: 1px solid #b0c8b8; border-radius: 12px; padding: 13px 6px; text-align: center; text-decoration: none; font-weight: 700; font-size: 14px; }
+.actions a:last-child { background: #fff; }
+.section-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+small, .muted { color: #52645a; font-size: 13px; }
+ul { list-style: none; margin: 0; padding: 0; }
+.movement { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 9px; padding: 14px 0; border-bottom: 1px solid #d5dfd6; }
+.mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #e2e9e1; font-weight: 700; }
+.movement strong { font-size: 14px; display: block; }
+.money { white-space: nowrap; font-size: 15px; font-variant-numeric: tabular-nums; }
+.trip, .entry { background: #fff; border: 1px solid #c8d5ca; border-radius: 14px; margin-top: 12px; padding: 4px 14px; }
+summary { cursor: pointer; padding: 13px 0; min-height: 48px; font-weight: 650; }
+summary small { display: block; margin-left: 18px; font-weight: 400; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 14px; }
+dt { color: #52645a; } dd { margin: 0; overflow-wrap: anywhere; }
+.note { font-size: 13px; background: #edf2e9; padding: 12px; border-radius: 8px; margin: 10px 0; }
+label { display: block; margin: 12px 0; font-size: 14px; font-weight: 600; }
+input, select, textarea { display: block; width: 100%; min-height: 46px; margin-top: 5px; border: 1px solid #829789; border-radius: 8px; padding: 10px; color: #182f29; background: #fff; font: inherit; }
+textarea { min-height: 72px; resize: vertical; }
+footer { font-size: 12px; color: #52645a; padding: 28px 0 10px; }
+:focus-visible { outline: 3px solid #aa450e; outline-offset: 4px; }
+@media (max-width: 350px) { header, main { padding-left: 14px; padding-right: 14px; } .demo { font-size: 11px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+<header><span class="brand">Mi cuaderno de ruta</span><span class="demo">Datos de ejemplo</span></header>
+<main>
+<p class="eyebrow">01 / Saldo a mano</p>
+<h1>Tu dinero para la ruta</h1>
+<section class="balance" aria-label="Resumen acumulado en pesos chilenos">
+<div>Saldo disponible · CLP</div><div class="amount">$60.000</div>
+<p>Abonos menos gastos. No es sueldo ni ganancia.</p>
+<div class="totals"><div>Abonos<strong>$100.000</strong></div><div>Gastos<strong>$40.000</strong></div></div>
+</section>
+<nav class="actions" aria-label="Registro de dinero"><a href="#abono">＋ Anotar abono</a><a href="#gasto">− Anotar gasto</a></nav>
+<div class="section-title"><h2>Últimos movimientos</h2><small>12–14 jun 2026</small></div>
+<ul aria-label="Abonos y gastos">
+<li class="movement"><span class="mark" aria-hidden="true">−</span><div><strong>Viático</strong><small>14 jun · Gasto general</small></div><b class="money">−$5.000</b></li>
+<li class="movement"><span class="mark" aria-hidden="true">−</span><div><strong>Peaje</strong><small>13 jun · Guía 4821</small></div><b class="money">−$10.000</b></li>
+<li class="movement"><span class="mark" aria-hidden="true">−</span><div><strong>Combustible</strong><small>13 jun · Guía 4821</small></div><b class="money">−$25.000</b></li>
+<li class="movement"><span class="mark" aria-hidden="true">＋</span><div><strong>Abono de empresa</strong><small>12 jun · Para gastos</small></div><b class="money">+$100.000</b></li>
+</ul>
+<h2>Flete relacionado</h2>
+<details class="trip"><summary>Quintero → Santiago<small>13 jun 2026 · Guía 4821 · ca-24</small></summary>
+<dl><dt>Fecha</dt><dd>13 de junio de 2026</dd><dt>Guía</dt><dd>4821</dd><dt>Peso</dt><dd>28.000 kg</dd><dt>Producto</dt><dd>ca-24 · Asfalto</dd><dt>Origen</dt><dd>Quintero</dd><dt>Destino</dt><dd>Santiago</dd></dl>
+<p class="note">Observaciones: descarga por acceso norte.</p><p class="note">Gastos del flete: combustible $25.000 + peaje $10.000 = $35.000.</p>
+</details>
+<h2>Anotar en el cuaderno</h2>
+<p class="muted">Maqueta: puedes explorar los campos. Nada se guarda.</p>
+<details class="entry" id="abono"><summary>Nuevo abono</summary>
+<label>Fecha<input type="date" value="2026-06-12"></label><label>Monto en CLP<input type="number" inputmode="numeric" placeholder="100000"></label><label>Detalle<input type="text" placeholder="Dinero de la empresa para gastos"></label>
+<p class="note">Formulario ilustrativo, sin guardado.</p></details>
+<details class="entry" id="gasto"><summary>Nuevo gasto</summary>
+<label>Fecha<input type="date" value="2026-06-14"></label><label>Monto en CLP<input type="number" inputmode="numeric" placeholder="5000"></label><label>Detalle del gasto<input type="text" placeholder="Viático: almuerzo"></label>
+<label>Asociación con un flete<select><option>Sin flete · Gasto general</option><option>Guía 4821 · Quintero → Santiago</option></select></label><p class="note">Formulario ilustrativo, sin guardado.</p></details>
+<details class="entry"><summary>Nuevo flete</summary>
+<label>Fecha<input type="date" value="2026-06-13"></label><label>Número de guía<input type="text" inputmode="numeric" placeholder="4821"></label><label>Kilos (kg)<input type="number" inputmode="numeric" placeholder="28000"></label>
+<label>Origen<input type="text" placeholder="Quintero"></label><label>Destino<input type="text" placeholder="Santiago"></label><label>Tipo de producto<input type="text" placeholder="ca-24 · Asfalto"></label><label>Observaciones<textarea placeholder="Descarga por acceso norte"></textarea></label>
+<p class="note">Formulario ilustrativo, sin guardado.</p></details>
+<footer>Propuesta visual · Un cuaderno personal, sin complicaciones.</footer>
+</main>
+</div>
+</body>
+</html>

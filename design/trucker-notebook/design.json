@@ -1,0 +1,41 @@
+{
+  "title": "Mi cuaderno de ruta · Fletes por fecha y avance",
+  "brief": "Cuatro bosquejos móviles y una adaptación de escritorio para un camionero. Las propuestas 04 y 05 comienzan con «Nuevo flete» y «Ver mis fletes»; el listado por fecha y los detalles para completar durante el viaje quedan dentro de esa navegación, con campos vacíos permitidos, horarios, gastos asociados o generales y registros de kilometraje y litros; el cálculo de km/L queda por definir. El dinero en CLP queda en segundo plano. Interfaz en español con datos de ejemplo, sin guardado ni funcionalidades de producción. El nombre es provisional, no una marca decidida.",
+  "artboards": [
+    {
+      "file": "01-balance-first.html",
+      "title": "Saldo a mano",
+      "tradeoff": "Prioriza el dinero disponible y el registro de abonos y gastos; los datos del flete quedan en segundo plano, dentro de un desplegable.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-notebook-timeline.html",
+      "title": "Día a día",
+      "tradeoff": "Reúne fletes y dinero por fecha, con saldo al cerrar cada día; conserva la lógica del cuaderno, pero exige más desplazamiento para consultar un flete anterior.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-trip-first.html",
+      "title": "Cada flete en su lugar",
+      "tradeoff": "Expone los datos y gastos de cada flete en una ficha, con acceso explícito a gastos generales; el dinero recibido tiene menos protagonismo y se consulta en un desplegable.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "04-progressive-trip-list.html",
+      "title": "Fletes, paso a paso",
+      "tradeoff": "Refinamiento manual con las guías Impeccable en modo Operate: inicio con dos acciones grandes, textos legibles y retornos explícitos. La consulta por fecha requiere una entrada desde el inicio; el editor admite campos vacíos sin modificar los ejemplos. Los gastos del flete y el combustible son desplegables opcionales: reducen la carga inicial, pero requieren abrir cada sección. Dinero en segundo plano y km/L por definir. Boceto sin guardado; ajuste previsto para 390 y 320 px, pendiente de comprobación visual en navegador.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "05-desktop-trip-workspace.html",
+      "title": "Fletes, paso a paso · Escritorio",
+      "tradeoff": "Adapta la propuesta 04 con navegación superior, fletes por fecha en filas amplias y un formulario de dos bloques dentro de la misma tarjeta. Las secciones opcionales siguen plegadas: reduce desplazamiento vertical, pero aumenta la densidad visual y requiere más ancho. Conserva campos vacíos, datos de ejemplo, gastos temporales con confirmación de eliminación y avisos de no guardado; km/L sigue por definir. Vista prevista desde 1024 px, pendiente de comprobación visual en navegador.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fletes, paso a paso · Escritorio · Boceto</title>
+  <style>
+    :root { color-scheme: light; --ink: #202c30; --muted: #4f605c; --line: #cdd8d3; --paper: #fff; --accent: #175c50; --soft: #edf5f1; --focus: #98621b; --card: #fff; --card-shadow: 0 4px 14px rgb(23 92 80 / 0.1); --new-accent: #2457a7; --new-soft: #eaf1fc; --back-bg: #e8ecef; --back-ink: #34424b; --danger: #b42318; --danger-soft: #fff1f0; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: #e9eeec; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+    .app { max-width: 440px; min-height: 100vh; margin: auto; padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px)); background: #eef1f0; }
+    header { padding: 24px 24px 20px; border-bottom: 1px solid var(--line); background: var(--paper); }
+    .app-name { margin: 0; font-size: 18px; font-weight: 700; }
+    header .intro { margin-top: 4px; font-size: 14px; }
+    ::selection { background: #cce5d9; color: var(--ink); }
+    .heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+    .home-actions { display: grid; gap: 28px; margin: 28px 0 36px; }
+    .home-action .button { width: 100%; min-height: 64px; justify-content: flex-start; padding: 16px 20px; font-size: 20px; }
+    .home-action p { margin: 10px 4px 0; color: var(--muted); font-size: 15px; }
+    #home-screen { padding-block: 12px; }
+    .back-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .back-links a { display: inline-flex; align-items: center; min-width: 0; min-height: 48px; color: var(--accent); font-size: 15px; font-weight: 650; text-underline-offset: 4px; }
+    .screen-title { margin-bottom: 16px; }
+    h1 { font-size: 28px; line-height: 1.2; letter-spacing: -.025em; margin: 0; text-wrap: balance; }
+    h2 { margin: 0; font-size: 18px; }
+    h3 { margin: 0 0 10px; font-size: 16px; }
+    p { margin: 8px 0; }
+    .intro, .muted { color: var(--muted); }
+    .intro { margin: 12px 0 0; font-size: 16px; }
+    a, button { -webkit-tap-highlight-color: transparent; }
+    .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: white; font: inherit; font-size: 15px; font-weight: 650; text-align: center; text-decoration: none; cursor: pointer; }
+    .secondary { background: white; color: var(--accent); }
+    .action-icon { width: 22px; height: 22px; flex: 0 0 auto; }
+    .button.back-home, .button.to-trips, .button.new-trip { gap: 10px; }
+    .button.back-home { background: var(--back-bg); border-color: #b7c2c9; color: var(--back-ink); }
+    .button.to-trips { background: var(--accent); color: white; }
+    .button.new-trip { background: var(--new-accent); border-color: var(--new-accent); color: white; }
+    .button:active { background: #103f37; color: white; }
+    .button.back-home:active { background: #d5dce0; color: var(--back-ink); }
+    .button.new-trip:active { background: #194381; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+    main { padding: 24px 20px 32px; }
+    @media (hover: hover) { .button:hover { background: #103f37; color: white; } .button.back-home:hover { background: #d5dce0; color: var(--back-ink); } .button.new-trip:hover { background: #194381; } summary:hover { background: var(--soft); } .back-links a:hover { text-decoration-thickness: 2px; } }
+    .list-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; margin: 24px 0 12px; }
+    .list-head span { font-size: 14px; color: var(--muted); }
+    .date { margin: 24px 0 10px; color: var(--ink); font-size: 14px; font-weight: 700; }
+    .trips { display: grid; gap: 16px; }
+    .trip { border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--card-shadow); }
+    summary { cursor: pointer; }
+    .trip > summary { list-style: none; padding: 18px 12px; min-height: 112px; border-radius: 11px; }
+    .trip[open] > summary { border-radius: 11px 11px 0 0; }
+    .trip > summary::-webkit-details-marker { display: none; }
+    .row-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 8px; align-items: center; margin-bottom: 10px; }
+    .guide { font-size: 14px; font-weight: 600; color: var(--muted); }
+    .badge { border-radius: 4px; background: #fff1d6; color: #75500e; padding: 3px 8px; font-size: 12px; font-weight: 650; }
+    .complete { color: #305c4d; background: var(--soft); }
+    .route { display: flex; align-items: start; justify-content: space-between; gap: 12px; font-size: 18px; line-height: 1.35; font-weight: 650; }
+    .route span:first-child { min-width: 0; overflow-wrap: anywhere; }
+    .chevron { flex: 0 0 20px; width: 20px; height: 24px; color: var(--accent); }
+    .trip[open] .chevron { transform: rotate(90deg); }
+    .row-note { margin-top: 8px; font-size: 14px; color: var(--muted); }
+    .trip-body { padding: 4px 12px 20px; font-size: 15px; border-top: 1px solid var(--line); }
+    .trip-body .button { width: 100%; margin-top: 12px; }
+    dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+    dt { color: var(--muted); font-size: 14px; }
+    dd { margin: 2px 0 0; font-weight: 550; overflow-wrap: anywhere; }
+    .example { margin: 16px 0 24px; font-size: 14px; color: var(--muted); }
+    .panel { margin-top: 24px; border-block: 1px solid var(--line); background: var(--paper); scroll-margin-top: 16px; }
+    #editor-screen > div.panel { border: 1px solid #c5d0ca; border-radius: 20px; background: var(--paper); box-shadow: 0 8px 24px rgb(32 44 48 / 0.12); }
+    .panel > summary { padding: 16px 12px; min-height: 56px; font-weight: 650; font-size: 16px; }
+    .panel-body { padding: 0 12px 20px; }
+    #editor-screen > div.panel > .panel-body { padding-top: 4px; }
+    .panel .panel { margin-top: 24px; }
+    .panel .panel > .panel-body { padding-inline: 0; }
+    .help { color: var(--muted); font-size: 14px; }
+    .panel-body > h2 { margin: 24px 0 16px; }
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+    .expense-row { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .expense-row + .expense-row { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .expense-row legend { margin-bottom: 12px; padding: 0; font-size: 14px; font-weight: 650; }
+    .expense-add { width: 100%; gap: 10px; margin-top: 16px; }
+    .button.expense-remove { width: 100%; gap: 10px; border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+    .button.expense-remove:is(:hover, :active) { border-color: var(--danger); background: #ffe3e0; color: var(--danger); }
+    .button.danger { border-color: var(--danger); background: var(--danger); color: white; }
+    .button.danger:is(:hover, :active) { border-color: #912018; background: #912018; color: white; }
+    .expense-dialog { width: calc(100% - 32px); max-width: 368px; max-height: calc(100dvh - 32px); margin: auto; padding: 24px 20px; overflow: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: 0 16px 48px rgb(32 44 48 / 0.24); }
+    .expense-dialog::backdrop { background: rgb(20 30 26 / 0.5); }
+    .expense-dialog h2 { margin-bottom: 12px; font-size: 22px; line-height: 1.25; }
+    .delete-target { font-weight: 700; }
+    .dialog-actions { display: grid; gap: 12px; margin-top: 20px; }
+    .wide { grid-column: 1 / -1; }
+    label { display: block; min-width: 0; font-size: 14px; font-weight: 600; }
+    input, textarea, select { display: block; width: 100%; min-width: 0; min-height: 48px; margin-top: 6px; padding: 10px 8px; border: 1px solid #7c9189; border-radius: 6px; background: white; color: var(--ink); caret-color: var(--accent); font: inherit; font-size: 16px; font-weight: 400; }
+    textarea { resize: vertical; min-height: 76px; }
+    input::placeholder, textarea::placeholder { color: #63726f; opacity: 1; }
+    .notice { margin: 16px 0; border: 1px solid var(--line); padding: 12px; background: var(--soft); font-size: 14px; }
+    .save { width: 100%; min-height: 56px; margin-top: 24px; font-size: 18px; }
+    #feedback { min-height: 24px; color: var(--accent); font-size: 15px; font-weight: 600; }
+    .money-line { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .money-line strong { white-space: nowrap; }
+    .money-line strong, input, dd { font-variant-numeric: tabular-nums; }
+    footer { padding: 0 20px 28px; color: var(--muted); font-size: 13px; }
+    .bottom-nav { position: fixed; z-index: 20; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 440px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--paper); box-shadow: 0 -4px 18px rgb(32 44 48 / 0.1); }
+    .bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 84px; padding: 8px 6px; border: 2px solid transparent; border-radius: 10px; color: var(--muted); font-size: 13px; font-weight: 650; line-height: 1.3; text-align: center; text-decoration: none; }
+    .bottom-nav .action-icon { width: 24px; height: 24px; }
+    .bottom-nav .nav-home .action-icon { color: var(--back-ink); }
+    .bottom-nav .nav-new .action-icon { color: var(--new-accent); }
+    .bottom-nav .nav-trips .action-icon { color: var(--accent); }
+    .bottom-nav .nav-home[aria-current="page"] { border-color: var(--back-ink); background: var(--back-bg); color: var(--back-ink); font-weight: 750; }
+    .bottom-nav .nav-new[aria-current="page"] { border-color: var(--new-accent); background: var(--new-soft); color: var(--new-accent); font-weight: 750; }
+    .bottom-nav .nav-trips[aria-current="page"] { border-color: var(--accent); background: var(--soft); color: var(--accent); font-weight: 750; }
+    @media (max-width: 360px) { header { padding-inline: 16px; } main { padding-inline: 16px; } .heading { flex-wrap: wrap; gap: 12px; } .fields { grid-template-columns: minmax(0, 1fr); } .back-links { gap: 12px; } }
+    @media (forced-colors: active) { :focus-visible { outline-color: Highlight; } .bottom-nav a[aria-current="page"] { border-color: Highlight; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+
+    .brand, .trip-data, .optional-sections { min-width: 0; }
+    .editor-layout { display: grid; gap: 28px; margin-top: 24px; }
+    .trip-data > h2, .optional-sections > h2 { margin: 0 0 18px; }
+    .optional-sections > .panel { margin-top: 16px; }
+    .optional-sections > .panel:first-of-type { margin-top: 0; }
+    .editor-save { margin-top: 24px; }
+    @media (min-width: 1024px) {
+      .app { max-width: 1120px; padding-bottom: 0; }
+      .app > header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 24px 32px; box-shadow: 0 2px 10px rgb(32 44 48 / 0.06); }
+      .brand { max-width: 400px; }
+      .app-name { font-size: 22px; }
+      header .intro { max-width: 44ch; }
+      .bottom-nav { position: static; z-index: auto; inset: auto; transform: none; width: auto; display: flex; gap: 8px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+      .bottom-nav a { flex-direction: row; gap: 8px; min-height: 52px; padding: 12px 14px; font-size: 15px; white-space: nowrap; }
+      .bottom-nav .action-icon { width: 22px; height: 22px; }
+      main { padding: 32px 32px 40px; }
+      h1 { font-size: 32px; }
+      h1, button, input, textarea, select, summary { scroll-margin-block: 132px 24px; }
+      #home-screen { max-width: 960px; margin: 0 auto; padding-block: 24px; }
+      #home-screen > .intro { max-width: 64ch; }
+      .home-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 32px 0; }
+      .home-action { padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); box-shadow: var(--card-shadow); }
+      .home-action .button { min-height: 72px; }
+      .home-action p { max-width: 40ch; margin: 16px 0 0; font-size: 16px; }
+      .back-links { max-width: 440px; margin-bottom: 24px; }
+      .trip > summary { display: grid; grid-template-columns: 160px minmax(0, 1fr) 240px 24px; align-items: center; gap: 20px; min-height: 96px; padding: 20px 24px; }
+      .row-top { grid-column: 1; grid-row: 1; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0; }
+      .route { display: contents; }
+      .route span:first-child { grid-column: 2; grid-row: 1; }
+      .route .chevron { grid-column: 4; grid-row: 1; align-self: center; }
+      .row-note { grid-column: 3; grid-row: 1; margin: 0; }
+      .trip-body { padding: 12px 24px 24px; }
+      .trip-body dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .trip-body > p { max-width: 78ch; }
+      .trip-body .money-line { max-width: 560px; }
+      .trip-body .button { width: auto; min-width: 280px; }
+      #editor-screen > div.panel > .panel-body { padding: 28px; }
+      #editor-screen .panel-body > .notice:first-child { margin-top: 0; }
+      .editor-layout { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 32px; margin-top: 28px; }
+      .trip-data > .help { max-width: 64ch; margin-top: 16px; }
+      .optional-sections { padding-left: 24px; border-left: 1px solid var(--line); }
+      .optional-sections .fields { grid-template-columns: minmax(0, 1fr); }
+      .optional-sections .notice { padding: 10px; }
+      label { font-size: 15px; }
+      .editor-save { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: center; margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--line); }
+      .editor-save .save { grid-column: 2; grid-row: 1 / span 2; align-self: center; width: auto; min-width: 240px; margin: 0; }
+      .editor-save > .help, .editor-save > #feedback { grid-column: 1; }
+      footer { padding: 0 32px 32px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <p class="app-name">Mi cuaderno de ruta</p>
+      <p class="intro">Anota lo que sabes. Completa el resto en ruta.</p>
+    </div>
+    <nav class="bottom-nav" aria-label="Navegación principal">
+      <a class="nav-home" href="#home-screen"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></svg><span>Inicio</span></a>
+      <a class="nav-new" href="#editor-screen"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Nuevo flete</span></a>
+      <a class="nav-trips" href="#trips-screen"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="11" height="12" rx="1.5"/><path d="M14 9h4l3 4v4h-7M3 17h1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg><span>Ver mis fletes</span></a>
+    </nav>
+  </header>
+  <main>
+    <section id="home-screen" data-screen aria-labelledby="home-title">
+      <h1 id="home-title" tabindex="-1">¿Qué necesitas hacer?</h1>
+      <p class="intro">Anota un flete nuevo o revisa los anteriores.</p>
+      <div class="home-actions">
+        <div class="home-action">
+          <a class="button new-trip" href="#editor-screen" aria-describedby="new-help"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Nuevo flete</a>
+          <p id="new-help">Anota un viaje nuevo. Puedes dejar datos para después.</p>
+        </div>
+        <div class="home-action">
+          <a class="button to-trips" href="#trips-screen" aria-describedby="trips-help"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="11" height="12" rx="1.5"/><path d="M14 9h4l3 4v4h-7M3 17h1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg>Ver mis fletes</a>
+          <p id="trips-help">Busca tus viajes por fecha y consulta sus detalles.</p>
+        </div>
+      </div>
+      <p class="notice">Boceto con datos de ejemplo. No guarda información.</p>
+    </section>
+
+    <section id="trips-screen" data-screen hidden aria-labelledby="trips-title">
+      <nav class="back-links" aria-label="Volver desde mis fletes">
+        <a class="button back-home" href="#home-screen"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Volver al inicio</a>
+        <a class="button new-trip" href="#editor-screen"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Nuevo flete</a>
+      </nav>
+      <div class="heading screen-title">
+        <h1 id="trips-title" tabindex="-1">Mis fletes</h1>
+      </div>
+      <p class="intro">Abre un flete para ver sus datos.</p>
+      <div class="list-head"><h2 id="recent-title">Por fecha</h2><span>Más recientes primero</span></div>
+      <h3 class="date"><time datetime="2026-05-14">Jueves 14 de mayo de 2026</time></h3>
+      <div class="trips">
+        <details class="trip">
+          <summary>
+            <div class="row-top"><span class="guide">Guía: por completar</span><span class="badge">Por completar</span></div>
+            <div class="route"><span>Maipú → Por completar</span><svg class="chevron" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 6 6 6-6 6"/></svg></div>
+            <div class="row-note">Salida 08:10 · Llegada — · Destino pendiente</div>
+          </summary>
+          <div class="trip-body">
+            <dl>
+              <div><dt>Producto / kilos</dt><dd>Por completar</dd></div>
+              <div><dt>Hora de llegada</dt><dd>—</dd></div>
+            </dl>
+            <p>Destino aún por anotar desde la guía. Aviso al jefe y depósito se coordinan fuera de la aplicación.</p>
+            <p class="help">Gastos del flete: por registrar.</p>
+            <a class="button secondary" href="#editor-screen">Ver formulario ilustrativo en blanco</a>
+          </div>
+        </details>
+        <details class="trip">
+          <summary>
+            <div class="row-top"><span class="guide">Guía 1842</span><span class="badge complete">Terminado · ejemplo</span></div>
+            <div class="route"><span>Cono Sur → Rancagua</span><svg class="chevron" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 6 6 6-6 6"/></svg></div>
+            <div class="row-note">Salida 05:40 · Llegada 07:15 · Asfalto</div>
+          </summary>
+          <div class="trip-body">
+            <dl>
+              <div><dt>Producto</dt><dd>ca-24 / Asfalto</dd></div>
+              <div><dt>Kilos</dt><dd>28.000 kg</dd></div>
+              <div><dt>Hora de salida</dt><dd>05:40</dd></div>
+              <div><dt>Hora de llegada</dt><dd>07:15</dd></div>
+            </dl>
+            <p><strong>Observaciones:</strong> carga descargada; regreso a Maipú para consultar próxima carga.</p>
+            <div class="money-line"><span>Peaje · asociado al flete</span><strong>$ 8.000</strong></div>
+            <div class="money-line"><span>Petróleo · asociado al flete</span><strong>$ 90.000</strong></div>
+            <p class="help">Registro de combustible: 184.320 km · 80 L. km/L: cálculo por definir.</p>
+            <a class="button secondary" href="#editor-screen">Ver formulario ilustrativo en blanco</a>
+          </div>
+        </details>
+      </div>
+      <h3 class="date"><time datetime="2026-05-13">Miércoles 13 de mayo de 2026</time></h3>
+      <div class="trips">
+        <details class="trip">
+          <summary>
+            <div class="row-top"><span class="guide">Guía 1839</span><span class="badge complete">Terminado · ejemplo</span></div>
+            <div class="route"><span>Maipú → San Bernardo</span><svg class="chevron" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 6 6 6-6 6"/></svg></div>
+            <div class="row-note">Salida 14:20 · Llegada 15:05 · Asfalto</div>
+          </summary>
+          <div class="trip-body">
+            <p>ca-24 / Asfalto · 27.500 kg. Observaciones: descarga terminada.</p>
+            <p>Gastos asociados: peaje $ 4.000. Combustible no registrado.</p>
+            <a class="button secondary" href="#editor-screen">Ver formulario ilustrativo en blanco</a>
+          </div>
+        </details>
+      </div>
+      <p class="example">Datos de ejemplo · Abre un flete para ver su detalle.<br>Las etiquetas de avance son una propuesta visual.</p>
+    </section>
+
+    <section id="editor-screen" data-screen hidden aria-labelledby="editor-title">
+      <nav class="back-links" aria-label="Volver desde nuevo flete">
+        <a class="button back-home" href="#home-screen"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Volver al inicio</a>
+        <a class="button to-trips" href="#trips-screen"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="11" height="12" rx="1.5"/><path d="M14 9h4l3 4v4h-7M3 17h1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg>Ver mis fletes</a>
+      </nav>
+      <h1 id="editor-title" tabindex="-1">Nuevo flete</h1>
+      <p class="intro">Escribe lo que tengas a mano. El resto puede esperar.</p>
+      <div class="panel">
+      <div class="panel-body">
+        <p class="notice">Boceto: no guarda datos. Puedes dejar campos vacíos.</p>
+        <p class="help">Formulario ilustrativo en blanco; no modifica los fletes de ejemplo.</p>
+        <div class="editor-layout">
+          <section class="trip-data" aria-labelledby="trip-data-title">
+            <h2 id="trip-data-title">Datos del flete</h2>
+            <div class="fields">
+              <label>Fecha<input type="date" name="date"></label>
+              <label>N.º de guía<input type="text" name="guide" placeholder="Por completar"></label>
+              <label>Origen<input type="text" name="origin" placeholder="Ej.: Maipú"></label>
+              <label>Destino<input type="text" name="destination" placeholder="Por completar"></label>
+              <label>Producto<input type="text" name="product" placeholder="ca-24 / Asfalto"></label>
+              <label>Kilos (kg)<input type="number" name="weight" inputmode="decimal" step="any" placeholder="Por completar"></label>
+              <label>Hora de salida<input type="time" name="departure"></label>
+              <label>Hora de llegada<input type="time" name="arrival"></label>
+              <label class="wide">Observaciones<textarea name="notes" placeholder="Descarga, regreso, próxima carga…"></textarea></label>
+            </div>
+            <p class="help">Maipú y Cono Sur son ejemplos de origen; puedes escribir otro lugar. ca-24 identifica el asfalto, no una patente.</p>
+          </section>
+          <section class="optional-sections" aria-labelledby="optional-title">
+            <h2 id="optional-title">Información opcional</h2>
+            <details class="panel">
+              <summary>Gasto del flete · opcional</summary>
+              <div class="panel-body">
+                <div id="trip-expenses">
+                  <fieldset class="expense-row">
+                    <legend>Gasto 1</legend>
+                    <div class="fields">
+                      <label>Concepto<input type="text" name="expense" placeholder="Ej.: peaje"></label>
+                      <label>Monto (CLP)<input type="number" name="amount" inputmode="numeric" placeholder="Por completar"></label>
+                      <button class="button expense-remove wide" type="button"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>Eliminar gasto</button>
+                    </div>
+                  </fieldset>
+                </div>
+                <p class="help">¿No corresponde a un viaje? Consulta «Gastos generales y abonos» en esta misma sección.</p>
+                <button class="button secondary expense-add" type="button" id="add-trip-expense"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Agregar otro gasto</button>
+                <p class="help" id="expense-feedback" role="status" aria-live="polite"></p>
+              </div>
+            </details>
+            <details class="panel">
+              <summary>Combustible · opcional</summary>
+              <div class="panel-body">
+              <div class="fields">
+                <label>Fecha de carga<input type="date" name="fuelDate"></label>
+                <label>Kilometraje (km)<input type="number" name="odometer" inputmode="decimal" step="any" placeholder="Lectura odómetro"></label>
+                <label>Litros cargados (L)<input type="number" name="liters" inputmode="decimal" step="any" placeholder="Por completar"></label>
+              </div>
+              <p class="help">Anota la lectura y los litros cada vez que cargues petróleo.</p>
+              <p class="notice">km/L: cálculo por definir. Falta acordar intervalos, cargas parciales o completas y asignación a cada ruta.</p>
+              </div>
+            </details>
+            <details class="panel">
+              <summary>Gastos generales y abonos</summary>
+              <div class="panel-body">
+                <h3>Dinero para trabajar · CLP</h3>
+                <div class="money-line"><span>Abono del jefe · 14 mayo</span><strong>$ 150.000</strong></div>
+                <div class="money-line"><span>Gastos de los fletes del día</span><strong>− $ 98.000</strong></div>
+                <div class="money-line"><span>Gasto general · alimentación</span><strong>− $ 12.000</strong></div>
+                <div class="money-line"><span>Saldo de este ejemplo</span><strong>$ 40.000</strong></div>
+                <p class="help">Saldo = abonos menos gastos. No es sueldo ni ganancia. Los depósitos se realizan fuera de la aplicación.</p>
+                <label>Asociación del gasto ilustrativo<select name="association"><option>Sin flete · gasto general</option><option>Flete del 14 mayo · guía 1842</option></select></label>
+                <p class="help">El viático para alimentación también puede registrarse sin flete. Este selector solo ilustra la asociación; no guarda información.</p>
+              </div>
+            </details>
+          </section>
+        </div>
+        <div class="editor-save">
+          <button class="button save" type="button" id="save-draft">Guardar avance</button>
+          <p class="help">Campos vacíos permitidos; sin reglas de cierre en este boceto.</p>
+          <p id="feedback" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      </div>
+    </section>
+  </main>
+  <footer>Propuesta de escritorio · Sin guardado ni cálculo de rendimiento. Completa un viaje a tu ritmo.</footer>
+  <dialog class="expense-dialog" id="delete-expense-dialog" aria-labelledby="delete-expense-title" aria-describedby="delete-expense-target delete-expense-description">
+    <h2 id="delete-expense-title">¿Quieres eliminar este gasto?</h2>
+    <p class="delete-target" id="delete-expense-target"></p>
+    <p class="help" id="delete-expense-description">Se quitará esta fila y lo que hayas escrito en ella. Este boceto no guarda información.</p>
+    <div class="dialog-actions">
+      <button class="button secondary" type="button" id="cancel-delete-expense" autofocus>Cancelar</button>
+      <button class="button danger" type="button" id="confirm-delete-expense">Sí, eliminar gasto</button>
+    </div>
+  </dialog>
+</div>
+<script>
+  var screens = Array.from(document.querySelectorAll('[data-screen]'));
+  function showScreen() {
+    var target = screens.find(function (screen) {
+      return '#' + screen.id === window.location.hash;
+    }) || document.getElementById('home-screen');
+    screens.forEach(function (screen) {
+      screen.hidden = screen !== target;
+    });
+    target.querySelector('h1').focus();
+  }
+  window.addEventListener('hashchange', showScreen);
+  showScreen();
+  document.getElementById('save-draft').addEventListener('click', function () {
+    document.getElementById('feedback').textContent = 'Boceto: no se guarda información.';
+  });
+</script>
+<script>
+  (function () {
+    var bottomLinks = Array.from(document.querySelectorAll('.bottom-nav a'));
+    function updateBottomNav() {
+      var activeScreen = document.querySelector('[data-screen]:not([hidden])');
+      var target = activeScreen ? '#' + activeScreen.id : '';
+      bottomLinks.forEach(function (link) {
+        if (link.getAttribute('href') === target) {
+          link.setAttribute('aria-current', 'page');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      });
+    }
+    window.addEventListener('hashchange', updateBottomNav);
+    updateBottomNav();
+  })();
+</script>
+<script>
+  (function () {
+    var expenses = document.getElementById('trip-expenses');
+    var addButton = document.getElementById('add-trip-expense');
+    var feedback = document.getElementById('expense-feedback');
+    var expenseTemplate = expenses.querySelector('fieldset').cloneNode(true);
+    var nextExpenseNumber = expenses.children.length + 1;
+    var deleteDialog = document.getElementById('delete-expense-dialog');
+    var cancelButton = document.getElementById('cancel-delete-expense');
+    var pendingRow = null;
+    var focusAfterClose = null;
+
+    function prepareExpenseRow(row) {
+      var removeButton = row.querySelector('.expense-remove');
+      removeButton.addEventListener('click', function () {
+        pendingRow = row;
+        focusAfterClose = removeButton;
+        document.getElementById('delete-expense-target').textContent = row.querySelector('legend').textContent;
+        deleteDialog.showModal();
+        cancelButton.focus();
+      });
+    }
+    Array.from(expenses.children).forEach(prepareExpenseRow);
+
+    addButton.addEventListener('click', function () {
+      var number = nextExpenseNumber;
+      var row = expenseTemplate.cloneNode(true);
+      row.querySelector('legend').textContent = 'Gasto ' + number;
+      row.querySelectorAll('input').forEach(function (input) {
+        input.value = '';
+        input.name = input.name + '-' + number;
+      });
+      expenses.appendChild(row);
+      prepareExpenseRow(row);
+      nextExpenseNumber += 1;
+      feedback.textContent = 'Fila de gasto ' + number + ' añadida. Este boceto no guarda información.';
+      row.querySelector('input').focus();
+    });
+    cancelButton.addEventListener('click', function () {
+      deleteDialog.close();
+    });
+    deleteDialog.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      deleteDialog.close();
+    });
+    deleteDialog.addEventListener('close', function () {
+      pendingRow = null;
+      if (focusAfterClose && focusAfterClose.isConnected) {
+        focusAfterClose.focus();
+      }
+      focusAfterClose = null;
+    });
+    document.getElementById('confirm-delete-expense').addEventListener('click', function () {
+      if (!deleteDialog.open || !pendingRow || pendingRow.parentElement !== expenses) return;
+      var label = pendingRow.querySelector('legend').textContent;
+      var adjacentRow = pendingRow.nextElementSibling || pendingRow.previousElementSibling;
+      focusAfterClose = adjacentRow ? adjacentRow.querySelector('.expense-remove') : addButton;
+      pendingRow.remove();
+      feedback.textContent = label + ' eliminado del boceto. No se guarda información.';
+      deleteDialog.close();
+    });
+  })();
+</script>
+</body>
+</html>
