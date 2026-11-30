@@ -8,6 +8,14 @@
     "02-desktop-login.html": {
       "x": 470,
       "y": 0
+    },
+    "03-material-login-mobile.html": {
+      "x": 1950,
+      "y": 0
+    },
+    "04-material-login-desktop.html": {
+      "x": 2380,
+      "y": 0
     }
   }
 }

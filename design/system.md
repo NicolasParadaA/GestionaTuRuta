@@ -1,0 +1,188 @@
+# Sistema de diseño · Mi cuaderno de ruta
+
+Tokens de Material Design 3 para la app de fletes. **No** son una extracción de tokens
+existentes: son roles MD3 derivados de la semilla de marca ya aprobada `#175c50`
+(verde de la identidad), y reemplazan la paleta ad-hoc que usaban los artboards 04/05.
+
+**Procedencia.** Valores heredados leídos de las custom properties de
+`design/trucker-notebook/05-desktop-trip-workspace.html` (`:root`). Roles MD3 derivados de
+esa semilla. El antiguo `Frontend/gestiona-tu-ruta/app/globals.css` era el único otro
+design source del proyecto y fue eliminado en el reinicio; no aportaba más que el
+theme por defecto de Tailwind.
+
+**Tipografía.** MD3 especifica Roboto. La regla de artboards prohíbe fuentes externas,
+así que se usa el stack de sistema, que en Android/Chrome resolve a Roboto y en el resto
+a la fuente nativa equivalente.
+
+## Color · roles primarios
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `--md-primary` | `#006a58` | Acciones principales, nav activa, foco, `Guardar` |
+| `--md-on-primary` | `#ffffff` | Texto e iconos sobre primary |
+| `--md-primary-container` | `#8ff7e2` | Contenedores suaves, indicador activo, chips |
+| `--md-on-primary-container` | `#00201a` | Texto sobre primary-container |
+| `--md-secondary` | `#4a635c` | Acciones de apoyo, texto secundario fuerte |
+| `--md-on-secondary` | `#ffffff` | Texto sobre secondary |
+| `--md-secondary-container` | `#cce8e0` | Fondo de acciones tonales |
+| `--md-on-secondary-container` | `#05201a` | Texto sobre secondary-container |
+| `--md-tertiary` | `#7a5900` | Acentos, avisos de avance |
+| `--md-on-tertiary` | `#ffffff` | Texto sobre tertiary |
+| `--md-tertiary-container` | `#ffdf9b` | Badge «Por completar», avisos |
+| `--md-on-tertiary-container` | `#261900` | Texto sobre tertiary-container |
+| `--md-error` | `#b42318` | Eliminar, errores de campo |
+| `--md-on-error` | `#ffffff` | Texto sobre error |
+| `--md-error-container` | `#ffdad6` | Fondo de error |
+| `--md-on-error-container` | `#410002` | Texto sobre error-container |
+
+## Color · superficies
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `--md-surface` | `#fbfdfa` | Fondo base de la app |
+| `--md-on-surface` | `#191c1b` | Texto principal |
+| `--md-surface-dim` | `#d9dbd9` | Escenario detrás del contenedor |
+| `--md-surface-container-lowest` | `#ffffff` | Tarjetas elevadas, campos |
+| `--md-surface-container-low` | `#f5f7f5` | Filas alternas |
+| `--md-surface-container` | `#eff1ef` | Secciones y hojas |
+| `--md-surface-container-high` | `#e9ece9` | Diálogo, nav bar, app bar |
+| `--md-surface-container-highest` | `#e3e6e3` | Card filled, chips |
+| `--md-on-surface-variant` | `#3f4946` | Texto secundario, labels, help |
+| `--md-surface-variant` | `#dbe5e0` | Relleno de campos, divisores fuertes |
+| `--md-outline` | `#6f7976` | Bordes de campos y contornos |
+| `--md-outline-variant` | `#bec9c5` | Divisores, bordes de card outlined |
+| `--md-inverse-surface` | `#2e3130` | Snackbar |
+| `--md-inverse-on-surface` | `#f0f2ef` | Texto del snackbar |
+| `--md-inverse-primary` | `#5fd9c2` | Acento sobre snackbar |
+| `--md-scrim` | `#000000` | Backdrop de diálogo al 32% |
+
+## Tipografía
+
+Escala MD3 con stack de sistema. Pesos: regular 400, medium 500, bold 700.
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `--md-font-family` | `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` | Toda la interfaz |
+| `--md-typescale-display-small` | `36px/44px 400` | Cifras de saldo destacadas |
+| `--md-typescale-headline-large` | `32px/40px 400` | Título de pantalla en escritorio |
+| `--md-typescale-headline-medium` | `28px/36px 400` | `h1` de pantalla |
+| `--md-typescale-headline-small` | `24px/32px 400` | `h1` en móvil |
+| `--md-typescale-title-large` | `22px/28px 400` | Título de diálogo |
+| `--md-typescale-title-medium` | `16px/24px 500` | `h2` de sección, fila de flete |
+| `--md-typescale-title-small` | `14px/20px 500` | `h3`, fecha de grupo |
+| `--md-typescale-body-large` | `16px/24px 400` | Texto de párrafo, valor de campo |
+| `--md-typescale-body-medium` | `14px/20px 400` | Ayuda, secundario |
+| `--md-typescale-body-small` | `12px/16px 400` | Notas al pie |
+| `--md-typescale-label-large` | `14px/20px 500` | Texto de botones y nav |
+| `--md-typescale-label-medium` | `12px/16px 500` | Badges y chips |
+| `--md-typescale-label-small` | `11px/16px 500` | Etiqueta de nav bar |
+
+## Forma
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `--md-shape-none` | `0` | Divisores a sangre |
+| `--md-shape-xs` | `4px` | Campo outlined, snackbar, badge |
+| `--md-shape-sm` | `8px` | Chip, botón tonal, fila de gasto |
+| `--md-shape-md` | `12px` | Card, panel de sección |
+| `--md-shape-lg` | `16px` | FAB, card extendida, hoja |
+| `--md-shape-xl` | `28px` | Diálogo, bottom sheet |
+| `--md-shape-full` | `9999px` | Botón filled/outlined/text, indicador de nav, chip de filtro |
+
+## Elevación
+
+Niveles MD3. El reposo usa sombra; no se usa overlays tonales porque el tema es claro y
+de bajo contraste, donde el overlay ensuciaría las superficies.
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `--md-elevation-0` | `none` | Superficie plana |
+| `--md-elevation-1` | `0 1px 2px rgb(0 0 0/.30), 0 1px 3px 1px rgb(0 0 0/.15)` | Card elevated, app bar al scrollear |
+| `--md-elevation-2` | `0 1px 2px rgb(0 0 0/.30), 0 2px 6px 2px rgb(0 0 0/.15)` | FAB en reposo |
+| `--md-elevation-3` | `0 1px 3px rgb(0 0 0/.30), 0 4px 8px 3px rgb(0 0 0/.15)` | FAB elevado, nav bar fija |
+| `--md-elevation-4` | `0 2px 3px rgb(0 0 0/.30), 0 6px 10px 4px rgb(0 0 0/.15)` | Side sheet |
+| `--md-elevation-5` | `0 4px 4px rgb(0 0 0/.30), 0 8px 12px 6px rgb(0 0 0/.15)` | Diálogo modal |
+
+## Espaciado
+
+Grilla de 4. Se usa el valor, no un token semántico: MD3 no define escala de espaciado.
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `--md-space-1` | `4px` | Separación mínima dentro de un control |
+| `--md-space-2` | `8px` | Gap entre label y campo, icono y texto |
+| `--md-space-3` | `12px` | Gap de grilla de campos en móvil |
+| `--md-space-4` | `16px` | Padding de card y de pantalla en móvil |
+| `--md-space-6` | `24px` | Padding de pantalla en escritorio, gap de bloque |
+| `--md-space-8` | `32px` | Separación entre secciones mayores |
+| `--md-space-12` | `48px` | Margen superior de pantalla en escritorio |
+
+## Componentes
+
+### Botones
+- **Filled** `--md-primary` sobre `--md-on-primary`, 40px de alto, radio `--md-shape-full`, padding `0 24px`, `--md-typescale-label-large`.
+- **Tonal** `--md-secondary-container` sobre `--md-on-secondary-container`. Es el botón de acción opcional, no destructiva.
+- **Outlined** transparente, borde 1px `--md-outline`, texto `--md-primary`. Para acciones secundarias junto a un filled.
+- **Text** sin fondo ni borde, texto `--md-primary`. Para «Volver» y acciones terciarias.
+- **Elevated** como filled pero con `--md-elevation-1`. No se usa en esta app.
+- **Extended FAB** `--md-primary`, alto 56px, radio `--md-shape-lg`, icono + label. **No se usa en
+  esta app**: «Nuevo flete» ya es un destino de la navegación, y duplicarlo en un FAB daría dos acciones
+  idénticas en la misma pantalla. Queda definido por completitud del sistema.
+- Área táctil mínima **48×48**, aunque el alto visual sea 40.
+- Estado `:active`/`:hover`: superficie al 8% de `--md-on-primary` encima. Sin cambio de color de marca.
+
+### Campos de texto
+- **Outlined**, alto 56px, radio `--md-shape-xs`, borde 1px `--md-outline`, fondo `--md-surface-container-lowest`.
+- Label flotante que se achica a `--md-typescale-body-small` al enfocar o tener valor.
+- Al enfocar: borde 2px `--md-primary`.
+- Error: borde 2px `--md-error`, supporting text en `--md-error`.
+- Supporting text bajo el campo en `--md-typescale-body-small` y `--md-on-surface-variant`.
+- `textarea` crece verticalmente, mínimo 96px.
+
+### Cards
+- **Elevated**: fondo `--md-surface-container-lowest`, radio `--md-shape-md`, `--md-elevation-1`. Es la tarjeta de flete.
+- **Filled**: fondo `--md-surface-container-highest`, sin sombra. Es la tarjeta de saldo/dinero.
+- **Outlined**: borde 1px `--md-outline-variant`, sin sombra. Es el bloque de sección del editor.
+
+### Navegación
+- **Navigation bar** (móvil): alto 80px, fondo `--md-surface-container-high`, `--md-elevation-3`, 3 destinos.
+  Destino activo: indicador pill de 64×32 con radio `--md-shape-full` en `--md-primary-container`,
+  icono en `--md-on-primary-container` y label en `--md-on-surface`. Inactivo en `--md-on-surface-variant`.
+  Label a `--md-typescale-label-medium`.
+- **Navigation rail** (escritorio, ≥1024px): ancho 88px, fondo `--md-surface-container`,
+  indicador pill de 56×32, label debajo del icono. Reemplaza la nav bar.
+- **Top app bar** (escritorio): alto 64px, fondo `--md-surface`, título `--md-typescale-title-large`.
+- No se usan drawer ni tabs: la app tiene tres destinos fijos.
+
+### Diálogo
+- Fondo `--md-surface-container-high`, radio `--md-shape-xl`, padding 24px, ancho máximo 360px,
+  `--md-elevation-5`, backdrop `--md-scrim` al 32%.
+- Título `--md-typescale-title-large`, cuerpo `--md-typescale-body-medium`.
+- Acciones alineadas a la derecha, texto: «Cancelar» (text) y la acción (filled o error filled).
+- Foco inicial en «Cancelar».
+
+### Snackbar
+- Fondo `--md-inverse-surface`, texto `--md-inverse-on-surface`, radio `--md-shape-xs`,
+  `--md-elevation-3`, ancho máximo 480px, aparece sobre la nav bar.
+- Es el único canal para «no se guarda información» y para confirmar añadir/eliminar filas.
+
+### Lista y filas
+- Fila de flete: alto mínimo 72px, padding `16px`, `--md-typescale-body-medium` para el detalle
+  y `--md-typescale-title-medium` para la ruta. Leading: fecha o guía. Trailing: chevron o badge.
+- Badge de avance: radio `--md-shape-xs`, `--md-typescale-label-medium`. «Por completar» en
+  `--md-tertiary-container`, «Terminado» en `--md-primary-container`.
+
+### Chips
+- **Assist** para enlaces de vuelta; **filter** para el estado del flete. Alto 32px,
+  radio `--md-shape-sm`, borde 1px `--md-outline`, label `--md-typescale-label-large`.
+
+## Reglas de la app que el sistema no cubre
+
+- **Foco visible**: anillo de 3px en `--md-primary` con `outline-offset: 2px`, para que el hueco
+  muestre la superficie y el anillo se separe incluso sobre un botón filled. El ámbar `#98621b`
+  que usaba 04/05 se descarta: sobre rellenos verdes daba 1.28:1.
+- **Contraste**: todo texto sobre su superficie ≥ 4.5:1; `--md-outline` es no-textual y solo
+  necesita 3:1.
+- **Movimiento**: transiciones de 150ms `cubic-bezier(.2,0,0,1)`; ninguna bajo
+  `prefers-reduced-motion: reduce`.
+- **Área táctil**: 48px mínimo en cualquier control, incluidos chips y botones de icono.

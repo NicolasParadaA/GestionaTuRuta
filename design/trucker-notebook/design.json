@@ -1,6 +1,7 @@
 {
   "title": "Mi cuaderno de ruta · Fletes por fecha y avance",
-  "brief": "Cuatro bosquejos móviles y una adaptación de escritorio para un camionero. Las propuestas 04 y 05 comienzan con «Nuevo flete» y «Ver mis fletes»; el listado por fecha y los detalles para completar durante el viaje quedan dentro de esa navegación, con campos vacíos permitidos, horarios, gastos asociados o generales y registros de kilometraje y litros; el cálculo de km/L queda por definir. El dinero en CLP queda en segundo plano. Interfaz en español con datos de ejemplo, sin guardado ni funcionalidades de producción. El nombre es provisional, no una marca decidida.",
+  "brief": "Bosquejos para un camionero contratado: inicio con «Nuevo flete» y «Ver mis fletes», listado por fecha y editor progresivo que admite campos vacíos, con horarios, gastos asociados, combustible y dinero en CLP. Los artboards 01–05 son el histórico en el lenguaje visual original. Los artboards 06 y 07 son la propuesta vigente en Material Design 3: navegación con indicator pill, campos outlined, snackbar y diálogo MD3, y recuperan los flujos que 04/05 habían reducido a filas estáticas — formulario propio de abono del jefe, formulario propio de gasto general con asociación opcional a un flete, y cierre de saldo por día. Interfaz en español con datos de ejemplo, sin guardado ni funcionalidades de producción. El cálculo de km/L sigue por definir. El nombre es provisional, no una marca decidida.",
+  "feature": "odd/tasks/reinicio-md3-vite-express.md",
   "artboards": [
     {
       "file": "01-balance-first.html",
@@ -34,6 +35,20 @@
       "file": "05-desktop-trip-workspace.html",
       "title": "Fletes, paso a paso · Escritorio",
       "tradeoff": "Adapta la propuesta 04 con navegación superior, fletes por fecha en filas amplias y un formulario de dos bloques dentro de la misma tarjeta. Las secciones opcionales siguen plegadas: reduce desplazamiento vertical, pero aumenta la densidad visual y requiere más ancho. Conserva campos vacíos, datos de ejemplo, gastos temporales con confirmación de eliminación y avisos de no guardado; km/L sigue por definir. Vista prevista desde 1024 px, pendiente de comprobación visual en navegador.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-material-mobile.html",
+      "title": "Fletes, paso a paso · Material 3 · Móvil",
+      "tradeoff": "Propuesta vigente. Reescribe 04 con el sistema de design/system.md: navigation bar de tres destinos con indicator pill, campos outlined con label flotante, snackbar como único canal de aviso y diálogo MD3 para eliminar. Recupera lo que 04/05 habían perdido frente a los bosquejos tempranos: formulario propio de abono del jefe, formulario propio de gasto general con asociación opcional y cierre de saldo por día en el listado. Los avisos de no guardado pasan de bloque inline a snackbar transitorio: menos ruido, pero exigen leerlo cuando aparece. Material 3 agrega superficie y densidad; la interfaz sigue en una columna, pendiente de comprobación visual real a 390 y 320 px.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "07-material-desktop.html",
+      "title": "Fletes, paso a paso · Material 3 · Escritorio",
+      "tradeoff": "Propuesta vigente para escritorio. Adapta 06 con navigation rail fijo, top app bar y fletes en filas de cuatro columnas, con el editor en dos bloques: datos y gastos del flete a la izquierda, combustible y abonos/gastos generales con el saldo del día a la derecha. El rail angosta el área útil frente al header de 05, a cambio de que la navegación quede siempre visible sin ocupar alto. Conserva los mismos estados y flujos que 06; densidad alta, pendiente de comprobación visual real a 1440 px.",
       "width": 1440,
       "height": 900
     }

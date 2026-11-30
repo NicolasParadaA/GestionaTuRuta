@@ -1,6 +1,7 @@
 {
   "title": "Mi cuaderno de ruta · Ingresar",
-  "brief": "Login ilustrativo con correo y contraseña: primero móvil y luego escritorio, dos vistas del mismo diseño. Conserva la estética de los bocetos 04 y 05, el nombre provisional y el español de Chile. Aviso antes de escribir: no usar contraseñas reales. Incluye «¿Olvidaste tu contraseña?» como acción secundaria con aviso ilustrativo, sin recuperación real ni envío de correos. Sin autenticación, envío, guardado ni cambios a la demo publicada.",
+  "brief": "Login ilustrativo con correo y contraseña, en dos lenguajes visuales. Los artboards 01 y 02 son el diseño original en la estética de los bocetos 04/05. Los artboards 03 y 04 son la propuesta vigente en Material Design 3 con los tokens de design/system.md: campos outlined con label flotante, snackbar como canal de aviso y anillo de foco MD3. En ambos casos: aviso antes de escribir para no usar contraseñas reales, «¿Olvidaste tu contraseña?» como acción secundaria con aviso ilustrativo, validación nativa activa, sin autenticación real, sin envío de correos, sin guardado y sin cambios a la demo publicada. El nombre es provisional.",
+  "feature": "odd/tasks/reinicio-md3-vite-express.md",
   "artboards": [
     {
       "file": "01-mobile-login.html",
@@ -13,6 +14,20 @@
       "file": "02-desktop-login.html",
       "title": "Ingresar · Escritorio",
       "tradeoff": "Mismo contenido y controles en una tarjeta de 460 px dentro del marco de 1120 px heredado. El espacio libre mantiene el foco en ingresar en vez de añadir contenido comercial. Adaptación desde 1024 px y retorno al diseño móvil en pantallas menores; comprobación visual a 1440 y 1280 px pendiente. Acceso de recuperación con aviso ilustrativo, sin autenticación real ni envío de correos.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-material-login-mobile.html",
+      "title": "Ingresar · Material 3 · Móvil",
+      "tradeoff": "Propuesta vigente. Reescribe 01 con el sistema de design/system.md: campos outlined con label flotante, botón filled para «Ingresar», botón de texto para la recuperación y snackbar MD3 que reemplaza el aviso inline al enviar. Los labels flotantes dependen de `:placeholder-shown`, así que exigen un placeholder de un espacio; sin él la etiqueta no se desplaza. Una sola columna, pendiente de comprobación visual real a 390 y 320 px.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "04-material-login-desktop.html",
+      "title": "Ingresar · Material 3 · Escritorio",
+      "tradeoff": "Adapta 03 con la misma tarjeta centrada a 460 px y contorno de 1 px en `--md-outline-variant`. El espacio libre mantiene el foco en ingresar; no se agrega contenido comercial. Sin navigation rail, porque el login ocurre antes de la navegación. Conserva los mismos estados y flujos que 03; densidad baja, pendiente de comprobación visual real a 1440 px.",
       "width": 1440,
       "height": 900
     }

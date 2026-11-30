@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema de diseño · Material Design 3 · Mi cuaderno de ruta</title>
+<style>
+  :root {
+    color-scheme: light;
+    --md-primary: #006a58; --md-on-primary: #ffffff;
+    --md-primary-container: #8ff7e2; --md-on-primary-container: #00201a;
+    --md-secondary: #4a635c; --md-on-secondary: #ffffff;
+    --md-secondary-container: #cce8e0; --md-on-secondary-container: #05201a;
+    --md-tertiary: #7a5900; --md-on-tertiary: #ffffff;
+    --md-tertiary-container: #ffdf9b; --md-on-tertiary-container: #261900;
+    --md-error: #b42318; --md-on-error: #ffffff;
+    --md-error-container: #ffdad6; --md-on-error-container: #410002;
+
+    --md-surface: #fbfdfa; --md-on-surface: #191c1b; --md-surface-dim: #d9dbd9;
+    --md-surface-container-lowest: #ffffff; --md-surface-container-low: #f5f7f5;
+    --md-surface-container: #eff1ef; --md-surface-container-high: #e9ece9;
+    --md-surface-container-highest: #e3e6e3;
+    --md-on-surface-variant: #3f4946; --md-surface-variant: #dbe5e0;
+    --md-outline: #6f7976; --md-outline-variant: #bec9c5;
+    --md-inverse-surface: #2e3130; --md-inverse-on-surface: #f0f2ef; --md-inverse-primary: #5fd9c2;
+    --md-scrim: #000000;
+
+    --md-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --md-typescale-display-small: 36px/44px; --md-typescale-headline-large: 32px/40px;
+    --md-typescale-headline-medium: 28px/36px; --md-typescale-headline-small: 24px/32px;
+    --md-typescale-title-large: 22px/28px; --md-typescale-title-medium: 16px/24px;
+    --md-typescale-title-small: 14px/20px; --md-typescale-body-large: 16px/24px;
+    --md-typescale-body-medium: 14px/20px; --md-typescale-body-small: 12px/16px;
+    --md-typescale-label-large: 14px/20px; --md-typescale-label-medium: 12px/16px;
+    --md-typescale-label-small: 11px/16px;
+
+    --md-shape-none: 0; --md-shape-xs: 4px; --md-shape-sm: 8px; --md-shape-md: 12px;
+    --md-shape-lg: 16px; --md-shape-xl: 28px; --md-shape-full: 9999px;
+
+    --md-elevation-0: none;
+    --md-elevation-1: 0 1px 2px rgb(0 0 0/.30), 0 1px 3px 1px rgb(0 0 0/.15);
+    --md-elevation-2: 0 1px 2px rgb(0 0 0/.30), 0 2px 6px 2px rgb(0 0 0/.15);
+    --md-elevation-3: 0 1px 3px rgb(0 0 0/.30), 0 4px 8px 3px rgb(0 0 0/.15);
+    --md-elevation-4: 0 2px 3px rgb(0 0 0/.30), 0 6px 10px 4px rgb(0 0 0/.15);
+    --md-elevation-5: 0 4px 4px rgb(0 0 0/.30), 0 8px 12px 6px rgb(0 0 0/.15);
+
+    --md-space-1: 4px; --md-space-2: 8px; --md-space-3: 12px;
+    --md-space-4: 16px; --md-space-6: 24px; --md-space-8: 32px; --md-space-12: 48px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--md-surface-dim); color: var(--md-on-surface); font-family: var(--md-font-family); }
+  .sheet { width: 1440px; min-height: 900px; margin: 0 auto; padding: var(--md-space-12) 56px 72px; background: var(--md-surface); }
+  .masthead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--md-space-8); padding-bottom: var(--md-space-6); border-bottom: 1px solid var(--md-outline-variant); }
+  .masthead h1 { margin: 0; font-size: 32px; line-height: 40px; font-weight: 400; }
+  .masthead p { margin: 0; max-width: 60ch; color: var(--md-on-surface-variant); font-size: 14px; line-height: 20px; }
+  h2 { margin: var(--md-space-12) 0 var(--md-space-4); font-size: 22px; line-height: 28px; font-weight: 400; }
+  h3 { margin: var(--md-space-6) 0 var(--md-space-3); font-size: 14px; line-height: 20px; font-weight: 500; color: var(--md-on-surface-variant); text-transform: uppercase; letter-spacing: .08em; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .grid { display: grid; gap: var(--md-space-3); }
+  .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .swatch { border: 1px solid var(--md-outline-variant); border-radius: var(--md-shape-md); overflow: hidden; background: var(--md-surface-container-lowest); }
+  .chip-color { height: 56px; }
+  .swatch dl { margin: 0; padding: 10px 12px; }
+  .swatch dt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 16px; color: var(--md-on-surface); overflow-wrap: anywhere; }
+  .swatch dd { margin: 2px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 16px; color: var(--md-on-surface-variant); }
+  .type-row { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--md-space-6); align-items: baseline; padding: var(--md-space-3) 0; border-bottom: 1px solid var(--md-outline-variant); }
+  .type-row code { color: var(--md-on-surface-variant); }
+  .shape-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--md-space-3); }
+  .shape { display: grid; place-items: center; height: 96px; background: var(--md-primary-container); color: var(--md-on-primary-container); border: 1px solid var(--md-outline-variant); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .elev { display: grid; place-items: center; height: 96px; border-radius: var(--md-shape-md); background: var(--md-surface-container-lowest); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--md-on-surface-variant); }
+  .space-row { display: grid; gap: var(--md-space-2); }
+  .space-bar { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--md-space-3); align-items: center; }
+  .space-bar span:first-child { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--md-on-surface-variant); }
+  .space-bar span:last-child { display: block; height: 12px; background: var(--md-primary); border-radius: var(--md-shape-xs); }
+  .panel { border: 1px solid var(--md-outline-variant); border-radius: var(--md-shape-md); background: var(--md-surface-container-lowest); padding: var(--md-space-6); }
+  .bar { display: flex; flex-wrap: wrap; gap: var(--md-space-2); align-items: center; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--md-space-2); min-height: 40px; padding: 0 var(--md-space-6); border: 1px solid transparent; border-radius: var(--md-shape-full); font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; }
+  .btn-filled { background: var(--md-primary); color: var(--md-on-primary); }
+  .btn-tonal { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+  .btn-outlined { background: transparent; border-color: var(--md-outline); color: var(--md-primary); }
+  .btn-text { background: transparent; color: var(--md-primary); padding-inline: var(--md-space-3); }
+  .btn-error { background: var(--md-error); color: var(--md-on-error); }
+  .fab { display: inline-flex; align-items: center; gap: var(--md-space-2); min-height: 56px; padding: 0 var(--md-space-6); border: 0; border-radius: var(--md-shape-lg); background: var(--md-primary); color: var(--md-on-primary); box-shadow: var(--md-elevation-3); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .field { display: grid; gap: var(--md-space-1); min-width: 260px; }
+  .field-label { order: -1; color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; font-weight: 500; padding-left: var(--md-space-3); }
+  .field input { height: 56px; padding: 0 var(--md-space-4); border: 1px solid var(--md-outline); border-radius: var(--md-shape-xs); background: var(--md-surface-container-lowest); color: var(--md-on-surface); font-family: inherit; font-size: 16px; }
+  .field input:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 1px; border-color: var(--md-primary); }
+  .field.error input { border: 2px solid var(--md-error); }
+  .field .support { color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; padding-left: var(--md-space-4); }
+  .field.error .support { color: var(--md-error); }
+  .card-elevated { border-radius: var(--md-shape-md); background: var(--md-surface-container-lowest); box-shadow: var(--md-elevation-1); padding: var(--md-space-4); }
+  .card-filled { border-radius: var(--md-shape-md); background: var(--md-surface-container-highest); padding: var(--md-space-4); }
+  .card-outlined { border-radius: var(--md-shape-md); border: 1px solid var(--md-outline-variant); padding: var(--md-space-4); }
+  .badge { display: inline-block; border-radius: var(--md-shape-xs); padding: 2px var(--md-space-2); font-size: 12px; line-height: 16px; font-weight: 500; }
+  .badge-pending { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
+  .badge-done { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+  .navbar { display: inline-grid; grid-template-columns: repeat(3, 112px); gap: var(--md-space-2); padding: var(--md-space-3) var(--md-space-4); border-radius: var(--md-shape-md); background: var(--md-surface-container-high); box-shadow: var(--md-elevation-3); }
+  .navbar a { display: grid; justify-items: center; gap: var(--md-space-1); padding: var(--md-space-2) 0; color: var(--md-on-surface-variant); text-decoration: none; font-size: 12px; line-height: 16px; font-weight: 500; }
+  .navbar .pill { display: grid; place-items: center; width: 64px; height: 32px; border-radius: var(--md-shape-full); }
+  .navbar a[aria-current="page"] { color: var(--md-on-surface); }
+  .navbar a[aria-current="page"] .pill { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+  .rail { display: inline-grid; gap: var(--md-space-2); width: 96px; padding: var(--md-space-4) var(--md-space-2); border-radius: var(--md-shape-md); background: var(--md-surface-container); }
+  .rail a { display: grid; justify-items: center; gap: var(--md-space-1); padding: var(--md-space-2) 0; color: var(--md-on-surface-variant); text-decoration: none; font-size: 12px; line-height: 16px; font-weight: 500; text-align: center; }
+  .rail .pill { display: grid; place-items: center; width: 56px; height: 32px; border-radius: var(--md-shape-full); }
+  .rail a[aria-current="page"] { color: var(--md-on-surface); }
+  .rail a[aria-current="page"] .pill { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+  .dialog { width: 360px; border-radius: var(--md-shape-xl); background: var(--md-surface-container-high); box-shadow: var(--md-elevation-5); padding: var(--md-space-6); }
+  .dialog h4 { margin: 0 0 var(--md-space-3); font-size: 22px; line-height: 28px; font-weight: 400; }
+  .dialog p { margin: 0; font-size: 14px; line-height: 20px; color: var(--md-on-surface-variant); }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: var(--md-space-2); margin-top: var(--md-space-6); }
+  .snackbar { display: inline-flex; align-items: center; gap: var(--md-space-4); max-width: 480px; padding: var(--md-space-4); border-radius: var(--md-shape-xs); background: var(--md-inverse-surface); color: var(--md-inverse-on-surface); box-shadow: var(--md-elevation-3); font-size: 14px; line-height: 20px; }
+  .snackbar strong { color: var(--md-inverse-primary); font-weight: 500; }
+  .chip { display: inline-flex; align-items: center; gap: var(--md-space-2); min-height: 32px; padding: 0 var(--md-space-3); border: 1px solid var(--md-outline); border-radius: var(--md-shape-sm); background: transparent; color: var(--md-on-surface-variant); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--md-secondary-container); border-color: transparent; color: var(--md-on-secondary-container); }
+  .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--md-space-6); align-items: start; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="masthead">
+    <div>
+      <h1>Sistema de diseño</h1>
+      <p>Material Design 3 para «Mi cuaderno de ruta». Roles derivados de la semilla de marca <code>#175c50</code>.</p>
+    </div>
+    <p><code>design/system.md</code> · 1440 × 900</p>
+  </div>
+
+  <h2>Color · roles primarios</h2>
+  <div class="grid cols-4">
+    <div class="swatch"><div class="chip-color" style="background: var(--md-primary)"></div><dl><dt>--md-primary</dt><dd>#006a58</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-primary)"></div><dl><dt>--md-on-primary</dt><dd>#ffffff</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-primary-container)"></div><dl><dt>--md-primary-container</dt><dd>#8ff7e2</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-primary-container)"></div><dl><dt>--md-on-primary-container</dt><dd>#00201a</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-secondary)"></div><dl><dt>--md-secondary</dt><dd>#4a635c</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-secondary)"></div><dl><dt>--md-on-secondary</dt><dd>#ffffff</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-secondary-container)"></div><dl><dt>--md-secondary-container</dt><dd>#cce8e0</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-secondary-container)"></div><dl><dt>--md-on-secondary-container</dt><dd>#05201a</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-tertiary)"></div><dl><dt>--md-tertiary</dt><dd>#7a5900</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-tertiary)"></div><dl><dt>--md-on-tertiary</dt><dd>#ffffff</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-tertiary-container)"></div><dl><dt>--md-tertiary-container</dt><dd>#ffdf9b</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-tertiary-container)"></div><dl><dt>--md-on-tertiary-container</dt><dd>#261900</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-error)"></div><dl><dt>--md-error</dt><dd>#b42318</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-error)"></div><dl><dt>--md-on-error</dt><dd>#ffffff</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-error-container)"></div><dl><dt>--md-error-container</dt><dd>#ffdad6</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-error-container)"></div><dl><dt>--md-on-error-container</dt><dd>#410002</dd></dl></div>
+  </div>
+
+  <h2>Color · superficies</h2>
+  <div class="grid cols-4">
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface)"></div><dl><dt>--md-surface</dt><dd>#fbfdfa</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-surface)"></div><dl><dt>--md-on-surface</dt><dd>#191c1b</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-dim)"></div><dl><dt>--md-surface-dim</dt><dd>#d9dbd9</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-lowest)"></div><dl><dt>--md-surface-container-lowest</dt><dd>#ffffff</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-low)"></div><dl><dt>--md-surface-container-low</dt><dd>#f5f7f5</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container)"></div><dl><dt>--md-surface-container</dt><dd>#eff1ef</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-high)"></div><dl><dt>--md-surface-container-high</dt><dd>#e9ece9</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-highest)"></div><dl><dt>--md-surface-container-highest</dt><dd>#e3e6e3</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-surface-variant)"></div><dl><dt>--md-on-surface-variant</dt><dd>#3f4946</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-variant)"></div><dl><dt>--md-surface-variant</dt><dd>#dbe5e0</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-outline)"></div><dl><dt>--md-outline</dt><dd>#6f7976</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-outline-variant)"></div><dl><dt>--md-outline-variant</dt><dd>#bec9c5</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-surface)"></div><dl><dt>--md-inverse-surface</dt><dd>#2e3130</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-on-surface)"></div><dl><dt>--md-inverse-on-surface</dt><dd>#f0f2ef</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-primary)"></div><dl><dt>--md-inverse-primary</dt><dd>#5fd9c2</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-scrim)"></div><dl><dt>--md-scrim</dt><dd>#000000</dd></dl></div>
+  </div>
+
+  <h2>Tipografía</h2>
+  <div class="type-row"><code>--md-typescale-display-small</code><span style="font-size:36px;line-height:44px">$ 40.000</span></div>
+  <div class="type-row"><code>--md-typescale-headline-large</code><span style="font-size:32px;line-height:40px">Mis fletes</span></div>
+  <div class="type-row"><code>--md-typescale-headline-medium</code><span style="font-size:28px;line-height:36px">Nuevo flete</span></div>
+  <div class="type-row"><code>--md-typescale-title-large</code><span style="font-size:22px;line-height:28px">¿Quieres eliminar este gasto?</span></div>
+  <div class="type-row"><code>--md-typescale-title-medium</code><span style="font-size:16px;line-height:24px;font-weight:500">Cono Sur → Rancagua</span></div>
+  <div class="type-row"><code>--md-typescale-title-small</code><span style="font-size:14px;line-height:20px;font-weight:500">Jueves 14 de mayo de 2026</span></div>
+  <div class="type-row"><code>--md-typescale-body-large</code><span style="font-size:16px;line-height:24px">Anota lo que sabes. Completa el resto en ruta.</span></div>
+  <div class="type-row"><code>--md-typescale-body-medium</code><span style="font-size:14px;line-height:20px">Salida 05:40 · Llegada 07:15 · Asfalto</span></div>
+  <div class="type-row"><code>--md-typescale-body-small</code><span style="font-size:12px;line-height:16px">Boceto con datos de ejemplo. No guarda información.</span></div>
+  <div class="type-row"><code>--md-typescale-label-large</code><span style="font-size:14px;line-height:20px;font-weight:500">Guardar avance</span></div>
+  <div class="type-row"><code>--md-typescale-label-medium</code><span style="font-size:12px;line-height:16px;font-weight:500">Por completar</span></div>
+  <div class="type-row"><code>--md-typescale-label-small</code><span style="font-size:11px;line-height:16px;font-weight:500">INICIO</span></div>
+
+  <h2>Forma</h2>
+  <div class="shape-row">
+    <div class="shape" style="border-radius: var(--md-shape-none)">none 0</div>
+    <div class="shape" style="border-radius: var(--md-shape-xs)">xs 4</div>
+    <div class="shape" style="border-radius: var(--md-shape-sm)">sm 8</div>
+    <div class="shape" style="border-radius: var(--md-shape-md)">md 12</div>
+    <div class="shape" style="border-radius: var(--md-shape-lg)">lg 16</div>
+    <div class="shape" style="border-radius: var(--md-shape-xl)">xl 28</div>
+    <div class="shape" style="border-radius: var(--md-shape-full)">full</div>
+  </div>
+
+  <div class="two-col" style="margin-top: var(--md-space-8)">
+    <div>
+      <h2 style="margin-top: 0">Elevación</h2>
+      <div class="grid cols-4">
+        <div class="elev" style="box-shadow: var(--md-elevation-0)">0</div>
+        <div class="elev" style="box-shadow: var(--md-elevation-1)">1</div>
+        <div class="elev" style="box-shadow: var(--md-elevation-2)">2</div>
+        <div class="elev" style="box-shadow: var(--md-elevation-3)">3</div>
+        <div class="elev" style="box-shadow: var(--md-elevation-4)">4</div>
+        <div class="elev" style="box-shadow: var(--md-elevation-5)">5</div>
+      </div>
+    </div>
+    <div>
+      <h2 style="margin-top: 0">Espaciado</h2>
+      <div class="space-row">
+        <div class="space-bar"><span>--md-space-1 · 4px</span><span style="width: 4px"></span></div>
+        <div class="space-bar"><span>--md-space-2 · 8px</span><span style="width: 8px"></span></div>
+        <div class="space-bar"><span>--md-space-3 · 12px</span><span style="width: 12px"></span></div>
+        <div class="space-bar"><span>--md-space-4 · 16px</span><span style="width: 16px"></span></div>
+        <div class="space-bar"><span>--md-space-6 · 24px</span><span style="width: 24px"></span></div>
+        <div class="space-bar"><span>--md-space-8 · 32px</span><span style="width: 32px"></span></div>
+        <div class="space-bar"><span>--md-space-12 · 48px</span><span style="width: 48px"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Componentes</h2>
+  <div class="two-col">
+    <div class="panel">
+      <h3 style="margin-top: 0">Botones</h3>
+      <div class="bar">
+        <button class="btn btn-filled" type="button">Guardar avance</button>
+        <button class="btn btn-tonal" type="button">Agregar otro gasto</button>
+        <button class="btn btn-outlined" type="button">Cancelar</button>
+        <button class="btn btn-text" type="button">Volver al inicio</button>
+        <button class="btn btn-error" type="button">Eliminar gasto</button>
+      </div>
+      <h3>Extended FAB</h3>
+      <div class="bar">
+        <button class="fab" type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Nuevo flete</button>
+      </div>
+      <h3>Chips</h3>
+      <div class="bar">
+        <button class="chip" type="button" aria-pressed="true">Terminados</button>
+        <button class="chip" type="button" aria-pressed="false">Por completar</button>
+        <button class="chip" type="button" aria-pressed="false">De esta semana</button>
+      </div>
+      <h3>Badges</h3>
+      <div class="bar">
+        <span class="badge badge-pending">Por completar</span>
+        <span class="badge badge-done">Terminado · ejemplo</span>
+      </div>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top: 0">Campos de texto</h3>
+      <div class="bar" style="align-items: start">
+        <div class="field">
+          <span class="field-label">N.º de guía</span>
+          <input type="text" value="1842" readonly>
+          <span class="support">Puedes dejarlo vacío</span>
+        </div>
+        <div class="field">
+          <span class="field-label">Origen</span>
+          <input type="text" placeholder="Ej.: Maipú" readonly>
+          <span class="support">Maipú y Cono Sur son ejemplos</span>
+        </div>
+      </div>
+      <div class="bar" style="margin-top: var(--md-space-6); align-items: start">
+        <div class="field error">
+          <span class="field-label">Kilos (kg)</span>
+          <input type="text" value="28.0O0" readonly>
+          <span class="support">Usa solo números</span>
+        </div>
+      </div>
+      <h3>Cards</h3>
+      <div class="grid" style="grid-template-columns: repeat(3, minmax(0,1fr))">
+        <div class="card-elevated"><strong style="font-size:16px;line-height:24px;font-weight:500">Elevated</strong><p style="margin:4px 0 0;font-size:14px;line-height:20px;color:var(--md-on-surface-variant)">Tarjeta de flete</p></div>
+        <div class="card-filled"><strong style="font-size:16px;line-height:24px;font-weight:500">Filled</strong><p style="margin:4px 0 0;font-size:14px;line-height:20px;color:var(--md-on-surface-variant)">Tarjeta de saldo</p></div>
+        <div class="card-outlined"><strong style="font-size:16px;line-height:24px;font-weight:500">Outlined</strong><p style="margin:4px 0 0;font-size:14px;line-height:20px;color:var(--md-on-surface-variant)">Bloque del editor</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="two-col" style="margin-top: var(--md-space-6)">
+    <div class="panel">
+      <h3 style="margin-top: 0">Navigation bar · móvil</h3>
+      <nav class="navbar" aria-label="Ejemplo de navigation bar">
+        <a href="#nav-home" aria-current="page"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></svg></span>Inicio</a>
+        <a href="#nav-new"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>Nuevo flete</a>
+        <a href="#nav-trips"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="11" height="12" rx="1.5"/><path d="M14 9h4l3 4v4h-7M3 17h1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></span>Mis fletes</a>
+      </nav>
+      <h3>Snackbar</h3>
+      <p class="snackbar" role="status">Boceto: no se guarda información. <strong>Entendido</strong></p>
+    </div>
+    <div class="panel" style="display: grid; grid-template-columns: 112px minmax(0,1fr); gap: var(--md-space-6); align-items: start">
+      <div>
+        <h3 style="margin-top: 0">Navigation rail</h3>
+        <nav class="rail" aria-label="Ejemplo de navigation rail">
+          <a href="#rail-home" aria-current="page"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></svg></span>Inicio</a>
+          <a href="#rail-new"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>Nuevo</a>
+          <a href="#rail-trips"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="11" height="12" rx="1.5"/><path d="M14 9h4l3 4v4h-7M3 17h1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></span>Mis fletes</a>
+        </nav>
+      </div>
+      <div>
+        <h3 style="margin-top: 0">Diálogo</h3>
+        <div class="dialog" role="group" aria-label="Ejemplo de diálogo">
+          <h4>¿Quieres eliminar este gasto?</h4>
+          <p>Gasto 2 · $ 12.000</p>
+          <p style="margin-top: var(--md-space-2)">Se quitará esta fila y lo que hayas escrito en ella. Este boceto no guarda información.</p>
+          <div class="actions">
+            <button class="btn btn-text" type="button">Cancelar</button>
+            <button class="btn btn-error" type="button">Eliminar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
