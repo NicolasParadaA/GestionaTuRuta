@@ -18,10 +18,10 @@ Aplicación web mobile-first para que un camionero registre y consulte sus flete
 
 ## Estado y referencias
 
-- Historia #1: refinamiento y plan aprobados; disponibles en [styory.md](styory.md). La lista de pruebas de `/pair` está propuesta, pendiente de aprobación. No se ha implementado la aplicación.
+- Historia #1: refinamiento y plan aprobados; disponibles en [plan.md](plan.md). La lista de pruebas de `/pair` está propuesta y diferida. No se ha implementado la aplicación.
 - Historias #2–#5: pendientes de refinamiento con `/story`.
 - El método de cálculo de km/L, el tratamiento de cargas parciales y la relación entre recargas y rutas siguen por definir.
 - El diseño del login no constituye una implementación de autenticación ni una historia adicional aprobada del backlog.
 - Especificación de origen: `/home/frondus/Proyectos/app-papa/app-papa.txt`. Se mantiene sin modificaciones; este documento incorpora las decisiones posteriores aprobadas para el primer prototipo.
 
-Este archivo y `styory.md` son documentos locales de planificación y están excluidos de Git por pedido del usuario.
+Este archivo y `plan.md` son documentos de planificación versionados en Git desde el 30/11/2026. Las carpetas de proceso (`odd/`, `.pi/`, `.atl/`, `.impeccable/`) quedan fuera de Git.

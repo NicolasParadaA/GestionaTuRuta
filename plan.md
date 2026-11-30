@@ -35,14 +35,14 @@ Incluye los datos principales: fecha, guía, origen, destino, producto, kilos, h
 
 - Guardado en este navegador para el primer prototipo: los fletes se conservan al recargar, pero no se comparten entre dispositivos ni cuentan con respaldo. Borrar los datos del navegador puede eliminarlos.
 - Los fletes sin fecha se muestran al final del listado, bajo **“Fecha por completar”**, sin asignarles una fecha automáticamente.
-- Referencias visuales: `design/trucker-notebook/04-progressive-trip-list.html` para mobile y `design/trucker-notebook/05-desktop-trip-workspace.html` para desktop. El diseño del login queda disponible en `design/login/`, sin autenticación real dentro de esta historia.
+- Referencias visuales: `design/trucker-notebook/06-material-mobile.html` para mobile y `design/trucker-notebook/07-material-desktop.html` para desktop, en Material Design 3. `04` y `05` quedan como referencia histórica del lenguaje visual anterior. El diseño del login está en `design/login/` (versión MD3 en `03` y `04`), sin autenticación real dentro de esta historia.
 
 ## Decisiones posteriores (29/11/2026)
 
 - **Sin migración de framework.** Se evaluó TanStack Start (1.0 estable el 13/10/2026) frente a Next.js y se decidió seguir con **Next.js 16 + React + TypeScript**, que es lo que ya está montado en `Frontend/gestiona-tu-ruta`. La comparación completa y sus motivos quedan en memoria del proyecto. **(Superado el 30/11/2026: ver «Decisiones posteriores (30/11/2026)». El scaffold Next.js se eliminó y el stack pasó a Vite + Tailwind + Express.)**
 - **Avance sin pruebas.** Los tests se implementan más adelante, cuando el usuario ya entienda el código y los componentes.
-- **Se revirtió el intento P1** (páginas `/nuevo` y `/fletes`, test E2E y adaptación de `app/page.tsx`) para volver al estado inmediatamente anterior al código. El intento quedó guardado en un stash de Git, no en el árbol de trabajo.
-- **Base del avance: el diseño ya aprobado** en `design/trucker-notebook/04-progressive-trip-list.html` (mobile) y `design/trucker-notebook/05-desktop-trip-workspace.html` (desktop).
+- **Se revirtió el intento P1** (páginas `/nuevo` y `/fletes`, test E2E y adaptación de `app/page.tsx`) para volver al estado inmediatamente anterior al código. El intento quedó archivado en `odd/archive/intento-p1-nextjs.patch`; su stash se descartó el 30/11/2026 y su scaffold Next.js se eliminó.
+- **Base del avance: el diseño ya aprobado** en `design/trucker-notebook/04-progressive-trip-list.html` (mobile) y `design/trucker-notebook/05-desktop-trip-workspace.html` (desktop). **(Superado el 30/11/2026: la base vigente es `06-material-mobile.html` y `07-material-desktop.html` en Material Design 3; `04` y `05` pasan a histórico.)**
 - **Sistema de componentes pendiente.** Material Design 3 con `m3you` está en evaluación y la decisión queda para después; por eso los componentes nombrados en el plan aprobado (Mantine, Módulos CSS) no rigen hoy. **(Resuelto el 30/11/2026: se adopta Material Design 3 con tokens propios en `design/system.md`, sin librería. `m3you` queda descartado.)**
 
 ## Decisiones posteriores (30/11/2026)
@@ -71,4 +71,4 @@ Incluye los datos principales: fecha, guía, origen, destino, producto, kilos, h
 
 Primero se aprueba la lista de pruebas. Luego se trabaja un ciclo por vez: una prueba, observar RED, mínimo código y observar GREEN. Se espera la indicación del usuario antes del siguiente ciclo. No se hacen commits automáticamente.
 
-Este archivo conserva el nombre `styory.md` solicitado por el usuario y está excluido de Git junto con `backlog.md`.
+Este archivo se llama `plan.md` y está versionado en Git junto con `backlog.md` y `PRODUCT.md` desde el 30/11/2026. Las carpetas de proceso (`odd/`, `.pi/`, `.atl/`, `.impeccable/`) siguen fuera de Git. Los folios P1–P6 siguen diferidos: no hay pruebas ni código de la aplicación escritos.
