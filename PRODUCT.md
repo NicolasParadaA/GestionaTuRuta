@@ -16,7 +16,7 @@ Track trips progressively, allowing incomplete fields to be completed later. Rec
 
 ## Stack
 
-Current work consists of self-contained design HTML, without backend, persistence or authentication. React, TypeScript, Vite, Mantine and CSS Modules were previously accepted for future implementation, not for this design phase.
+Current work consists of self-contained design HTML, without backend, persistence or authentication. The implementation stack is React, TypeScript, Vite and Tailwind CSS in `Frontend/`, plus Express and TypeScript in `Backend/`, both with `strict: true`. The visual language is Material Design 3 with project tokens in `design/system.md` and no component library. Mantine, CSS Modules and Next.js are no longer in the stack.
 
 ## Capabilities and Constraints
 

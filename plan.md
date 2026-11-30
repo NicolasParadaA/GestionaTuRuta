@@ -18,7 +18,7 @@ Incluye los datos principales: fecha, guía, origen, destino, producto, kilos, h
 
 ## Plan aprobado
 
-- Preparar la aplicación con React, TypeScript, Vite, Mantine y Módulos CSS.
+- Preparar la aplicación con React, TypeScript, Vite y Tailwind CSS, usando los tokens de `design/system.md`.
 - Implementar el inicio con “Nuevo flete” y “Ver mis fletes”, respetando el diseño aprobado.
 - Conectar el formulario, el listado y la edición con el guardado local.
 - Verificar creación incompleta, recuperación al recargar y actualización mediante pruebas.
@@ -39,11 +39,18 @@ Incluye los datos principales: fecha, guía, origen, destino, producto, kilos, h
 
 ## Decisiones posteriores (29/11/2026)
 
-- **Sin migración de framework.** Se evaluó TanStack Start (1.0 estable el 13/10/2026) frente a Next.js y se decidió seguir con **Next.js 16 + React + TypeScript**, que es lo que ya está montado en `Frontend/gestiona-tu-ruta`. La comparación completa y sus motivos quedan en memoria del proyecto.
+- **Sin migración de framework.** Se evaluó TanStack Start (1.0 estable el 13/10/2026) frente a Next.js y se decidió seguir con **Next.js 16 + React + TypeScript**, que es lo que ya está montado en `Frontend/gestiona-tu-ruta`. La comparación completa y sus motivos quedan en memoria del proyecto. **(Superado el 30/11/2026: ver «Decisiones posteriores (30/11/2026)». El scaffold Next.js se eliminó y el stack pasó a Vite + Tailwind + Express.)**
 - **Avance sin pruebas.** Los tests se implementan más adelante, cuando el usuario ya entienda el código y los componentes.
 - **Se revirtió el intento P1** (páginas `/nuevo` y `/fletes`, test E2E y adaptación de `app/page.tsx`) para volver al estado inmediatamente anterior al código. El intento quedó guardado en un stash de Git, no en el árbol de trabajo.
 - **Base del avance: el diseño ya aprobado** en `design/trucker-notebook/04-progressive-trip-list.html` (mobile) y `design/trucker-notebook/05-desktop-trip-workspace.html` (desktop).
-- **Sistema de componentes pendiente.** Material Design 3 con `m3you` está en evaluación y la decisión queda para después; por eso los componentes nombrados en el plan aprobado (Mantine, Módulos CSS) no rigen hoy.
+- **Sistema de componentes pendiente.** Material Design 3 con `m3you` está en evaluación y la decisión queda para después; por eso los componentes nombrados en el plan aprobado (Mantine, Módulos CSS) no rigen hoy. **(Resuelto el 30/11/2026: se adopta Material Design 3 con tokens propios en `design/system.md`, sin librería. `m3you` queda descartado.)**
+
+## Decisiones posteriores (30/11/2026)
+
+- **Reinicio del repositorio.** Se versionaron `plan.md`, `backlog.md` y `design/`; se eliminó el scaffold Next.js `Frontend/gestiona-tu-ruta`; el intento P1 quedó archivado en `odd/archive/intento-p1-nextjs.patch` antes de descartar su stash. El trabajo arranca de nuevo bajo `odd/tasks/reinicio-md3-vite-express.md`.
+- **Stack definitivo.** `Frontend/` con React + TypeScript + Vite + Tailwind CSS. `Backend/` con Express + TypeScript. Ambas carpetas con `strict: true`. Mantine, Módulos CSS, `m3you` y Material Tailwind quedan descartados.
+- **Material Design 3 antes del scaffold.** Se generó `design/system.md` con los tokens MD3 y dos artboards nuevos: `design/trucker-notebook/06-material-mobile.html` y `07-material-desktop.html`, más el login en `design/login/03` y `04`. Los artboards 01–05 y el login 01–02 se conservan como histórico. El rediseño recupera lo que 04/05 habían reducido a filas estáticas: formulario propio de abono del jefe, formulario propio de gasto general y cierre de saldo por día.
+- **El backend existe como carpeta, no como funcionalidad de esta historia.** «Fuera de alcance» sigue describiendo la Historia 1: el primer prototipo persiste en el navegador. `Backend/` se crea vacío de lógica de dominio y el prototipo no lo consume todavía.
 
 ## Lista de pruebas propuesta para /pair
 
