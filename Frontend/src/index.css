@@ -1,0 +1,234 @@
+/*
+ * Tokens de Material Design 3 · «Mi cuaderno de ruta»
+ *
+ * Fuente única de verdad: design/system.md. Cada token documentado allí existe aquí
+ * con el mismo nombre (`--md-…`) y el mismo valor, para que los artboards y la app
+ * hablen el mismo idioma.
+ *
+ * Los nombres `--md-*` no pertenecen a ningún namespace de Tailwind, así que se emiten
+ * como custom properties (`@theme static`) y no generan utilidades por sí solos. El
+ * bloque «Utilidades» los proyecta a los namespaces de Tailwind (`--color-*`,
+ * `--text-*`, `--radius-*`, `--shadow-*`, `--spacing-*`) para poder usarlos como
+ * clases sin duplicar valores.
+ */
+@import "tailwindcss";
+
+@theme static {
+  /* Color · roles primarios */
+  --md-primary: #006a58;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #8ff7e2;
+  --md-on-primary-container: #00201a;
+  --md-secondary: #4a635c;
+  --md-on-secondary: #ffffff;
+  --md-secondary-container: #cce8e0;
+  --md-on-secondary-container: #05201a;
+  --md-tertiary: #7a5900;
+  --md-on-tertiary: #ffffff;
+  --md-tertiary-container: #ffdf9b;
+  --md-on-tertiary-container: #261900;
+  --md-error: #b42318;
+  --md-on-error: #ffffff;
+  --md-error-container: #ffdad6;
+  --md-on-error-container: #410002;
+
+  /* Color · superficies */
+  --md-surface: #fbfdfa;
+  --md-on-surface: #191c1b;
+  --md-surface-dim: #d9dbd9;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #f5f7f5;
+  --md-surface-container: #eff1ef;
+  --md-surface-container-high: #e9ece9;
+  --md-surface-container-highest: #e3e6e3;
+  --md-on-surface-variant: #3f4946;
+  --md-surface-variant: #dbe5e0;
+  --md-outline: #6f7976;
+  --md-outline-variant: #bec9c5;
+  --md-inverse-surface: #2e3130;
+  --md-inverse-on-surface: #f0f2ef;
+  --md-inverse-primary: #5fd9c2;
+  --md-scrim: #000000;
+
+  /* Tipografía */
+  --md-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --md-typescale-display-small: 36px/44px 400;
+  --md-typescale-headline-large: 32px/40px 400;
+  --md-typescale-headline-medium: 28px/36px 400;
+  --md-typescale-headline-small: 24px/32px 400;
+  --md-typescale-title-large: 22px/28px 400;
+  --md-typescale-title-medium: 16px/24px 500;
+  --md-typescale-title-small: 14px/20px 500;
+  --md-typescale-body-large: 16px/24px 400;
+  --md-typescale-body-medium: 14px/20px 400;
+  --md-typescale-body-small: 12px/16px 400;
+  --md-typescale-label-large: 14px/20px 500;
+  --md-typescale-label-medium: 12px/16px 500;
+  --md-typescale-label-small: 11px/16px 500;
+
+  /* Forma */
+  --md-shape-none: 0;
+  --md-shape-xs: 4px;
+  --md-shape-sm: 8px;
+  --md-shape-md: 12px;
+  --md-shape-lg: 16px;
+  --md-shape-xl: 28px;
+  --md-shape-full: 9999px;
+
+  /* Elevación */
+  --md-elevation-0: none;
+  --md-elevation-1: 0 1px 2px rgb(0 0 0/.30), 0 1px 3px 1px rgb(0 0 0/.15);
+  --md-elevation-2: 0 1px 2px rgb(0 0 0/.30), 0 2px 6px 2px rgb(0 0 0/.15);
+  --md-elevation-3: 0 1px 3px rgb(0 0 0/.30), 0 4px 8px 3px rgb(0 0 0/.15);
+  --md-elevation-4: 0 2px 3px rgb(0 0 0/.30), 0 6px 10px 4px rgb(0 0 0/.15);
+  --md-elevation-5: 0 4px 4px rgb(0 0 0/.30), 0 8px 12px 6px rgb(0 0 0/.15);
+
+  /* Espaciado (grilla de 4) */
+  --md-space-1: 4px;
+  --md-space-2: 8px;
+  --md-space-3: 12px;
+  --md-space-4: 16px;
+  --md-space-6: 24px;
+  --md-space-8: 32px;
+  --md-space-12: 48px;
+}
+
+/*
+ * Utilidades: misma fuente, nombres de Tailwind.
+ * Color → `bg-primary`, `text-on-surface-variant`, `border-outline-variant`…
+ */
+@theme {
+  --color-primary: var(--md-primary);
+  --color-on-primary: var(--md-on-primary);
+  --color-primary-container: var(--md-primary-container);
+  --color-on-primary-container: var(--md-on-primary-container);
+  --color-secondary: var(--md-secondary);
+  --color-on-secondary: var(--md-on-secondary);
+  --color-secondary-container: var(--md-secondary-container);
+  --color-on-secondary-container: var(--md-on-secondary-container);
+  --color-tertiary: var(--md-tertiary);
+  --color-on-tertiary: var(--md-on-tertiary);
+  --color-tertiary-container: var(--md-tertiary-container);
+  --color-on-tertiary-container: var(--md-on-tertiary-container);
+  --color-error: var(--md-error);
+  --color-on-error: var(--md-on-error);
+  --color-error-container: var(--md-error-container);
+  --color-on-error-container: var(--md-on-error-container);
+
+  --color-surface: var(--md-surface);
+  --color-on-surface: var(--md-on-surface);
+  --color-surface-dim: var(--md-surface-dim);
+  --color-surface-container-lowest: var(--md-surface-container-lowest);
+  --color-surface-container-low: var(--md-surface-container-low);
+  --color-surface-container: var(--md-surface-container);
+  --color-surface-container-high: var(--md-surface-container-high);
+  --color-surface-container-highest: var(--md-surface-container-highest);
+  --color-on-surface-variant: var(--md-on-surface-variant);
+  --color-surface-variant: var(--md-surface-variant);
+  --color-outline: var(--md-outline);
+  --color-outline-variant: var(--md-outline-variant);
+  --color-inverse-surface: var(--md-inverse-surface);
+  --color-inverse-on-surface: var(--md-inverse-on-surface);
+  --color-inverse-primary: var(--md-inverse-primary);
+  --color-scrim: var(--md-scrim);
+
+  /* Tipografía → `font-sans`, `text-headline-medium`, `text-label-large`… */
+  --font-sans: var(--md-font-family);
+
+  --text-display-small: 36px;
+  --text-display-small--line-height: 44px;
+  --text-display-small--font-weight: 400;
+  --text-headline-large: 32px;
+  --text-headline-large--line-height: 40px;
+  --text-headline-large--font-weight: 400;
+  --text-headline-medium: 28px;
+  --text-headline-medium--line-height: 36px;
+  --text-headline-medium--font-weight: 400;
+  --text-headline-small: 24px;
+  --text-headline-small--line-height: 32px;
+  --text-headline-small--font-weight: 400;
+  --text-title-large: 22px;
+  --text-title-large--line-height: 28px;
+  --text-title-large--font-weight: 400;
+  --text-title-medium: 16px;
+  --text-title-medium--line-height: 24px;
+  --text-title-medium--font-weight: 500;
+  --text-title-small: 14px;
+  --text-title-small--line-height: 20px;
+  --text-title-small--font-weight: 500;
+  --text-body-large: 16px;
+  --text-body-large--line-height: 24px;
+  --text-body-large--font-weight: 400;
+  --text-body-medium: 14px;
+  --text-body-medium--line-height: 20px;
+  --text-body-medium--font-weight: 400;
+  --text-body-small: 12px;
+  --text-body-small--line-height: 16px;
+  --text-body-small--font-weight: 400;
+  --text-label-large: 14px;
+  --text-label-large--line-height: 20px;
+  --text-label-large--font-weight: 500;
+  --text-label-medium: 12px;
+  --text-label-medium--line-height: 16px;
+  --text-label-medium--font-weight: 500;
+  --text-label-small: 11px;
+  --text-label-small--line-height: 16px;
+  --text-label-small--font-weight: 500;
+
+  /* Forma → `rounded-xs`, `rounded-md`, `rounded-full`… */
+  --radius-none: var(--md-shape-none);
+  --radius-xs: var(--md-shape-xs);
+  --radius-sm: var(--md-shape-sm);
+  --radius-md: var(--md-shape-md);
+  --radius-lg: var(--md-shape-lg);
+  --radius-xl: var(--md-shape-xl);
+  --radius-full: var(--md-shape-full);
+
+  /* Elevación → `shadow-elevation-1` … `shadow-elevation-5` */
+  --shadow-elevation-0: var(--md-elevation-0);
+  --shadow-elevation-1: var(--md-elevation-1);
+  --shadow-elevation-2: var(--md-elevation-2);
+  --shadow-elevation-3: var(--md-elevation-3);
+  --shadow-elevation-4: var(--md-elevation-4);
+  --shadow-elevation-5: var(--md-elevation-5);
+
+  /* Espaciado → `p-md-4`, `gap-md-6`, `mt-md-12`… */
+  --spacing-md-1: var(--md-space-1);
+  --spacing-md-2: var(--md-space-2);
+  --spacing-md-3: var(--md-space-3);
+  --spacing-md-4: var(--md-space-4);
+  --spacing-md-6: var(--md-space-6);
+  --spacing-md-8: var(--md-space-8);
+  --spacing-md-12: var(--md-space-12);
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--md-surface);
+    color: var(--md-on-surface);
+    font-family: var(--md-font-family);
+    font-size: 16px;
+    line-height: 24px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Anillo de foco documentado: 3px en --md-primary, separado 2px de la superficie. */
+  :focus-visible {
+    outline: 3px solid var(--md-primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
