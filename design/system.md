@@ -1,14 +1,18 @@
 # Sistema de diseño · Mi cuaderno de ruta
 
 Tokens de Material Design 3 para la app de fletes. **No** son una extracción de tokens
-existentes: son roles MD3 derivados de la semilla de marca ya aprobada `#175c50`
-(verde de la identidad), y reemplazan la paleta ad-hoc que usaban los artboards 04/05.
+existentes: son roles MD3 generados desde la semilla de marca `#2f6f5e` (verde de la
+identidad) con el algoritmo oficial, y reemplazan la paleta ad-hoc que usaban los
+artboards 04/05.
 
-**Procedencia.** Valores heredados leídos de las custom properties de
-`design/trucker-notebook/05-desktop-trip-workspace.html` (`:root`). Roles MD3 derivados de
-esa semilla. El antiguo `Frontend/gestiona-tu-ruta/app/globals.css` era el único otro
-design source del proyecto y fue eliminado en el reinicio; no aportaba más que el
-theme por defecto de Tailwind.
+**Procedencia.** Valores generados con el algoritmo de MD3
+(`@material/material-color-utilities@0.3.0`) desde la semilla `#2f6f5e`: no son valores
+elegidos a ojo. El contrato de tonos de `surface` es **99** (verificado en `scheme.ts` de
+la librería oficial; `surface` no cambia de valor). Los nombres heredan el contrato de
+roles de `design/trucker-notebook/05-desktop-trip-workspace.html` (`:root`), que fue el
+design source histórico. El antiguo `Frontend/gestiona-tu-ruta/app/globals.css` era el
+único otro design source del proyecto y fue eliminado en el reinicio; no aportaba más que
+el theme por defecto de Tailwind.
 
 **Tipografía.** MD3 especifica Roboto. La regla de artboards prohíbe referenciar fuentes
 externas, así que Roboto se embebe como woff2 en base64 (subset latin, pesos 400/500/700)
@@ -20,19 +24,19 @@ navegador no puede usar la fuente embebida.
 
 | Token | Valor | Uso |
 | --- | --- | --- |
-| `--md-primary` | `#006a58` | Acciones principales, nav activa, foco, `Guardar` |
+| `--md-primary` | `#006b57` | Acciones principales, nav activa, foco, `Guardar` |
 | `--md-on-primary` | `#ffffff` | Texto e iconos sobre primary |
-| `--md-primary-container` | `#8ff7e2` | Contenedores suaves, indicador activo, chips |
-| `--md-on-primary-container` | `#00201a` | Texto sobre primary-container |
-| `--md-secondary` | `#4a635c` | Acciones de apoyo, texto secundario fuerte |
+| `--md-primary-container` | `#7df8d6` | Contenedores suaves, indicador activo, chips |
+| `--md-on-primary-container` | `#002019` | Texto sobre primary-container |
+| `--md-secondary` | `#4b635b` | Acciones de apoyo, texto secundario fuerte |
 | `--md-on-secondary` | `#ffffff` | Texto sobre secondary |
-| `--md-secondary-container` | `#cce8e0` | Fondo de acciones tonales |
-| `--md-on-secondary-container` | `#05201a` | Texto sobre secondary-container |
-| `--md-tertiary` | `#7a5900` | Acentos, avisos de avance |
+| `--md-secondary-container` | `#cde9de` | Fondo de acciones tonales |
+| `--md-on-secondary-container` | `#072019` | Texto sobre secondary-container |
+| `--md-tertiary` | `#416277` | Rol informativo: avisos de proceso (depósito, recuperación). Acento cuando no hay estado de dominio |
 | `--md-on-tertiary` | `#ffffff` | Texto sobre tertiary |
-| `--md-tertiary-container` | `#ffdf9b` | Badge «Por completar», avisos |
-| `--md-on-tertiary-container` | `#261900` | Texto sobre tertiary-container |
-| `--md-error` | `#b42318` | Eliminar, errores de campo |
+| `--md-tertiary-container` | `#c5e7ff` | Aviso informativo (depósito, recuperación) |
+| `--md-on-tertiary-container` | `#001e2d` | Texto sobre tertiary-container |
+| `--md-error` | `#ba1a1a` | Eliminar, errores de campo |
 | `--md-on-error` | `#ffffff` | Texto sobre error |
 | `--md-error-container` | `#ffdad6` | Fondo de error |
 | `--md-on-error-container` | `#410002` | Texto sobre error-container |
@@ -43,20 +47,45 @@ navegador no puede usar la fuente embebida.
 | --- | --- | --- |
 | `--md-surface` | `#fbfdfa` | Fondo base de la app |
 | `--md-on-surface` | `#191c1b` | Texto principal |
-| `--md-surface-dim` | `#d9dbd9` | Escenario detrás del contenedor |
+| `--md-surface-dim` | `#d8dbd8` | Escenario detrás del contenedor |
 | `--md-surface-container-lowest` | `#ffffff` | Tarjetas elevadas, campos |
-| `--md-surface-container-low` | `#f5f7f5` | Filas alternas |
-| `--md-surface-container` | `#eff1ef` | Secciones y hojas |
-| `--md-surface-container-high` | `#e9ece9` | Diálogo, nav bar, app bar |
-| `--md-surface-container-highest` | `#e3e6e3` | Card filled, chips |
-| `--md-on-surface-variant` | `#3f4946` | Texto secundario, labels, help |
-| `--md-surface-variant` | `#dbe5e0` | Relleno de campos, divisores fuertes |
-| `--md-outline` | `#6f7976` | Bordes de campos y contornos |
-| `--md-outline-variant` | `#bec9c5` | Divisores, bordes de card outlined |
-| `--md-inverse-surface` | `#2e3130` | Snackbar |
-| `--md-inverse-on-surface` | `#f0f2ef` | Texto del snackbar |
-| `--md-inverse-primary` | `#5fd9c2` | Acento sobre snackbar |
+| `--md-surface-container-low` | `#f2f4f1` | Filas alternas |
+| `--md-surface-container` | `#eceeeb` | Secciones y hojas |
+| `--md-surface-container-high` | `#e6e9e6` | Diálogo, nav bar, app bar |
+| `--md-surface-container-highest` | `#e1e3e0` | Card filled, chips |
+| `--md-on-surface-variant` | `#3f4945` | Texto secundario, labels, help |
+| `--md-surface-variant` | `#dbe5df` | Relleno de campos, divisores fuertes |
+| `--md-outline` | `#6f7975` | Bordes de campos y contornos |
+| `--md-outline-variant` | `#bfc9c4` | Divisores, bordes de card outlined |
+| `--md-inverse-surface` | `#2e312f` | Snackbar |
+| `--md-inverse-on-surface` | `#eff1ee` | Texto del snackbar |
+| `--md-inverse-primary` | `#5edbbb` | Acento sobre snackbar |
 | `--md-scrim` | `#000000` | Backdrop de diálogo al 32% |
+
+## Color · rol semántico
+
+MD3 no define `success`, `warning` ni `info`: se agrega **solo** `warning`, generado con
+`TonalPalette.fromHueAndChroma(75, 60)` y el contrato estándar de tonos (rol 40, `on` 100,
+contenedor 90, `on` contenedor 10). Los otros estados se mapean, no se inventan: los
+positivos usan `primary`, los informativos `tertiary` (hue 237, que lee informativo) y
+`error` ya existía. Hues bien separados: primary 176, warning 74, error 25, tertiary 237.
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `--md-warning` | `#825500` | Texto e iconos de aviso sobre superficie |
+| `--md-on-warning` | `#ffffff` | Texto sobre warning |
+| `--md-warning-container` | `#ffddb2` | Badge «Por completar», dato faltante |
+| `--md-on-warning-container` | `#291800` | Texto sobre warning-container |
+
+### Estado → rol
+
+| Estado de dominio | Rol |
+| --- | --- |
+| Flete terminado, acción positiva | `--md-primary-container` / `--md-on-primary-container` |
+| Por completar, dato faltante | `--md-warning-container` / `--md-on-warning-container` |
+| Error, dato inválido, acción destructiva | `--md-error-container` / `--md-on-error-container` |
+| Aviso informativo (depósito, recuperación) | `--md-tertiary-container` / `--md-on-tertiary-container` |
+| Neutro (chip, fila alterna) | `--md-surface-container-highest` / `--md-on-surface-variant` |
 
 ## Tipografía
 
@@ -172,7 +201,8 @@ Grilla de 4. Se usa el valor, no un token semántico: MD3 no define escala de es
 - Fila de flete: alto mínimo 72px, padding `16px`, `--md-typescale-body-medium` para el detalle
   y `--md-typescale-title-medium` para la ruta. Leading: fecha o guía. Trailing: chevron o badge.
 - Badge de avance: radio `--md-shape-xs`, `--md-typescale-label-medium`. «Por completar» en
-  `--md-tertiary-container`, «Terminado» en `--md-primary-container`.
+  `--md-warning-container` sobre `--md-on-warning-container`, «Terminado» en
+  `--md-primary-container` sobre `--md-on-primary-container`.
 
 ### Chips
 - **Assist** para enlaces de vuelta; **filter** para el estado del flete. Alto 32px,

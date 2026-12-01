@@ -7,22 +7,24 @@
 <style>
   :root {
     color-scheme: light;
-    --md-primary: #006a58; --md-on-primary: #ffffff;
-    --md-primary-container: #8ff7e2; --md-on-primary-container: #00201a;
-    --md-secondary: #4a635c; --md-on-secondary: #ffffff;
-    --md-secondary-container: #cce8e0; --md-on-secondary-container: #05201a;
-    --md-tertiary: #7a5900; --md-on-tertiary: #ffffff;
-    --md-tertiary-container: #ffdf9b; --md-on-tertiary-container: #261900;
-    --md-error: #b42318; --md-on-error: #ffffff;
+    --md-primary: #006b57; --md-on-primary: #ffffff;
+    --md-primary-container: #7df8d6; --md-on-primary-container: #002019;
+    --md-secondary: #4b635b; --md-on-secondary: #ffffff;
+    --md-secondary-container: #cde9de; --md-on-secondary-container: #072019;
+    --md-tertiary: #416277; --md-on-tertiary: #ffffff;
+    --md-tertiary-container: #c5e7ff; --md-on-tertiary-container: #001e2d;
+    --md-error: #ba1a1a; --md-on-error: #ffffff;
     --md-error-container: #ffdad6; --md-on-error-container: #410002;
+    --md-warning: #825500; --md-on-warning: #ffffff;
+    --md-warning-container: #ffddb2; --md-on-warning-container: #291800;
 
-    --md-surface: #fbfdfa; --md-on-surface: #191c1b; --md-surface-dim: #d9dbd9;
-    --md-surface-container-lowest: #ffffff; --md-surface-container-low: #f5f7f5;
-    --md-surface-container: #eff1ef; --md-surface-container-high: #e9ece9;
-    --md-surface-container-highest: #e3e6e3;
-    --md-on-surface-variant: #3f4946; --md-surface-variant: #dbe5e0;
-    --md-outline: #6f7976; --md-outline-variant: #bec9c5;
-    --md-inverse-surface: #2e3130; --md-inverse-on-surface: #f0f2ef; --md-inverse-primary: #5fd9c2;
+    --md-surface: #fbfdfa; --md-on-surface: #191c1b; --md-surface-dim: #d8dbd8;
+    --md-surface-container-lowest: #ffffff; --md-surface-container-low: #f2f4f1;
+    --md-surface-container: #eceeeb; --md-surface-container-high: #e6e9e6;
+    --md-surface-container-highest: #e1e3e0;
+    --md-on-surface-variant: #3f4945; --md-surface-variant: #dbe5df;
+    --md-outline: #6f7975; --md-outline-variant: #bfc9c4;
+    --md-inverse-surface: #2e312f; --md-inverse-on-surface: #eff1ee; --md-inverse-primary: #5edbbb;
     --md-scrim: #000000;
 
     --md-font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -93,7 +95,7 @@
   .card-filled { border-radius: var(--md-shape-md); background: var(--md-surface-container-highest); padding: var(--md-space-4); }
   .card-outlined { border-radius: var(--md-shape-md); border: 1px solid var(--md-outline-variant); padding: var(--md-space-4); }
   .badge { display: inline-block; border-radius: var(--md-shape-xs); padding: 2px var(--md-space-2); font-size: 12px; line-height: 16px; font-weight: 500; }
-  .badge-pending { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
+  .badge-pending { background: var(--md-warning-container); color: var(--md-on-warning-container); }
   .badge-done { background: var(--md-primary-container); color: var(--md-on-primary-container); }
   .navbar { display: inline-grid; grid-template-columns: repeat(3, 112px); gap: var(--md-space-2); padding: var(--md-space-3) var(--md-space-4); border-radius: var(--md-shape-md); background: var(--md-surface-container-high); box-shadow: var(--md-elevation-3); }
   .navbar a { display: grid; justify-items: center; gap: var(--md-space-1); padding: var(--md-space-2) 0; color: var(--md-on-surface-variant); text-decoration: none; font-size: 12px; line-height: 16px; font-weight: 500; }
@@ -122,48 +124,52 @@
   <div class="masthead">
     <div>
       <h1>Sistema de diseño</h1>
-      <p>Material Design 3 para «Mi cuaderno de ruta». Roles derivados de la semilla de marca <code>#175c50</code>.</p>
+      <p>Material Design 3 para «Mi cuaderno de ruta». Roles generados con <code>@material/material-color-utilities@0.3.0</code> desde la semilla de marca <code>#2f6f5e</code>.</p>
     </div>
     <p><code>design/system.md</code> · 1440 × 900</p>
   </div>
 
   <h2>Color · roles primarios</h2>
   <div class="grid cols-4">
-    <div class="swatch"><div class="chip-color" style="background: var(--md-primary)"></div><dl><dt>--md-primary</dt><dd>#006a58</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-primary)"></div><dl><dt>--md-primary</dt><dd>#006b57</dd></dl></div>
     <div class="swatch"><div class="chip-color" style="background: var(--md-on-primary)"></div><dl><dt>--md-on-primary</dt><dd>#ffffff</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-primary-container)"></div><dl><dt>--md-primary-container</dt><dd>#8ff7e2</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-primary-container)"></div><dl><dt>--md-on-primary-container</dt><dd>#00201a</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-secondary)"></div><dl><dt>--md-secondary</dt><dd>#4a635c</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-primary-container)"></div><dl><dt>--md-primary-container</dt><dd>#7df8d6</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-primary-container)"></div><dl><dt>--md-on-primary-container</dt><dd>#002019</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-secondary)"></div><dl><dt>--md-secondary</dt><dd>#4b635b</dd></dl></div>
     <div class="swatch"><div class="chip-color" style="background: var(--md-on-secondary)"></div><dl><dt>--md-on-secondary</dt><dd>#ffffff</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-secondary-container)"></div><dl><dt>--md-secondary-container</dt><dd>#cce8e0</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-secondary-container)"></div><dl><dt>--md-on-secondary-container</dt><dd>#05201a</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-tertiary)"></div><dl><dt>--md-tertiary</dt><dd>#7a5900</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-secondary-container)"></div><dl><dt>--md-secondary-container</dt><dd>#cde9de</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-secondary-container)"></div><dl><dt>--md-on-secondary-container</dt><dd>#072019</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-tertiary)"></div><dl><dt>--md-tertiary</dt><dd>#416277</dd></dl></div>
     <div class="swatch"><div class="chip-color" style="background: var(--md-on-tertiary)"></div><dl><dt>--md-on-tertiary</dt><dd>#ffffff</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-tertiary-container)"></div><dl><dt>--md-tertiary-container</dt><dd>#ffdf9b</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-tertiary-container)"></div><dl><dt>--md-on-tertiary-container</dt><dd>#261900</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-error)"></div><dl><dt>--md-error</dt><dd>#b42318</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-tertiary-container)"></div><dl><dt>--md-tertiary-container</dt><dd>#c5e7ff</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-tertiary-container)"></div><dl><dt>--md-on-tertiary-container</dt><dd>#001e2d</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-error)"></div><dl><dt>--md-error</dt><dd>#ba1a1a</dd></dl></div>
     <div class="swatch"><div class="chip-color" style="background: var(--md-on-error)"></div><dl><dt>--md-on-error</dt><dd>#ffffff</dd></dl></div>
     <div class="swatch"><div class="chip-color" style="background: var(--md-error-container)"></div><dl><dt>--md-error-container</dt><dd>#ffdad6</dd></dl></div>
     <div class="swatch"><div class="chip-color" style="background: var(--md-on-error-container)"></div><dl><dt>--md-on-error-container</dt><dd>#410002</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-warning)"></div><dl><dt>--md-warning</dt><dd>#825500</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-warning)"></div><dl><dt>--md-on-warning</dt><dd>#ffffff</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-warning-container)"></div><dl><dt>--md-warning-container</dt><dd>#ffddb2</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-warning-container)"></div><dl><dt>--md-on-warning-container</dt><dd>#291800</dd></dl></div>
   </div>
 
   <h2>Color · superficies</h2>
   <div class="grid cols-4">
     <div class="swatch"><div class="chip-color" style="background: var(--md-surface)"></div><dl><dt>--md-surface</dt><dd>#fbfdfa</dd></dl></div>
     <div class="swatch"><div class="chip-color" style="background: var(--md-on-surface)"></div><dl><dt>--md-on-surface</dt><dd>#191c1b</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-dim)"></div><dl><dt>--md-surface-dim</dt><dd>#d9dbd9</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-dim)"></div><dl><dt>--md-surface-dim</dt><dd>#d8dbd8</dd></dl></div>
     <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-lowest)"></div><dl><dt>--md-surface-container-lowest</dt><dd>#ffffff</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-low)"></div><dl><dt>--md-surface-container-low</dt><dd>#f5f7f5</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container)"></div><dl><dt>--md-surface-container</dt><dd>#eff1ef</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-high)"></div><dl><dt>--md-surface-container-high</dt><dd>#e9ece9</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-highest)"></div><dl><dt>--md-surface-container-highest</dt><dd>#e3e6e3</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-surface-variant)"></div><dl><dt>--md-on-surface-variant</dt><dd>#3f4946</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-variant)"></div><dl><dt>--md-surface-variant</dt><dd>#dbe5e0</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-outline)"></div><dl><dt>--md-outline</dt><dd>#6f7976</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-outline-variant)"></div><dl><dt>--md-outline-variant</dt><dd>#bec9c5</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-surface)"></div><dl><dt>--md-inverse-surface</dt><dd>#2e3130</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-on-surface)"></div><dl><dt>--md-inverse-on-surface</dt><dd>#f0f2ef</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-primary)"></div><dl><dt>--md-inverse-primary</dt><dd>#5fd9c2</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-low)"></div><dl><dt>--md-surface-container-low</dt><dd>#f2f4f1</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container)"></div><dl><dt>--md-surface-container</dt><dd>#eceeeb</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-high)"></div><dl><dt>--md-surface-container-high</dt><dd>#e6e9e6</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-highest)"></div><dl><dt>--md-surface-container-highest</dt><dd>#e1e3e0</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-on-surface-variant)"></div><dl><dt>--md-on-surface-variant</dt><dd>#3f4945</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-variant)"></div><dl><dt>--md-surface-variant</dt><dd>#dbe5df</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-outline)"></div><dl><dt>--md-outline</dt><dd>#6f7975</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-outline-variant)"></div><dl><dt>--md-outline-variant</dt><dd>#bfc9c4</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-surface)"></div><dl><dt>--md-inverse-surface</dt><dd>#2e312f</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-on-surface)"></div><dl><dt>--md-inverse-on-surface</dt><dd>#eff1ee</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-primary)"></div><dl><dt>--md-inverse-primary</dt><dd>#5edbbb</dd></dl></div>
     <div class="swatch"><div class="chip-color" style="background: var(--md-scrim)"></div><dl><dt>--md-scrim</dt><dd>#000000</dd></dl></div>
   </div>
 

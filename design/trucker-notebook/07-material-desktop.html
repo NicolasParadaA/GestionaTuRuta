@@ -31,21 +31,23 @@
 
   :root {
     color-scheme: light;
-    --md-primary: #006a58; --md-on-primary: #ffffff;
-    --md-primary-container: #8ff7e2; --md-on-primary-container: #00201a;
-    --md-secondary: #4a635c; --md-on-secondary: #ffffff;
-    --md-secondary-container: #cce8e0; --md-on-secondary-container: #05201a;
-    --md-tertiary: #7a5900; --md-on-tertiary: #ffffff;
-    --md-tertiary-container: #ffdf9b; --md-on-tertiary-container: #261900;
-    --md-error: #b42318; --md-on-error: #ffffff;
+    --md-primary: #006b57; --md-on-primary: #ffffff;
+    --md-primary-container: #7df8d6; --md-on-primary-container: #002019;
+    --md-secondary: #4b635b; --md-on-secondary: #ffffff;
+    --md-secondary-container: #cde9de; --md-on-secondary-container: #072019;
+    --md-tertiary: #416277; --md-on-tertiary: #ffffff;
+    --md-tertiary-container: #c5e7ff; --md-on-tertiary-container: #001e2d;
+    --md-error: #ba1a1a; --md-on-error: #ffffff;
     --md-error-container: #ffdad6; --md-on-error-container: #410002;
-    --md-surface: #fbfdfa; --md-on-surface: #191c1b; --md-surface-dim: #d9dbd9;
-    --md-surface-container-lowest: #ffffff; --md-surface-container-low: #f5f7f5;
-    --md-surface-container: #eff1ef; --md-surface-container-high: #e9ece9;
-    --md-surface-container-highest: #e3e6e3;
-    --md-on-surface-variant: #3f4946; --md-surface-variant: #dbe5e0;
-    --md-outline: #6f7976; --md-outline-variant: #bec9c5;
-    --md-inverse-surface: #2e3130; --md-inverse-on-surface: #f0f2ef; --md-inverse-primary: #5fd9c2;
+    --md-warning: #825500; --md-on-warning: #ffffff;
+    --md-warning-container: #ffddb2; --md-on-warning-container: #291800;
+    --md-surface: #fbfdfa; --md-on-surface: #191c1b; --md-surface-dim: #d8dbd8;
+    --md-surface-container-lowest: #ffffff; --md-surface-container-low: #f2f4f1;
+    --md-surface-container: #eceeeb; --md-surface-container-high: #e6e9e6;
+    --md-surface-container-highest: #e1e3e0;
+    --md-on-surface-variant: #3f4945; --md-surface-variant: #dbe5df;
+    --md-outline: #6f7975; --md-outline-variant: #bfc9c4;
+    --md-inverse-surface: #2e312f; --md-inverse-on-surface: #eff1ee; --md-inverse-primary: #5edbbb;
     --md-shape-xs: 4px; --md-shape-sm: 8px; --md-shape-md: 12px;
     --md-shape-lg: 16px; --md-shape-xl: 28px; --md-shape-full: 9999px;
     --md-elevation-1: 0 1px 2px rgb(0 0 0/.30), 0 1px 3px 1px rgb(0 0 0/.15);
@@ -133,7 +135,7 @@
   .trip-top { display: grid; gap: 6px; justify-items: start; }
   .trip-guide { color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; font-weight: 500; }
   .badge { border-radius: var(--md-shape-xs); padding: 2px 8px; font-size: 12px; line-height: 16px; font-weight: 500; }
-  .badge-pending { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
+  .badge-pending { background: var(--md-warning-container); color: var(--md-on-warning-container); }
   .badge-done { background: var(--md-primary-container); color: var(--md-on-primary-container); }
   .trip-route { font-size: 18px; line-height: 26px; font-weight: 500; overflow-wrap: anywhere; }
   .trip-note { color: var(--md-on-surface-variant); font-size: 14px; line-height: 20px; }
