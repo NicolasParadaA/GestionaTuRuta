@@ -130,7 +130,10 @@
   --color-on-primary: var(--md-on-primary);
   --color-primary-container: var(--md-primary-container);
   --color-on-primary-container: var(--md-on-primary-container);
-  --color-secondary: var(--md-secondary);
+  /* --color-secondary NO se proyecta aquí: la capa de shadcn más abajo define
+     ese nombre con semántica de rol tonal (secondary-container), porque sus
+     componentes usan `bg-secondary` como superficie de botón tonal. El rol MD3
+     de tono 40 sigue disponible como `--md-secondary`. */
   --color-on-secondary: var(--md-on-secondary);
   --color-secondary-container: var(--md-secondary-container);
   --color-on-secondary-container: var(--md-on-secondary-container);
@@ -232,6 +235,77 @@
   --spacing-md-6: var(--md-space-6);
   --spacing-md-8: var(--md-space-8);
   --spacing-md-12: var(--md-space-12);
+}
+
+/*
+ * shadcn/ui · capa de alias (S4)
+ *
+ * Las variables de shadcn no son colores nuevos: son alias de los roles MD3 de arriba. Se
+ * declaran como custom properties en `:root` (el nombre que espera el registry) y se
+ * proyectan al namespace `--color-*` dentro de `@theme inline`, que emite `var(--x)` en
+ * lugar del valor resuelto: así el token `--md-*` sigue siendo la única fuente de verdad y
+ * mover un token mueve también a shadcn. Ningún valor literal aquí: si apareciera un hex,
+ * el alias dejaría de ser alias y derivaría en cuanto cambie el token.
+ *
+ * Dos nombres ya existían como proyección MD3: `--color-primary` valía
+ * `var(--md-primary)`, que es exactamente `--primary`, así que no se duplica; y
+ * `--color-secondary` valía `var(--md-secondary)` mientras shadcn espera el rol tonal
+ * `--md-secondary-container`, de modo que la declaración de abajo lo re-asigna y gana
+ * (ninguna utilidad `*-secondary` de la app usa hoy ese nombre; el rol MD3 sigue
+ * disponible como `bg-(--md-secondary)`).
+ *
+ * No hay bloque `.dark`: la app declara `color-scheme: light` y no tiene tema oscuro.
+ */
+:root {
+  /* Radio (S5): MD3 usa una escala (`--md-shape-*`), no `calc` sobre un radio base.
+     `--radius` solo fija el punto de arranque para los componentes de shadcn. */
+  --radius: 12px;
+
+  --background: var(--md-surface);
+  --foreground: var(--md-on-surface);
+  --card: var(--md-surface-container-lowest);
+  --card-foreground: var(--md-on-surface);
+  --popover: var(--md-surface-container);
+  --popover-foreground: var(--md-on-surface);
+  --primary: var(--md-primary);
+  --primary-foreground: var(--md-on-primary);
+  --secondary: var(--md-secondary-container);
+  --secondary-foreground: var(--md-on-secondary-container);
+  --muted: var(--md-surface-container);
+  --muted-foreground: var(--md-on-surface-variant);
+  --accent: var(--md-primary-container);
+  --accent-foreground: var(--md-on-primary-container);
+  --destructive: var(--md-error);
+  --destructive-foreground: var(--md-on-error);
+  --border: var(--md-outline-variant);
+  --input: var(--md-outline);
+  --ring: var(--md-primary);
+}
+
+/*
+ * Proyección de los alias al namespace de color de Tailwind: `bg-background`,
+ * `text-muted-foreground`, `border-border`, `ring-ring`…
+ */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  /* Re-asigna el nombre que la proyección MD3 ocupaba con `var(--md-secondary)`. */
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 }
 
 @layer base {

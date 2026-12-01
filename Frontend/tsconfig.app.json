@@ -16,6 +16,12 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
+    /* Alias de shadcn/ui: `@/lib/utils` → `src/lib/utils` (espejo de vite.config.ts) */
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+
     /* Tipado estricto (S5) */
     "strict": true,
     "noUncheckedIndexedAccess": true,
