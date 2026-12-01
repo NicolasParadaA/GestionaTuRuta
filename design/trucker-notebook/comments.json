@@ -198,6 +198,30 @@
       "status": "resolved",
       "sentAt": "2026-11-07T01:21:28.460Z",
       "resolvedAt": "2026-11-07T01:24:37.999Z"
+    },
+    {
+      "id": "8ako0ttm",
+      "file": "06-material-mobile.html",
+      "selector": "body > div > header",
+      "excerpt": "Mi cuaderno de ruta Anota lo que sabes. Completa el resto en ruta.",
+      "comment": "en vez de fixed debe quedar predeterminado, para que no se mueva durante el scroll",
+      "createdAt": "2026-12-01T14:59:28.611Z",
+      "status": "resolved",
+      "sentAt": "2026-12-01T15:20:45.289Z",
+      "resolvedAt": "2026-12-01T15:21:26.128Z",
+      "resolution": "Top app bar pasó de position:sticky con z-index a position:static; ahora se desplaza con el contenido y deja de quedar clavada al hacer scroll."
+    },
+    {
+      "id": "2bdiwhxj",
+      "file": "06-material-mobile.html",
+      "selector": "body",
+      "excerpt": "Mi cuaderno de ruta Anota lo que sabes. Completa el resto en ruta. ¿Qué necesitas hacer? Anota un flete nuevo o revisa los anteriores. Nuevo flete Anota un viaje nuevo. Puedes dejar datos para después. Ver mis fletes Busca tus viajes por fecha y consulta sus detalles. Dinero de esta semana · ejemplo",
+      "comment": "cambiar el font a la de google roboto",
+      "createdAt": "2026-12-01T15:07:00.353Z",
+      "status": "resolved",
+      "sentAt": "2026-12-01T15:20:45.289Z",
+      "resolvedAt": "2026-12-01T15:24:39.933Z",
+      "resolution": "Roboto real embebida como woff2 base64 (subset latin, 400/500/700) en los 4 artboards MD3, sin requests externos. Token --md-font-family pasa a Roboto primero en system.md/system.html y en la app, que la self-hostea desde public/fonts."
     }
   ]
 }

@@ -10,9 +10,11 @@ esa semilla. El antiguo `Frontend/gestiona-tu-ruta/app/globals.css` era el únic
 design source del proyecto y fue eliminado en el reinicio; no aportaba más que el
 theme por defecto de Tailwind.
 
-**Tipografía.** MD3 especifica Roboto. La regla de artboards prohíbe fuentes externas,
-así que se usa el stack de sistema, que en Android/Chrome resolve a Roboto y en el resto
-a la fuente nativa equivalente.
+**Tipografía.** MD3 especifica Roboto. La regla de artboards prohíbe referenciar fuentes
+externas, así que Roboto se embebe como woff2 en base64 (subset latin, pesos 400/500/700)
+dentro del `<style>` de cada artboard y del `@theme` de `Frontend/src/index.css`: cero
+requests de red y la tipografía real garantizada. El fallback `system-ui` solo actúa si el
+navegador no puede usar la fuente embebida.
 
 ## Color · roles primarios
 
@@ -62,7 +64,7 @@ Escala MD3 con stack de sistema. Pesos: regular 400, medium 500, bold 700.
 
 | Token | Valor | Uso |
 | --- | --- | --- |
-| `--md-font-family` | `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` | Toda la interfaz |
+| `--md-font-family` | `Roboto, system-ui, -apple-system, "Segoe UI", sans-serif` | Toda la interfaz |
 | `--md-typescale-display-small` | `36px/44px 400` | Cifras de saldo destacadas |
 | `--md-typescale-headline-large` | `32px/40px 400` | Título de pantalla en escritorio |
 | `--md-typescale-headline-medium` | `28px/36px 400` | `h1` de pantalla |

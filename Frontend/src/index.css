@@ -13,6 +13,30 @@
  */
 @import "tailwindcss";
 
+/* Roboto self-hosted desde public/fonts (subset latin, pesos 400/500/700). */
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/roboto-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/roboto-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/roboto-latin-700-normal.woff2') format('woff2');
+}
+
+
 @theme static {
   /* Color · roles primarios */
   --md-primary: #006a58;
@@ -51,7 +75,7 @@
   --md-scrim: #000000;
 
   /* Tipografía */
-  --md-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --md-font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
   --md-typescale-display-small: 36px/44px 400;
   --md-typescale-headline-large: 32px/40px 400;
   --md-typescale-headline-medium: 28px/36px 400;
