@@ -24,9 +24,9 @@ navegador no puede usar la fuente embebida.
 
 | Token | Valor | Uso |
 | --- | --- | --- |
-| `--md-primary` | `#006b57` | Acciones principales, nav activa, foco, `Guardar` |
+| `--md-primary` | `#326859` | Acciones principales, nav activa, foco, `Guardar` |
 | `--md-on-primary` | `#ffffff` | Texto e iconos sobre primary |
-| `--md-primary-container` | `#7df8d6` | Contenedores suaves, indicador activo, chips |
+| `--md-primary-container` | `#b5eedb` | Contenedores suaves, indicador activo, chips |
 | `--md-on-primary-container` | `#002019` | Texto sobre primary-container |
 | `--md-secondary` | `#4b635b` | Acciones de apoyo, texto secundario fuerte |
 | `--md-on-secondary` | `#ffffff` | Texto sobre secondary |
@@ -59,7 +59,7 @@ navegador no puede usar la fuente embebida.
 | `--md-outline-variant` | `#bfc9c4` | Divisores, bordes de card outlined |
 | `--md-inverse-surface` | `#2e312f` | Snackbar |
 | `--md-inverse-on-surface` | `#eff1ee` | Texto del snackbar |
-| `--md-inverse-primary` | `#5edbbb` | Acento sobre snackbar |
+| `--md-inverse-primary` | `#9ad2bf` | Acento sobre snackbar |
 | `--md-scrim` | `#000000` | Backdrop de diálogo al 32% |
 
 ## Color · rol semántico
@@ -218,3 +218,21 @@ Grilla de 4. Se usa el valor, no un token semántico: MD3 no define escala de es
 - **Movimiento**: transiciones de 150ms `cubic-bezier(.2,0,0,1)`; ninguna bajo
   `prefers-reduced-motion: reduce`.
 - **Área táctil**: 48px mínimo en cualquier control, incluidos chips y botones de icono.
+
+### Por qué el rol primario usa chroma 28 y no el que emite el generador
+
+`themeFromSourceColor(#2f6f5e)` **no respeta el chroma de su propia semilla**. La semilla tiene
+chroma 31.1, pero el generador emite `primary` con chroma 37.3 y `primary-container` con **48.0**,
+porque el tono 90 de un verde admite mucha más saturación dentro del gamut y la librería lo
+aprovecha. El resultado se lee como un menta fluorescente al lado del resto del sistema:
+`secondary` está en chroma 15.8 y `tertiary` en 24.2, o sea que el rol primario quedaba al triple
+de ellos.
+
+La corrección es fijar el chroma explícitamente con `TonalPalette.fromHueAndChroma(175.9, 28)` y
+regenerar los cuatro roles del primario. La escala queda coherente y jerárquica: primario 28 ›
+terciario 24 › secundario 16 › contorno 8 › superficie 4. El primario sigue siendo el rol más
+cromático, que es su trabajo, pero por hue y no por gritar.
+
+El contraste no se degrada: `on-primary`/`primary` 6.44:1 y `on-primary-container`/
+`primary-container` 13.29:1. Cualquier chroma entre 10 y 28 cumple 4.5:1, así que la decisión es
+estética y no de accesibilidad.

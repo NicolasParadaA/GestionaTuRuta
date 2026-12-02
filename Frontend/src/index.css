@@ -39,9 +39,9 @@
 
 @theme static {
   /* Color · roles primarios */
-  --md-primary: #006b57;
+  --md-primary: #326859;
   --md-on-primary: #ffffff;
-  --md-primary-container: #7df8d6;
+  --md-primary-container: #b5eedb;
   --md-on-primary-container: #002019;
   --md-secondary: #4b635b;
   --md-on-secondary: #ffffff;
@@ -75,7 +75,7 @@
   --md-outline-variant: #bfc9c4;
   --md-inverse-surface: #2e312f;
   --md-inverse-on-surface: #eff1ee;
-  --md-inverse-primary: #5edbbb;
+  --md-inverse-primary: #9ad2bf;
   --md-scrim: #000000;
 
   /* Tipografía */
