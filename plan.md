@@ -1,6 +1,6 @@
 # Historia 1 — Fletes por fecha y actualización progresiva
 
-**Estado:** historia, criterios y tratamiento de fletes sin fecha aprobados por el usuario. Implementación pendiente, y el avance se hace **sin pruebas por ahora**: el usuario pidió entender primero el código y los componentes. Las pruebas se implementan después. La lista P1–P6 se mantiene como criterio de verificación, no como siguiente paso.
+**Estado:** historia, criterios y tratamiento de fletes sin fecha aprobados por el usuario. Implementación pendiente. **El 02/12/2026 se aprobó trabajar test-first** con la dinámica de `/pair`: la lista P1–P6 pasa de criterio diferido a plan de ejecución, empezando por P1. (Decisión previa, ahora superada: «avance sin pruebas por ahora».)
 
 ## Historia
 
@@ -54,10 +54,11 @@ Incluye los datos principales: fecha, guía, origen, destino, producto, kilos, h
 
 ## Lista de pruebas propuesta para /pair
 
-**Diferida (29/11/2026).** Se mantiene como criterio de verificación; su implementación se hace más adelante. Nombres y nivel de prueba; no hay pruebas ni código de la aplicación escritos todavía. Las pruebas de interfaz deben usar un contexto de navegador aislado, sin datos personales.
+**Activa desde el 02/12/2026.** El usuario aprobó test-first: cada folio se escribe antes de su código, se observa RED y luego se implementa el mínimo. Nombres y nivel de prueba. Todavía no hay pruebas ni código de la aplicación escritos. Las pruebas de interfaz deben usar un contexto de navegador aislado, sin datos personales.
 
 | ID | Nombre de la prueba | Dónde se verifica | Cobertura |
 | --- | --- | --- | --- |
+| P0 | El inicio ofrece «Nuevo flete» y «Ver mis fletes» | Interfaz, navegador (E2E) | prerequisito del plan |
 | P1 | Guardar un flete con todos sus campos vacíos y verlo en Mis fletes | Interfaz, navegador (E2E) | CA1 |
 | P2 | Guardar un flete parcialmente completo y mostrar los datos ingresados | Interfaz, navegador (E2E) | CA1 |
 | P3 | Recuperar los fletes y sus datos después de recargar | Interfaz, navegador (E2E) | CA2 |
@@ -71,4 +72,4 @@ Incluye los datos principales: fecha, guía, origen, destino, producto, kilos, h
 
 Primero se aprueba la lista de pruebas. Luego se trabaja un ciclo por vez: una prueba, observar RED, mínimo código y observar GREEN. Se espera la indicación del usuario antes del siguiente ciclo. No se hacen commits automáticamente.
 
-Este archivo se llama `plan.md` y está versionado en Git junto con `backlog.md` y `PRODUCT.md` desde el 30/11/2026. Las carpetas de proceso (`odd/`, `.pi/`, `.atl/`, `.impeccable/`) siguen fuera de Git. Los folios P1–P6 siguen diferidos: no hay pruebas ni código de la aplicación escritos.
+Este archivo se llama `plan.md` y está versionado en Git junto con `backlog.md` y `PRODUCT.md` desde el 30/11/2026. Las carpetas de proceso (`odd/`, `.pi/`, `.atl/`, `.impeccable/`) siguen fuera de Git. Los folios P1–P6 quedaron activos el 02/12/2026: se ejecutan en orden, uno por ciclo, sobre la rama `frontend-design`.
