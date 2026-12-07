@@ -3,3 +3,6 @@
 .impeccable
 .pi
 odd
+
+# Notas de trabajo locales: no se versionan
+notes/

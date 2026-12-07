@@ -1,6 +1,6 @@
 # Historia 1 — Fletes por fecha y actualización progresiva
 
-**Estado:** historia, criterios y tratamiento de fletes sin fecha aprobados por el usuario. Implementación pendiente. **El 02/12/2026 se aprobó trabajar test-first** con la dinámica de `/pair`: la lista P1–P6 pasa de criterio diferido a plan de ejecución, empezando por P1. (Decisión previa, ahora superada: «avance sin pruebas por ahora».)
+**Estado:** historia implementada y verificada el 05/12/2026. Los tres criterios de aceptación están probados por la suite E2E (16 pruebas en verde en `Frontend/e2e/`). Se trabajó test-first con la dinámica de `/pair`.
 
 ## Historia
 
@@ -8,9 +8,9 @@ Como camionero, quiero registrar y consultar mis fletes por fecha, pudiendo guar
 
 ## Criterios de aceptación
 
-- [ ] **CA1.** **Dado** que estoy registrando un flete, **cuando** lo guardo con campos vacíos, **entonces** queda disponible en “Mis fletes” con la información ingresada, sin exigirme completar el resto.
-- [ ] **CA2.** **Dado** que tengo fletes guardados en este navegador, **cuando** recargo o vuelvo a abrir la aplicación y consulto “Mis fletes”, **entonces** recupero sus datos y los fletes con fecha aparecen del más reciente al más antiguo.
-- [ ] **CA3.** **Dado** un flete incompleto guardado, **cuando** lo abro, completo o corrijo información y guardo, **entonces** ese mismo flete conserva los cambios sin crear un duplicado.
+- [x] **CA1.** **Dado** que estoy registrando un flete, **cuando** lo guardo con campos vacíos, **entonces** queda disponible en “Mis fletes” con la información ingresada, sin exigirme completar el resto.
+- [x] **CA2.** **Dado** que tengo fletes guardados en este navegador, **cuando** recargo o vuelvo a abrir la aplicación y consulto “Mis fletes”, **entonces** recupero sus datos y los fletes con fecha aparecen del más reciente al más antiguo.
+- [x] **CA3.** **Dado** un flete incompleto guardado, **cuando** lo abro, completo o corrijo información y guardo, **entonces** ese mismo flete conserva los cambios sin crear un duplicado.
 
 Los casilleros indican verificación de la implementación, no aprobación de la especificación: todavía no se han ejecutado estas pruebas.
 
