@@ -73,6 +73,18 @@ const submitButton =
   'inline-flex min-h-md-12 w-full items-center justify-center rounded-full bg-primary px-md-6 text-title-medium text-on-primary transition-opacity hover:opacity-95'
 
 /**
+ * Topes de largo de los casilleros. Son deliberadamente generosos: cortan el párrafo que se pegó
+ * por error y no cortan nada que un chofer escriba de verdad. Una dirección de descarga completa
+ * —«Ruta 5 Norte Km 12, Bodega 3, sector industrial, San Bernardo»— entra entera.
+ *
+ * No hay campos obligatorios ni reglas de «solo letras» o «solo números»: un flete se puede
+ * guardar casi vacío, y «ca-24 Asfalto» es un producto real con guion y dígitos.
+ */
+const guideLimit = 40
+const textLimit = 120
+const notesLimit = 500
+
+/**
  * El formulario del flete. `trip` es el flete que se está mirando, o `null` cuando se anota uno
  * nuevo: de ahí salen los valores iniciales de cada control y el título de la pantalla.
  */
@@ -137,6 +149,8 @@ function TripForm({ trip }: { trip: Trip | null }) {
               id="guide"
               name="guide"
               type="text"
+              maxLength={guideLimit}
+              spellCheck={false}
               placeholder="Por completar"
               defaultValue={saved('guide')}
               className={fieldControl}
@@ -151,6 +165,7 @@ function TripForm({ trip }: { trip: Trip | null }) {
               id="origin"
               name="origin"
               type="text"
+              maxLength={textLimit}
               placeholder="Ej.: Maipú"
               defaultValue={saved('origin')}
               className={fieldControl}
@@ -165,6 +180,7 @@ function TripForm({ trip }: { trip: Trip | null }) {
               id="destination"
               name="destination"
               type="text"
+              maxLength={textLimit}
               placeholder="Por completar"
               defaultValue={saved('destination')}
               className={fieldControl}
@@ -179,6 +195,8 @@ function TripForm({ trip }: { trip: Trip | null }) {
               id="product"
               name="product"
               type="text"
+              maxLength={textLimit}
+              spellCheck={false}
               placeholder="ca-24 Asfalto"
               defaultValue={saved('product')}
               className={fieldControl}
@@ -234,6 +252,7 @@ function TripForm({ trip }: { trip: Trip | null }) {
               id="notes"
               name="notes"
               rows={4}
+              maxLength={notesLimit}
               placeholder="Descarga, regreso, próxima carga…"
               defaultValue={saved('notes')}
               className={fieldControl}
