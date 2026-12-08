@@ -1,0 +1,9 @@
+# El repositorio se originó en Linux/WSL: normalizamos a LF para que
+# core.autocrlf=true no convierta el árbol a CRLF en cada checkout.
+* text=auto eol=lf
+
+# Binarios
+*.woff2 binary
+*.ico binary
+*.png binary
+*.jpg binary
