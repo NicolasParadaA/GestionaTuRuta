@@ -1,6 +1,6 @@
 # Historia 1 — Fletes por fecha y actualización progresiva
 
-**Estado:** historia implementada y verificada el 05/12/2026. Los tres criterios de aceptación están probados por la suite E2E (16 pruebas en verde en `Frontend/e2e/`). Se trabajó test-first con la dinámica de `/pair`.
+**Estado:** historia implementada y verificada. Los tres criterios de aceptación están probados por la suite E2E (17 pruebas en verde en `Frontend/e2e/`, re-ejecutadas en Windows el 07/12/2026). Se trabajó test-first con la dinámica de `/pair`.
 
 ## Historia
 
@@ -12,7 +12,7 @@ Como camionero, quiero registrar y consultar mis fletes por fecha, pudiendo guar
 - [x] **CA2.** **Dado** que tengo fletes guardados en este navegador, **cuando** recargo o vuelvo a abrir la aplicación y consulto “Mis fletes”, **entonces** recupero sus datos y los fletes con fecha aparecen del más reciente al más antiguo.
 - [x] **CA3.** **Dado** un flete incompleto guardado, **cuando** lo abro, completo o corrijo información y guardo, **entonces** ese mismo flete conserva los cambios sin crear un duplicado.
 
-Los casilleros indican verificación de la implementación, no aprobación de la especificación: todavía no se han ejecutado estas pruebas.
+Los casilleros indican verificación de la implementación, no aprobación de la especificación.
 
 Incluye los datos principales: fecha, guía, origen, destino, producto, kilos, horas de salida y llegada, y observaciones.
 

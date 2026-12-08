@@ -18,7 +18,7 @@ Aplicación web mobile-first para que un camionero registre y consulte sus flete
 
 ## Estado y referencias
 
-- Historia #1: refinamiento y plan aprobados; disponibles en [plan.md](plan.md). La lista de pruebas de `/pair` está propuesta y diferida. No se ha implementado la aplicación.
+- Historia #1: implementada y verificada (17 pruebas E2E en verde en Windows el 07/12/2026); refinamiento y plan en [plan.md](plan.md). La lista de pruebas de `/pair` quedó cubierta por la suite E2E.
 - Historias #2–#5: pendientes de refinamiento con `/story`.
 - El método de cálculo de km/L, el tratamiento de cargas parciales y la relación entre recargas y rutas siguen por definir.
 - El diseño del login no constituye una implementación de autenticación ni una historia adicional aprobada del backlog.
