@@ -28,6 +28,7 @@
 
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
 import type { Advance } from '../domain/advance'
@@ -133,7 +134,7 @@ function TripForm({ trip }: { trip: Trip | null }) {
           // Un flete nuevo se anota con una identidad recién creada y se suma a la lista.
           if (trip === null) {
             localStorageTripRepository.save(
-              readTrip(event.currentTarget, crypto.randomUUID(), advances),
+              readTrip(event.currentTarget, newId(), advances),
             )
             navigate('/fletes')
             return

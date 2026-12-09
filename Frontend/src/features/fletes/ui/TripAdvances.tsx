@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { CirclePlus, Trash2 } from 'lucide-react'
+import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Advance } from '../domain/advance'
 import { fieldControl, fieldLabel, fieldWrapper } from './fieldStyles'
@@ -33,7 +34,7 @@ const conceptLimit = 120
 
 /** Un abono recién empezado: identidad nueva y los tres datos vacíos. */
 export function newAdvance(): Advance {
-  return { id: crypto.randomUUID(), date: '', concept: '', amount: null }
+  return { id: newId(), date: '', concept: '', amount: null }
 }
 
 /** Botón de cancelar del diálogo: no borra nada, así que no lleva el color de error. */
