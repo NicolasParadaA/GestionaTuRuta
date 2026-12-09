@@ -73,3 +73,60 @@ Incluye los datos principales: fecha, guía, origen, destino, producto, kilos, h
 Primero se aprueba la lista de pruebas. Luego se trabaja un ciclo por vez: una prueba, observar RED, mínimo código y observar GREEN. Se espera la indicación del usuario antes del siguiente ciclo. No se hacen commits automáticamente.
 
 Este archivo se llama `plan.md` y está versionado en Git junto con `backlog.md` y `PRODUCT.md` desde el 30/11/2026. Las carpetas de proceso (`odd/`, `.pi/`, `.atl/`, `.impeccable/`) siguen fuera de Git. Los folios P1–P6 quedaron activos el 02/12/2026: se ejecutan en orden, uno por ciclo, sobre la rama `frontend-design`.
+
+# Historia 2 — Abonos del flete
+
+**Estado:** historia refinada y aprobada el 09/12/2026. Todavía no tiene pruebas ni código; se trabajará con la dinámica de `/pair`, un ciclo por vez, después de la Historia 1.
+
+## Historia
+
+Como camionero, quiero anotar los abonos que la empresa me hace para un flete, para saber con cuánto dinero conté en ese viaje.
+
+## Criterios de aceptación
+
+- [ ] **CA1.** **Dado** un flete abierto en el editor, **cuando** anoto uno o más abonos con fecha, concepto y monto, **entonces** al guardar y volver a abrir ese flete aparecen todos, cada uno con sus datos.
+- [ ] **CA2.** **Dado** un flete con abonos anotados, **cuando** recargo la página, **entonces** los abonos siguen con sus datos al abrir el flete.
+- [ ] **CA3.** **Dado** un abono ya guardado, **cuando** corrijo su fecha, concepto o monto, **entonces** ese abono queda actualizado y no aparece duplicado.
+- [ ] **CA4.** **Dado** un abono ya guardado, **cuando** lo elimino y confirmo, **entonces** deja de aparecer, no vuelve al recargar y los demás abonos del flete quedan intactos.
+
+Los casilleros indican verificación de la implementación, no aprobación de la especificación.
+
+Un abono tiene tres datos: fecha, concepto (por ejemplo «peaje y petróleo») y monto recibido en CLP, que puede quedar sin completar.
+
+## Plan aprobado
+
+- El flete guardado pasa a llevar su propia lista de abonos: guardar o corregir el flete los guarda en el mismo movimiento, sin un segundo almacenamiento.
+- Un abono es fecha, concepto y monto opcional; el monto vacío es «por completar», nunca cero.
+- El monto se lee con la regla chilena ya probada (coma decimal, punto de miles) y se muestra formateado.
+- Las filas de abono totalmente vacías no se guardan, para que un flete sin abonos no quede con basura.
+- Se reutiliza la forma ya probada de guardar y corregir sin duplicar; lo que hoy funciona de los fletes no se toca.
+
+## Fuera de alcance
+
+- El saldo, los totales y las sumas de dinero (Historia 4).
+- Los gastos del flete y los gastos generales (Historia 3).
+- La tarjeta «Abonos recibidos» y «Saldo del día» que dibuja el artboard.
+- Un abono suelto sin flete: si el flete no se guarda, el abono tampoco existe.
+- Backend, sincronización entre dispositivos y login real.
+
+## Decisiones aprobadas
+
+- **El abono vive dentro de un flete**, como dibuja el artboard. No hay abonos sueltos ni una lista global de abonos: consultar el dinero recibido en conjunto es la Historia 4.
+- **Un flete puede tener varios abonos**, que se agregan de a uno, se corrigen y se eliminan por separado.
+- **El monto es opcional.** El vacío significa «por completar», nunca cero pesos, y un abono sin monto no se puede sumar.
+- **Referencia visual:** la sección «Abonos y gastos generales» de `design/trucker-notebook/06-material-mobile.html` para mobile y `07-material-desktop.html` para desktop. Solo la parte de abonos: los gastos generales y el saldo del día son de otras historias.
+- **Compatibilidad con lo ya guardado:** los fletes que existen hoy en el navegador se leen sin abonos, así que la Historia 1 no se rompe.
+
+## Lista de pruebas propuesta para /pair
+
+| ID | Nombre de la prueba | Dónde se verifica | Cobertura |
+| --- | --- | --- | --- |
+| A1 | Anotar un abono en un flete y verlo al volver a abrirlo | Interfaz, navegador (E2E) | CA1 |
+| A2 | Anotar dos abonos en el mismo flete y conservar ambos | Interfaz, navegador (E2E) | CA1 |
+| A3 | Recuperar los abonos y sus datos después de recargar | Interfaz, navegador (E2E) | CA2 |
+| A4 | Corregir el monto de un abono sin duplicarlo | Interfaz, navegador (E2E) | CA3 |
+| A5 | Cancelar la eliminación de un abono y conservarlo tal como estaba | Interfaz, navegador (E2E) | CA4 |
+| A6 | Eliminar un abono y dejar intactos los demás, sin que vuelva al recargar | Interfaz, navegador (E2E) | CA4 |
+| A7 | Guardar un abono sin monto y mostrarlo como «por completar», no como cero | Interfaz, navegador (E2E) | Decisión sobre el monto opcional |
+
+**Verificación manual:** fidelidad a la sección de abonos del diseño aprobado, legibilidad del listado de abonos dentro del editor y uso de los controles en mobile y desktop.
