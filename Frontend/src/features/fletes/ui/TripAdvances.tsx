@@ -1,0 +1,121 @@
+import { CirclePlus } from 'lucide-react'
+import { formatDecimal, parseDecimal } from '../../../lib/number'
+import type { Advance } from '../domain/advance'
+import { fieldControl, fieldLabel, fieldWrapper } from './fieldStyles'
+
+/**
+ * El bloque de abonos del flete (A1, A2): la plata que la empresa entregó para este viaje,
+ * anotada dentro del mismo formulario que el resto de los datos.
+ *
+ * Cada abono es un `fieldset` con su propio `legend` —«Abono 1», «Abono 2»…— porque los tres
+ * datos se llaman igual en todos: sin el grupo, «Fecha del abono» nombraría a la vez al primero y
+ * al segundo, y quien busca el control por su nombre accesible —una prueba, un lector de pantalla
+ * con navegación por grupos— no sabría de cuál se trata.
+ *
+ * Los controles son no controlados a propósito, como los del flete: el valor que se muestra es el
+ * que se guardó, y lo que el chofer escribe queda en el campo. Por eso el monto se lee con
+ * `parseDecimal` en cada tecla y nunca se vuelve a formatear mientras se escribe: reformatear
+ * «1500» a «1.500» a media palabra convierte la siguiente tecla en otro número.
+ */
+
+type Props = {
+  advances: readonly Advance[]
+  onChange: (advances: Advance[]) => void
+}
+
+/** Largo del concepto del abono, con el mismo criterio que los textos del flete. */
+const conceptLimit = 120
+
+/** Un abono recién empezado: identidad nueva y los tres datos vacíos. */
+export function newAdvance(): Advance {
+  return { id: crypto.randomUUID(), date: '', concept: '', amount: null }
+}
+
+export function TripAdvances({ advances, onChange }: Props) {
+  /** Reemplaza un dato del abono que se está escribiendo y deja los demás como están. */
+  const update = (id: string, patch: Partial<Advance>) => {
+    onChange(advances.map((advance) => (advance.id === id ? { ...advance, ...patch } : advance)))
+  }
+
+  return (
+    <div className="grid gap-md-3">
+      <h2 className="text-title-medium text-on-surface">Abonos</h2>
+      <p className="text-body-medium text-on-surface-variant">
+        La plata que la empresa te dio para este viaje. Los depósitos se realizan fuera de la
+        aplicación. Aquí solo se anotan.
+      </p>
+
+      {advances.map((advance, index) => (
+        <fieldset
+          key={advance.id}
+          className="grid gap-md-4 rounded-md border border-outline-variant p-md-4"
+        >
+          <legend className="px-md-1 text-label-large text-on-surface-variant">
+            Abono {index + 1}
+          </legend>
+
+          <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
+            <div className={fieldWrapper}>
+              <label htmlFor={`${advance.id}-date`} className={fieldLabel}>
+                Fecha del abono
+              </label>
+              <input
+                id={`${advance.id}-date`}
+                type="date"
+                defaultValue={advance.date}
+                onChange={(event) => update(advance.id, { date: event.currentTarget.value })}
+                className={fieldControl}
+              />
+            </div>
+
+            <div className={fieldWrapper}>
+              <label htmlFor={`${advance.id}-concept`} className={fieldLabel}>
+                Concepto del abono
+              </label>
+              <input
+                id={`${advance.id}-concept`}
+                type="text"
+                maxLength={conceptLimit}
+                spellCheck={false}
+                placeholder="Ej.: peaje y petróleo"
+                defaultValue={advance.concept}
+                onChange={(event) => update(advance.id, { concept: event.currentTarget.value })}
+                className={fieldControl}
+              />
+            </div>
+
+            <div className={`${fieldWrapper} col-span-full`}>
+              <label htmlFor={`${advance.id}-amount`} className={fieldLabel}>
+                Monto recibido (CLP)
+              </label>
+              <input
+                id={`${advance.id}-amount`}
+                type="text"
+                inputMode="numeric"
+                placeholder="Por completar"
+                defaultValue={advance.amount === null ? '' : formatDecimal(advance.amount)}
+                onChange={(event) =>
+                  update(advance.id, { amount: parseDecimal(event.currentTarget.value) })
+                }
+                className={fieldControl}
+              />
+            </div>
+          </div>
+        </fieldset>
+      ))}
+
+      {/*
+       * `type="button"` no es decorativo: este botón vive dentro del formulario del flete y, sin él,
+       * el navegador lo tomaría como el botón de envío y agregar un abono guardaría el flete.
+       */}
+      <button
+        type="button"
+        onClick={() => onChange([...advances, newAdvance()])}
+        className="inline-flex min-h-md-12 items-center justify-center gap-md-2 rounded-full border border-outline px-md-6 text-title-medium text-primary"
+      >
+        <CirclePlus aria-hidden="true" className="size-5" />
+        Agregar otro abono
+      </button>
+    </div>
+  )
+}

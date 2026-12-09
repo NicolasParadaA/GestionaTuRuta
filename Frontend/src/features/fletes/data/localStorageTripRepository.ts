@@ -1,3 +1,4 @@
+import type { Advance } from '../domain/advance'
 import type { Trip } from '../domain/trip'
 import type { TripRepository } from './tripRepository'
 
@@ -25,6 +26,42 @@ const readText = (record: Record<string, unknown>, field: string): string => {
   return typeof value === 'string' ? value : ''
 }
 
+/** One stored advance as an `Advance`, or `null` when it cannot be one (no identity, not an object). */
+const asAdvance = (value: unknown): Advance | null => {
+  if (typeof value !== 'object' || value === null) return null
+
+  const record = value as Record<string, unknown>
+  const id = record['id']
+  if (typeof id !== 'string') return null
+
+  const amount = record['amount']
+
+  return {
+    id,
+    date: readText(record, 'date'),
+    concept: readText(record, 'concept'),
+    amount: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
+  }
+}
+
+/**
+ * The advances of one stored trip.
+ *
+ * Un flete guardado antes de esta historia no trae la clave, y uno escrito a mano puede traer
+ * cualquier cosa: los dos casos se leen como un flete sin abonos, en vez de romper el listado
+ * entero. Los abonos que no tienen forma de abono se descartan de a uno, igual que los fletes.
+ */
+const readAdvances = (value: unknown): Advance[] => {
+  if (!Array.isArray(value)) return []
+
+  const advances: Advance[] = []
+  for (const entry of value) {
+    const advance = asAdvance(entry)
+    if (advance !== null) advances.push(advance)
+  }
+  return advances
+}
+
 /** One stored entry as a `Trip`, or `null` when it cannot be one (no identity, not an object). */
 const asTrip = (value: unknown): Trip | null => {
   if (typeof value !== 'object' || value === null) return null
@@ -46,6 +83,7 @@ const asTrip = (value: unknown): Trip | null => {
     departure: readText(record, 'departure'),
     arrival: readText(record, 'arrival'),
     notes: readText(record, 'notes'),
+    advances: readAdvances(record['advances']),
   }
 }
 

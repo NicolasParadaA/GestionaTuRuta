@@ -20,12 +20,20 @@
  *
  * Los controles son nativos y cada uno se asocia a su `<label htmlFor>`: la prueba E2E los
  * encuentra por su nombre accesible, no por selector ni por `data-testid`.
+ *
+ * Desde A1 el formulario también lleva los abonos del viaje, en su propio bloque (`TripAdvances`).
+ * Son lo único que vive en estado de React: una lista que crece y se acorta no se puede leer de un
+ * `FormData` ya enviado, y el resto del formulario sigue leyéndose al enviar, como antes.
  */
 
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
+import type { Advance } from '../domain/advance'
 import type { Trip } from '../domain/trip'
+import { TripAdvances, newAdvance } from './TripAdvances'
+import { fieldControl, fieldLabel, fieldWrapper } from './fieldStyles'
 
 /** Los campos de texto del formulario, que son todos menos los kilos. */
 type TextField = 'date' | 'guide' | 'origin' | 'destination' | 'product' | 'departure' | 'arrival' | 'notes'
@@ -38,8 +46,11 @@ type TextField = 'date' | 'guide' | 'origin' | 'destination' | 'product' | 'depa
  *
  * La identidad entra por parámetro y no se genera aquí: al anotar un flete nuevo es una recién
  * creada, y al corregir uno guardado es la que ese flete ya tenía.
+ *
+ * Los abonos llegan en estado y no del `FormData`: son una lista, y una fila que quedó entera vacía
+ * se descarta aquí, para que un flete sin abonos no guarde una fila en blanco.
  */
-function readTrip(form: HTMLFormElement, id: string): Trip {
+function readTrip(form: HTMLFormElement, id: string, advances: readonly Advance[]): Trip {
   const data = new FormData(form)
   const text = (field: string): string => {
     const value = data.get(field)
@@ -57,17 +68,11 @@ function readTrip(form: HTMLFormElement, id: string): Trip {
     departure: text('departure'),
     arrival: text('arrival'),
     notes: text('notes'),
+    advances: advances.filter(
+      (advance) => advance.date !== '' || advance.concept !== '' || advance.amount !== null,
+    ),
   }
 }
-
-/** Casilla: el rótulo flota sobre el borde, como en el artboard. */
-const fieldWrapper = 'relative grid min-w-0'
-
-const fieldLabel =
-  'absolute -top-md-2 left-md-3 bg-surface-container-lowest px-md-1 text-label-medium text-on-surface-variant'
-
-const fieldControl =
-  'min-h-md-12 w-full min-w-0 rounded-xs border border-outline bg-surface-container-lowest px-md-4 pt-5 pb-md-2 text-body-large text-on-surface placeholder:text-outline focus-visible:border-primary'
 
 const submitButton =
   'inline-flex min-h-md-12 w-full items-center justify-center rounded-full bg-primary px-md-6 text-title-medium text-on-primary transition-opacity hover:opacity-95'
@@ -91,6 +96,14 @@ const notesLimit = 500
 function TripForm({ trip }: { trip: Trip | null }) {
   const navigate = useNavigate()
   const editing = trip !== null
+
+  /**
+   * Los abonos que se están editando. Un flete nuevo —o uno guardado que todavía no tiene
+   * abonos— arranca con una fila vacía, que al guardar se descarta si nadie escribió nada.
+   */
+  const [advances, setAdvances] = useState<Advance[]>(() =>
+    trip === null || trip.advances.length === 0 ? [newAdvance()] : [...trip.advances],
+  )
 
   /** Lo guardado en un campo de texto, o el vacío de un flete que todavía no existe. */
   const saved = (field: TextField): string => (trip === null ? '' : trip[field])
@@ -119,7 +132,9 @@ function TripForm({ trip }: { trip: Trip | null }) {
 
           // Un flete nuevo se anota con una identidad recién creada y se suma a la lista.
           if (trip === null) {
-            localStorageTripRepository.save(readTrip(event.currentTarget, crypto.randomUUID()))
+            localStorageTripRepository.save(
+              readTrip(event.currentTarget, crypto.randomUUID(), advances),
+            )
             navigate('/fletes')
             return
           }
@@ -128,7 +143,8 @@ function TripForm({ trip }: { trip: Trip | null }) {
           // por `update`, que reemplaza ese flete en vez de agregar otro. Si el `id` ya no está
           // guardado, `update` no escribe nada y esta pantalla no vuelve a la lista: los valores
           // escritos siguen a la vista, en vez de perderse como si se hubieran guardado.
-          if (localStorageTripRepository.update(readTrip(event.currentTarget, trip.id))) navigate('/fletes')
+          if (localStorageTripRepository.update(readTrip(event.currentTarget, trip.id, advances)))
+            navigate('/fletes')
         }}
       >
         <h2 className="text-title-medium text-on-surface">Datos del flete</h2>
@@ -259,6 +275,8 @@ function TripForm({ trip }: { trip: Trip | null }) {
             />
           </div>
         </div>
+
+        <TripAdvances advances={advances} onChange={setAdvances} />
 
         <button type="submit" className={submitButton}>
           Guardar avance

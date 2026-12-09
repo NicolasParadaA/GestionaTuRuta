@@ -1,3 +1,5 @@
+import type { Advance } from './advance'
+
 /**
  * A trip as the notebook keeps it: a loose record the driver fills in as the trip advances.
  *
@@ -27,4 +29,14 @@ export type Trip = {
   departure: string
   arrival: string
   notes: string
+  /**
+   * The advances («abonos») the company made for this trip, in the order they were noted.
+   *
+   * Viven dentro del flete —y no en una lista aparte— porque el abono pertenece a un viaje: el
+   * saldo global de abonos menos gastos es la historia 4, no esta. Un flete sin abonos guarda
+   * `[]`, no `undefined`, por la misma razón que los campos de texto guardan `''`: la lista se
+   * lee sin preguntar si el campo existe, y el flete que ya estaba guardado antes de esta
+   * historia se lee como un flete sin abonos.
+   */
+  advances: Advance[]
 }
