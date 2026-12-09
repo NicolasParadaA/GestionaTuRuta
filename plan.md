@@ -76,7 +76,7 @@ Este archivo se llama `plan.md` y está versionado en Git junto con `backlog.md`
 
 # Historia 2 — Abonos del flete
 
-**Estado:** historia refinada y aprobada el 09/12/2026. Todavía no tiene pruebas ni código; se trabajará con la dinámica de `/pair`, un ciclo por vez, después de la Historia 1.
+**Estado:** historia implementada y verificada. Los cuatro criterios están probados por la suite E2E (13 pruebas `A1`–`A13` en verde el 09/12/2026, en `Frontend/e2e/trip-advances.spec.ts`, junto con las 17 de la Historia 1). Se trabajó test-first con la dinámica de `/pair`. Cuatro de las siete pruebas del plan original —`A3`, `A4`, `A6` y `A7`— no necesitaron código de producción: el mecanismo construido para `A1` y `A2` ya las cumplía, y quedan como pruebas de fijación. Las cinco últimas (`A8`–`A12`) salieron de una revisión independiente, que encontró tres huecos: `A4` solo corregía el monto cuando CA3 habla de fecha, concepto **o** monto; la compatibilidad con los fletes ya guardados no la fijaba ninguna prueba; y la mitad de CA4 que dice «Cancelar y Escape no borran» tenía la rama de Escape sin probar.
 
 ## Historia
 
@@ -84,10 +84,10 @@ Como camionero, quiero anotar los abonos que la empresa me hace para un flete, p
 
 ## Criterios de aceptación
 
-- [ ] **CA1.** **Dado** un flete abierto en el editor, **cuando** anoto uno o más abonos con fecha, concepto y monto, **entonces** al guardar y volver a abrir ese flete aparecen todos, cada uno con sus datos.
-- [ ] **CA2.** **Dado** un flete con abonos anotados, **cuando** recargo la página, **entonces** los abonos siguen con sus datos al abrir el flete.
-- [ ] **CA3.** **Dado** un abono ya guardado, **cuando** corrijo su fecha, concepto o monto, **entonces** ese abono queda actualizado y no aparece duplicado.
-- [ ] **CA4.** **Dado** un abono ya guardado, **cuando** lo elimino y confirmo, **entonces** deja de aparecer, no vuelve al recargar y los demás abonos del flete quedan intactos.
+- [x] **CA1.** **Dado** un flete abierto en el editor, **cuando** anoto uno o más abonos con fecha, concepto y monto, **entonces** al guardar y volver a abrir ese flete aparecen todos, cada uno con sus datos.
+- [x] **CA2.** **Dado** un flete con abonos anotados, **cuando** recargo la página, **entonces** los abonos siguen con sus datos al abrir el flete.
+- [x] **CA3.** **Dado** un abono ya guardado, **cuando** corrijo su fecha, concepto o monto, **entonces** ese abono queda actualizado y no aparece duplicado.
+- [x] **CA4.** **Dado** un abono ya guardado, **cuando** lo elimino y confirmo, **entonces** deja de aparecer, no vuelve al recargar y los demás abonos del flete quedan intactos.
 
 Los casilleros indican verificación de la implementación, no aprobación de la especificación.
 
@@ -128,5 +128,15 @@ Un abono tiene tres datos: fecha, concepto (por ejemplo «peaje y petróleo») y
 | A5 | Cancelar la eliminación de un abono y conservarlo tal como estaba | Interfaz, navegador (E2E) | CA4 |
 | A6 | Eliminar un abono y dejar intactos los demás, sin que vuelva al recargar | Interfaz, navegador (E2E) | CA4 |
 | A7 | Guardar un abono sin monto y mostrarlo como «por completar», no como cero | Interfaz, navegador (E2E) | Decisión sobre el monto opcional |
+| A8 | Abrir un flete guardado antes de los abonos sin perder sus datos | Interfaz, navegador (E2E) | Decisión sobre compatibilidad |
+| A9 | Descartar un abono guardado con datos rotos sin perder los buenos | Interfaz, navegador (E2E) | Robustez del almacenamiento |
+| A10 | Escape en la confirmación no elimina el abono | Interfaz, navegador (E2E) | CA4 |
+| A11 | Corregir fecha, concepto y monto de un abono deja el flete como estaba | Interfaz, navegador (E2E) | CA3 completo |
+| A12 | Anotar un abono en un flete ya guardado lo conserva al volver a abrirlo | Interfaz, navegador (E2E) | CA1, por la puerta del editor |
+| A13 | Anotar y guardar un flete en un origen sin `crypto.randomUUID` | Interfaz, navegador (E2E) | Identidad de los registros nuevos |
+
+`A13` viene del mismo detalle de la revisión: `randomUUID` solo existe en contextos seguros, así que la pantalla del flete nuevo se caía al abrir cuando la app se servía por `http` en la red local. La identidad de fletes y abonos ahora sale de `src/lib/id.ts`, que usa `randomUUID` cuando está y `getRandomValues` —disponible en cualquier contexto— cuando no, con la misma forma de UUID v4.
+
+Solo `A8` y `A9` escriben el almacenamiento, y únicamente para sembrar datos que la interfaz no puede producir: un flete guardado por la versión anterior y un abono escrito a mano con datos rotos.
 
 **Verificación manual:** fidelidad a la sección de abonos del diseño aprobado, legibilidad del listado de abonos dentro del editor y uso de los controles en mobile y desktop.

@@ -19,7 +19,7 @@ Aplicación web mobile-first para que un camionero registre y consulte sus flete
 ## Estado y referencias
 
 - Historia #1: implementada y verificada (17 pruebas E2E en verde en Windows el 07/12/2026); refinamiento y plan en [plan.md](plan.md). La lista de pruebas de `/pair` quedó cubierta por la suite E2E.
-- Historia #2: refinada y aprobada el 09/12/2026, pendiente de implementar. Criterios, plan y pruebas A1–A7 en la sección «Historia 2 — Abonos del flete» de [plan.md](plan.md). El abono vive dentro de un flete, puede haber varios por flete, y el monto es opcional.
+- Historia #2: implementada y verificada (7 pruebas E2E en verde el 09/12/2026); criterios, plan y pruebas `A1`–`A7` en la sección «Historia 2 — Abonos del flete» de [plan.md](plan.md). El abono vive dentro de un flete, puede haber varios por flete, y el monto es opcional.
 - Historias #3–#5: pendientes de refinamiento con `/story`.
 - El método de cálculo de km/L, el tratamiento de cargas parciales y la relación entre recargas y rutas siguen por definir.
 - El diseño del login no constituye una implementación de autenticación ni una historia adicional aprobada del backlog.
