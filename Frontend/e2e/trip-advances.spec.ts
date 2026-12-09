@@ -313,3 +313,66 @@ test('cancelar la eliminación de un abono y conservarlo tal como estaba', async
     'el monto del abono cancelado',
   ).toHaveValue('150.000')
 })
+
+/**
+ * A6 (CA4, segunda mitad): eliminar un abono lo saca de verdad, deja intactos a los demás y no
+ * vuelve al recargar.
+ *
+ * Se borra **el primero** de dos, no el último: así la prueba muestra que la lista se reacomoda y
+ * que el que sobrevive conserva sus tres datos, en vez de que «eliminar» vacíe el flete o se lleve
+ * el abono equivocado. Después se guarda, se vuelve a abrir, se recarga y se afirma lo mismo: un
+ * abono borrado que solo se hubiera sacado de la pantalla reaparecería aquí.
+ */
+test('eliminar un abono deja intactos los demás y no vuelve al recargar', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+  await expect(page).toHaveURL('/fletes/nuevo')
+
+  await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
+  await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+  await fillAdvance(page, 1, advance)
+  await page.getByRole('button', { name: 'Agregar otro abono' }).click()
+  await fillAdvance(page, 2, secondAdvance)
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+
+  const trips = page.getByRole('listitem')
+  await expect(trips).toHaveCount(1)
+  await trips.first().getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+
+  await advanceGroup(page, 1).getByRole('button', { name: 'Eliminar abono 1' }).click()
+
+  const confirmation = page.getByRole('dialog')
+  await expect(confirmation).toBeVisible()
+  await confirmation.getByRole('button', { name: 'Sí, eliminar abono' }).click()
+  await expect(confirmation).toBeHidden()
+
+  // Queda uno solo —el segundo, renumerado «Abono 1»— y con sus tres datos.
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
+
+  const survivor = advanceGroup(page, 1)
+  await expect(survivor.getByLabel('Fecha del abono', { exact: true })).toHaveValue(
+    secondAdvance.date,
+  )
+  await expect(survivor.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
+    secondAdvance.concept,
+  )
+  await expect(survivor.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('40.000')
+
+  // Guardado y vuelto a abrir: un folio menos, y el que queda es el mismo.
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await trips.first().getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+
+  // Y después de recargar sigue habiendo uno: el borrado no vuelve.
+  await page.reload()
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
+  await expect(
+    advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true }),
+    'el abono que sobrevivió',
+  ).toHaveValue('40.000')
+})
