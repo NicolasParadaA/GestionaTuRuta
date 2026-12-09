@@ -376,3 +376,352 @@ test('eliminar un abono deja intactos los demás y no vuelve al recargar', async
     'el abono que sobrevivió',
   ).toHaveValue('40.000')
 })
+
+/**
+ * A7 (decisión sobre el monto opcional): un abono se puede guardar sin monto, y al volver a
+ * abrirlo el monto sigue en blanco —«por completar»—, no en cero pesos.
+ *
+ * La diferencia importa: `0` es un dato —un depósito de cero pesos, que suma cero al saldo y
+ * parece escrito a propósito— y el vacío es «todavía no lo sé». El abono existe igual, porque
+ * tiene fecha y concepto; lo que falta es la plata. Se afirma después de guardar, de reabrir y de
+ * recargar: un monto que se rellenara con cero al leer del almacenamiento pasaría la primera
+ * mirada y fallaría en la última.
+ */
+test('guardar un abono sin monto y mostrarlo por completar, no como cero', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+  await expect(page).toHaveURL('/fletes/nuevo')
+
+  await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
+  await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+
+  // Fecha y concepto, sin tocar el monto.
+  const abono = firstAdvance(page)
+  await abono.getByLabel('Fecha del abono', { exact: true }).fill(advance.date)
+  await abono.getByLabel('Concepto del abono', { exact: true }).fill(advance.concept)
+  await expect(abono.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('')
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+
+  const trips = page.getByRole('listitem')
+  await expect(trips).toHaveCount(1)
+  await trips.first().getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+
+  await page.reload()
+
+  // El abono está, con lo que se anotó y con el monto todavía en blanco.
+  const recovered = firstAdvance(page)
+  await expect(recovered.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
+    advance.concept,
+  )
+
+  const amount = recovered.getByLabel('Monto recibido (CLP)', { exact: true })
+  await expect(amount, 'el monto sigue por completar').toHaveValue('')
+  await expect(amount, 'el monto no se rellenó con cero').not.toHaveValue('0')
+})
+
+/**
+ * Las pruebas que siguen salieron de una revisión independiente del bloque de abonos, que encontró
+ * tres huecos en las siete anteriores. No cambian el código: fijan conductas que ya funcionaban y
+ * que nadie habría notado si se rompían.
+ *
+ * Son las únicas que tocan el almacenamiento, y solo para **escribirlo**: hay datos que la interfaz
+ * no puede producir —un flete guardado por una versión anterior, un abono roto a mano— y son justo
+ * los que hay que probar. Leer `localStorage` para afirmar sigue estando fuera: las afirmaciones se
+ * hacen sobre lo que muestra la pantalla.
+ */
+
+/** La clave y la forma con las que una versión anterior dejaba los fletes en el navegador. */
+const storageKey = 'mi-cuaderno-de-ruta.fletes.v1'
+
+/** Siembra el almacén con fletes ya guardados, sin pasar por el formulario. */
+async function seed(page: Page, trips: readonly unknown[]): Promise<void> {
+  await page.goto('/')
+  await page.evaluate(
+    ({ key, payload }: { key: string; payload: string }) =>
+      window.localStorage.setItem(key, payload),
+    { key: storageKey, payload: JSON.stringify(trips) },
+  )
+  await page.goto('/fletes')
+}
+
+/**
+ * A8 (compatibilidad, plan.md «Compatibilidad con lo ya guardado»): un flete guardado antes de esta
+ * historia se abre con sus nueve datos intactos, sin abonos, y guardarlo no los pierde.
+ *
+ * Es la prueba del riesgo de dato guardado: la lista de abonos es una clave nueva dentro del flete,
+ * y una lectura que la exigiera dejaría ilegibles los fletes que el chofer ya tenía.
+ */
+test('abrir un flete guardado antes de los abonos sin perder sus datos', async ({ page }) => {
+  /** Un flete tal como lo dejaba la versión anterior: diez campos, sin `advances`. */
+  const legacy = {
+    id: 'viejo-1',
+    date: '2026-05-01',
+    guide: '4421',
+    origin: 'Maipú',
+    destination: 'Rancagua',
+    product: 'ca-24 Asfalto',
+    weight: 28000,
+    departure: '07:30',
+    arrival: '12:00',
+    notes: 'Descarga en patio',
+  } as const
+
+  await seed(page, [legacy])
+
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/viejo-1\/editar$/)
+
+  await expect(page.getByLabel('Fecha', { exact: true })).toHaveValue(legacy.date)
+  await expect(page.getByLabel('N.º de guía', { exact: true })).toHaveValue(legacy.guide)
+  await expect(page.getByLabel('Origen', { exact: true })).toHaveValue(legacy.origin)
+  await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(legacy.destination)
+  await expect(page.getByLabel('Producto', { exact: true })).toHaveValue(legacy.product)
+  await expect(page.getByLabel('Kilos (kg)', { exact: true })).toHaveValue('28.000')
+  await expect(page.getByLabel('Hora de salida', { exact: true })).toHaveValue(legacy.departure)
+  await expect(page.getByLabel('Hora de llegada', { exact: true })).toHaveValue(legacy.arrival)
+  await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
+
+  // Sin abonos guardados el editor ofrece la fila vacía de siempre, y vacía se queda.
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
+  await expect(firstAdvance(page).getByLabel('Concepto del abono', { exact: true })).toHaveValue('')
+
+  // Guardar el flete viejo no le borra nada ni le inventa un abono.
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await expect(page.getByRole('listitem')).toHaveCount(1)
+
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
+})
+
+/**
+ * A9 (compatibilidad): un abono guardado con datos rotos se descarta sin llevarse a los buenos, ni
+ * al leer ni al volver a guardar.
+ *
+ * Un almacén de navegador no es un esquema: alguien puede editarlo a mano. La promesa del adaptador
+ * es que una entrada mala no rompe la lista buena, y esta prueba la fija en la única clave nueva.
+ */
+test('descartar un abono guardado con datos rotos sin perder los buenos', async ({ page }) => {
+  await seed(page, [
+    {
+      id: 'roto-1',
+      date: '2026-05-02',
+      guide: '',
+      origin: 'Quintero',
+      destination: 'Santiago',
+      product: '',
+      weight: null,
+      departure: '',
+      arrival: '',
+      notes: '',
+      advances: [
+        { date: '2026-05-02' }, // sin identidad: no es un abono
+        { id: 'bueno-1', date: '2026-05-02', concept: 'Peaje y petróleo', amount: 150000 },
+        null,
+        { id: 'roto-2', amount: 'no es un número' },
+      ],
+    },
+  ])
+
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+
+  const survived = advanceGroup(page, 1)
+  await expect(survived.getByLabel('Fecha del abono', { exact: true })).toHaveValue('2026-05-02')
+  await expect(survived.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
+    'Peaje y petróleo',
+  )
+  await expect(survived.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
+
+  // Guardar y reabrir tampoco se lleva el bueno ni convierte la basura en dato.
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
+  await expect(
+    advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true }),
+  ).toHaveValue('150.000')
+})
+
+/**
+ * A10 (CA4, la mitad que faltaba): Escape en la confirmación tampoco elimina el abono.
+ *
+ * El diálogo nativo cancela con `onCancel`, un camino distinto del botón Cancelar. Probarlo aparte
+ * es lo que impide que un cambio en uno de los dos borre un abono sin querer.
+ */
+test('Escape en la confirmación no elimina el abono', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+  await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
+  await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+  await fillAdvance(page, 1, advance)
+  await page.getByRole('button', { name: 'Agregar otro abono' }).click()
+  await fillAdvance(page, 2, secondAdvance)
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+
+  await advanceGroup(page, 2).getByRole('button', { name: 'Eliminar abono 2' }).click()
+
+  const confirmation = page.getByRole('dialog')
+  await expect(confirmation).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(confirmation).toBeHidden()
+
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(2)
+  await expect(
+    advanceGroup(page, 2).getByLabel('Monto recibido (CLP)', { exact: true }),
+  ).toHaveValue('40.000')
+
+  // Y sigue guardado: se guarda, se reabre y están los dos.
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(2)
+})
+
+/**
+ * A11 (CA3 completo): corregir **fecha, concepto y monto** del abono, y no solo el monto.
+ *
+ * A4 cambiaba un dato de los tres, así que una corrección que perdiera la fecha o el concepto
+ * pasaba igual. Acá se cambian los tres, se cambia uno solo de los dos abonos, y además se afirma
+ * que los datos del flete siguen como estaban: guardar desde el editor no puede llevarse el viaje.
+ */
+test('corregir fecha, concepto y monto de un abono deja el flete como estaba', async ({ page }) => {
+  /** Los tres datos corregidos del segundo abono. */
+  const corrected: AdvanceFields = { date: '2026-05-20', concept: 'Peaje y pensión', amount: '99000' }
+
+  await page.goto('/')
+
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+  await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
+  await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+  await fillAdvance(page, 1, advance)
+  await page.getByRole('button', { name: 'Agregar otro abono' }).click()
+  await fillAdvance(page, 2, secondAdvance)
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+
+  await advanceGroup(page, 2).getByLabel('Fecha del abono', { exact: true }).fill(corrected.date)
+  await advanceGroup(page, 2).getByLabel('Concepto del abono', { exact: true }).fill(corrected.concept)
+  await advanceGroup(page, 2)
+    .getByLabel('Monto recibido (CLP)', { exact: true })
+    .fill(corrected.amount)
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await expect(page.getByRole('listitem')).toHaveCount(1)
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+
+  // Los tres datos corregidos del segundo abono.
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(2)
+  await expect(advanceGroup(page, 2).getByLabel('Fecha del abono', { exact: true })).toHaveValue(
+    corrected.date,
+  )
+  await expect(
+    advanceGroup(page, 2).getByLabel('Concepto del abono', { exact: true }),
+  ).toHaveValue(corrected.concept)
+  await expect(
+    advanceGroup(page, 2).getByLabel('Monto recibido (CLP)', { exact: true }),
+  ).toHaveValue('99.000')
+
+  // El otro abono, intacto.
+  await expect(advanceGroup(page, 1).getByLabel('Fecha del abono', { exact: true })).toHaveValue(
+    advance.date,
+  )
+  await expect(
+    advanceGroup(page, 1).getByLabel('Concepto del abono', { exact: true }),
+  ).toHaveValue(advance.concept)
+  await expect(
+    advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true }),
+  ).toHaveValue('150.000')
+
+  // Y los datos del flete, como estaban.
+  await expect(page.getByLabel('Fecha', { exact: true })).toHaveValue(trip.date)
+  await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(trip.destination)
+})
+
+/**
+ * A12 (CA1, la otra puerta): anotar un abono en un flete **ya guardado** y conservarlo al reabrirlo.
+ *
+ * A1 y A2 anotan abonos en un flete nuevo; CA1 habla del «flete abierto en el editor», que es el
+ * otro camino: el que llega después, cuando el viaje ya empezó y aparece un depósito más.
+ */
+test('anotar un abono en un flete ya guardado lo conserva al volver a abrirlo', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+  await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
+  await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+  await fillAdvance(page, 1, advance)
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+
+  // El abono que llega después, con el viaje ya guardado.
+  await page.getByRole('button', { name: 'Agregar otro abono' }).click()
+  await fillAdvance(page, 2, secondAdvance)
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await expect(page.getByRole('listitem')).toHaveCount(1)
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(2)
+  await expect(
+    advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true }),
+  ).toHaveValue('150.000')
+  await expect(
+    advanceGroup(page, 2).getByLabel('Monto recibido (CLP)', { exact: true }),
+  ).toHaveValue('40.000')
+})
+
+/**
+ * A13 (detalle de la revisión independiente): el formulario funciona en un origen no seguro, donde
+ * `crypto.randomUUID` no existe.
+ *
+ * `randomUUID` solo está en contextos seguros —https o localhost—. Abierta desde el teléfono por
+ * `http://192.168…`, que es como se prueba una app en la red de la casa, la pantalla del flete
+ * nuevo se caía **al abrir**: la fila del abono se crea con su identidad antes de que el chofer
+ * escriba nada, y la identidad del flete también se pide ahí.
+ *
+ * La prueba borra `randomUUID` antes de cargar la aplicación y recorre el camino completo: abrir el
+ * formulario, anotar el flete con un abono, guardarlo y volver a abrirlo. Es la única prueba que
+ * simula el navegador en vez de usarlo como viene.
+ */
+test('anotar y guardar un flete en un origen sin crypto.randomUUID', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Crypto.prototype, 'randomUUID', { value: undefined, configurable: true })
+  })
+
+  await page.goto('/')
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+
+  // El formulario abre: sin identidad disponible, la fila del abono igual se puede dibujar.
+  await expect(page).toHaveURL('/fletes/nuevo')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nuevo flete')
+
+  await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
+  await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+  await fillAdvance(page, 1, advance)
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+
+  // Guardado y reabierto: el flete y su abono están, con identidades que el navegador aceptó.
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+  await expect(advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue(
+    '150.000',
+  )
+})
