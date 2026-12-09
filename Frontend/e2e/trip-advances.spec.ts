@@ -141,3 +141,56 @@ test('anotar dos abonos en el mismo flete y conservar ambos', async ({ page }) =
     '40.000',
   )
 })
+
+/**
+ * A3 (CA2): después de recargar, los abonos siguen ahí con sus datos.
+ *
+ * A1 ya los lee del almacenamiento al reabrir el flete dentro de la misma visita. Lo que agrega
+ * esta prueba es volver a abrir la aplicación: la página se recarga **dos veces**, una sobre el
+ * listado y otra sobre la dirección del flete abierto. Un guardado que viviera en memoria pasaría
+ * A1 y fallaría aquí; un guardado que solo conservara el primer abono también.
+ */
+test('recuperar los abonos y sus datos después de recargar', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+  await expect(page).toHaveURL('/fletes/nuevo')
+
+  await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
+  await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+  await fillAdvance(page, 1, advance)
+  await page.getByRole('button', { name: 'Agregar otro abono' }).click()
+  await fillAdvance(page, 2, secondAdvance)
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+
+  // Primera recarga: sobre el listado, como volver a abrir la aplicación.
+  await page.reload()
+
+  const trips = page.getByRole('listitem')
+  await expect(trips, 'el flete después de recargar').toHaveCount(1)
+  await trips.first().getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+
+  // Segunda recarga: sobre la dirección del flete abierto.
+  await page.reload()
+
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ }), 'los abonos guardados').toHaveCount(
+    2,
+  )
+
+  const first = advanceGroup(page, 1)
+  await expect(first.getByLabel('Fecha del abono', { exact: true })).toHaveValue(advance.date)
+  await expect(first.getByLabel('Concepto del abono', { exact: true })).toHaveValue(advance.concept)
+  await expect(first.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
+
+  const second = advanceGroup(page, 2)
+  await expect(second.getByLabel('Fecha del abono', { exact: true })).toHaveValue(
+    secondAdvance.date,
+  )
+  await expect(second.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
+    secondAdvance.concept,
+  )
+  await expect(second.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('40.000')
+})
