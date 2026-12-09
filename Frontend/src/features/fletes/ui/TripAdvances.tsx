@@ -1,4 +1,5 @@
-import { CirclePlus } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { CirclePlus, Trash2 } from 'lucide-react'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Advance } from '../domain/advance'
 import { fieldControl, fieldLabel, fieldWrapper } from './fieldStyles'
@@ -16,6 +17,10 @@ import { fieldControl, fieldLabel, fieldWrapper } from './fieldStyles'
  * que se guardó, y lo que el chofer escribe queda en el campo. Por eso el monto se lee con
  * `parseDecimal` en cada tecla y nunca se vuelve a formatear mientras se escribe: reformatear
  * «1500» a «1.500» a media palabra convierte la siguiente tecla en otro número.
+ *
+ * Eliminar un abono (A5, A6) pide confirmación en un `<dialog>` nativo: el navegador se encarga del
+ * foco y de que Escape cancele, y el abono solo sale de la lista cuando se confirma. Cancelar no
+ * toca nada, así que el abono que se estaba mirando sigue ahí con sus tres datos.
  */
 
 type Props = {
@@ -31,10 +36,44 @@ export function newAdvance(): Advance {
   return { id: crypto.randomUUID(), date: '', concept: '', amount: null }
 }
 
+/** Botón de cancelar del diálogo: no borra nada, así que no lleva el color de error. */
+const cancelButton =
+  'inline-flex min-h-md-12 items-center justify-center rounded-full border border-outline px-md-6 text-title-medium text-primary'
+
+/** Botón que confirma la eliminación: el color de error dice que lo que sigue no se deshace. */
+const confirmButton =
+  'inline-flex min-h-md-12 items-center justify-center rounded-full bg-error px-md-6 text-title-medium text-on-error'
+
 export function TripAdvances({ advances, onChange }: Props) {
   /** Reemplaza un dato del abono que se está escribiendo y deja los demás como están. */
   const update = (id: string, patch: Partial<Advance>) => {
     onChange(advances.map((advance) => (advance.id === id ? { ...advance, ...patch } : advance)))
+  }
+
+  const confirmation = useRef<HTMLDialogElement>(null)
+
+  /** El abono cuya eliminación está a la espera de confirmación; `null` cuando no hay ninguna. */
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  /** La posición que el chofer ve en el rótulo del grupo: el del `legend`, «Abono 2» y no un id. */
+  const deletingPosition = advances.findIndex((advance) => advance.id === deletingId) + 1
+
+  /** Abre la confirmación sin borrar nada todavía. */
+  const askDelete = (id: string) => {
+    setDeletingId(id)
+    confirmation.current?.showModal()
+  }
+
+  /** Cierra la confirmación sin borrar: el abono se queda como estaba. */
+  const cancelDelete = () => {
+    confirmation.current?.close()
+    setDeletingId(null)
+  }
+
+  /** Confirmación aceptada: sale de la lista ese abono y solo ese. */
+  const confirmDelete = () => {
+    onChange(advances.filter((advance) => advance.id !== deletingId))
+    cancelDelete()
   }
 
   return (
@@ -101,6 +140,17 @@ export function TripAdvances({ advances, onChange }: Props) {
               />
             </div>
           </div>
+
+          {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
+              sin tipo envía el flete. */}
+          <button
+            type="button"
+            onClick={() => askDelete(advance.id)}
+            className="inline-flex min-h-md-12 items-center gap-md-2 justify-self-start rounded-full px-md-2 text-label-large text-error"
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
+            Eliminar abono {index + 1}
+          </button>
         </fieldset>
       ))}
 
@@ -116,6 +166,30 @@ export function TripAdvances({ advances, onChange }: Props) {
         <CirclePlus aria-hidden="true" className="size-5" />
         Agregar otro abono
       </button>
+
+      {/* Diálogo nativo: se queda con el foco, atrapa el tabulador y Escape lo cierra como cancelar. */}
+      <dialog
+        ref={confirmation}
+        aria-labelledby="advance-delete-title"
+        onCancel={cancelDelete}
+        onClose={() => setDeletingId(null)}
+        className="max-w-sm rounded-md border border-outline-variant bg-surface-container-lowest p-md-4 text-on-surface backdrop:bg-scrim/40"
+      >
+        <h2 id="advance-delete-title" className="text-title-medium text-on-surface">
+          ¿Eliminar Abono {deletingPosition}?
+        </h2>
+        <p className="mt-md-2 text-body-medium text-on-surface-variant">
+          Se quita solo de este flete. Los demás abonos y los datos del viaje quedan como están.
+        </p>
+        <div className="mt-md-4 flex flex-wrap justify-end gap-md-2">
+          <button type="button" onClick={cancelDelete} className={cancelButton}>
+            Cancelar
+          </button>
+          <button type="button" onClick={confirmDelete} className={confirmButton}>
+            Sí, eliminar abono
+          </button>
+        </div>
+      </dialog>
     </div>
   )
 }

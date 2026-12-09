@@ -194,3 +194,122 @@ test('recuperar los abonos y sus datos después de recargar', async ({ page }) =
   )
   await expect(second.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('40.000')
 })
+
+/**
+ * A4 (CA3): corregir el monto de un abono ya guardado lo actualiza y no lo duplica.
+ *
+ * El viaje se guarda con dos abonos para que la prueba distinga lo que tiene que pasar de lo que
+ * no: se corrige **uno**, ese monto cambia, y el otro abono sigue exactamente como estaba.
+ *
+ * «No duplicar» tiene dos formas y se afirman las dos: no aparece un tercer abono en el flete, y
+ * el flete sigue siendo uno solo en la lista — corregir no anota un viaje nuevo.
+ */
+test('corregir el monto de un abono sin duplicarlo', async ({ page }) => {
+  /** El monto corregido del segundo abono. */
+  const correctedAmount = '180000'
+
+  await page.goto('/')
+
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+  await expect(page).toHaveURL('/fletes/nuevo')
+
+  await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
+  await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+  await fillAdvance(page, 1, advance)
+  await page.getByRole('button', { name: 'Agregar otro abono' }).click()
+  await fillAdvance(page, 2, secondAdvance)
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+
+  const trips = page.getByRole('listitem')
+  await expect(trips).toHaveCount(1)
+  await trips.first().getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+
+  // Se corrige un solo dato de un solo abono.
+  await advanceGroup(page, 2)
+    .getByLabel('Monto recibido (CLP)', { exact: true })
+    .fill(correctedAmount)
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+
+  // El flete sigue siendo el mismo y sigue siendo uno.
+  await expect(trips, 'corregir no anota un flete nuevo').toHaveCount(1)
+  await trips.first().getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+
+  // Dos abonos, no tres: el corregido se actualiza en su lugar.
+  await expect(
+    page.getByRole('group', { name: /^Abono \d+$/ }),
+    'corregir no anota un abono nuevo',
+  ).toHaveCount(2)
+
+  // El monto corregido se ve, y el abono que nadie tocó sigue igual.
+  await expect(
+    advanceGroup(page, 2).getByLabel('Monto recibido (CLP)', { exact: true }),
+    'el monto corregido',
+  ).toHaveValue('180.000')
+  await expect(
+    advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true }),
+    'el monto del abono que no se tocó',
+  ).toHaveValue('150.000')
+})
+
+/**
+ * A5 (CA4, primera mitad): eliminar un abono pide confirmación, y cancelar lo deja tal como estaba.
+ *
+ * Cancelar tiene que dejar el abono **con sus datos**, no vacío ni a medio borrar; por eso no
+alcanza con mirar que el grupo siga a la vista: se guarda el flete, se vuelve a abrir y se afirma
+ * lo mismo. Un «cancelar» que ya hubiera sacado el abono del estado pasaría la primera mirada y
+ * fallaría aquí.
+ */
+test('cancelar la eliminación de un abono y conservarlo tal como estaba', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+  await expect(page).toHaveURL('/fletes/nuevo')
+
+  await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
+  await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+  await fillAdvance(page, 1, advance)
+  await page.getByRole('button', { name: 'Agregar otro abono' }).click()
+  await fillAdvance(page, 2, secondAdvance)
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+
+  const trips = page.getByRole('listitem')
+  await expect(trips).toHaveCount(1)
+  await trips.first().getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+
+  // Eliminar pide confirmación, y la confirmación dice de qué abono se trata.
+  await advanceGroup(page, 1).getByRole('button', { name: 'Eliminar abono 1' }).click()
+
+  const confirmation = page.getByRole('dialog')
+  await expect(confirmation, 'la confirmación de eliminación').toBeVisible()
+  await expect(confirmation, 'la confirmación nombra el abono').toContainText('Abono 1')
+
+  await confirmation.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirmation).toBeHidden()
+
+  // Cancelar no borra: el abono sigue a la vista con sus tres datos.
+  const kept = advanceGroup(page, 1)
+  await expect(kept.getByLabel('Fecha del abono', { exact: true })).toHaveValue(advance.date)
+  await expect(kept.getByLabel('Concepto del abono', { exact: true })).toHaveValue(advance.concept)
+  await expect(kept.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
+
+  // Y sigue guardado: se guarda el flete, se vuelve a abrir y está igual.
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await trips.first().getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(2)
+  await expect(
+    advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true }),
+    'el monto del abono cancelado',
+  ).toHaveValue('150.000')
+})
