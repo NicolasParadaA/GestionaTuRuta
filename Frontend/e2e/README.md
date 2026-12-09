@@ -17,5 +17,16 @@ the code were broken. That already happened once with another local project. `--
 the other half of the guard: if 5199 is busy, Vite fails instead of moving to 5200 and leaving the
 suite waiting on a URL where nothing is served.
 
+**To test against a dev server you already have running**, point the suite at its port:
+
+```bash
+PLAYWRIGHT_PORT=5174 npm run test:e2e
+```
+
+That is useful when Vite picked another port by itself because 5173 was taken, or when you started
+`npm run dev` by hand to look at the app. Vite keeps a **per-project** lock, so a dev server left
+running also prevents the suite from starting its own: with a live server on the chosen port the
+suite reuses it instead of starting another one.
+
 Chromium is the only browser configured. Install the binary once with
 `npx playwright install chromium`.
