@@ -4,9 +4,11 @@ import type { Expense } from '../domain/expense'
  * Port of the expense storage boundary: the only shape the UI is allowed to depend on.
  *
  * Desde la Historia 3b los gastos son una sola lista —los del flete y los que no son de ningún
- * viaje— y el flete es opcional dentro del gasto (`tripId`). Esta historia solo necesita leer esa
- * lista, para la pantalla «Gastos», y reemplazar los gastos de un flete cuando su editor se guarda;
- * anotar, corregir y borrar un gasto general llegan después, con sus propias reglas.
+ * viaje— y el flete es opcional dentro del gasto (`tripId`). El puerto tiene las dos únicas
+ * escrituras que las pantallas necesitan: reemplazar los gastos de un flete cuando su editor se
+ * guarda (`replaceForTrip`), y reemplazar la lista entera cuando se guarda «Gastos» (`replaceAll`),
+ * que es donde se anotan, se corrigen y se les asigna un flete. Borrar un gasto con confirmación
+ * llega después, con sus propias reglas.
  *
  * Hoy el adaptador es `localStorageExpenseRepository`; un backend Express reemplaza ese archivo sin
  * tocar una sola pantalla, y por eso el puerto no habla de claves, JSON ni `localStorage`.
@@ -34,4 +36,20 @@ export interface ExpenseRepository {
    * manda, igual que en la migración.
    */
   replaceForTrip(tripId: string, expenses: readonly Expense[]): void
+
+  /**
+   * Reemplaza **toda** la lista de gastos por `expenses`, tal como llega: el flete de cada gasto es
+   * el que trae (`tripId`, o `null` para el gasto general), y lo que no está en la lista deja de
+   * estar guardado.
+   *
+   * Es la escritura de la pantalla «Gastos», que muestra y edita la lista completa: sus filas son
+   * todos los gastos guardados, así que guardarlas es guardar la lista. La identidad manda igual
+   * que en `replaceForTrip` —un gasto con el `id` de otro reemplaza a ese otro en la posición que
+   * ya tenía, en vez de dejar dos entradas que ninguna pantalla podría distinguir—, y nada que no
+   * sea un gasto se toca: este puerto no escribe fletes ni abonos.
+   *
+   * El editor de un flete no puede usar esta operación: solo conoce los gastos de su viaje, y
+   * escribirla borraría los de los demás. Para eso está `replaceForTrip`.
+   */
+  replaceAll(expenses: readonly Expense[]): void
 }

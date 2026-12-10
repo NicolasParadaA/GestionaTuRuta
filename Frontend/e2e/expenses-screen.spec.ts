@@ -1,0 +1,199 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * Historia 3b — Gastos generales, la pantalla «Gastos» (`plan.md`, «Historia 3b — Gastos generales»).
+ *
+ * Un gasto es una sola cosa, sea de un viaje o de ninguno: la pantalla «Gastos» los muestra todos y
+ * es donde se anota el que no pertenece a ningún flete, con el mismo dibujo de fila que el editor
+ * del flete —fecha, concepto y monto— y un selector de flete opcional.
+ *
+ * Las tres pruebas de esta lista son las de la historia (E1, E2 y E3) y van en orden: anotar el
+ * gasto general, asignarle un flete y quitárselo. La tercera es la que más importa, porque la
+ * asignación tiene que ser una sola: si el gasto se copiara al flete en vez de apuntarlo, quitarle
+ * el flete dejaría una copia huérfana en el viaje.
+ *
+ * Se escribe lo que se teclea, no lo que la aplicación calcula: el monto se anota `4000` y se
+ * afirma `4.000`, que es como lo muestra la regla chilena de `src/lib/number.ts`.
+ */
+
+/** El flete de las pruebas que asignan un gasto: se reconoce por su fecha, que es como lo nombra la app. */
+const trip = { date: '2026-06-14', destination: 'Rancagua' } as const
+
+/** El gasto general que se repite: un peaje, con su monto en pesos. */
+const expense = { date: '2026-06-14', concept: 'Peaje', amount: '4000' } as const
+
+/** Cómo se nombra ese flete en el selector del gasto: por su fecha, no por su identidad. */
+const tripOption = 'Flete del 14 de junio de 2026'
+
+/** Las filas que la pantalla muestra: una por gasto guardado. */
+const savedRows = (page: Page) => page.getByRole('main').getByRole('listitem')
+
+/** Los tres datos de un gasto tal como se escriben en el formulario. */
+type ExpenseFields = { date: string; concept: string; amount: string }
+
+/**
+ * La fila `position` del formulario: el mismo `fieldset` con `legend` «Gasto N» que usa el editor
+ * del flete, así que la prueba la encuentra por su nombre accesible y no por su posición en el DOM.
+ */
+const expenseGroup = (page: Page, position: number) =>
+  page.getByRole('group', { name: `Gasto ${position}`, exact: true })
+
+/** El selector de flete de esa fila. */
+const tripSelect = (page: Page, position: number) =>
+  expenseGroup(page, position).getByLabel('Flete del gasto', { exact: true })
+
+/** Escribe los tres datos de un gasto en la fila `position` y deja el resto del formulario como está. */
+async function fillExpense(page: Page, position: number, fields: ExpenseFields): Promise<void> {
+  const group = expenseGroup(page, position)
+  await group.getByLabel('Fecha del gasto', { exact: true }).fill(fields.date)
+  await group.getByLabel('Concepto del gasto', { exact: true }).fill(fields.concept)
+  await group.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(fields.amount)
+}
+
+/** Anota un flete desde su formulario, que es el viaje que el selector de «Gastos» ofrece después. */
+async function createTrip(page: Page): Promise<void> {
+  await page.goto('/')
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+  await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
+  await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+}
+
+/** Guarda la lista desde «Gastos» y vuelve a abrir la pantalla, que es lo que las pruebas miran. */
+async function saveAndReopen(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Guardar gastos' }).click()
+  // La recarga es la reapertura: si el gasto no quedó guardado, la pantalla no puede mostrarlo.
+  await page.reload()
+}
+
+/** Abre el editor del único flete guardado. */
+async function openOnlyTrip(page: Page): Promise<void> {
+  await page.goto('/fletes')
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/[^/]+\/editar$/)
+}
+
+/**
+ * E1 (CA1). Anotar un gasto sin flete y verlo al reabrir Gastos.
+ *
+ * Es la prueba base de la historia: el chofer entra a «Gastos» sin estar en ningún flete, anota
+ * uno y lo encuentra ahí cuando vuelve. Sin esto no hay gasto general, solo gastos de viaje.
+ *
+ * Se afirma además que el selector arranca en «Sin flete»: un gasto anotado desde esta pantalla no
+ * pertenece a ningún viaje salvo que se diga.
+ */
+test('anotar un gasto sin flete y verlo al reabrir Gastos', async ({ page }) => {
+  await page.goto('/gastos')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gastos')
+
+  // Sin nada guardado la pantalla lo dice y no hay ninguna fila de gasto guardado.
+  await expect(savedRows(page), 'todavía no hay gastos guardados').toHaveCount(0)
+  await expect(page.getByRole('main').getByText(/Todavía no hay gastos guardados/)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 1, expense)
+
+  await expect(
+    tripSelect(page, 1),
+    'un gasto anotado acá no es de ningún flete',
+  ).toHaveValue('')
+
+  await saveAndReopen(page)
+
+  // Al volver, el gasto está: es la lista y también la fila que se puede corregir.
+  await expect(savedRows(page), 'el gasto quedó anotado').toHaveCount(1)
+  await expect(savedRows(page)).toContainText(expense.concept)
+  await expect(savedRows(page), 'el monto se lee en es-CL').toContainText('$ 4.000')
+  await expect(
+    page.getByRole('main').getByText(/Todavía no hay gastos guardados/),
+    'la pantalla ya no está vacía',
+  ).toHaveCount(0)
+
+  const group = expenseGroup(page, 1)
+  await expect(group.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(expense.date)
+  await expect(group.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(expense.concept)
+  await expect(group.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
+  await expect(tripSelect(page, 1)).toHaveValue('')
+})
+
+/**
+ * E2 (CA2). Asignarle un flete y verlo también en el editor de ese flete.
+ *
+ * El selector ofrece «Sin flete» y un flete por cada viaje guardado, nombrado por su fecha, que es
+ * lo que el chofer reconoce de un viaje. Al asignarlo, el gasto no se copia al flete: el editor lo
+ * muestra porque el gasto lo apunta, con sus tres datos tal como se escribieron acá.
+ */
+test('asignarle un flete y verlo también en el editor de ese flete', async ({ page }) => {
+  await createTrip(page)
+
+  await page.goto('/gastos')
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 1, expense)
+
+  // El selector arranca en «Sin flete» y nombra el viaje guardado por su fecha.
+  await expect(tripSelect(page, 1).locator('option')).toHaveText(['Sin flete', tripOption])
+  await tripSelect(page, 1).selectOption({ label: tripOption })
+
+  await saveAndReopen(page)
+
+  // Sigue en la lista de gastos, ahora apuntando a su flete.
+  await expect(savedRows(page)).toHaveCount(1)
+  await expect(savedRows(page)).toContainText(expense.concept)
+  await expect(
+    tripSelect(page, 1).locator('option:checked'),
+    'el gasto quedó asignado al flete',
+  ).toHaveText(tripOption)
+
+  // Y aparece en el editor de ese flete, con sus tres datos.
+  await openOnlyTrip(page)
+
+  const tripExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
+  await expect(tripExpenses, 'el flete tiene el gasto que se le asignó').toHaveCount(1)
+
+  const group = expenseGroup(page, 1)
+  await expect(group.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(expense.date)
+  await expect(group.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(expense.concept)
+  await expect(group.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
+})
+
+/**
+ * E3 (CA3). Quitarle el flete: sale del editor y sigue en la lista.
+ *
+ * Es el borde que distingue una asociación de una copia. Si asignar un gasto lo copiara dentro del
+ * flete, quitarle el flete dejaría la copia en el viaje y el gasto seguiría restando en él; acá se
+ * afirma que después de quitarlo el editor vuelve a ofrecer solo la fila vacía de siempre, mientras
+ * el gasto sigue en «Gastos» con sus datos.
+ */
+test('quitarle el flete lo saca del editor y lo deja en la lista de gastos', async ({ page }) => {
+  await createTrip(page)
+
+  // Punto de partida: un gasto asignado al flete.
+  await page.goto('/gastos')
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 1, expense)
+  await tripSelect(page, 1).selectOption({ label: tripOption })
+  await saveAndReopen(page)
+
+  // Se le quita el flete y se guarda.
+  await tripSelect(page, 1).selectOption({ label: 'Sin flete' })
+  await saveAndReopen(page)
+
+  // Sigue en la lista de gastos, sin flete y con sus datos intactos.
+  await expect(savedRows(page), 'el gasto no se borró').toHaveCount(1)
+  await expect(savedRows(page)).toContainText(expense.concept)
+  await expect(savedRows(page)).toContainText('$ 4.000')
+  await expect(tripSelect(page, 1), 'el gasto quedó sin flete').toHaveValue('')
+  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
+
+  // Y el editor del flete ya no lo tiene: vuelve a ofrecer solo la fila vacía de siempre.
+  await openOnlyTrip(page)
+
+  const tripExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
+  await expect(tripExpenses, 'el gasto salió del flete').toHaveCount(1)
+  await expect(tripExpenses.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('')
+  await expect(tripExpenses.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('')
+  await expect(tripExpenses.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(trip.date)
+})

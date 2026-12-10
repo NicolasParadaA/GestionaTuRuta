@@ -210,4 +210,15 @@ export const localStorageExpenseRepository: ExpenseRepository = {
 
     writeAll([...byId.values()])
   },
+  replaceAll: (expenses) => {
+    prepare()
+
+    // La misma regla de identidad que `replaceForTrip`: un gasto con el `id` de otro lo reemplaza en
+    // la posición que ya tenía, así que la lista guardada nunca tiene dos entradas indistinguibles.
+    // Acá no hay nada «fuera de la lista que se escribe»: esta operación reemplaza la lista entera.
+    const byId = new Map<string, Expense>()
+    for (const expense of expenses) byId.set(expense.id, { ...expense })
+
+    writeAll([...byId.values()])
+  },
 }
