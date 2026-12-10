@@ -159,10 +159,22 @@ function TripForm({
     trip === null || trip.advances.length === 0 ? [newAdvance()] : [...trip.advances],
   )
 
-  /** Los gastos que se están editando, con la misma regla: un flete sin gastos muestra una fila vacía. */
-  const [expenses, setExpenses] = useState<Expense[]>(() =>
-    savedExpenses.length === 0 ? [newExpense()] : [...savedExpenses],
-  )
+  /**
+   * Los gastos que se están editando: los del flete en la lista nueva y, si la migración no pudo
+   * copiarlos —almacén lleno, modo privado—, los heredados que todavía viven dentro del flete.
+   *
+   * Ese segundo caso es el que evita la pérdida: el editor los muestra como filas propias con sus
+   * mismas identidades, así que guardar los vuelve a escribir en la lista nueva en vez de borrarlos.
+   * Sin esto, el formulario abriría vacío, la migración se completaría recién al guardar y el mismo
+   * guardado descartaría lo que acababa de copiar.
+   */
+  const [expenses, setExpenses] = useState<Expense[]>(() => {
+    if (savedExpenses.length > 0) return [...savedExpenses]
+    if (trip !== null && trip.expenses.length > 0) {
+      return trip.expenses.map((expense) => ({ ...expense, tripId: trip.id }))
+    }
+    return [newExpense()]
+  })
 
   /** Lo guardado en un campo de texto, o el vacío de un flete que todavía no existe. */
   const saved = (field: TextField): string => (trip === null ? '' : trip[field])

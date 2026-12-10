@@ -453,3 +453,26 @@ test('corregir un gasto guardado conserva sus tres datos nuevos', async ({ page 
     'el monto corregido quedó guardado',
   ).toHaveValue('13.500')
 })
+
+/**
+ * R1-001, R3-002 y R4-002 de la revisión: borrar un gasto recién guardado, en la misma sesión.
+ *
+ * La pantalla calcula qué borrar comparando contra lo que había al abrirse. Si esa referencia no
+ * avanza después de guardar, el gasto que se agregó y se guardó en esta sesión no está en ella: el
+ * borrado se confirma en pantalla, pero el almacén lo conserva y el gasto vuelve al recargar.
+ */
+test('borrar un gasto guardado en esta misma sesión lo borra de verdad', async ({ page }) => {
+  await page.goto('/gastos')
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 1, expense)
+  await page.getByRole('button', { name: 'Guardar gastos' }).click()
+
+  await expect(expenseGroup(page, 1)).toBeVisible()
+
+  await deleteButton(page, 1).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sí, eliminar gasto' }).click()
+  await page.getByRole('button', { name: 'Guardar gastos' }).click()
+
+  await page.reload()
+  await expect(page.getByRole('main').getByRole('listitem'), 'no vuelve al recargar').toHaveCount(0)
+})

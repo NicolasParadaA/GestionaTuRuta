@@ -353,8 +353,11 @@ export function ExpensesScreen() {
             loadedIds.current.filter((id) => !keptIds.has(id)),
           )
 
-          // Lo descartado sale de la pantalla, para que no quede una fila visible que no se guardó.
+          // Lo descartado sale de la pantalla, para que no quede una fila visible que no se guardó,
+          // y la referencia de «lo que había» avanza con lo que quedó guardado: lo que se agregue
+          // después y se borre en la misma sesión también tiene que poder borrarse del almacén.
           setExpenses(kept)
+          loadedIds.current = kept.map((expense) => expense.id)
         }}
       >
         {datedExpenses.length > 0 && (
