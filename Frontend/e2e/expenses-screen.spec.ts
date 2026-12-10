@@ -13,6 +13,9 @@ import { expect, test, type Page } from '@playwright/test'
  * porque la asignación tiene que ser una sola: si el gasto se copiara al flete en vez de apuntarlo,
  * quitarle el flete dejaría una copia huérfana en el viaje.
  *
+ * Las tres últimas llegan de la revisión nativa: la fecha del gasto que sigue a la del flete
+ * (E6, E7) y la corrección de un gasto ya guardado (E8), que no tenía prueba propia.
+ *
  * Se escribe lo que se teclea, no lo que la aplicación calcula: el monto se anota `4000` y se
  * afirma `4.000`, que es como lo muestra la regla chilena de `src/lib/number.ts`.
  */
@@ -25,6 +28,19 @@ const expense = { date: '2026-06-14', concept: 'Peaje', amount: '4000' } as cons
 
 /** Cómo se nombra ese flete en el selector del gasto: por su fecha, no por su identidad. */
 const tripOption = 'Flete del 14 de junio de 2026'
+
+/** El gasto general que no lleva fecha propia: el concepto y el monto alcanzan para guardarlo. */
+const undatedExpense = { concept: 'Peaje', amount: '4000' } as const
+
+/** Una fecha propia del gasto, distinta de la del flete, para ver que deja de seguirla. */
+const ownDate = '2026-06-18'
+
+/** Los tres datos corregidos del gasto guardado de la prueba E8. */
+const correctedExpense = {
+  date: '2026-06-20',
+  concept: 'Peaje y estacionamiento',
+  amount: '13500',
+} as const
 
 /**
  * El segundo gasto general: otra fecha y otro concepto, para tener dos filas que distinguir.
@@ -54,6 +70,17 @@ const tripSelect = (page: Page, position: number) =>
 /** El botón que pide eliminar esa fila: el mismo que ofrece el editor del flete, con su posición. */
 const deleteButton = (page: Page, position: number) =>
   expenseGroup(page, position).getByRole('button', { name: `Eliminar gasto ${position}` })
+
+/** El casillero de la fecha de esa fila: el que muestra la fecha con la que el gasto se lee. */
+const dateField = (page: Page, position: number) =>
+  expenseGroup(page, position).getByLabel('Fecha del gasto', { exact: true })
+
+/** El encabezado del tramo de los gastos que no tienen fecha de ninguna forma. */
+const undatedTitle = (page: Page) => page.getByRole('heading', { name: 'Fecha por completar' })
+
+/** Las filas de ese tramo, que es la única lista de la pantalla con nombre accesible. */
+const undatedRows = (page: Page) =>
+  page.getByRole('list', { name: 'Fecha por completar' }).getByRole('listitem')
 
 /** Escribe los tres datos de un gasto en la fila `position` y deja el resto del formulario como está. */
 async function fillExpense(page: Page, position: number, fields: ExpenseFields): Promise<void> {
@@ -310,4 +337,119 @@ test('guardar un gasto general sin monto lo deja por completar, no como cero', a
     'placeholder',
     'Por completar',
   )
+})
+
+/**
+ * E6 (R3-003 de la revisión nativa). Un gasto con flete y sin fecha propia se lee con la fecha del
+ * viaje, y quitarle el flete lo devuelve al tramo «Fecha por completar».
+ *
+ * La fecha vacía del gasto significa «no la completé», no «no hay fecha»: el editor del flete ya la
+ * resuelve con la del viaje y esta pantalla tiene que leerlo igual, o el mismo gasto aparecería
+ * completo en el flete y por completar acá. Que al quitarle el flete vuelva al tramo sin fecha es
+ * la prueba de que lo guardado sigue siendo `''` y no la fecha del viaje copiada al gasto.
+ */
+test('un gasto con flete y sin fecha propia se lee con la fecha del flete', async ({ page }) => {
+  await createTrip(page)
+
+  // El gasto se anota sin fecha —solo concepto y monto— y se le asigna el flete.
+  await page.goto('/gastos')
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await expenseGroup(page, 1)
+    .getByLabel('Concepto del gasto', { exact: true })
+    .fill(undatedExpense.concept)
+  await expenseGroup(page, 1)
+    .getByLabel('Monto del gasto (CLP)', { exact: true })
+    .fill(undatedExpense.amount)
+  await tripSelect(page, 1).selectOption({ label: tripOption })
+
+  await saveAndReopen(page)
+
+  // Con flete y sin fecha propia, el gasto se lee con la del viaje y no queda por completar.
+  await expect(savedRows(page), 'el gasto quedó guardado').toHaveCount(1)
+  await expect(undatedTitle(page), 'el gasto no quedó por completar').toHaveCount(0)
+  await expect(undatedRows(page), 'no hay tramo sin fecha').toHaveCount(0)
+  await expect(dateField(page, 1), 'la casilla muestra la fecha del flete').toHaveValue(trip.date)
+
+  // Se le quita el flete: vuelve a no tener fecha efectiva y cae bajo su propio encabezado.
+  await tripSelect(page, 1).selectOption({ label: 'Sin flete' })
+  await saveAndReopen(page)
+
+  await expect(undatedTitle(page), 'sin flete el gasto queda por completar').toBeVisible()
+  await expect(undatedRows(page), 'el gasto volvió al tramo sin fecha').toHaveCount(1)
+  await expect(dateField(page, 1), 'la casilla vuelve a estar vacía').toHaveValue('')
+})
+
+/**
+ * E7 (R3-003 de la revisión nativa). Escribir una fecha propia en un gasto con flete la guarda: el
+ * gasto deja de seguir la del viaje y al volver a abrir la casilla muestra la que se escribió.
+ *
+ * Es la otra mitad de la regla: mientras la fecha esté vacía la fila sigue al flete, y escribir en
+ * la casilla la desata. Si la fecha propia no sobreviviera al guardado, el gasto volvería a mostrar
+ * la del viaje y el chofer perdería el dato que escribió.
+ */
+test('escribir una fecha propia en un gasto con flete la conserva al reabrir', async ({ page }) => {
+  await createTrip(page)
+
+  await page.goto('/gastos')
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await expenseGroup(page, 1)
+    .getByLabel('Concepto del gasto', { exact: true })
+    .fill(undatedExpense.concept)
+  await expenseGroup(page, 1)
+    .getByLabel('Monto del gasto (CLP)', { exact: true })
+    .fill(undatedExpense.amount)
+  await tripSelect(page, 1).selectOption({ label: tripOption })
+
+  // Mientras no tenga fecha propia, la fila sigue a la del flete.
+  await expect(dateField(page, 1), 'la casilla sigue la fecha del flete').toHaveValue(trip.date)
+
+  // Se escribe una fecha propia: la casilla la muestra y ya no sigue al viaje.
+  await dateField(page, 1).fill(ownDate)
+  await expect(dateField(page, 1), 'la casilla muestra la fecha escrita').toHaveValue(ownDate)
+
+  await saveAndReopen(page)
+
+  await expect(savedRows(page), 'el gasto quedó guardado').toHaveCount(1)
+  await expect(dateField(page, 1), 'la fecha propia sobrevive al guardado').toHaveValue(ownDate)
+  await expect(undatedTitle(page), 'el gasto tiene fecha propia').toHaveCount(0)
+})
+
+/**
+ * E8 (R3-004 de la revisión nativa). Corregir la fecha, el concepto y el monto de un gasto ya
+ * guardado conserva los tres valores nuevos al reabrir la pantalla.
+ *
+ * La corrección de un gasto general se escribe por un camino distinto al del alta: el concepto y el
+ * monto llegan al casillero por `defaultValue` —lo que se teclea no se reformatea— y la lista se
+ * escribe entera con `replaceAll`. Sin esta prueba, corregir un gasto guardado podía quedarse en la
+ * pantalla y no llegar nunca al almacén.
+ */
+test('corregir un gasto guardado conserva sus tres datos nuevos', async ({ page }) => {
+  await page.goto('/gastos')
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 1, expense)
+  await saveAndReopen(page)
+
+  // Los tres datos guardados con los que arranca la corrección.
+  await expect(dateField(page, 1)).toHaveValue(expense.date)
+  await expect(
+    expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true }),
+  ).toHaveValue(expense.concept)
+  await expect(
+    expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true }),
+  ).toHaveValue('4.000')
+
+  await fillExpense(page, 1, correctedExpense)
+  await saveAndReopen(page)
+
+  await expect(dateField(page, 1), 'la fecha corregida quedó guardada').toHaveValue(
+    correctedExpense.date,
+  )
+  await expect(
+    expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true }),
+    'el concepto corregido quedó guardado',
+  ).toHaveValue(correctedExpense.concept)
+  await expect(
+    expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true }),
+    'el monto corregido quedó guardado',
+  ).toHaveValue('13.500')
 })

@@ -37,6 +37,10 @@ import { conceptLimit } from './TripAdvances'
  * acá, en una función pura, por el mismo motivo que allí: el repositorio entrega en el orden del
  * guardado y ordenar es una regla de la lectura.
  *
+ * La fecha de un gasto es la suya o, si no la completó, la de su flete —la misma regla del editor
+ * del flete—: un gasto con flete entra en la línea de tiempo del viaje, y solo queda «Fecha por
+ * completar» el que no tiene fecha de ninguna de las dos formas.
+ *
  * Eliminar pregunta antes, con el mismo `ConfirmDialog` del editor del flete: es el único botón de
  * la pantalla que quita algo, así que Cancelar y Escape tienen que dejar el gasto donde estaba. El
  * borrado confirmado saca la fila de la pantalla y no toca lo guardado: la lista se escribe entera
@@ -63,19 +67,40 @@ const tripLabel = (trip: Trip): string => {
 }
 
 /**
- * De la fecha más reciente a la más antigua, y al final los gastos sin fecha, que conservan entre
- * ellos el orden en que se guardaron (`sort` es estable).
+ * La fecha del flete al que el gasto apunta, o `''` cuando no apunta a ninguno —o cuando ese flete
+ * ya no está—. Es la fecha que el gasto sigue mientras no tenga una propia, igual que en el editor
+ * del flete.
+ */
+const tripDateOf = (expense: Expense, trips: readonly Trip[]): string => {
+  const trip = trips.find((candidate) => candidate.id === expense.tripId)
+  return trip === undefined ? '' : trip.date
+}
+
+/**
+ * La fecha con la que el gasto se lee: la suya, o la de su flete si no la completó. `''` es «no
+ * tiene fecha de ninguna de las dos formas», y es lo único que lo manda a «Fecha por completar».
+ *
+ * Lo resuelto no se guarda: se guarda `''`, para que el gasto siga mostrando la fecha correcta si
+ * mañana cambia la del viaje.
+ */
+const effectiveDateOf = (expense: Expense, trips: readonly Trip[]): string =>
+  expense.date === '' ? tripDateOf(expense, trips) : expense.date
+
+/**
+ * De la fecha efectiva más reciente a la más antigua, y al final los gastos sin fecha, que conservan
+ * entre ellos el orden en que se guardaron (`sort` es estable).
  *
  * La comparación es de texto sobre `YYYY-MM-DD`, que ordena igual que el calendario sin pasar por
  * `Date`: no hay zona horaria que pueda correr el día.
  */
-const sortNewestFirst = (expenses: readonly Expense[]): Expense[] => {
-  const dated: Expense[] = []
+const sortNewestFirst = (expenses: readonly Expense[], trips: readonly Trip[]): Expense[] => {
+  const dated: { expense: Expense; date: string }[] = []
   const undated: Expense[] = []
 
   for (const expense of expenses) {
-    if (expense.date === '') undated.push(expense)
-    else dated.push(expense)
+    const date = effectiveDateOf(expense, trips)
+    if (date === '') undated.push(expense)
+    else dated.push({ expense, date })
   }
 
   dated.sort((left, right) => {
@@ -83,21 +108,24 @@ const sortNewestFirst = (expenses: readonly Expense[]): Expense[] => {
     return left.date < right.date ? 1 : -1
   })
 
-  return [...dated, ...undated]
+  return [...dated.map((entry) => entry.expense), ...undated]
 }
 
-/** Posición del primer gasto sin fecha en la lista ya ordenada, o el final si todos la tienen. */
-const undatedStartOf = (expenses: readonly Expense[]): number => {
-  const index = expenses.findIndex((expense) => expense.date === '')
+/**
+ * Posición del primer gasto sin fecha efectiva en la lista ya ordenada, o el final si todos la
+ * tienen.
+ */
+const undatedStartOf = (expenses: readonly Expense[], trips: readonly Trip[]): number => {
+  const index = expenses.findIndex((expense) => effectiveDateOf(expense, trips) === '')
   return index === -1 ? expenses.length : index
 }
 
 /**
  * Un gasto vacío: la fila que agrega «Agregar otro gasto».
  *
- * `tripId` en `null` y la fecha vacía a propósito: acá no hay ningún viaje al que el gasto pueda
- * seguir —esa es una regla del editor del flete—, así que un gasto general nace sin flete y sin
- * fecha, y las dos cosas las elige el chofer.
+ * `tripId` en `null` y la fecha vacía a propósito: un gasto general nace sin flete y sin fecha, y
+ * las dos cosas las elige el chofer. El flete que se le asigne después lo hace seguir la fecha de
+ * ese viaje, igual que en el editor del flete, mientras no le escriba una propia.
  */
 const newExpense = (): Expense => ({
   id: newId(),
@@ -113,6 +141,9 @@ const newExpense = (): Expense => ({
  * Una fila entera vacía se descarta al guardar, igual que en el editor del flete: la fila que se
  * agregó y quedó en blanco no puede guardarse como un gasto «por completar» que nadie anotó. Elegir
  * un flete sin escribir nada tampoco alcanza: el gasto es su fecha, su concepto y su monto.
+ *
+ * Se mira la fecha escrita y no la que el gasto hereda de su flete: una fila a la que solo se le
+ * eligió el flete sigue sin tener nada anotado, así que no se guarda.
  */
 const hasContent = (expense: Expense): boolean =>
   expense.date !== '' || expense.concept !== '' || expense.amount !== null
@@ -127,6 +158,8 @@ const selectClass =
 
 type RowProps = {
   expense: Expense
+  /** La fecha del flete de este gasto: la que el gasto sigue mientras no tenga una propia. */
+  tripDate: string
   /** La posición que el chofer ve en el rótulo del grupo: la del `legend`, «Gasto 2» y no un id. */
   position: number
   /** Los fletes guardados, que son las opciones del selector. */
@@ -143,7 +176,7 @@ type RowProps = {
  * mismo arriba. El monto escrito no se reformatea en la casilla: el chofer sigue viendo lo que
  * tecleó, y el punto de miles aparece cuando el gasto se vuelve a leer de lo guardado.
  */
-function ExpenseRow({ expense, position, trips, onChange, onDelete }: RowProps) {
+function ExpenseRow({ expense, tripDate, position, trips, onChange, onDelete }: RowProps) {
   /** Reemplaza un dato del gasto de esta fila y deja los demás como están. */
   const update = (patch: Partial<Expense>) => onChange({ ...expense, ...patch })
 
@@ -158,13 +191,18 @@ function ExpenseRow({ expense, position, trips, onChange, onDelete }: RowProps) 
           <div className="grid gap-2">
             <Label htmlFor={`${expense.id}-date`}>Fecha del gasto</Label>
             {/*
-             * Una fecha vacía acá significa «no la completé» y no la de ningún viaje: el gasto
-             * general no sigue a un flete, así que la casilla muestra el vacío de verdad.
+             * Una fecha vacía no significa «no hay fecha»: significa «no la completé», y la fila se
+             * resuelve con la fecha de su flete, igual que en el editor del flete. Por eso el valor
+             * que se muestra es la del viaje mientras el gasto no tenga una propia, y basta con
+             * escribir en la casilla para que ese gasto deje de seguirla; vaciarla lo vuelve a atar.
+             *
+             * Lo mostrado no se guarda: se guarda `''`, para que un gasto sin fecha propia siga
+             * mostrando la fecha correcta si mañana cambia la del viaje.
              */}
             <Input
               id={`${expense.id}-date`}
               type="date"
-              value={expense.date}
+              value={expense.date === '' ? tripDate : expense.date}
               onChange={(event) => update({ date: event.currentTarget.value })}
             />
           </div>
@@ -253,8 +291,8 @@ export function ExpensesScreen() {
   // que vacía los `expenses` viejos de cada flete.
   const trips = localStorageTripRepository.list()
 
-  const ordered = sortNewestFirst(expenses)
-  const undatedStart = undatedStartOf(ordered)
+  const ordered = sortNewestFirst(expenses, trips)
+  const undatedStart = undatedStartOf(ordered, trips)
   const datedExpenses = ordered.slice(0, undatedStart)
   const undatedExpenses = ordered.slice(undatedStart)
 
@@ -325,6 +363,7 @@ export function ExpensesScreen() {
               <ExpenseRow
                 key={expense.id}
                 expense={expense}
+                tripDate={tripDateOf(expense, trips)}
                 position={index + 1}
                 trips={trips}
                 onChange={replaceRow}
@@ -344,6 +383,7 @@ export function ExpensesScreen() {
                 <ExpenseRow
                   key={expense.id}
                   expense={expense}
+                  tripDate={tripDateOf(expense, trips)}
                   position={datedExpenses.length + index + 1}
                   trips={trips}
                   onChange={replaceRow}
