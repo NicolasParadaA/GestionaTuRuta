@@ -18,8 +18,9 @@
  * lo que el formulario muestra de un flete guardado son sus datos, así que los campos que nadie
  * tocó vuelven a guardarse tal como llegaron.
  *
- * Los controles son nativos y cada uno se asocia a su `<label htmlFor>`: la prueba E2E los
- * encuentra por su nombre accesible, no por selector ni por `data-testid`.
+ * Los controles son los de shadcn/ui (`Input`, `Textarea`, `Label`, `Button`), y cada uno sigue
+ * asociado a su `<label htmlFor>`: la prueba E2E los encuentra por su nombre accesible, no por
+ * selector ni por `data-testid`.
  *
  * Desde A1 el formulario también lleva los abonos del viaje, en su propio bloque (`TripAdvances`).
  * Son lo único que vive en estado de React: una lista que crece y se acorta no se puede leer de un
@@ -28,6 +29,10 @@
 
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { Button } from '../../../components/ui/button'
+import { Input } from '../../../components/ui/input'
+import { Label } from '../../../components/ui/label'
+import { Textarea } from '../../../components/ui/textarea'
 import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
@@ -36,7 +41,6 @@ import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
 import { TripAdvances, newAdvance } from './TripAdvances'
 import { TripExpenses, newExpense } from './TripExpenses'
-import { fieldControl, fieldLabel, fieldWrapper } from './fieldStyles'
 
 /** Los campos de texto del formulario, que son todos menos los kilos. */
 type TextField = 'date' | 'guide' | 'origin' | 'destination' | 'product' | 'departure' | 'arrival' | 'notes'
@@ -84,9 +88,6 @@ function readTrip(
     ),
   }
 }
-
-const submitButton =
-  'inline-flex min-h-md-12 w-full items-center justify-center rounded-full bg-primary px-md-6 text-title-medium text-on-primary transition-opacity hover:opacity-95'
 
 /**
  * Topes de largo de los casilleros. Son deliberadamente generosos: cortan el párrafo que se pegó
@@ -168,18 +169,14 @@ function TripForm({ trip }: { trip: Trip | null }) {
         <h2 className="text-title-medium text-on-surface">Datos del flete</h2>
 
         <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
-          <div className={fieldWrapper}>
-            <label htmlFor="date" className={fieldLabel}>
-              Fecha
-            </label>
-            <input id="date" name="date" type="date" defaultValue={saved('date')} className={fieldControl} />
+          <div className="grid gap-2">
+            <Label htmlFor="date">Fecha</Label>
+            <Input id="date" name="date" type="date" defaultValue={saved('date')} />
           </div>
 
-          <div className={fieldWrapper}>
-            <label htmlFor="guide" className={fieldLabel}>
-              N.º de guía
-            </label>
-            <input
+          <div className="grid gap-2">
+            <Label htmlFor="guide">N.º de guía</Label>
+            <Input
               id="guide"
               name="guide"
               type="text"
@@ -187,45 +184,36 @@ function TripForm({ trip }: { trip: Trip | null }) {
               spellCheck={false}
               placeholder="Por completar"
               defaultValue={saved('guide')}
-              className={fieldControl}
             />
           </div>
 
-          <div className={fieldWrapper}>
-            <label htmlFor="origin" className={fieldLabel}>
-              Origen
-            </label>
-            <input
+          <div className="grid gap-2">
+            <Label htmlFor="origin">Origen</Label>
+            <Input
               id="origin"
               name="origin"
               type="text"
               maxLength={textLimit}
               placeholder="Ej.: Maipú"
               defaultValue={saved('origin')}
-              className={fieldControl}
             />
           </div>
 
-          <div className={fieldWrapper}>
-            <label htmlFor="destination" className={fieldLabel}>
-              Destino
-            </label>
-            <input
+          <div className="grid gap-2">
+            <Label htmlFor="destination">Destino</Label>
+            <Input
               id="destination"
               name="destination"
               type="text"
               maxLength={textLimit}
               placeholder="Por completar"
               defaultValue={saved('destination')}
-              className={fieldControl}
             />
           </div>
 
-          <div className={fieldWrapper}>
-            <label htmlFor="product" className={fieldLabel}>
-              Producto
-            </label>
-            <input
+          <div className="grid gap-2">
+            <Label htmlFor="product">Producto</Label>
+            <Input
               id="product"
               name="product"
               type="text"
@@ -233,63 +221,50 @@ function TripForm({ trip }: { trip: Trip | null }) {
               spellCheck={false}
               placeholder="ca-24 Asfalto"
               defaultValue={saved('product')}
-              className={fieldControl}
             />
           </div>
 
-          <div className={fieldWrapper}>
-            <label htmlFor="weight" className={fieldLabel}>
-              Kilos (kg)
-            </label>
-            <input
+          <div className="grid gap-2">
+            <Label htmlFor="weight">Kilos (kg)</Label>
+            <Input
               id="weight"
               name="weight"
               type="text"
               inputMode="decimal"
               placeholder="Por completar"
               defaultValue={savedWeight}
-              className={fieldControl}
             />
           </div>
 
-          <div className={fieldWrapper}>
-            <label htmlFor="departure" className={fieldLabel}>
-              Hora de salida
-            </label>
-            <input
+          <div className="grid gap-2">
+            <Label htmlFor="departure">Hora de salida</Label>
+            <Input
               id="departure"
               name="departure"
               type="time"
               defaultValue={saved('departure')}
-              className={fieldControl}
             />
           </div>
 
-          <div className={fieldWrapper}>
-            <label htmlFor="arrival" className={fieldLabel}>
-              Hora de llegada
-            </label>
-            <input
+          <div className="grid gap-2">
+            <Label htmlFor="arrival">Hora de llegada</Label>
+            <Input
               id="arrival"
               name="arrival"
               type="time"
               defaultValue={saved('arrival')}
-              className={fieldControl}
             />
           </div>
 
-          <div className={`${fieldWrapper} col-span-full`}>
-            <label htmlFor="notes" className={fieldLabel}>
-              Observaciones
-            </label>
-            <textarea
+          <div className="col-span-full grid gap-2">
+            <Label htmlFor="notes">Observaciones</Label>
+            <Textarea
               id="notes"
               name="notes"
               rows={4}
               maxLength={notesLimit}
               placeholder="Descarga, regreso, próxima carga…"
               defaultValue={saved('notes')}
-              className={fieldControl}
             />
           </div>
         </div>
@@ -298,9 +273,9 @@ function TripForm({ trip }: { trip: Trip | null }) {
 
         <TripExpenses expenses={expenses} onChange={setExpenses} />
 
-        <button type="submit" className={submitButton}>
+        <Button type="submit" size="lg" className="w-full">
           Guardar avance
-        </button>
+        </Button>
       </form>
     </section>
   )
