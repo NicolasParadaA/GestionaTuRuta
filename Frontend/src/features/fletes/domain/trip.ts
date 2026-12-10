@@ -1,4 +1,5 @@
 import type { Advance } from './advance'
+import type { Expense } from './expense'
 
 /**
  * A trip as the notebook keeps it: a loose record the driver fills in as the trip advances.
@@ -39,4 +40,12 @@ export type Trip = {
    * historia se lee como un flete sin abonos.
    */
   advances: Advance[]
+  /**
+   * The expenses («gastos») of this trip, in the order they were noted.
+   *
+   * Viven dentro del flete por la misma razón que los abonos, y como ellos un flete sin gastos
+   * guarda `[]`: así el flete que ya estaba guardado antes de esta historia se lee como un flete
+   * sin gastos, sin preguntar si la clave existe.
+   */
+  expenses: Expense[]
 }

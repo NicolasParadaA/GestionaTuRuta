@@ -1,0 +1,72 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * Historia 3a — Gastos del flete (`plan.md`, «Historia 3a — Gastos del flete»).
+ *
+ * Un gasto tiene tres datos: fecha, concepto y monto. El monto puede quedar sin completar, igual
+ * que el del abono. Vive dentro del editor del flete, con el mismo dibujo que los abonos.
+ *
+ * Los montos se escriben y se afirman con la regla chilena —punto de miles, coma decimal— porque
+ * así los muestra la aplicación; el valor esperado sale del criterio, nunca de calcularlo igual
+ * que el código.
+ */
+
+/** Un flete mínimo: lo único que hace falta para guardarlo es la fecha. */
+const trip = { date: '2026-06-14', destination: 'Rancagua' } as const
+
+/** El gasto que se repite en casi todas las pruebas: un peaje. */
+const expense = { date: '2026-06-14', concept: 'Peaje', amount: '4000' } as const
+
+/** Los datos de un gasto tal como se escriben en el formulario. */
+type ExpenseFields = { date: string; concept: string; amount: string }
+
+/** El bloque del gasto número `position`, que es el que rotula el `legend`. */
+function expenseGroup(page: Page, position: number) {
+  return page.getByRole('group', { name: `Gasto ${position}`, exact: true })
+}
+
+/** Escribe los tres datos de un gasto y deja el resto del formulario como está. */
+async function fillExpense(page: Page, position: number, fields: ExpenseFields): Promise<void> {
+  const group = expenseGroup(page, position)
+  await group.getByLabel('Fecha del gasto', { exact: true }).fill(fields.date)
+  await group.getByLabel('Concepto del gasto', { exact: true }).fill(fields.concept)
+  await group.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(fields.amount)
+}
+
+/** Abre el editor del flete nuevo desde el inicio y anota los datos del viaje. */
+async function openNewTrip(page: Page): Promise<void> {
+  await page.goto('/')
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+  await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
+  await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+}
+
+/** Guarda el flete desde el editor y vuelve a abrirlo desde la lista. */
+async function saveAndReopen(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+}
+
+/**
+ * G1 (CA1). Anotar un gasto en un flete y verlo al volver a abrirlo.
+ *
+ * Es la prueba base de la historia: si el gasto no sobrevive al guardado, nada de lo demás importa.
+ */
+test('anotar un gasto en un flete y verlo al volver a abrirlo', async ({ page }) => {
+  await openNewTrip(page)
+  await fillExpense(page, 1, expense)
+
+  await saveAndReopen(page)
+
+  await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(1)
+  await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
+    expense.date,
+  )
+  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
+  await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
+    '4.000',
+  )
+})

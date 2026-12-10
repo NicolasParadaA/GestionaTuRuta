@@ -1,4 +1,5 @@
 import type { Advance } from '../domain/advance'
+import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
 import type { TripRepository } from './tripRepository'
 
@@ -51,16 +52,47 @@ const asAdvance = (value: unknown): Advance | null => {
  * cualquier cosa: los dos casos se leen como un flete sin abonos, en vez de romper el listado
  * entero. Los abonos que no tienen forma de abono se descartan de a uno, igual que los fletes.
  */
-const readAdvances = (value: unknown): Advance[] => {
+/** One stored expense as an `Expense`, or `null` when it cannot be one (no identity, not an object). */
+const asExpense = (value: unknown): Expense | null => {
+  if (typeof value !== 'object' || value === null) return null
+
+  const record = value as Record<string, unknown>
+  const id = record['id']
+  if (typeof id !== 'string') return null
+
+  const amount = record['amount']
+
+  return {
+    id,
+    date: readText(record, 'date'),
+    concept: readText(record, 'concept'),
+    amount: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
+  }
+}
+
+/**
+ * Las entradas de una lista guardada que tienen forma de registro.
+ *
+ * Un flete guardado antes de una historia no trae la clave, y uno escrito a mano puede traer
+ * cualquier cosa: los dos casos se leen como una lista vacía, en vez de romper el listado entero,
+ * y los registros que no tienen forma de registro se descartan de a uno, igual que los fletes.
+ */
+const readList = <T>(value: unknown, asItem: (entry: unknown) => T | null): T[] => {
   if (!Array.isArray(value)) return []
 
-  const advances: Advance[] = []
+  const items: T[] = []
   for (const entry of value) {
-    const advance = asAdvance(entry)
-    if (advance !== null) advances.push(advance)
+    const item = asItem(entry)
+    if (item !== null) items.push(item)
   }
-  return advances
+  return items
 }
+
+/** The advances of one stored trip. */
+const readAdvances = (value: unknown): Advance[] => readList(value, asAdvance)
+
+/** The expenses of one stored trip. */
+const readExpenses = (value: unknown): Expense[] => readList(value, asExpense)
 
 /** One stored entry as a `Trip`, or `null` when it cannot be one (no identity, not an object). */
 const asTrip = (value: unknown): Trip | null => {
@@ -84,6 +116,7 @@ const asTrip = (value: unknown): Trip | null => {
     arrival: readText(record, 'arrival'),
     notes: readText(record, 'notes'),
     advances: readAdvances(record['advances']),
+    expenses: readExpenses(record['expenses']),
   }
 }
 

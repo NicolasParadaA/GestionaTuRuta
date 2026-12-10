@@ -1,0 +1,102 @@
+/**
+ * Los gastos de un flete, dentro de su editor: el mismo dibujo que los abonos, con la fecha propia
+ * que el artboard no dibuja.
+ *
+ * Una fila es un `fieldset` con su `legend` —«Gasto 1», «Gasto 2»—, que es la misma forma de los
+ * abonos y por la misma razón: los rótulos «Fecha del gasto» y «Concepto del gasto» llevan el
+ * «del gasto» para no volverse ambiguos con la «Fecha» del flete ni con el «Concepto del abono».
+ */
+
+import { newId } from '../../../lib/id'
+import { formatDecimal, parseDecimal } from '../../../lib/number'
+import type { Expense } from '../domain/expense'
+import { fieldControl, fieldLabel, fieldWrapper } from './fieldStyles'
+
+type Props = {
+  expenses: readonly Expense[]
+  onChange: (expenses: Expense[]) => void
+}
+
+/** Un gasto vacío: la fila que un flete sin gastos muestra al abrirse. */
+export function newExpense(): Expense {
+  return { id: newId(), date: '', concept: '', amount: null }
+}
+
+/** Mismo tope que el concepto del abono: corta lo que se pegó por error, no lo que se escribe. */
+const conceptLimit = 80
+
+export function TripExpenses({ expenses, onChange }: Props) {
+  /** Reemplaza un dato del gasto que se está escribiendo y deja los demás como están. */
+  const update = (id: string, patch: Partial<Expense>) => {
+    onChange(expenses.map((expense) => (expense.id === id ? { ...expense, ...patch } : expense)))
+  }
+
+  return (
+    <div className="grid gap-md-3">
+      <h2 className="text-title-medium text-on-surface">Gastos del flete</h2>
+      <p className="text-body-medium text-on-surface-variant">
+        Lo que gastaste en este viaje: peajes, pensión, lo que sea. Si todavía no sabes cuánto,
+        déjalo por completar.
+      </p>
+
+      {expenses.map((expense, index) => (
+        <fieldset
+          key={expense.id}
+          className="grid gap-md-4 rounded-md border border-outline-variant p-md-4"
+        >
+          <legend className="px-md-1 text-label-large text-on-surface-variant">
+            Gasto {index + 1}
+          </legend>
+
+          <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
+            <div className={fieldWrapper}>
+              <label htmlFor={`${expense.id}-date`} className={fieldLabel}>
+                Fecha del gasto
+              </label>
+              <input
+                id={`${expense.id}-date`}
+                type="date"
+                defaultValue={expense.date}
+                onChange={(event) => update(expense.id, { date: event.currentTarget.value })}
+                className={fieldControl}
+              />
+            </div>
+
+            <div className={fieldWrapper}>
+              <label htmlFor={`${expense.id}-concept`} className={fieldLabel}>
+                Concepto del gasto
+              </label>
+              <input
+                id={`${expense.id}-concept`}
+                type="text"
+                maxLength={conceptLimit}
+                spellCheck={false}
+                placeholder="Peaje, pensión…"
+                defaultValue={expense.concept}
+                onChange={(event) => update(expense.id, { concept: event.currentTarget.value })}
+                className={fieldControl}
+              />
+            </div>
+
+            <div className={fieldWrapper}>
+              <label htmlFor={`${expense.id}-amount`} className={fieldLabel}>
+                Monto del gasto (CLP)
+              </label>
+              <input
+                id={`${expense.id}-amount`}
+                type="text"
+                inputMode="numeric"
+                placeholder="Por completar"
+                defaultValue={expense.amount === null ? '' : formatDecimal(expense.amount)}
+                onChange={(event) =>
+                  update(expense.id, { amount: parseDecimal(event.currentTarget.value) })
+                }
+                className={fieldControl}
+              />
+            </div>
+          </div>
+        </fieldset>
+      ))}
+    </div>
+  )
+}
