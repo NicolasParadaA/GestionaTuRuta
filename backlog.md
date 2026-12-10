@@ -4,7 +4,7 @@
 
 Aplicación web mobile-first para que un camionero registre y consulte sus fletes, el dinero recibido y los gastos del trabajo. La interfaz debe ser simple e instructiva, en español y con montos en pesos chilenos (CLP).
 
-**Stack acordado:** React + TypeScript + Vite + Tailwind CSS en `Frontend/`, y Express + TypeScript en `Backend/`. Ambas carpetas compilan con `strict: true`. El lenguaje visual es Material Design 3 con tokens propios en `design/system.md`, sin librería de componentes.
+**Stack acordado:** React + TypeScript + Vite + Tailwind CSS en `Frontend/`, y Express + TypeScript en `Backend/`. Ambas carpetas compilan con `strict: true`. El lenguaje visual es **shadcn/ui** (estilo new-york, base `neutral`) sobre Tailwind 4, con los primitivos versionados en `Frontend/src/components/ui/`. Los roles de color de `design/system.md` se conservan como nombres y apuntan a la paleta de shadcn; esa guía documenta la geometría, la tipografía y las reglas de uso, no los valores de color.
 
 **Decisiones de alcance:** inicialmente un solo usuario; otros usuarios con datos propios y funcionamiento sin conexión quedan para después. El primer prototipo guardará los fletes en el mismo navegador, sin backend, respaldo, sincronización ni autenticación real. Borrar los datos del navegador puede eliminar esos registros.
 
