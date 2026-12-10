@@ -201,10 +201,13 @@ function TripForm({
             const id = (createdId.current ??= newId())
             const created = readTrip(event.currentTarget, id, advances, [])
 
-            // El flete primero: sus gastos solo tienen sentido con él, y un gasto que apunta a un
-            // flete que no llegó a guardarse sería basura visible en «Gastos».
+            // Los gastos **primero** y el flete al final, que es el orden que hace visible el
+            // fallo menos malo: si la segunda escritura no llega —el almacén lleno, el modo
+            // privado—, quedan gastos que apuntan a un flete que no existe (se ven en «Gastos»
+            // junto a los que no son de ningún viaje) en vez de un flete sin los gastos que el
+            // chofer acababa de anotar. Reintentar reusa la misma identidad y completa la faena.
+            localStorageExpenseRepository.replaceForTrip(id, expensesToSave)
             localStorageTripRepository.save(created)
-            localStorageExpenseRepository.replaceForTrip(created.id, expensesToSave)
             navigate('/fletes')
             return
           }
