@@ -204,3 +204,60 @@ Un gasto tiene tres datos: fecha, concepto (por ejemplo «peaje» o «pensión»
 | G8 | Abrir un flete guardado antes de los gastos sin perder sus datos ni inventar gastos | Interfaz, navegador (E2E) | Decisión sobre compatibilidad |
 
 **Verificación manual:** fidelidad al bloque de gastos del diseño aprobado, legibilidad del bloque dentro del editor y uso de los controles en mobile y desktop.
+
+# Historia 3b — Gastos generales
+
+**Estado:** historia refinada y aprobada el 10/12/2026. Implementación en curso con la dinámica de `/pair`, empezando por la migración (`E6`), que es lo único de esta historia que puede perder datos.
+
+## Historia
+
+Como camionero, quiero anotar los gastos que no son de un viaje, para no perder de vista todo lo que gasto.
+
+## Criterios de aceptación
+
+- [ ] **CA1.** **Dado** que no estoy en ningún flete, **cuando** entro a «Gastos» y anoto uno con fecha, concepto y monto, **entonces** al volver aparece en la lista.
+- [ ] **CA2.** **Dado** un gasto sin flete, **cuando** le asigno un flete, **entonces** aparece también en el editor de ese flete.
+- [ ] **CA3.** **Dado** un gasto asignado a un flete, **cuando** le quito el flete, **entonces** deja de aparecer ahí y sigue en la lista de gastos.
+- [ ] **CA4.** **Dado** un gasto sin monto, **cuando** lo guardo, **entonces** queda «por completar» y nunca como cero.
+- [ ] **CA5.** **Dado** un gasto guardado, **cuando** lo elimino, **entonces** pregunta antes y no borra nada si cancelo o aprieto Escape.
+- [ ] **CA6.** **Dados** los gastos que hoy viven dentro de los fletes, **cuando** abro la aplicación después del cambio, **entonces** siguen todos y siguen asociados a su viaje.
+
+## Plan aprobado
+
+- El gasto deja de vivir dentro del flete y pasa a una lista propia con un flete opcional; el editor del flete muestra los que lo apuntan.
+- La migración de lo guardado corre una sola vez, deduplica por identidad y no borra nada del flete hasta que la copia quedó escrita.
+- Una pantalla «Gastos» nueva, cuarto destino de la barra, con la misma fila de gasto que ya existe y un selector de flete opcional.
+- La lista ordena por fecha y se puede corregir y eliminar como en el flete, con la misma confirmación.
+- El saldo no entra acá: sumar y restar es la Historia 4.
+
+## Decisiones aprobadas
+
+- **Una sola lista de gastos, con flete opcional.** El editor del flete filtra por su identidad; la pantalla «Gastos» los muestra todos. Es el modelo que deja la Historia 4 simple: un solo lugar que sumar.
+- **Pantalla propia «Gastos»** como cuarto destino de la navegación.
+- **Se conservan** las decisiones de la 3a: monto opcional, fecha propia que sigue a la del flete mientras esté vacía, y confirmación antes de borrar.
+
+## Migración de lo guardado
+
+Lo que hoy vive en `trip.expenses` pasa a `mi-cuaderno-de-ruta.gastos.v1`, con `tripId` igual a la identidad del flete. Reglas, en este orden:
+
+1. Se leen los fletes y la lista de gastos existente. Nada se escribe antes de haber leído las dos cosas.
+2. Se **agregan** los gastos de cada flete a la lista nueva, conservando su identidad. Si un `id` ya está en la lista, se saltea: reintentar la migración no puede duplicar nada.
+3. Recién cuando la lista nueva quedó escrita se vacía `expenses` en cada flete.
+4. Se marca la migración como hecha (`mi-cuaderno-de-ruta.migracion.json`, versión 1). Si la marca no está, se vuelve a intentar: es idempotente por el punto 2.
+5. Un flete escrito a mano que traiga gastos rotos se saltea gasto por gasto, con la misma tolerancia que ya tiene el lector de abonos.
+
+Nada de esto borra un flete ni toca los abonos.
+
+## Lista de pruebas propuesta para /pair
+
+| ID | Nombre de la prueba | Dónde se verifica | Cobertura |
+| --- | --- | --- | --- |
+| E1 | Anotar un gasto sin flete y verlo al reabrir Gastos | Interfaz, navegador (E2E) | CA1 |
+| E2 | Asignarle un flete y verlo también en el editor de ese flete | Interfaz, navegador (E2E) | CA2 |
+| E3 | Quitarle el flete: sale del editor y sigue en la lista | Interfaz, navegador (E2E) | CA3 |
+| E4 | Corregir y eliminar un gasto general, con Cancelar y Escape sin borrar | Interfaz, navegador (E2E) | CA5 |
+| E5 | Monto vacío queda por completar, nunca cero | Interfaz, navegador (E2E) | CA4 |
+| E6 | Los gastos que hoy viven dentro de los fletes siguen ahí, asociados | Interfaz, navegador (E2E) | CA6 |
+| E7 | Un flete guardado sin gastos no inventa ninguno | Interfaz, navegador (E2E) | Compatibilidad |
+
+**Verificación manual:** legibilidad de la lista de gastos con fletes largos, uso del selector de flete en móvil y fidelidad al artboard.
