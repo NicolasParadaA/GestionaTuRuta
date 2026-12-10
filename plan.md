@@ -140,3 +140,65 @@ Un abono tiene tres datos: fecha, concepto (por ejemplo «peaje y petróleo») y
 Solo `A8` y `A9` escriben el almacenamiento, y únicamente para sembrar datos que la interfaz no puede producir: un flete guardado por la versión anterior y un abono escrito a mano con datos rotos.
 
 **Verificación manual:** fidelidad a la sección de abonos del diseño aprobado, legibilidad del listado de abonos dentro del editor y uso de los controles en mobile y desktop.
+
+# Historia 3a — Gastos del flete
+
+**Estado:** historia refinada y aprobada el 09/12/2026. Implementación en curso con la dinámica de `/pair`, empezando por `G1`.
+
+Sale de partir la Historia 3 del backlog. La otra mitad, **Historia 3b — Gastos generales**, queda para después: tiene una decisión abierta sobre por dónde se anota un gasto que no es de ningún viaje.
+
+## Historia
+
+Como camionero, quiero anotar los gastos de cada flete con su detalle, para saber cuánto me costó ese viaje.
+
+## Criterios de aceptación
+
+- [ ] **CA1.** **Dado** un flete abierto en el editor, **cuando** anoto un gasto con su fecha, su concepto y su monto y guardo, **entonces** al volver a abrirlo el gasto está con sus datos.
+- [ ] **CA2.** **Dado** un flete con un gasto, **cuando** agrego otro, **entonces** los dos quedan guardados y se distinguen entre sí.
+- [ ] **CA3.** **Dado** un flete con dos gastos, **cuando** corrijo la fecha, el concepto o el monto de uno, **entonces** solo cambia ese; los demás, los abonos y los datos del viaje quedan igual.
+- [ ] **CA4.** **Dado** un flete con gastos, **cuando** pido eliminar uno, **entonces** la aplicación pregunta antes: cancelar o Escape no borran nada, y confirmar saca solo ese gasto.
+- [ ] **CA5.** **Dado** un gasto al que todavía le falta el monto, **cuando** guardo, **entonces** el gasto queda anotado con el monto «por completar» y no como cero.
+
+Los casilleros indican verificación de la implementación, no aprobación de la especificación.
+
+Un gasto tiene tres datos: fecha, concepto (por ejemplo «peaje» o «pensión») y monto en CLP, que puede quedar sin completar.
+
+## Plan aprobado
+
+- Un gasto es su propia lista dentro del flete, con identidad propia, fecha propia y un monto que puede ser un número o «por completar».
+- El gasto nuevo propone la fecha del flete y se puede cambiar.
+- Lo ya guardado se lee sin gastos: ningún flete existente se rompe.
+- El editor gana un bloque de gastos con el mismo dibujo que los abonos: agregar, corregir y eliminar con confirmación, con tres campos.
+- Los gastos todavía no restan nada: el saldo es la Historia 4.
+
+## Fuera de alcance
+
+- El saldo (abonos menos gastos) y cualquier total: Historia 4.
+- El gasto sin flete y la asociación opcional a un flete: Historia 3b.
+- El combustible y los kilómetros por litro: Historia 5.
+- Categorías o tipos de gasto (peaje, pensión, alimento): el artboard no los dibuja y la historia no los pide.
+- Mostrar los gastos en «Mis fletes»: ningún criterio lo pide.
+
+## Decisiones aprobadas
+
+- **El monto es opcional**, igual que el del abono: el vacío significa «por completar», nunca cero pesos.
+- **Cada gasto lleva su propia fecha**, aunque el flete tenga la suya: un peaje puede caer al día siguiente del viaje. Esto se aparta del artboard, que dibuja solo concepto y monto.
+- **El gasto del flete vive dentro del editor del flete**, como los abonos. No hay por ahora una pantalla de gastos.
+- **Un gasto asociado a un flete se ve como gasto de ese flete**: una sola lista por viaje, no dos que se sumen después.
+- **Los rótulos llevan «del gasto»** («Fecha del gasto», «Concepto del gasto», «Monto del gasto») para no chocar con la «Fecha» del flete ni con el «Concepto del abono». Es la misma razón que en la Historia 2.
+- **Referencia visual:** el bloque «Gasto del flete · opcional» de `design/trucker-notebook/06-material-mobile.html`, con la fecha agregada.
+
+## Lista de pruebas propuesta para /pair
+
+| ID | Nombre de la prueba | Dónde se verifica | Cobertura |
+| --- | --- | --- | --- |
+| G1 | Anotar un gasto en un flete y verlo al volver a abrirlo | Interfaz, navegador (E2E) | CA1 |
+| G2 | Anotar dos gastos en el mismo flete y conservar ambos | Interfaz, navegador (E2E) | CA2 |
+| G3 | Corregir fecha, concepto y monto de un gasto sin tocar los demás ni los abonos | Interfaz, navegador (E2E) | CA3 |
+| G4 | Cancelar y Escape no eliminan el gasto; confirmar lo elimina | Interfaz, navegador (E2E) | CA4 |
+| G5 | Eliminar un gasto deja intactos los demás y no vuelve al recargar | Interfaz, navegador (E2E) | CA4 |
+| G6 | Guardar un gasto sin monto y mostrarlo por completar, no como cero | Interfaz, navegador (E2E) | CA5 |
+| G7 | El gasto nuevo propone la fecha del flete y se puede cambiar | Interfaz, navegador (E2E) | Decisión sobre la fecha propia |
+| G8 | Abrir un flete guardado antes de los gastos sin perder sus datos ni inventar gastos | Interfaz, navegador (E2E) | Decisión sobre compatibilidad |
+
+**Verificación manual:** fidelidad al bloque de gastos del diseño aprobado, legibilidad del bloque dentro del editor y uso de los controles en mobile y desktop.
