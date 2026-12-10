@@ -39,6 +39,15 @@ async function seed(
 /** Las filas de la lista de gastos. */
 const expenseRows = (page: Page) => page.getByRole('main').getByRole('listitem')
 
+/**
+ * La fila `position` de la lista, en el orden en que se ve: el `fieldset` con `legend` «Gasto N».
+ *
+ * El concepto y el monto se leen de los casilleros que los rotulan: un `<input>` guarda su valor
+ * como valor del DOM, no como texto de la fila.
+ */
+const expenseGroup = (page: Page, position: number) =>
+  page.getByRole('group', { name: `Gasto ${position}`, exact: true })
+
 test('un respaldo restaurado después de migrar no duplica ni reasigna los gastos', async ({
   page,
 }) => {
@@ -60,9 +69,17 @@ test('un respaldo restaurado después de migrar no duplica ni reasigna los gasto
   await seed(page, '/gastos', { trips: [legacy] })
   await expect(expenseRows(page), 'reintentar no duplica').toHaveCount(2)
 
-  const peaje = expenseRows(page).filter({ hasText: 'Peaje' })
-  await expect(peaje).toContainText('$ 4.000')
-  await expect(peaje, 'sigue asociado a su flete').toContainText('Flete del 14 de junio de 2026')
+  // La fila 1 es la del gasto más reciente (el 15 de junio) y la 2 la del peaje, que es el del 14.
+  const peaje = expenseGroup(page, 2)
+  await expect(
+    peaje.getByLabel('Concepto del gasto', { exact: true }),
+    'el peaje del flete es el que quedó',
+  ).toHaveValue('Peaje')
+  await expect(peaje.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
+  await expect(
+    peaje.getByLabel('Flete del gasto', { exact: true }),
+    'sigue asociado a su flete',
+  ).toHaveValue('viejo-con-gastos')
 
   await page.goto('/fletes')
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
@@ -86,8 +103,17 @@ test('un gasto heredado con un id que ya está en la lista se saltea', async ({ 
   })
 
   await expect(expenseRows(page), 'la identidad manda: uno solo').toHaveCount(1)
-  await expect(expenseRows(page)).toContainText('$ 4.000')
-  await expect(expenseRows(page), 'no gana la copia del flete').not.toContainText('9.999')
+
+  const group = expenseGroup(page, 1)
+  await expect(
+    group.getByLabel('Concepto del gasto', { exact: true }),
+    'gana el gasto de la lista nueva',
+  ).toHaveValue('Peaje')
+  await expect(group.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
+  await expect(
+    group.getByLabel('Monto del gasto (CLP)', { exact: true }),
+    'no gana la copia del flete',
+  ).not.toHaveValue('9.999')
 })
 
 test('un almacén roto se saltea gasto por gasto y no rompe las pantallas', async ({ page }) => {
@@ -108,7 +134,10 @@ test('un almacén roto se saltea gasto por gasto y no rompe las pantallas', asyn
   // La aplicación abre y muestra el gasto bueno; las entradas rotas se descartan de a una.
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gastos')
   await expect(expenseRows(page), 'solo sobrevive el gasto con forma').toHaveCount(1)
-  await expect(expenseRows(page)).toContainText('Peaje')
+  await expect(
+    expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true }),
+    'el gasto bueno es el que se ve',
+  ).toHaveValue('Peaje')
 
   await page.goto('/fletes')
   await page.getByRole('link', { name: /^Abrir flete/ }).click()

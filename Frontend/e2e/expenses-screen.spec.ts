@@ -103,8 +103,6 @@ test('anotar un gasto sin flete y verlo al reabrir Gastos', async ({ page }) => 
 
   // Al volver, el gasto está: es la lista y también la fila que se puede corregir.
   await expect(savedRows(page), 'el gasto quedó anotado').toHaveCount(1)
-  await expect(savedRows(page)).toContainText(expense.concept)
-  await expect(savedRows(page), 'el monto se lee en es-CL').toContainText('$ 4.000')
   await expect(
     page.getByRole('main').getByText(/Todavía no hay gastos guardados/),
     'la pantalla ya no está vacía',
@@ -112,8 +110,14 @@ test('anotar un gasto sin flete y verlo al reabrir Gastos', async ({ page }) => 
 
   const group = expenseGroup(page, 1)
   await expect(group.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(expense.date)
-  await expect(group.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(expense.concept)
-  await expect(group.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
+  await expect(
+    group.getByLabel('Concepto del gasto', { exact: true }),
+    'el concepto quedó guardado',
+  ).toHaveValue(expense.concept)
+  await expect(
+    group.getByLabel('Monto del gasto (CLP)', { exact: true }),
+    'el monto se lee en es-CL',
+  ).toHaveValue('4.000')
   await expect(tripSelect(page, 1)).toHaveValue('')
 })
 
@@ -139,7 +143,10 @@ test('asignarle un flete y verlo también en el editor de ese flete', async ({ p
 
   // Sigue en la lista de gastos, ahora apuntando a su flete.
   await expect(savedRows(page)).toHaveCount(1)
-  await expect(savedRows(page)).toContainText(expense.concept)
+  await expect(
+    expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true }),
+    'el gasto quedó guardado',
+  ).toHaveValue(expense.concept)
   await expect(
     tripSelect(page, 1).locator('option:checked'),
     'el gasto quedó asignado al flete',
@@ -181,12 +188,13 @@ test('quitarle el flete lo saca del editor y lo deja en la lista de gastos', asy
 
   // Sigue en la lista de gastos, sin flete y con sus datos intactos.
   await expect(savedRows(page), 'el gasto no se borró').toHaveCount(1)
-  await expect(savedRows(page)).toContainText(expense.concept)
-  await expect(savedRows(page)).toContainText('$ 4.000')
+  const group = expenseGroup(page, 1)
+  await expect(
+    group.getByLabel('Concepto del gasto', { exact: true }),
+    'el concepto sigue ahí',
+  ).toHaveValue(expense.concept)
+  await expect(group.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
   await expect(tripSelect(page, 1), 'el gasto quedó sin flete').toHaveValue('')
-  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    expense.concept,
-  )
 
   // Y el editor del flete ya no lo tiene: vuelve a ofrecer solo la fila vacía de siempre.
   await openOnlyTrip(page)

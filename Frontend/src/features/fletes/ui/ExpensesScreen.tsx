@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { CirclePlus } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
 import { Input } from '../../../components/ui/input'
 import { Label } from '../../../components/ui/label'
 import { newId } from '../../../lib/id'
@@ -22,10 +21,10 @@ import { conceptLimit } from './TripAdvances'
  * siguen apareciendo acá —el editor del viaje solo muestra los que lo apuntan—, y la migración de
  * lo guardado también los trajo a este mismo lugar.
  *
- * La fila es la de siempre —el concepto, el monto y la fecha, que es como el chofer reconoce lo que
- * anotó— y debajo lleva los tres casilleros del editor del flete, más el selector de flete que el
- * editor no necesita. Se conserva el dibujo de arriba porque es la ficha que el chofer lee al
- * entrar: la misma tarjeta de «Gastos», ahora corregible.
+ * La fila es la del editor del flete —sus tres casilleros— más el selector de flete que el editor no
+ * necesita. No lleva una ficha con los mismos tres datos encima: la fila es lo que se corrige, y
+ * repetir el concepto, el monto y la fecha arriba de los casilleros que ya los dicen no agregaba
+ * nada a la lectura.
  *
  * Con la lista vacía no se dibuja ninguna fila: la pantalla no tiene nada que corregir, lo dice, y
  * la primera fila llega con «Agregar otro gasto». El editor de un flete, en cambio, siempre abre con
@@ -87,14 +86,6 @@ const undatedStartOf = (expenses: readonly Expense[]): number => {
   return index === -1 ? expenses.length : index
 }
 
-/** El gasto sin concepto se nombra igual: una fila vacía de texto no puede quedar sin rótulo. */
-const conceptOf = (expense: Expense): string =>
-  expense.concept === '' ? 'Sin concepto' : expense.concept
-
-/** El monto en es-CL, o «Por completar», que no es lo mismo que cero pesos. */
-const amountOf = (expense: Expense): string =>
-  expense.amount === null ? 'Por completar' : `$ ${formatDecimal(expense.amount)}`
-
 /**
  * Un gasto vacío: la fila que agrega «Agregar otro gasto».
  *
@@ -138,103 +129,86 @@ type RowProps = {
 }
 
 /**
- * Una fila de «Gastos»: la ficha del gasto tal como se lee en la lista —fecha, concepto y monto— y,
- * debajo, los casilleros que la corrigen, con el flete opcional.
+ * Una fila de «Gastos»: el grupo «Gasto N» con la fecha, el concepto, el monto y el flete opcional.
  *
- * La ficha se dibuja con lo que la fila tiene ahora, no con lo que estaba guardado: mientras se
- * escribe, la tarjeta y los casilleros dicen lo mismo. El monto escrito no se reformatea en la
- * casilla —el chofer sigue viendo lo que tecleó—; el punto de miles aparece en la ficha.
+ * Los casilleros dicen lo que la fila tiene ahora, así que no hace falta una ficha que repita lo
+ * mismo arriba. El monto escrito no se reformatea en la casilla: el chofer sigue viendo lo que
+ * tecleó, y el punto de miles aparece cuando el gasto se vuelve a leer de lo guardado.
  */
 function ExpenseRow({ expense, position, trips, onChange }: RowProps) {
   /** Reemplaza un dato del gasto de esta fila y deja los demás como están. */
   const update = (patch: Partial<Expense>) => onChange({ ...expense, ...patch })
 
-  const date = formatDate(expense.date)
-
   return (
     <li>
-      <Card>
-        <CardHeader>
-          {date !== '' && <CardDescription>{date}</CardDescription>}
-          <CardTitle className="text-balance leading-snug break-words">
-            {conceptOf(expense)}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-title-small break-words text-on-surface">{amountOf(expense)}</p>
+      <fieldset className="grid gap-md-4 rounded-md border border-outline-variant p-md-4">
+        <legend className="px-md-1 text-label-large text-on-surface-variant">
+          Gasto {position}
+        </legend>
 
-          <fieldset className="mt-md-4 grid gap-md-4 rounded-md border border-outline-variant p-md-4">
-            <legend className="px-md-1 text-label-large text-on-surface-variant">
-              Gasto {position}
-            </legend>
+        <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
+          <div className="grid gap-2">
+            <Label htmlFor={`${expense.id}-date`}>Fecha del gasto</Label>
+            {/*
+             * Una fecha vacía acá significa «no la completé» y no la de ningún viaje: el gasto
+             * general no sigue a un flete, así que la casilla muestra el vacío de verdad.
+             */}
+            <Input
+              id={`${expense.id}-date`}
+              type="date"
+              value={expense.date}
+              onChange={(event) => update({ date: event.currentTarget.value })}
+            />
+          </div>
 
-            <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
-              <div className="grid gap-2">
-                <Label htmlFor={`${expense.id}-date`}>Fecha del gasto</Label>
-                {/*
-                 * Una fecha vacía acá significa «no la completé» y no la de ningún viaje: el gasto
-                 * general no sigue a un flete, así que la casilla muestra el vacío de verdad.
-                 */}
-                <Input
-                  id={`${expense.id}-date`}
-                  type="date"
-                  value={expense.date}
-                  onChange={(event) => update({ date: event.currentTarget.value })}
-                />
-              </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${expense.id}-concept`}>Concepto del gasto</Label>
+            <Input
+              id={`${expense.id}-concept`}
+              type="text"
+              maxLength={conceptLimit}
+              spellCheck={false}
+              placeholder="Peaje, pensión…"
+              defaultValue={expense.concept}
+              onChange={(event) => update({ concept: event.currentTarget.value })}
+            />
+          </div>
 
-              <div className="grid gap-2">
-                <Label htmlFor={`${expense.id}-concept`}>Concepto del gasto</Label>
-                <Input
-                  id={`${expense.id}-concept`}
-                  type="text"
-                  maxLength={conceptLimit}
-                  spellCheck={false}
-                  placeholder="Peaje, pensión…"
-                  defaultValue={expense.concept}
-                  onChange={(event) => update({ concept: event.currentTarget.value })}
-                />
-              </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${expense.id}-amount`}>Monto del gasto (CLP)</Label>
+            <Input
+              id={`${expense.id}-amount`}
+              type="text"
+              inputMode="numeric"
+              placeholder="Por completar"
+              defaultValue={expense.amount === null ? '' : formatDecimal(expense.amount)}
+              onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
+            />
+          </div>
 
-              <div className="grid gap-2">
-                <Label htmlFor={`${expense.id}-amount`}>Monto del gasto (CLP)</Label>
-                <Input
-                  id={`${expense.id}-amount`}
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="Por completar"
-                  defaultValue={expense.amount === null ? '' : formatDecimal(expense.amount)}
-                  onChange={(event) =>
-                    update({ amount: parseDecimal(event.currentTarget.value) })
-                  }
-                />
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor={`${expense.id}-trip`}>Flete del gasto</Label>
-                <select
-                  id={`${expense.id}-trip`}
-                  className={selectClass}
-                  value={expense.tripId ?? ''}
-                  onChange={(event) => {
-                    const tripId = event.currentTarget.value
-                    // `null` y no `''`: el dominio dice «no es de ningún flete» con `null`, y un
-                    // texto vacío apuntaría a un flete cuya identidad es el vacío, que no existe.
-                    update({ tripId: tripId === '' ? null : tripId })
-                  }}
-                >
-                  <option value="">Sin flete</option>
-                  {trips.map((trip) => (
-                    <option key={trip.id} value={trip.id}>
-                      {tripLabel(trip)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </fieldset>
-        </CardContent>
-      </Card>
+          <div className="grid gap-2">
+            <Label htmlFor={`${expense.id}-trip`}>Flete del gasto</Label>
+            <select
+              id={`${expense.id}-trip`}
+              className={selectClass}
+              value={expense.tripId ?? ''}
+              onChange={(event) => {
+                const tripId = event.currentTarget.value
+                // `null` y no `''`: el dominio dice «no es de ningún flete» con `null`, y un
+                // texto vacío apuntaría a un flete cuya identidad es el vacío, que no existe.
+                update({ tripId: tripId === '' ? null : tripId })
+              }}
+            >
+              <option value="">Sin flete</option>
+              {trips.map((trip) => (
+                <option key={trip.id} value={trip.id}>
+                  {tripLabel(trip)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </fieldset>
     </li>
   )
 }

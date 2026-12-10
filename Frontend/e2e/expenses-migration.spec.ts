@@ -40,6 +40,16 @@ async function seedTrips(page: Page, trips: readonly unknown[]): Promise<void> {
 const expenseRows = (page: Page) => page.getByRole('main').getByRole('listitem')
 
 /**
+ * La fila `position` del formulario, en el orden en que se ve: el `fieldset` con `legend` «Gasto N».
+ *
+ * Los controles de una fila se leen por acá y no por el texto de la fila: un `<input>` guarda su
+ * valor en el DOM como valor, no como texto, así que el concepto y el monto se afirman con
+ * `toHaveValue` sobre el casillero que los rotula.
+ */
+const expenseGroup = (page: Page, position: number) =>
+  page.getByRole('group', { name: `Gasto ${position}`, exact: true })
+
+/**
  * E6 (CA6). Los gastos que hoy viven dentro de los fletes siguen todos y siguen asociados a su viaje.
  *
  * Se siembra un flete con la forma vieja —dos gastos adentro, ningún `tripId`, ninguna lista de
@@ -75,20 +85,37 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
   await expect(page).toHaveURL('/gastos')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gastos')
 
-  // Los dos gastos, con su concepto, su monto y el flete al que pertenecen por su fecha.
+  // Los dos gastos, con su concepto, su monto y el flete al que pertenecen por su fecha. La fila 1
+  // es la del gasto más reciente (el 15 de junio) y la 2 la del 14: el orden es el de la pantalla.
   await expect(expenseRows(page)).toHaveCount(2)
 
-  const peaje = expenseRows(page).filter({ hasText: 'Peaje' })
-  await expect(peaje, 'el peaje migrado aparece en Gastos').toHaveCount(1)
-  await expect(peaje, 'con su monto en es-CL').toContainText('$ 4.000')
-  await expect(peaje, 'asociado a su flete por la fecha del flete').toContainText(
-    'Flete del 14 de junio de 2026',
-  )
+  const peaje = expenseGroup(page, 2)
+  await expect(
+    peaje.getByLabel('Concepto del gasto', { exact: true }),
+    'el peaje migrado aparece en Gastos',
+  ).toHaveValue('Peaje')
+  await expect(
+    peaje.getByLabel('Monto del gasto (CLP)', { exact: true }),
+    'con su monto en es-CL',
+  ).toHaveValue('4.000')
+  await expect(
+    peaje.getByLabel('Flete del gasto', { exact: true }),
+    'asociado a su flete',
+  ).toHaveValue('viejo-con-gastos')
 
-  const pension = expenseRows(page).filter({ hasText: 'Pensión' })
-  await expect(pension, 'la pensión migrada aparece en Gastos').toHaveCount(1)
-  await expect(pension, 'con su monto en es-CL').toContainText('$ 12.000')
-  await expect(pension, 'asociada al mismo flete').toContainText('Flete del 14 de junio de 2026')
+  const pension = expenseGroup(page, 1)
+  await expect(
+    pension.getByLabel('Concepto del gasto', { exact: true }),
+    'la pensión migrada aparece en Gastos',
+  ).toHaveValue('Pensión')
+  await expect(
+    pension.getByLabel('Monto del gasto (CLP)', { exact: true }),
+    'con su monto en es-CL',
+  ).toHaveValue('12.000')
+  await expect(
+    pension.getByLabel('Flete del gasto', { exact: true }),
+    'asociada al mismo flete',
+  ).toHaveValue('viejo-con-gastos')
 
   // Reintentar la migración no duplica nada: recargar deja los mismos dos gastos.
   await page.reload()
@@ -99,20 +126,19 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
   await expect(page).toHaveURL(/\/fletes\/viejo-con-gastos\/editar$/)
 
-  const expenseGroup = (position: number) =>
-    page.getByRole('group', { name: `Gasto ${position}`, exact: true })
-
   await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(2)
-  await expect(expenseGroup(1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje')
-  await expect(expenseGroup(1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
-    '4.000',
-  )
-  await expect(expenseGroup(2).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    'Pensión',
-  )
-  await expect(expenseGroup(2).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
-    '12.000',
-  )
+  await expect(
+    expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true }),
+  ).toHaveValue('Peaje')
+  await expect(
+    expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true }),
+  ).toHaveValue('4.000')
+  await expect(
+    expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true }),
+  ).toHaveValue('Pensión')
+  await expect(
+    expenseGroup(page, 2).getByLabel('Monto del gasto (CLP)', { exact: true }),
+  ).toHaveValue('12.000')
 
   // La migración no tocó los abonos.
   const advanceGroup = page.getByRole('group', { name: 'Abono 1', exact: true })
@@ -127,17 +153,24 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
 
   await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(2)
-  await expect(expenseGroup(1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje')
-  await expect(expenseGroup(2).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    'Pensión',
-  )
+  await expect(
+    expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true }),
+  ).toHaveValue('Peaje')
+  await expect(
+    expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true }),
+  ).toHaveValue('Pensión')
 
   // Y en «Gastos» siguen los mismos dos, sin huérfanos ni repetidos.
   await page.goto('/gastos')
   await expect(expenseRows(page)).toHaveCount(2)
-  await expect(expenseRows(page).filter({ hasText: 'Peaje' })).toContainText(
-    'Flete del 14 de junio de 2026',
-  )
+  await expect(
+    expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true }),
+    'el peaje sigue en Gastos',
+  ).toHaveValue('Peaje')
+  await expect(
+    expenseGroup(page, 2).getByLabel('Flete del gasto', { exact: true }),
+    'y sigue asociado a su flete',
+  ).toHaveValue('viejo-con-gastos')
 })
 
 /**
