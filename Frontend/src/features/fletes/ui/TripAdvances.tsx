@@ -174,7 +174,10 @@ export function TripAdvances({ advances, onChange }: Props) {
         aria-labelledby="advance-delete-title"
         onCancel={cancelDelete}
         onClose={() => setDeletingId(null)}
-        className="max-w-sm rounded-md border border-outline-variant bg-surface-container-lowest p-md-4 text-on-surface backdrop:bg-scrim/40"
+        /* `m-auto` no es decorativo: el `<dialog>` abierto con `showModal()` se centra porque el
+           navegador le pone `margin: auto`, y el reset de Tailwind borra todos los márgenes. Sin esta
+           clase la confirmación aparece arriba a la izquierda. */
+        className="m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto max-w-sm rounded-md border border-outline-variant bg-surface-container-lowest p-md-4 text-on-surface backdrop:bg-scrim/40"
       >
         <h2 id="advance-delete-title" className="text-title-medium text-on-surface">
           ¿Eliminar Abono {deletingPosition}?
