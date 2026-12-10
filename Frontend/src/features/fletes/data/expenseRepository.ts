@@ -48,8 +48,11 @@ export interface ExpenseRepository {
    * ya tenía, en vez de dejar dos entradas que ninguna pantalla podría distinguir—, y nada que no
    * sea un gasto se toca: este puerto no escribe fletes ni abonos.
    *
-   * El editor de un flete no puede usar esta operación: solo conoce los gastos de su viaje, y
-   * escribirla borraría los de los demás. Para eso está `replaceForTrip`.
+   * Escribe la lista que la pantalla tiene a la vista, y **borra solo lo que la pantalla borró**:
+   * `removed` es la identidad de las filas que estaban al abrirse y ya no están. Lo demás que haya
+   * en el almacén se conserva, y eso importa: leer la pantalla puede haber disparado la migración
+   * de gastos heredados, que agrega filas que este formulario nunca vio. Reescribir la lista entera
+   * con la copia de la pantalla las borraría —recién migradas— sin que nadie lo notara.
    */
-  replaceAll(expenses: readonly Expense[]): void
+  replaceAll(expenses: readonly Expense[], removed: readonly string[]): void
 }

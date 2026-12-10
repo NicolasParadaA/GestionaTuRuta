@@ -33,7 +33,7 @@
  * `replaceForTrip`, que reemplaza los de este flete y deja los demás como estaban.
  */
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button } from '../../../components/ui/button'
 import { Input } from '../../../components/ui/input'
@@ -64,11 +64,18 @@ type TextField = 'date' | 'guide' | 'origin' | 'destination' | 'product' | 'depa
  * Los abonos llegan en estado y no del `FormData`: son una lista, y una fila que quedó entera vacía
  * se descarta aquí, para que un flete sin abonos no guarde filas en blanco.
  *
- * Los gastos **no** entran acá: desde la Historia 3b no viven en el flete. `expenses` se guarda
- * siempre vacío, como el campo heredado que es, y la migración es la única que lo leyó con algo
- * adentro.
+ * Los gastos **no** entran acá: desde la Historia 3b no viven en el flete. Llegan como parámetro
+ * porque el campo `expenses` del flete sigue existiendo como heredado, y guardar el flete **no
+ * puede vaciarlo**: es el único lugar donde están los gastos de quien todavía no migró —o de quien
+ * no pudo, porque el almacén estaba lleno—, y borrarlos acá los perdería para siempre. La migración
+ * es la única que lo vacía, y solo después de haber copiado.
  */
-function readTrip(form: HTMLFormElement, id: string, advances: readonly Advance[]): Trip {
+function readTrip(
+  form: HTMLFormElement,
+  id: string,
+  advances: readonly Advance[],
+  legacyExpenses: readonly Expense[],
+): Trip {
   const data = new FormData(form)
   const text = (field: string): string => {
     const value = data.get(field)
@@ -89,7 +96,7 @@ function readTrip(form: HTMLFormElement, id: string, advances: readonly Advance[
     advances: advances.filter(
       (advance) => advance.date !== '' || advance.concept !== '' || advance.amount !== null,
     ),
-    expenses: [],
+    expenses: [...legacyExpenses],
   }
 }
 
@@ -139,6 +146,12 @@ function TripForm({
   const [date, setDate] = useState(trip === null ? '' : trip.date)
 
   /**
+   * La identidad del flete que se está anotando, generada una sola vez por formulario: reintentar
+   * después de un fallo de escritura no puede crear un segundo flete.
+   */
+  const createdId = useRef<string | null>(null)
+
+  /**
    * Los abonos que se están editando. Un flete nuevo —o uno guardado que todavía no tiene
    * abonos— arranca con una fila vacía, que al guardar se descarta si nadie escribió nada.
    */
@@ -180,9 +193,13 @@ function TripForm({
           // fila vacía del formulario se descarta acá, antes de tocar lo guardado.
           const expensesToSave = expenses.filter(hasContent)
 
-          // Un flete nuevo se anota con una identidad recién creada y se suma a la lista.
+          // Un flete nuevo se anota con una identidad que se genera **una sola vez** por formulario.
+          // Si la segunda escritura falla —el almacén lleno, el modo privado—, el flete ya quedó
+          // guardado y el formulario sigue a la vista; reintentar con la misma identidad lo
+          // actualiza en lugar de dejar un flete duplicado.
           if (trip === null) {
-            const created = readTrip(event.currentTarget, newId(), advances)
+            const id = (createdId.current ??= newId())
+            const created = readTrip(event.currentTarget, id, advances, [])
 
             // El flete primero: sus gastos solo tienen sentido con él, y un gasto que apunta a un
             // flete que no llegó a guardarse sería basura visible en «Gastos».
@@ -196,7 +213,7 @@ function TripForm({
           // por `update`, que reemplaza ese flete en vez de agregar otro. Si el `id` ya no está
           // guardado, `update` no escribe nada y esta pantalla no vuelve a la lista: los valores
           // escritos siguen a la vista, en vez de perderse como si se hubieran guardado.
-          const edited = readTrip(event.currentTarget, trip.id, advances)
+          const edited = readTrip(event.currentTarget, trip.id, advances, trip.expenses)
           if (!localStorageTripRepository.update(edited)) return
 
           // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CirclePlus, Trash2 } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { Input } from '../../../components/ui/input'
@@ -242,6 +242,13 @@ export function ExpensesScreen() {
     ...localStorageExpenseRepository.list(),
   ])
 
+  /**
+   * Las identidades que estaban guardadas al abrir la pantalla. Guardar solo puede borrar lo que
+   * esta pantalla llegó a ver: lo que se le quedó fuera de vista —gastos recién migrados al leerla—
+   * no se toca, porque el almacén sigue siendo la verdad sobre lo que existe.
+   */
+  const loadedIds = useRef<string[]>(expenses.map((expense) => expense.id))
+
   // Los fletes se leen después de los gastos: la lectura de los gastos corre la migración, y es la
   // que vacía los `expenses` viejos de cada flete.
   const trips = localStorageTripRepository.list()
@@ -298,10 +305,15 @@ export function ExpensesScreen() {
         onSubmit={(event) => {
           event.preventDefault()
 
-          // La fila que quedó entera vacía se descarta acá, antes de tocar lo guardado, y la lista
-          // guardada pasa a ser esta: lo que se borró del formulario deja de estar guardado.
+          // La fila que quedó entera vacía se descarta acá, antes de tocar lo guardado. Lo que se
+          // borró del formulario se calcula contra lo que estaba al abrir, y es lo único que la
+          // escritura puede quitar del almacén.
           const kept = expenses.filter(hasContent)
-          localStorageExpenseRepository.replaceAll(kept)
+          const keptIds = new Set(kept.map((expense) => expense.id))
+          localStorageExpenseRepository.replaceAll(
+            kept,
+            loadedIds.current.filter((id) => !keptIds.has(id)),
+          )
 
           // Lo descartado sale de la pantalla, para que no quede una fila visible que no se guardó.
           setExpenses(kept)

@@ -210,13 +210,16 @@ export const localStorageExpenseRepository: ExpenseRepository = {
 
     writeAll([...byId.values()])
   },
-  replaceAll: (expenses) => {
+  replaceAll: (expenses, removed) => {
     prepare()
 
-    // La misma regla de identidad que `replaceForTrip`: un gasto con el `id` de otro lo reemplaza en
-    // la posición que ya tenía, así que la lista guardada nunca tiene dos entradas indistinguibles.
-    // Acá no hay nada «fuera de la lista que se escribe»: esta operación reemplaza la lista entera.
+    // Se parte de lo guardado —que puede tener filas que la pantalla no vio, recién migradas—, se
+    // quitan las que la pantalla borró y se aplican las que tiene a la vista, por identidad.
+    const removedIds = new Set(removed)
     const byId = new Map<string, Expense>()
+    for (const expense of readAll()) {
+      if (!removedIds.has(expense.id)) byId.set(expense.id, expense)
+    }
     for (const expense of expenses) byId.set(expense.id, { ...expense })
 
     writeAll([...byId.values()])

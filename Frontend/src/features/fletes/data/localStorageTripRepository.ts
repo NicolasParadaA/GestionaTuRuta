@@ -160,7 +160,14 @@ const readAll = (): Trip[] => {
 export const localStorageTripRepository: TripRepository = {
   list: readAll,
   save: (trip) => {
-    window.localStorage.setItem(storageKey, JSON.stringify([...readAll(), trip]))
+    // Si esa identidad ya está guardada se reemplaza en su lugar: guardar dos veces el mismo flete
+    // —reintentar después de un fallo de escritura— no puede dejar dos entradas iguales.
+    const trips = readAll()
+    const position = trips.findIndex((saved) => saved.id === trip.id)
+    if (position === -1) trips.push(trip)
+    else trips[position] = trip
+
+    window.localStorage.setItem(storageKey, JSON.stringify(trips))
   },
   update: (trip) => {
     // Se lee primero, igual que al guardar: los otros fletes se reescriben tal como estaban.
