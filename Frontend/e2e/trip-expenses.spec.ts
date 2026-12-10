@@ -20,6 +20,16 @@ const expense = { date: '2026-06-14', concept: 'Peaje', amount: '4000' } as cons
 /** El segundo gasto de un mismo flete, con otra fecha y otro concepto: una pensión. */
 const secondExpense = { date: '2026-06-15', concept: 'Pensión', amount: '12000' } as const
 
+/** Los tres datos corregidos del segundo gasto. */
+const correctedExpense = {
+  date: '2026-06-16',
+  concept: 'Pensión y estacionamiento',
+  amount: '13500',
+} as const
+
+/** Los datos de un abono, para probar que corregir un gasto no los toca. */
+const advance = { date: '2026-06-14', concept: 'Peaje y petróleo', amount: '150000' } as const
+
 /** Los datos de un gasto tal como se escriben en el formulario. */
 type ExpenseFields = { date: string; concept: string; amount: string }
 
@@ -34,6 +44,14 @@ async function fillExpense(page: Page, position: number, fields: ExpenseFields):
   await group.getByLabel('Fecha del gasto', { exact: true }).fill(fields.date)
   await group.getByLabel('Concepto del gasto', { exact: true }).fill(fields.concept)
   await group.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(fields.amount)
+}
+
+/** Escribe los tres datos del primer abono del flete. */
+async function fillFirstAdvance(page: Page): Promise<void> {
+  const group = page.getByRole('group', { name: 'Abono 1', exact: true })
+  await group.getByLabel('Fecha del abono', { exact: true }).fill(advance.date)
+  await group.getByLabel('Concepto del abono', { exact: true }).fill(advance.concept)
+  await group.getByLabel('Monto recibido (CLP)', { exact: true }).fill(advance.amount)
 }
 
 /** Abre el editor del flete nuevo desde el inicio y anota los datos del viaje. */
@@ -106,5 +124,119 @@ test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page }) =
   )
   await expect(expenseGroup(page, 2).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
     '12.000',
+  )
+})
+
+/**
+ * G3 (CA3). Corregir fecha, concepto y monto de un gasto deja los demás y los abonos como estaban.
+ *
+ * Un gasto se corrige mal de dos maneras: no cambia nada, o se lleva puesto lo que estaba al lado.
+ * Por eso se cambian los tres datos de un gasto y se afirma el otro gasto, el abono y el viaje.
+ */
+test('corregir fecha, concepto y monto de un gasto deja los demás y los abonos como estaban', async ({
+  page,
+}) => {
+  await openNewTrip(page)
+  await fillFirstAdvance(page)
+  await fillExpense(page, 1, expense)
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 2, secondExpense)
+
+  await saveAndReopen(page)
+
+  await expenseGroup(page, 2)
+    .getByLabel('Fecha del gasto', { exact: true })
+    .fill(correctedExpense.date)
+  await expenseGroup(page, 2)
+    .getByLabel('Concepto del gasto', { exact: true })
+    .fill(correctedExpense.concept)
+  await expenseGroup(page, 2)
+    .getByLabel('Monto del gasto (CLP)', { exact: true })
+    .fill(correctedExpense.amount)
+
+  // Se guarda con el mismo botón de siempre y no aparece un flete nuevo.
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await expect(page.getByRole('listitem')).toHaveCount(1)
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+
+  // El gasto corregido, con sus tres datos nuevos.
+  await expect(expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
+    correctedExpense.date,
+  )
+  await expect(expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    correctedExpense.concept,
+  )
+  await expect(expenseGroup(page, 2).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
+    '13.500',
+  )
+
+  // El otro gasto, intacto.
+  await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
+    expense.date,
+  )
+  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
+  await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
+    '4.000',
+  )
+
+  // El abono, intacto.
+  const advanceGroup = page.getByRole('group', { name: 'Abono 1', exact: true })
+  await expect(advanceGroup.getByLabel('Fecha del abono', { exact: true })).toHaveValue(advance.date)
+  await expect(advanceGroup.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
+    advance.concept,
+  )
+  await expect(advanceGroup.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue(
+    '150.000',
+  )
+
+  // Y el viaje, como estaba.
+  await expect(page.getByLabel('Fecha', { exact: true })).toHaveValue(trip.date)
+  await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(trip.destination)
+})
+
+/**
+ * G4 (CA4). Cancelar y Escape no borran nada; confirmar borra.
+ *
+ * Las tres ramas importan por separado: cancelar es un botón, Escape es otro camino —el `onCancel`
+ * del diálogo nativo— y confirmar es el único que borra. Un cambio que uniera dos de las tres
+ * borraría un gasto sin querer, que es lo único de esta historia que no se puede deshacer.
+ */
+test('cancelar y Escape no eliminan el gasto, y confirmar lo elimina', async ({ page }) => {
+  await openNewTrip(page)
+  await fillExpense(page, 1, expense)
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 2, secondExpense)
+
+  await saveAndReopen(page)
+
+  const confirmation = page.getByRole('dialog')
+  const expensesShown = page.getByRole('group', { name: /^Gasto \d+$/ })
+
+  // Cancelar: el gasto se queda tal como estaba.
+  await expenseGroup(page, 2).getByRole('button', { name: 'Eliminar gasto 2' }).click()
+  await expect(confirmation).toBeVisible()
+  await confirmation.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirmation).toBeHidden()
+  await expect(expensesShown).toHaveCount(2)
+
+  // Escape: tampoco.
+  await expenseGroup(page, 2).getByRole('button', { name: 'Eliminar gasto 2' }).click()
+  await expect(confirmation).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(confirmation).toBeHidden()
+  await expect(expensesShown).toHaveCount(2)
+
+  // Confirmar: sale ese gasto y queda el otro.
+  await expenseGroup(page, 2).getByRole('button', { name: 'Eliminar gasto 2' }).click()
+  await expect(confirmation).toBeVisible()
+  await confirmation.getByRole('button', { name: 'Sí, eliminar gasto' }).click()
+  await expect(confirmation).toBeHidden()
+
+  await expect(expensesShown).toHaveCount(1)
+  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
   )
 })
