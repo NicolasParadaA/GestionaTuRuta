@@ -111,6 +111,13 @@ function TripForm({ trip }: { trip: Trip | null }) {
   const editing = trip !== null
 
   /**
+   * La fecha del viaje. Es el único de los nueve campos que vive en estado, y no por capricho: los
+   * gastos la proponen y la siguen mientras no tengan fecha propia (G7), y eso no se puede resolver
+   * desde un `FormData` que todavía no existe. Los otros ocho se siguen leyendo al enviar.
+   */
+  const [date, setDate] = useState(trip === null ? '' : trip.date)
+
+  /**
    * Los abonos que se están editando. Un flete nuevo —o uno guardado que todavía no tiene
    * abonos— arranca con una fila vacía, que al guardar se descarta si nadie escribió nada.
    */
@@ -172,7 +179,13 @@ function TripForm({ trip }: { trip: Trip | null }) {
         <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
           <div className="grid gap-2">
             <Label htmlFor="date">Fecha</Label>
-            <Input id="date" name="date" type="date" defaultValue={saved('date')} />
+            <Input
+              id="date"
+              name="date"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.currentTarget.value)}
+            />
           </div>
 
           <div className="grid gap-2">
@@ -272,7 +285,7 @@ function TripForm({ trip }: { trip: Trip | null }) {
 
         <TripAdvances advances={advances} onChange={setAdvances} />
 
-        <TripExpenses expenses={expenses} onChange={setExpenses} />
+        <TripExpenses expenses={expenses} onChange={setExpenses} tripDate={date} />
 
         <Button type="submit" size="lg" className="w-full">
           Guardar avance

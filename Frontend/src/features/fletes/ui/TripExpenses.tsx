@@ -24,6 +24,8 @@ import { conceptLimit } from './TripAdvances'
 type Props = {
   expenses: readonly Expense[]
   onChange: (expenses: Expense[]) => void
+  /** La fecha del flete, que es la propuesta para los gastos que no tienen fecha propia. */
+  tripDate: string
 }
 
 /** Un gasto vacío: la fila que un flete sin gastos muestra al abrirse. */
@@ -31,7 +33,7 @@ export function newExpense(): Expense {
   return { id: newId(), date: '', concept: '', amount: null }
 }
 
-export function TripExpenses({ expenses, onChange }: Props) {
+export function TripExpenses({ expenses, onChange, tripDate }: Props) {
   /** Reemplaza un dato del gasto que se está escribiendo y deja los demás como están. */
   const update = (id: string, patch: Partial<Expense>) => {
     onChange(expenses.map((expense) => (expense.id === id ? { ...expense, ...patch } : expense)))
@@ -69,10 +71,19 @@ export function TripExpenses({ expenses, onChange }: Props) {
           <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
             <div className="grid gap-2">
               <Label htmlFor={`${expense.id}-date`}>Fecha del gasto</Label>
+              {/*
+               * Una fecha vacía no significa «no hay fecha»: significa «no la completé», y la
+               * pantalla resuelve esa fila con la fecha del flete. Por eso el valor que se muestra
+               * es la del viaje mientras el gasto no tenga una propia, y basta con escribir en la
+               * casilla para que ese gasto deje de seguirla; vaciarla lo vuelve a atar.
+               *
+               * Lo propuesto no se guarda: se guarda `''`, para que un flete con filas sin fecha
+               * propia siga mostrando la fecha correcta si mañana cambia la del viaje.
+               */}
               <Input
                 id={`${expense.id}-date`}
                 type="date"
-                defaultValue={expense.date}
+                value={expense.date === '' ? tripDate : expense.date}
                 onChange={(event) => update(expense.id, { date: event.currentTarget.value })}
               />
             </div>
