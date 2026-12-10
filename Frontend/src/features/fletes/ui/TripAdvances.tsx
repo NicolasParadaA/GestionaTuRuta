@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { CirclePlus, Trash2 } from 'lucide-react'
 import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Advance } from '../domain/advance'
+import { ConfirmDialog } from './ConfirmDialog'
 import { fieldControl, fieldLabel, fieldWrapper } from './fieldStyles'
 
 /**
@@ -37,21 +38,11 @@ export function newAdvance(): Advance {
   return { id: newId(), date: '', concept: '', amount: null }
 }
 
-/** Botón de cancelar del diálogo: no borra nada, así que no lleva el color de error. */
-const cancelButton =
-  'inline-flex min-h-md-12 items-center justify-center rounded-full border border-outline px-md-6 text-title-medium text-primary'
-
-/** Botón que confirma la eliminación: el color de error dice que lo que sigue no se deshace. */
-const confirmButton =
-  'inline-flex min-h-md-12 items-center justify-center rounded-full bg-error px-md-6 text-title-medium text-on-error'
-
 export function TripAdvances({ advances, onChange }: Props) {
   /** Reemplaza un dato del abono que se está escribiendo y deja los demás como están. */
   const update = (id: string, patch: Partial<Advance>) => {
     onChange(advances.map((advance) => (advance.id === id ? { ...advance, ...patch } : advance)))
   }
-
-  const confirmation = useRef<HTMLDialogElement>(null)
 
   /** El abono cuya eliminación está a la espera de confirmación; `null` cuando no hay ninguna. */
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -59,22 +50,10 @@ export function TripAdvances({ advances, onChange }: Props) {
   /** La posición que el chofer ve en el rótulo del grupo: el del `legend`, «Abono 2» y no un id. */
   const deletingPosition = advances.findIndex((advance) => advance.id === deletingId) + 1
 
-  /** Abre la confirmación sin borrar nada todavía. */
-  const askDelete = (id: string) => {
-    setDeletingId(id)
-    confirmation.current?.showModal()
-  }
-
-  /** Cierra la confirmación sin borrar: el abono se queda como estaba. */
-  const cancelDelete = () => {
-    confirmation.current?.close()
-    setDeletingId(null)
-  }
-
   /** Confirmación aceptada: sale de la lista ese abono y solo ese. */
   const confirmDelete = () => {
     onChange(advances.filter((advance) => advance.id !== deletingId))
-    cancelDelete()
+    setDeletingId(null)
   }
 
   return (
@@ -146,7 +125,7 @@ export function TripAdvances({ advances, onChange }: Props) {
               sin tipo envía el flete. */}
           <button
             type="button"
-            onClick={() => askDelete(advance.id)}
+            onClick={() => setDeletingId(advance.id)}
             className="inline-flex min-h-md-12 items-center gap-md-2 justify-self-start rounded-full px-md-2 text-label-large text-error"
           >
             <Trash2 aria-hidden="true" className="size-4" />
@@ -168,32 +147,14 @@ export function TripAdvances({ advances, onChange }: Props) {
         Agregar otro abono
       </button>
 
-      {/* Diálogo nativo: se queda con el foco, atrapa el tabulador y Escape lo cierra como cancelar. */}
-      <dialog
-        ref={confirmation}
-        aria-labelledby="advance-delete-title"
-        onCancel={cancelDelete}
-        onClose={() => setDeletingId(null)}
-        /* `m-auto` no es decorativo: el `<dialog>` abierto con `showModal()` se centra porque el
-           navegador le pone `margin: auto`, y el reset de Tailwind borra todos los márgenes. Sin esta
-           clase la confirmación aparece arriba a la izquierda. */
-        className="m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto max-w-sm rounded-md border border-outline-variant bg-surface-container-lowest p-md-4 text-on-surface backdrop:bg-scrim/40"
-      >
-        <h2 id="advance-delete-title" className="text-title-medium text-on-surface">
-          ¿Eliminar Abono {deletingPosition}?
-        </h2>
-        <p className="mt-md-2 text-body-medium text-on-surface-variant">
-          Se quita solo de este flete. Los demás abonos y los datos del viaje quedan como están.
-        </p>
-        <div className="mt-md-4 flex flex-wrap justify-end gap-md-2">
-          <button type="button" onClick={cancelDelete} className={cancelButton}>
-            Cancelar
-          </button>
-          <button type="button" onClick={confirmDelete} className={confirmButton}>
-            Sí, eliminar abono
-          </button>
-        </div>
-      </dialog>
+      <ConfirmDialog
+        open={deletingId !== null}
+        title={`¿Eliminar Abono ${deletingPosition}?`}
+        description="Se quita solo de este flete. Los demás abonos y los datos del viaje quedan como están."
+        confirmLabel="Sí, eliminar abono"
+        onConfirm={confirmDelete}
+        onCancel={() => setDeletingId(null)}
+      />
     </div>
   )
 }
