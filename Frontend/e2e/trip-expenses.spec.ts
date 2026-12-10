@@ -240,3 +240,40 @@ test('cancelar y Escape no eliminan el gasto, y confirmar lo elimina', async ({ 
     expense.concept,
   )
 })
+
+/**
+ * G5 (CA4). Eliminar un gasto deja intactos los demás y no vuelve al recargar.
+ *
+ * G4 prueba que el gasto sale de la lista; esta prueba que sale **del almacenamiento**, que es otra
+ * cosa: una lista que solo se acorta en pantalla se ve bien hasta que se cierra el editor. Se guarda,
+ * se recarga y se vuelve a abrir para que la afirmación sea sobre lo guardado y no sobre lo dibujado.
+ */
+test('eliminar un gasto deja intactos los demás y no vuelve al recargar', async ({ page }) => {
+  await openNewTrip(page)
+  await fillExpense(page, 1, expense)
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 2, secondExpense)
+
+  await saveAndReopen(page)
+
+  await expenseGroup(page, 2).getByRole('button', { name: 'Eliminar gasto 2' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sí, eliminar gasto' }).click()
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await page.reload()
+
+  // El borrado sobrevive a la recarga, y el gasto que quedaba sigue con sus datos.
+  const expensesShown = page.getByRole('group', { name: /^Gasto \d+$/ })
+  await expect(expensesShown).toHaveCount(1)
+  await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
+    expense.date,
+  )
+  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
+  await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
+    '4.000',
+  )
+})
