@@ -143,7 +143,7 @@ Solo `A8` y `A9` escriben el almacenamiento, y únicamente para sembrar datos qu
 
 # Historia 3a — Gastos del flete
 
-**Estado:** historia refinada y aprobada el 09/12/2026. Implementación en curso con la dinámica de `/pair`, empezando por `G1`.
+**Estado:** historia implementada y verificada. Los cinco criterios están probados por la suite E2E (8 pruebas `G1`–`G8` en verde el 10/12/2026, en `Frontend/e2e/trip-expenses.spec.ts`, junto con las 17 de la Historia 1 y las 13 de la Historia 2). Se trabajó test-first con la dinámica de `/pair`: **tres ciclos trajeron código** —`G1` (la lista y su guardado), `G2` (el botón «Agregar otro gasto») y `G7` (la fecha del flete en estado)— y **cinco son de fijación** —`G3`, `G5`, `G6` y `G8`, más la rama de borrado de `G4`— porque el mecanismo de `G1` ya las cumplía. La app se migró a shadcn/ui en medio de la historia; las pruebas pasaron sin cambiar una aserción.
 
 Sale de partir la Historia 3 del backlog. La otra mitad, **Historia 3b — Gastos generales**, queda para después: tiene una decisión abierta sobre por dónde se anota un gasto que no es de ningún viaje.
 
@@ -153,11 +153,11 @@ Como camionero, quiero anotar los gastos de cada flete con su detalle, para sabe
 
 ## Criterios de aceptación
 
-- [ ] **CA1.** **Dado** un flete abierto en el editor, **cuando** anoto un gasto con su fecha, su concepto y su monto y guardo, **entonces** al volver a abrirlo el gasto está con sus datos.
-- [ ] **CA2.** **Dado** un flete con un gasto, **cuando** agrego otro, **entonces** los dos quedan guardados y se distinguen entre sí.
-- [ ] **CA3.** **Dado** un flete con dos gastos, **cuando** corrijo la fecha, el concepto o el monto de uno, **entonces** solo cambia ese; los demás, los abonos y los datos del viaje quedan igual.
-- [ ] **CA4.** **Dado** un flete con gastos, **cuando** pido eliminar uno, **entonces** la aplicación pregunta antes: cancelar o Escape no borran nada, y confirmar saca solo ese gasto.
-- [ ] **CA5.** **Dado** un gasto al que todavía le falta el monto, **cuando** guardo, **entonces** el gasto queda anotado con el monto «por completar» y no como cero.
+- [x] **CA1.** **Dado** un flete abierto en el editor, **cuando** anoto un gasto con su fecha, su concepto y su monto y guardo, **entonces** al volver a abrirlo el gasto está con sus datos.
+- [x] **CA2.** **Dado** un flete con un gasto, **cuando** agrego otro, **entonces** los dos quedan guardados y se distinguen entre sí.
+- [x] **CA3.** **Dado** un flete con dos gastos, **cuando** corrijo la fecha, el concepto o el monto de uno, **entonces** solo cambia ese; los demás, los abonos y los datos del viaje quedan igual.
+- [x] **CA4.** **Dado** un flete con gastos, **cuando** pido eliminar uno, **entonces** la aplicación pregunta antes: cancelar o Escape no borran nada, y confirmar saca solo ese gasto.
+- [x] **CA5.** **Dado** un gasto al que todavía le falta el monto, **cuando** guardo, **entonces** el gasto queda anotado con el monto «por completar» y no como cero.
 
 Los casilleros indican verificación de la implementación, no aprobación de la especificación.
 
@@ -185,6 +185,8 @@ Un gasto tiene tres datos: fecha, concepto (por ejemplo «peaje» o «pensión»
 - **Cada gasto lleva su propia fecha**, aunque el flete tenga la suya: un peaje puede caer al día siguiente del viaje. Esto se aparta del artboard, que dibuja solo concepto y monto.
 - **El gasto del flete vive dentro del editor del flete**, como los abonos. No hay por ahora una pantalla de gastos.
 - **Un gasto asociado a un flete se ve como gasto de ese flete**: una sola lista por viaje, no dos que se sumen después.
+- **La fecha del gasto sigue a la del flete mientras no tenga una propia.** Una fecha vacía en el gasto significa «no la completé», y la pantalla la resuelve con la del viaje; escribir en la casilla desata esa fila y vaciarla la vuelve a atar. Lo propuesto **no se guarda**: se guarda `''`, así que si cambia la fecha del viaje, las filas que no tenían fecha propia muestran la nueva.
+- **La fecha del flete vive en estado de React**, y es el único de los nueve campos que lo hace: para que un gasto la siga hay que conocerla antes de enviar el formulario. Los otros ocho se siguen leyendo del `FormData` al guardar.
 - **Los rótulos llevan «del gasto»** («Fecha del gasto», «Concepto del gasto», «Monto del gasto») para no chocar con la «Fecha» del flete ni con el «Concepto del abono». Es la misma razón que en la Historia 2.
 - **Referencia visual:** el bloque «Gasto del flete · opcional» de `design/trucker-notebook/06-material-mobile.html`, con la fecha agregada.
 
