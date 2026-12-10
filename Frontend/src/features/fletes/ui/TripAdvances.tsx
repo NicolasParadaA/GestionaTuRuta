@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { CirclePlus, Trash2 } from 'lucide-react'
+import { Button } from '../../../components/ui/button'
+import { Input } from '../../../components/ui/input'
+import { Label } from '../../../components/ui/label'
 import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Advance } from '../domain/advance'
 import { ConfirmDialog } from './ConfirmDialog'
-import { fieldControl, fieldLabel, fieldWrapper } from './fieldStyles'
 
 /**
  * El bloque de abonos del flete (A1, A2): la plata que la empresa entregó para este viaje,
@@ -15,14 +17,15 @@ import { fieldControl, fieldLabel, fieldWrapper } from './fieldStyles'
  * al segundo, y quien busca el control por su nombre accesible —una prueba, un lector de pantalla
  * con navegación por grupos— no sabría de cuál se trata.
  *
- * Los controles son no controlados a propósito, como los del flete: el valor que se muestra es el
- * que se guardó, y lo que el chofer escribe queda en el campo. Por eso el monto se lee con
- * `parseDecimal` en cada tecla y nunca se vuelve a formatear mientras se escribe: reformatear
- * «1500» a «1.500» a media palabra convierte la siguiente tecla en otro número.
+ * Los controles son los de shadcn/ui (`Input`, `Label`, `Button`) y siguen no controlados a
+ * propósito, como los del flete: el valor que se muestra es el que se guardó, y lo que el chofer
+ * escribe queda en el campo. Por eso el monto se lee con `parseDecimal` en cada tecla y nunca se
+ * vuelve a formatear mientras se escribe: reformatear «1500» a «1.500» a media palabra convierte
+ * la siguiente tecla en otro número.
  *
- * Eliminar un abono (A5, A6) pide confirmación en un `<dialog>` nativo: el navegador se encarga del
- * foco y de que Escape cancele, y el abono solo sale de la lista cuando se confirma. Cancelar no
- * toca nada, así que el abono que se estaba mirando sigue ahí con sus tres datos.
+ * Eliminar un abono (A5, A6) pide confirmación en el `Dialog` de shadcn/Radix (`ConfirmDialog`): el
+ * abono solo sale de la lista cuando se confirma, y cancelar no toca nada, así que el abono que se
+ * estaba mirando sigue ahí con sus tres datos.
  */
 
 type Props = {
@@ -74,24 +77,19 @@ export function TripAdvances({ advances, onChange }: Props) {
           </legend>
 
           <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
-            <div className={fieldWrapper}>
-              <label htmlFor={`${advance.id}-date`} className={fieldLabel}>
-                Fecha del abono
-              </label>
-              <input
+            <div className="grid gap-2">
+              <Label htmlFor={`${advance.id}-date`}>Fecha del abono</Label>
+              <Input
                 id={`${advance.id}-date`}
                 type="date"
                 defaultValue={advance.date}
                 onChange={(event) => update(advance.id, { date: event.currentTarget.value })}
-                className={fieldControl}
               />
             </div>
 
-            <div className={fieldWrapper}>
-              <label htmlFor={`${advance.id}-concept`} className={fieldLabel}>
-                Concepto del abono
-              </label>
-              <input
+            <div className="grid gap-2">
+              <Label htmlFor={`${advance.id}-concept`}>Concepto del abono</Label>
+              <Input
                 id={`${advance.id}-concept`}
                 type="text"
                 maxLength={conceptLimit}
@@ -99,15 +97,12 @@ export function TripAdvances({ advances, onChange }: Props) {
                 placeholder="Ej.: peaje y petróleo"
                 defaultValue={advance.concept}
                 onChange={(event) => update(advance.id, { concept: event.currentTarget.value })}
-                className={fieldControl}
               />
             </div>
 
-            <div className={`${fieldWrapper} col-span-full`}>
-              <label htmlFor={`${advance.id}-amount`} className={fieldLabel}>
-                Monto recibido (CLP)
-              </label>
-              <input
+            <div className="col-span-full grid gap-2">
+              <Label htmlFor={`${advance.id}-amount`}>Monto recibido (CLP)</Label>
+              <Input
                 id={`${advance.id}-amount`}
                 type="text"
                 inputMode="numeric"
@@ -116,21 +111,21 @@ export function TripAdvances({ advances, onChange }: Props) {
                 onChange={(event) =>
                   update(advance.id, { amount: parseDecimal(event.currentTarget.value) })
                 }
-                className={fieldControl}
               />
             </div>
           </div>
 
           {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
               sin tipo envía el flete. */}
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => setDeletingId(advance.id)}
-            className="inline-flex min-h-md-12 items-center gap-md-2 justify-self-start rounded-full px-md-2 text-label-large text-error"
+            className="justify-self-start text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             <Trash2 aria-hidden="true" className="size-4" />
             Eliminar abono {index + 1}
-          </button>
+          </Button>
         </fieldset>
       ))}
 
@@ -138,14 +133,15 @@ export function TripAdvances({ advances, onChange }: Props) {
        * `type="button"` no es decorativo: este botón vive dentro del formulario del flete y, sin él,
        * el navegador lo tomaría como el botón de envío y agregar un abono guardaría el flete.
        */}
-      <button
+      <Button
         type="button"
+        variant="outline"
         onClick={() => onChange([...advances, newAdvance()])}
-        className="inline-flex min-h-md-12 items-center justify-center gap-md-2 rounded-full border border-outline px-md-6 text-title-medium text-primary"
+        className="w-full"
       >
         <CirclePlus aria-hidden="true" className="size-5" />
         Agregar otro abono
-      </button>
+      </Button>
 
       <ConfirmDialog
         open={deletingId !== null}

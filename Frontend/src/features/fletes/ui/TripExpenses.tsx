@@ -5,15 +5,20 @@
  * Una fila es un `fieldset` con su `legend` —«Gasto 1», «Gasto 2»—, que es la misma forma de los
  * abonos y por la misma razón: los rótulos «Fecha del gasto» y «Concepto del gasto» llevan el
  * «del gasto» para no volverse ambiguos con la «Fecha» del flete ni con el «Concepto del abono».
+ *
+ * Los controles son los de shadcn/ui (`Input`, `Label`, `Button`), los mismos que usan el resto del
+ * formulario y los abonos.
  */
 
 import { useState } from 'react'
 import { CirclePlus, Trash2 } from 'lucide-react'
+import { Button } from '../../../components/ui/button'
+import { Input } from '../../../components/ui/input'
+import { Label } from '../../../components/ui/label'
 import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Expense } from '../domain/expense'
 import { ConfirmDialog } from './ConfirmDialog'
-import { fieldControl, fieldLabel, fieldWrapper } from './fieldStyles'
 
 type Props = {
   expenses: readonly Expense[]
@@ -64,24 +69,19 @@ export function TripExpenses({ expenses, onChange }: Props) {
           </legend>
 
           <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
-            <div className={fieldWrapper}>
-              <label htmlFor={`${expense.id}-date`} className={fieldLabel}>
-                Fecha del gasto
-              </label>
-              <input
+            <div className="grid gap-2">
+              <Label htmlFor={`${expense.id}-date`}>Fecha del gasto</Label>
+              <Input
                 id={`${expense.id}-date`}
                 type="date"
                 defaultValue={expense.date}
                 onChange={(event) => update(expense.id, { date: event.currentTarget.value })}
-                className={fieldControl}
               />
             </div>
 
-            <div className={fieldWrapper}>
-              <label htmlFor={`${expense.id}-concept`} className={fieldLabel}>
-                Concepto del gasto
-              </label>
-              <input
+            <div className="grid gap-2">
+              <Label htmlFor={`${expense.id}-concept`}>Concepto del gasto</Label>
+              <Input
                 id={`${expense.id}-concept`}
                 type="text"
                 maxLength={conceptLimit}
@@ -89,15 +89,12 @@ export function TripExpenses({ expenses, onChange }: Props) {
                 placeholder="Peaje, pensión…"
                 defaultValue={expense.concept}
                 onChange={(event) => update(expense.id, { concept: event.currentTarget.value })}
-                className={fieldControl}
               />
             </div>
 
-            <div className={fieldWrapper}>
-              <label htmlFor={`${expense.id}-amount`} className={fieldLabel}>
-                Monto del gasto (CLP)
-              </label>
-              <input
+            <div className="grid gap-2">
+              <Label htmlFor={`${expense.id}-amount`}>Monto del gasto (CLP)</Label>
+              <Input
                 id={`${expense.id}-amount`}
                 type="text"
                 inputMode="numeric"
@@ -106,34 +103,35 @@ export function TripExpenses({ expenses, onChange }: Props) {
                 onChange={(event) =>
                   update(expense.id, { amount: parseDecimal(event.currentTarget.value) })
                 }
-                className={fieldControl}
               />
             </div>
           </div>
 
           {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
               sin tipo envía el flete. */}
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => setDeletingId(expense.id)}
-            className="inline-flex min-h-md-12 items-center gap-md-2 justify-self-start rounded-full px-md-2 text-label-large text-error"
+            className="justify-self-start text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             <Trash2 aria-hidden="true" className="size-4" />
             Eliminar gasto {index + 1}
-          </button>
+          </Button>
         </fieldset>
       ))}
 
       {/* `type="button"` no es opcional: dentro del formulario, sin tipo, agregaría el gasto y
           guardaría el flete en el mismo clic. */}
-      <button
+      <Button
         type="button"
+        variant="outline"
         onClick={() => onChange([...expenses, newExpense()])}
-        className="inline-flex min-h-md-12 w-full items-center justify-center gap-md-2 rounded-full border border-outline px-md-6 text-title-medium text-primary"
+        className="w-full"
       >
         <CirclePlus aria-hidden="true" size={20} />
         Agregar otro gasto
-      </button>
+      </Button>
 
       <ConfirmDialog
         open={deletingId !== null}

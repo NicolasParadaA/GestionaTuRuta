@@ -5,12 +5,26 @@
  * para que el día que cambie un rótulo no haya que cambiarlo en dos lugares, y para que las tres
  * salidas —cancelar, Escape y confirmar— estén en un solo sitio.
  *
- * Usa el `<dialog>` nativo con `showModal()`: se queda con el foco, atrapa el tabulador y cierra con
- * Escape sin que haya que programarlo. `open` es la fuente de verdad —el padre guarda qué registro
- * está a la espera— y este componente solo traduce ese estado a abrir y cerrar.
+ * Usa el `Dialog` de shadcn/ui, que es el de Radix: se queda con el foco, atrapa el tabulador y
+ * cierra con Escape sin que haya que programarlo. `open` sigue siendo la fuente de verdad —el padre
+ * guarda qué registro está a la espera— y este componente traduce ese estado a abrir y cerrar; toda
+ * salida que no sea el botón de confirmar —el botón Cancelar, Escape, el clic en el fondo— llega
+ * como `onOpenChange(false)` y termina en `onCancel`.
+ *
+ * Es `Dialog` y no `AlertDialog` a propósito: Radix rotula ese último `role="alertdialog"` y la
+ * suite busca `role="dialog"` en cinco aserciones. `DialogTitle` sigue siendo el nombre accesible del
+ * diálogo, porque Radix enlaza el contenido con el título por `aria-labelledby`.
  */
 
-import { useEffect, useId, useRef } from 'react'
+import { Button } from '../../../components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../../components/ui/dialog'
 
 type Props = {
   /** `true` mientras hay algo a la espera de confirmación. */
@@ -23,17 +37,9 @@ type Props = {
   confirmLabel: string
   /** Confirmación aceptada: el padre borra y cierra. */
   onConfirm: () => void
-  /** Cancelación, por el botón o por Escape: el padre no borra nada y cierra. */
+  /** Cancelación, por el botón, por Escape o por el fondo: el padre no borra nada y cierra. */
   onCancel: () => void
 }
-
-/** Botón de cancelar: no borra nada, así que no lleva el color de error. */
-const cancelButton =
-  'inline-flex min-h-md-12 items-center justify-center rounded-full border border-outline px-md-6 text-title-medium text-primary'
-
-/** Botón que confirma la eliminación: el color de error dice que lo que sigue no se deshace. */
-const confirmButton =
-  'inline-flex min-h-md-12 items-center justify-center rounded-full bg-error px-md-6 text-title-medium text-on-error'
 
 export function ConfirmDialog({
   open,
@@ -43,43 +49,33 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null)
-
-  /** El identificador de la pregunta, para que el diálogo la anuncie como su nombre. */
-  const titleId = useId()
-
-  useEffect(() => {
-    const element = dialog.current
-    if (element === null) return
-
-    // Se pregunta por `element.open` antes de abrir: `showModal()` sobre un diálogo ya abierto
-    // lanza una excepción, y un doble clic no tiene por qué romper la pantalla.
-    if (open && !element.open) element.showModal()
-    if (!open && element.open) element.close()
-  }, [open])
-
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={titleId}
-      onCancel={onCancel}
-      /* `m-auto` no es decorativo: el `<dialog>` abierto con `showModal()` se centra porque el
-         navegador le pone `margin: auto`, y el reset de Tailwind borra todos los márgenes. Sin esta
-         clase la confirmación aparece arriba a la izquierda. */
-      className="m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto max-w-sm rounded-md border border-outline-variant bg-surface-container-lowest p-md-4 text-on-surface backdrop:bg-scrim/40"
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        // Solo la salida interesa acá: abrir lo decide el padre con `open`, y un cierre —Escape, el
+        // clic en el fondo— es una cancelación, nunca una confirmación.
+        if (!nextOpen) onCancel()
+      }}
     >
-      <h2 id={titleId} className="text-title-medium text-on-surface">
-        {title}
-      </h2>
-      <p className="mt-md-2 text-body-medium text-on-surface-variant">{description}</p>
-      <div className="mt-md-4 flex flex-wrap justify-end gap-md-2">
-        <button type="button" onClick={onCancel} className={cancelButton}>
-          Cancelar
-        </button>
-        <button type="button" onClick={onConfirm} className={confirmButton}>
-          {confirmLabel}
-        </button>
-      </div>
-    </dialog>
+      {/* Sin la «X» de shadcn: las dos salidas visibles son Cancelar y el botón que sí borra. */}
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          {/* `type="button"` en los dos: el diálogo no vive dentro del `<form>` —Radix lo dibuja
+              en un portal—, pero un botón sin tipo es la clase de detalle que cambia de dueño el
+              día que alguien lo mueva. */}
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button type="button" variant="destructive" onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
