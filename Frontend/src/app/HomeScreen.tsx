@@ -27,7 +27,7 @@ export function HomeScreen() {
         Anota un flete nuevo o revisa los anteriores.
       </p>
 
-      <div className="mt-md-6 grid gap-md-4">
+      <div className="mt-md-6 grid gap-md-4 sm:grid-cols-2">
         <Card>
           <CardHeader>
             <Button asChild className="w-full">

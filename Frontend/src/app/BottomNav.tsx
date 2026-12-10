@@ -44,7 +44,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navegación principal"
-      className="fixed inset-x-0 bottom-0 z-30 mx-auto grid w-full max-w-sm grid-cols-3 gap-md-1 bg-surface-container px-md-2 pt-md-3 shadow-elevation-3"
+      className="fixed inset-x-0 bottom-0 z-30 mx-auto grid w-full max-w-sm grid-cols-3 gap-md-1 bg-surface-container px-md-2 pt-md-3 shadow-elevation-3 md:max-w-xl"
       // El área segura del teléfono no tiene token: se suma aquí al relleno inferior del
       // artboard (md-3). Su reserva en el contenido vive en `RootLayout`.
       style={{ paddingBottom: 'calc(var(--md-space-3) + env(safe-area-inset-bottom, 0px))' }}

@@ -17,7 +17,7 @@ import { BottomNav } from './BottomNav'
 export function RootLayout() {
   return (
     <div
-      className="mx-auto flex min-h-dvh w-full max-w-sm flex-col bg-surface text-on-surface"
+      className="mx-auto flex min-h-dvh w-full max-w-sm flex-col bg-surface text-on-surface md:max-w-xl"
       // `env()` no tiene token de diseño; la base del relleno sí: un `md-12` completo.
       style={{ paddingBottom: 'calc(var(--md-space-12) + env(safe-area-inset-bottom, 0px))' }}
     >

@@ -1,9 +1,9 @@
 /*
  * Tokens de Material Design 3 · «Mi cuaderno de ruta»
  *
- * Fuente única de verdad: design/system.md. Cada token documentado allí existe aquí
- * con el mismo nombre (`--md-…`) y el mismo valor, para que los artboards y la app
- * hablen el mismo idioma.
+ * design/system.md documenta la escala MD3 completa; aquí solo quedan los roles que la app
+ * referencia —los que escriben los elementos conservados por ser nativos de móvil (`<fieldset>`,
+ * `<ul>`, `<nav>`) y la `@layer base`— con el mismo nombre (`--md-…`) y el mismo valor.
  *
  * Los nombres `--md-*` no pertenecen a ningún namespace de Tailwind, así que se emiten
  * como custom properties (`@theme static`) y no generan utilidades por sí solos. El
@@ -12,6 +12,7 @@
  * clases sin duplicar valores.
  */
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /* Roboto self-hosted desde public/fonts (subset latin, pesos 400/500/700). */
 @font-face {
@@ -55,73 +56,30 @@
   --md-primary-container: oklch(0.97 0 0);
   --md-on-primary-container: oklch(0.205 0 0);
   --md-secondary: oklch(0.556 0 0);
-  --md-on-secondary: oklch(0.985 0 0);
   --md-secondary-container: oklch(0.97 0 0);
   --md-on-secondary-container: oklch(0.205 0 0);
-  --md-tertiary: oklch(0.556 0 0);
-  --md-on-tertiary: oklch(0.985 0 0);
-  --md-tertiary-container: oklch(0.97 0 0);
-  --md-on-tertiary-container: oklch(0.205 0 0);
   --md-error: oklch(0.577 0.245 27.325);
-  --md-on-error: oklch(0.985 0 0);
-  --md-error-container: oklch(0.95 0.03 27);
-  --md-on-error-container: oklch(0.4 0.15 27);
-  /* shadcn no tiene rol de aviso: se conserva uno propio, en el mismo tono neutro. */
-  --md-warning: oklch(0.55 0.12 65);
-  --md-on-warning: oklch(0.985 0 0);
-  --md-warning-container: oklch(0.97 0.03 85);
-  --md-on-warning-container: oklch(0.3 0.08 65);
 
-  /* Color · superficies (= background, card, muted, border y ring de shadcn) */
+  /* Color · superficies (= background, card, muted-foreground, border y ring de shadcn) */
   --md-surface: oklch(1 0 0);
   --md-on-surface: oklch(0.145 0 0);
-  --md-surface-dim: oklch(0.922 0 0);
   --md-surface-container-lowest: oklch(1 0 0);
-  --md-surface-container-low: oklch(0.985 0 0);
   --md-surface-container: oklch(0.97 0 0);
-  --md-surface-container-high: oklch(0.94 0 0);
-  --md-surface-container-highest: oklch(0.922 0 0);
   --md-on-surface-variant: oklch(0.556 0 0);
-  --md-surface-variant: oklch(0.94 0 0);
   --md-outline: oklch(0.87 0 0);
   --md-outline-variant: oklch(0.922 0 0);
-  --md-inverse-surface: oklch(0.205 0 0);
-  --md-inverse-on-surface: oklch(0.985 0 0);
-  --md-inverse-primary: oklch(0.708 0 0);
-  --md-scrim: oklch(0 0 0);
 
   /* Tipografía */
   --md-font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --md-typescale-display-small: 36px/44px 400;
-  --md-typescale-headline-large: 32px/40px 400;
-  --md-typescale-headline-medium: 28px/36px 400;
-  --md-typescale-headline-small: 24px/32px 400;
-  --md-typescale-title-large: 22px/28px 400;
-  --md-typescale-title-medium: 16px/24px 500;
-  --md-typescale-title-small: 14px/20px 500;
-  --md-typescale-body-large: 16px/24px 400;
-  --md-typescale-body-medium: 14px/20px 400;
-  --md-typescale-body-small: 12px/16px 400;
-  --md-typescale-label-large: 14px/20px 500;
-  --md-typescale-label-medium: 12px/16px 500;
-  --md-typescale-label-small: 11px/16px 500;
 
   /* Forma */
-  --md-shape-none: 0;
-  --md-shape-xs: 4px;
-  --md-shape-sm: 8px;
   --md-shape-md: 12px;
   --md-shape-lg: 16px;
   --md-shape-xl: 28px;
   --md-shape-full: 9999px;
 
   /* Elevación */
-  --md-elevation-0: none;
-  --md-elevation-1: 0 1px 2px rgb(0 0 0/.30), 0 1px 3px 1px rgb(0 0 0/.15);
-  --md-elevation-2: 0 1px 2px rgb(0 0 0/.30), 0 2px 6px 2px rgb(0 0 0/.15);
   --md-elevation-3: 0 1px 3px rgb(0 0 0/.30), 0 4px 8px 3px rgb(0 0 0/.15);
-  --md-elevation-4: 0 2px 3px rgb(0 0 0/.30), 0 6px 10px 4px rgb(0 0 0/.15);
-  --md-elevation-5: 0 4px 4px rgb(0 0 0/.30), 0 8px 12px 6px rgb(0 0 0/.15);
 
   /* Espaciado (grilla de 4) */
   --md-space-1: 4px;
@@ -129,7 +87,6 @@
   --md-space-3: 12px;
   --md-space-4: 16px;
   --md-space-6: 24px;
-  --md-space-8: 32px;
   --md-space-12: 48px;
 }
 
@@ -146,54 +103,18 @@
      ese nombre con semántica de rol tonal (secondary-container), porque sus
      componentes usan `bg-secondary` como superficie de botón tonal. El rol MD3
      de tono 40 sigue disponible como `--md-secondary`. */
-  --color-on-secondary: var(--md-on-secondary);
-  --color-secondary-container: var(--md-secondary-container);
-  --color-on-secondary-container: var(--md-on-secondary-container);
-  --color-tertiary: var(--md-tertiary);
-  --color-on-tertiary: var(--md-on-tertiary);
-  --color-tertiary-container: var(--md-tertiary-container);
-  --color-on-tertiary-container: var(--md-on-tertiary-container);
-  --color-error: var(--md-error);
-  --color-on-error: var(--md-on-error);
-  --color-error-container: var(--md-error-container);
-  --color-on-error-container: var(--md-on-error-container);
-  --color-warning: var(--md-warning);
-  --color-on-warning: var(--md-on-warning);
-  --color-warning-container: var(--md-warning-container);
-  --color-on-warning-container: var(--md-on-warning-container);
-
   --color-surface: var(--md-surface);
   --color-on-surface: var(--md-on-surface);
-  --color-surface-dim: var(--md-surface-dim);
   --color-surface-container-lowest: var(--md-surface-container-lowest);
-  --color-surface-container-low: var(--md-surface-container-low);
   --color-surface-container: var(--md-surface-container);
-  --color-surface-container-high: var(--md-surface-container-high);
-  --color-surface-container-highest: var(--md-surface-container-highest);
   --color-on-surface-variant: var(--md-on-surface-variant);
-  --color-surface-variant: var(--md-surface-variant);
   --color-outline: var(--md-outline);
   --color-outline-variant: var(--md-outline-variant);
-  --color-inverse-surface: var(--md-inverse-surface);
-  --color-inverse-on-surface: var(--md-inverse-on-surface);
-  --color-inverse-primary: var(--md-inverse-primary);
-  --color-scrim: var(--md-scrim);
 
-  /* Tipografía → `font-sans`, `text-headline-medium`, `text-label-large`… */
-  --font-sans: var(--md-font-family);
-
-  --text-display-small: 36px;
-  --text-display-small--line-height: 44px;
-  --text-display-small--font-weight: 400;
-  --text-headline-large: 32px;
-  --text-headline-large--line-height: 40px;
-  --text-headline-large--font-weight: 400;
+  /* Tipografía → `text-headline-medium`, `text-label-large`… */
   --text-headline-medium: 28px;
   --text-headline-medium--line-height: 36px;
   --text-headline-medium--font-weight: 400;
-  --text-headline-small: 24px;
-  --text-headline-small--line-height: 32px;
-  --text-headline-small--font-weight: 400;
   --text-title-large: 22px;
   --text-title-large--line-height: 28px;
   --text-title-large--font-weight: 400;
@@ -215,29 +136,15 @@
   --text-label-large: 14px;
   --text-label-large--line-height: 20px;
   --text-label-large--font-weight: 500;
-  --text-label-medium: 12px;
-  --text-label-medium--line-height: 16px;
-  --text-label-medium--font-weight: 500;
-  --text-label-small: 11px;
-  --text-label-small--line-height: 16px;
-  --text-label-small--font-weight: 500;
 
-  /* Forma → `rounded-xs`, `rounded-md`, `rounded-full`… */
-  --radius-none: var(--md-shape-none);
-  --radius-xs: var(--md-shape-xs);
-  --radius-sm: var(--md-shape-sm);
+  /* Forma → `rounded-md`, `rounded-lg`, `rounded-full`… */
   --radius-md: var(--md-shape-md);
   --radius-lg: var(--md-shape-lg);
   --radius-xl: var(--md-shape-xl);
   --radius-full: var(--md-shape-full);
 
-  /* Elevación → `shadow-elevation-1` … `shadow-elevation-5` */
-  --shadow-elevation-0: var(--md-elevation-0);
-  --shadow-elevation-1: var(--md-elevation-1);
-  --shadow-elevation-2: var(--md-elevation-2);
+  /* Elevación → `shadow-elevation-3`, la única que usa la app (BottomNav). */
   --shadow-elevation-3: var(--md-elevation-3);
-  --shadow-elevation-4: var(--md-elevation-4);
-  --shadow-elevation-5: var(--md-elevation-5);
 
   /* Espaciado → `p-md-4`, `gap-md-6`, `mt-md-12`… */
   --spacing-md-1: var(--md-space-1);
@@ -245,7 +152,6 @@
   --spacing-md-3: var(--md-space-3);
   --spacing-md-4: var(--md-space-4);
   --spacing-md-6: var(--md-space-6);
-  --spacing-md-8: var(--md-space-8);
   --spacing-md-12: var(--md-space-12);
 }
 
@@ -274,18 +180,14 @@
   --foreground: var(--md-on-surface);
   --card: var(--md-surface-container-lowest);
   --card-foreground: var(--md-on-surface);
-  --popover: var(--md-surface-container);
-  --popover-foreground: var(--md-on-surface);
   --primary: var(--md-primary);
   --primary-foreground: var(--md-on-primary);
   --secondary: var(--md-secondary-container);
   --secondary-foreground: var(--md-on-secondary-container);
-  --muted: var(--md-surface-container);
   --muted-foreground: var(--md-on-surface-variant);
   --accent: var(--md-primary-container);
   --accent-foreground: var(--md-on-primary-container);
   --destructive: var(--md-error);
-  --destructive-foreground: var(--md-on-error);
   --border: var(--md-outline-variant);
   --input: var(--md-outline);
   --ring: var(--md-primary);
@@ -300,18 +202,14 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary-foreground: var(--primary-foreground);
   /* Re-asigna el nombre que la proyección MD3 ocupaba con `var(--md-secondary)`. */
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
