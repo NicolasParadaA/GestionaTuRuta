@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CirclePlus } from 'lucide-react'
+import { CirclePlus, Trash2 } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { Input } from '../../../components/ui/input'
 import { Label } from '../../../components/ui/label'
@@ -9,6 +9,7 @@ import { localStorageExpenseRepository } from '../data/localStorageExpenseReposi
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
 import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
+import { ConfirmDialog } from './ConfirmDialog'
 import { conceptLimit } from './TripAdvances'
 
 /**
@@ -35,6 +36,11 @@ import { conceptLimit } from './TripAdvances'
  * gasto sin fecha no tiene lugar en una línea de tiempo y no se le inventa uno. El orden se decide
  * acá, en una función pura, por el mismo motivo que allí: el repositorio entrega en el orden del
  * guardado y ordenar es una regla de la lectura.
+ *
+ * Eliminar pregunta antes, con el mismo `ConfirmDialog` del editor del flete: es el único botón de
+ * la pantalla que quita algo, así que Cancelar y Escape tienen que dejar el gasto donde estaba. El
+ * borrado confirmado saca la fila de la pantalla y no toca lo guardado: la lista se escribe entera
+ * con «Guardar gastos», igual que una corrección.
  */
 
 /** La fecha guardada es `YYYY-MM-DD`; el sufijo `T00:00:00` la lee como hora local, sin correr el día. */
@@ -126,6 +132,8 @@ type RowProps = {
   /** Los fletes guardados, que son las opciones del selector. */
   trips: readonly Trip[]
   onChange: (expense: Expense) => void
+  /** Pide eliminar este gasto: la confirmación la resuelve la pantalla, no la fila. */
+  onDelete: (id: string) => void
 }
 
 /**
@@ -135,7 +143,7 @@ type RowProps = {
  * mismo arriba. El monto escrito no se reformatea en la casilla: el chofer sigue viendo lo que
  * tecleó, y el punto de miles aparece cuando el gasto se vuelve a leer de lo guardado.
  */
-function ExpenseRow({ expense, position, trips, onChange }: RowProps) {
+function ExpenseRow({ expense, position, trips, onChange, onDelete }: RowProps) {
   /** Reemplaza un dato del gasto de esta fila y deja los demás como están. */
   const update = (patch: Partial<Expense>) => onChange({ ...expense, ...patch })
 
@@ -208,6 +216,18 @@ function ExpenseRow({ expense, position, trips, onChange }: RowProps) {
             </select>
           </div>
         </div>
+
+        {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
+            sin tipo guardaría la lista en el mismo clic. */}
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => onDelete(expense.id)}
+          className="justify-self-start text-destructive hover:bg-destructive/10 hover:text-destructive"
+        >
+          <Trash2 aria-hidden="true" className="size-4" />
+          Eliminar gasto {position}
+        </Button>
       </fieldset>
     </li>
   )
@@ -236,6 +256,21 @@ export function ExpensesScreen() {
     setExpenses((current) =>
       current.map((expense) => (expense.id === replaced.id ? replaced : expense)),
     )
+  }
+
+  /** El gasto cuya eliminación está a la espera de confirmación; `null` cuando no hay ninguna. */
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  /** La posición que el chofer ve en el rótulo del grupo: la del `legend`, «Gasto 2» y no un id. */
+  const deletingPosition = ordered.findIndex((expense) => expense.id === deletingId) + 1
+
+  /**
+   * Confirmación aceptada: la fila sale de la lista que se está editando y solo esa. Nada se escribe
+   * acá; lo guardado cambia cuando el chofer guarda la lista.
+   */
+  const confirmDelete = () => {
+    setExpenses((current) => current.filter((expense) => expense.id !== deletingId))
+    setDeletingId(null)
   }
 
   return (
@@ -281,6 +316,7 @@ export function ExpensesScreen() {
                 position={index + 1}
                 trips={trips}
                 onChange={replaceRow}
+                onDelete={setDeletingId}
               />
             ))}
           </ul>
@@ -299,6 +335,7 @@ export function ExpensesScreen() {
                   position={datedExpenses.length + index + 1}
                   trips={trips}
                   onChange={replaceRow}
+                  onDelete={setDeletingId}
                 />
               ))}
             </ul>
@@ -319,6 +356,17 @@ export function ExpensesScreen() {
           Guardar gastos
         </Button>
       </form>
+
+      {/* La misma confirmación que el editor del flete, con el texto de esta pantalla: el gasto sale
+          de la lista y del viaje que lo tenga asignado, y lo demás queda como está. */}
+      <ConfirmDialog
+        open={deletingId !== null}
+        title={`¿Eliminar Gasto ${deletingPosition}?`}
+        description="Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están."
+        confirmLabel="Sí, eliminar gasto"
+        onConfirm={confirmDelete}
+        onCancel={() => setDeletingId(null)}
+      />
     </section>
   )
 }

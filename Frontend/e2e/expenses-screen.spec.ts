@@ -7,10 +7,11 @@ import { expect, test, type Page } from '@playwright/test'
  * es donde se anota el que no pertenece a ningún flete, con el mismo dibujo de fila que el editor
  * del flete —fecha, concepto y monto— y un selector de flete opcional.
  *
- * Las tres pruebas de esta lista son las de la historia (E1, E2 y E3) y van en orden: anotar el
- * gasto general, asignarle un flete y quitárselo. La tercera es la que más importa, porque la
- * asignación tiene que ser una sola: si el gasto se copiara al flete en vez de apuntarlo, quitarle
- * el flete dejaría una copia huérfana en el viaje.
+ * Las pruebas de esta lista son las de la historia y van en orden: anotar el gasto general (E1),
+ * asignarle un flete (E2), quitárselo (E3), eliminarlo con confirmación (E4) y dejarlo por
+ * completar cuando no tiene monto (E5). La tercera es la que más importa de las tres primeras,
+ * porque la asignación tiene que ser una sola: si el gasto se copiara al flete en vez de apuntarlo,
+ * quitarle el flete dejaría una copia huérfana en el viaje.
  *
  * Se escribe lo que se teclea, no lo que la aplicación calcula: el monto se anota `4000` y se
  * afirma `4.000`, que es como lo muestra la regla chilena de `src/lib/number.ts`.
@@ -24,6 +25,14 @@ const expense = { date: '2026-06-14', concept: 'Peaje', amount: '4000' } as cons
 
 /** Cómo se nombra ese flete en el selector del gasto: por su fecha, no por su identidad. */
 const tripOption = 'Flete del 14 de junio de 2026'
+
+/**
+ * El segundo gasto general: otra fecha y otro concepto, para tener dos filas que distinguir.
+ *
+ * Su fecha es anterior a la del peaje a propósito: la lista ordena de la más reciente a la más
+ * antigua, así que el peaje sigue siendo «Gasto 1» y el que se elimina es «Gasto 2».
+ */
+const secondExpense = { date: '2026-06-10', concept: 'Pensión', amount: '12000' } as const
 
 /** Las filas que la pantalla muestra: una por gasto guardado. */
 const savedRows = (page: Page) => page.getByRole('main').getByRole('listitem')
@@ -41,6 +50,10 @@ const expenseGroup = (page: Page, position: number) =>
 /** El selector de flete de esa fila. */
 const tripSelect = (page: Page, position: number) =>
   expenseGroup(page, position).getByLabel('Flete del gasto', { exact: true })
+
+/** El botón que pide eliminar esa fila: el mismo que ofrece el editor del flete, con su posición. */
+const deleteButton = (page: Page, position: number) =>
+  expenseGroup(page, position).getByRole('button', { name: `Eliminar gasto ${position}` })
 
 /** Escribe los tres datos de un gasto en la fila `position` y deja el resto del formulario como está. */
 async function fillExpense(page: Page, position: number, fields: ExpenseFields): Promise<void> {
@@ -204,4 +217,97 @@ test('quitarle el flete lo saca del editor y lo deja en la lista de gastos', asy
   await expect(tripExpenses.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('')
   await expect(tripExpenses.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('')
   await expect(tripExpenses.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(trip.date)
+})
+
+/**
+ * E4 (CA5). Eliminar un gasto general pregunta antes: Cancelar y Escape no borran nada, confirmar lo
+ * saca de la pantalla y el borrado llega a lo guardado recién con «Guardar gastos».
+ *
+ * Las tres ramas importan por separado, igual que en el editor del flete: Cancelar es un botón,
+ * Escape es el otro camino del diálogo, y confirmar es el único que borra. Y borrar acá es solo
+ * sacarlo de la lista que se está editando: lo guardado cambia al guardar, no al confirmar, así que
+ * la prueba termina guardando y reabriendo para afirmar sobre lo escrito y no sobre lo dibujado.
+ */
+test('eliminar un gasto general pregunta antes y solo se guarda al guardar', async ({ page }) => {
+  // Dos gastos guardados, que es lo que permite ver que el que sale no se lleva al otro.
+  await page.goto('/gastos')
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 1, expense)
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 2, secondExpense)
+  await saveAndReopen(page)
+
+  const confirmation = page.getByRole('dialog')
+  await expect(savedRows(page), 'los dos gastos quedaron guardados').toHaveCount(2)
+
+  // Cancelar: pregunta, y el gasto se queda tal como estaba.
+  await deleteButton(page, 2).click()
+  await expect(confirmation, 'pregunta antes de borrar').toBeVisible()
+  await expect(confirmation).toHaveAccessibleName('¿Eliminar Gasto 2?')
+  await confirmation.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirmation).toBeHidden()
+  await expect(savedRows(page), 'Cancelar no borra nada').toHaveCount(2)
+  await expect(
+    expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true }),
+    'el gasto que se iba a borrar sigue con su concepto',
+  ).toHaveValue(secondExpense.concept)
+
+  // Escape: tampoco.
+  await deleteButton(page, 2).click()
+  await expect(confirmation).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(confirmation).toBeHidden()
+  await expect(savedRows(page), 'Escape no borra nada').toHaveCount(2)
+
+  // Confirmar: sale de la pantalla ese gasto y solo ese, todavía sin guardar.
+  await deleteButton(page, 2).click()
+  await expect(confirmation).toBeVisible()
+  await confirmation.getByRole('button', { name: 'Sí, eliminar gasto' }).click()
+  await expect(confirmation).toBeHidden()
+  await expect(savedRows(page), 'el gasto confirmado sale de la lista').toHaveCount(1)
+  await expect(
+    expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true }),
+    'el otro gasto sigue en la lista',
+  ).toHaveValue(expense.concept)
+
+  // Y el borrado llega a lo guardado con «Guardar gastos»: al reabrir queda uno, con sus datos.
+  await saveAndReopen(page)
+  await expect(savedRows(page), 'el gasto borrado no vuelve al reabrir').toHaveCount(1)
+
+  const group = expenseGroup(page, 1)
+  await expect(group.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(expense.date)
+  await expect(group.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(expense.concept)
+  await expect(group.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
+})
+
+/**
+ * E5 (CA4). Un gasto general sin monto queda «por completar», nunca como cero.
+ *
+ * La fecha y el concepto alcanzan para guardar el gasto: lo que falta es cuánto, y eso se escribe
+ * después. Si el vacío se convirtiera en `0`, el gasto restaría cero pesos en la Historia 4 y el
+ * chofer no tendría cómo notar que le falta un dato; por eso se afirma el vacío, que no sea `0` y
+ * que la casilla siga invitando a completarlo.
+ */
+test('guardar un gasto general sin monto lo deja por completar, no como cero', async ({ page }) => {
+  await page.goto('/gastos')
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 1, { date: expense.date, concept: expense.concept, amount: '' })
+  await saveAndReopen(page)
+
+  // El gasto se guardó igual: lo que le falta es el monto, no el gasto.
+  await expect(savedRows(page)).toHaveCount(1)
+
+  const group = expenseGroup(page, 1)
+  const amount = group.getByLabel('Monto del gasto (CLP)', { exact: true })
+
+  await expect(
+    group.getByLabel('Concepto del gasto', { exact: true }),
+    'el concepto quedó guardado',
+  ).toHaveValue(expense.concept)
+  await expect(amount, 'el monto sigue por completar').toHaveValue('')
+  await expect(amount, 'el monto no se rellenó con cero').not.toHaveValue('0')
+  await expect(amount, 'la casilla invita a completarlo').toHaveAttribute(
+    'placeholder',
+    'Por completar',
+  )
 })
