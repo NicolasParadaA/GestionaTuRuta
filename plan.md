@@ -207,7 +207,16 @@ Un gasto tiene tres datos: fecha, concepto (por ejemplo «peaje» o «pensión»
 
 # Historia 3b — Gastos generales
 
-**Estado:** historia implementada y verificada. Los seis criterios están probados por la suite E2E (10 pruebas nuevas en verde el 10/12/2026: `E1`–`E5` en `Frontend/e2e/expenses-screen.spec.ts`, `E6`–`E7` en `expenses-migration.spec.ts` y tres más en `expenses-migration-recovery.spec.ts`; la suite pasó de 38 a 48). La migración de lo guardado la revisó un verificador independiente: probó cortes entre cada escritura y almacenes manipulados a mano, y el veredicto fue `ok` —sin pérdida ni duplicación en ningún orden— con un defecto que sí se corrigió: un `setItem` que lanza (almacén lleno o modo privado) dejaba la aplicación en pantalla en blanco. `E4` trajo código (el borrado con confirmación) y `E5` es de fijación: el monto vacío ya se guardaba como `null`.
+**Estado:** historia implementada, revisada y verificada. Los seis criterios están probados por la suite E2E (14 pruebas nuevas en verde el 10/12/2026: `E1`–`E5` y `E6`–`E8` en `Frontend/e2e/expenses-screen.spec.ts`, `E6`–`E7` en `expenses-migration.spec.ts`, tres en `expenses-migration-recovery.spec.ts` y una en `expenses-storage-full.spec.ts`; la suite pasó de 38 a 53).
+
+**Revisión nativa (`review-658eaf4f61e6a825`, tier alto por escalamiento del ítem 1).** Encontró seis hallazgos críticos y dos bloqueantes, todos reales e introducidos por esta historia, y **ninguno quedó abierto**: el candidato terminó aprobado y el recibo está emitido. Lo que encontró, porque es lo que importa de esta historia:
+
+1. El editor borraba los gastos heredados al guardar si la migración no había podido copiarlos. Ahora el editor los **muestra como filas propias** y guardar los reescribe.
+2. `replaceAll` pisaba lo que la migración acababa de mover. Ahora se le pasa **qué filas se borraron** y el resto del almacén se conserva.
+3. Borrar un gasto recién guardado en la misma sesión no se persistía: la referencia de «lo que había al abrir» **avanza después de cada guardado**.
+4. El alta de un flete hacía dos escrituras y un fallo podía dejar un viaje sin gastos: ahora **los gastos se escriben primero** y la identidad del flete se genera una sola vez.
+
+Quedó **un aviso no bloqueante**: el selector de flete rotula cada opción solo con la fecha del viaje, así que dos fletes del mismo día son indistinguibles en la lista. Es trabajo posterior.
 
 ## Historia
 
