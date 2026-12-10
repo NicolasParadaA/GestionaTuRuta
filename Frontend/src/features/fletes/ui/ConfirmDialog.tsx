@@ -7,9 +7,12 @@
  *
  * Usa el `Dialog` de shadcn/ui, que es el de Radix: se queda con el foco, atrapa el tabulador y
  * cierra con Escape sin que haya que programarlo. `open` sigue siendo la fuente de verdad —el padre
- * guarda qué registro está a la espera— y este componente traduce ese estado a abrir y cerrar; toda
- * salida que no sea el botón de confirmar —el botón Cancelar, Escape, el clic en el fondo— llega
- * como `onOpenChange(false)` y termina en `onCancel`.
+ * guarda qué registro está a la espera— y este componente traduce ese estado a abrir y cerrar.
+ *
+ * Hay dos caminos de salida y conviene saberlo antes de tocar nada: el botón Cancelar llama a
+ * `onCancel` directamente, mientras que Escape y el clic en el fondo llegan como
+ * `onOpenChange(false)` y terminan en el mismo `onCancel`. Toda salida que no sea el botón de
+ * confirmar termina ahí, pero no por la misma puerta.
  *
  * Es `Dialog` y no `AlertDialog` a propósito: Radix rotula ese último `role="alertdialog"` y la
  * suite busca `role="dialog"` en cinco aserciones. `DialogTitle` sigue siendo el nombre accesible del

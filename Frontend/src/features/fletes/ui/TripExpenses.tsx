@@ -19,6 +19,7 @@ import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Expense } from '../domain/expense'
 import { ConfirmDialog } from './ConfirmDialog'
+import { conceptLimit } from './TripAdvances'
 
 type Props = {
   expenses: readonly Expense[]
@@ -29,9 +30,6 @@ type Props = {
 export function newExpense(): Expense {
   return { id: newId(), date: '', concept: '', amount: null }
 }
-
-/** Mismo tope que el concepto del abono: corta el párrafo que se pegó por error, no lo que se escribe. */
-const conceptLimit = 120
 
 export function TripExpenses({ expenses, onChange }: Props) {
   /** Reemplaza un dato del gasto que se está escribiendo y deja los demás como están. */

@@ -22,9 +22,10 @@
  * asociado a su `<label htmlFor>`: la prueba E2E los encuentra por su nombre accesible, no por
  * selector ni por `data-testid`.
  *
- * Desde A1 el formulario también lleva los abonos del viaje, en su propio bloque (`TripAdvances`).
- * Son lo único que vive en estado de React: una lista que crece y se acorta no se puede leer de un
- * `FormData` ya enviado, y el resto del formulario sigue leyéndose al enviar, como antes.
+ * Desde A1 el formulario también lleva los abonos del viaje, en su propio bloque (`TripAdvances`),
+ * y desde la Historia 3a los gastos, en el suyo (`TripExpenses`). Esas dos listas son lo único que
+ * vive en estado de React: una lista que crece y se acorta no se puede leer de un `FormData` ya
+ * enviado, y el resto del formulario sigue leyéndose al enviar, como antes.
  */
 
 import { useState } from 'react'

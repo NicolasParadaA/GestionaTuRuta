@@ -45,13 +45,6 @@ const asAdvance = (value: unknown): Advance | null => {
   }
 }
 
-/**
- * The advances of one stored trip.
- *
- * Un flete guardado antes de esta historia no trae la clave, y uno escrito a mano puede traer
- * cualquier cosa: los dos casos se leen como un flete sin abonos, en vez de romper el listado
- * entero. Los abonos que no tienen forma de abono se descartan de a uno, igual que los fletes.
- */
 /** One stored expense as an `Expense`, or `null` when it cannot be one (no identity, not an object). */
 const asExpense = (value: unknown): Expense | null => {
   if (typeof value !== 'object' || value === null) return null
@@ -89,7 +82,16 @@ const readList = <T>(value: unknown, asItem: (entry: unknown) => T | null): T[] 
 }
 
 /** The advances of one stored trip. */
+/**
+ * Los abonos de un flete guardado.
+ *
+ * Un flete guardado antes de la Historia 2 no trae la clave, y uno escrito a mano puede traer
+ * cualquier cosa: los dos casos se leen como un flete sin abonos, en vez de romper el listado
+ * entero. Los abonos que no tienen forma de abono se descartan de a uno, igual que los fletes.
+ */
 const readAdvances = (value: unknown): Advance[] => readList(value, asAdvance)
+
+/** Los gastos de un flete guardado, con la misma tolerancia que los abonos. */
 
 /** The expenses of one stored trip. */
 const readExpenses = (value: unknown): Expense[] => readList(value, asExpense)

@@ -260,7 +260,8 @@
  * Dos nombres ya existían como proyección MD3: `--color-primary` valía `var(--md-primary)`, que es
  * exactamente `--primary`, así que no se duplica; y `--color-secondary` valía `var(--md-secondary)`
  * mientras shadcn espera el rol tonal `--md-secondary-container`, de modo que la declaración de
- * abajo lo re-asigna y gana (ninguna utilidad `*-secondary` de la app usa hoy ese nombre).
+ * abajo lo re-asigna y gana. Eso sí: `bg-secondary` ya se usa —lo lleva el botón secundario de la
+ * pantalla de inicio—, así que ese nombre pinta el rol tonal y no el tono 40 de MD3.
  *
  * No hay bloque `.dark`: la app declara `color-scheme: light` y no tiene tema oscuro.
  */

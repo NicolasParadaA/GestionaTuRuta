@@ -200,9 +200,10 @@ test('corregir fecha, concepto y monto de un gasto deja los demás y los abonos 
 /**
  * G4 (CA4). Cancelar y Escape no borran nada; confirmar borra.
  *
- * Las tres ramas importan por separado: cancelar es un botón, Escape es otro camino —el `onCancel`
- * del diálogo nativo— y confirmar es el único que borra. Un cambio que uniera dos de las tres
- * borraría un gasto sin querer, que es lo único de esta historia que no se puede deshacer.
+ * Las tres ramas importan por separado: cancelar es un botón, Escape es otro camino —el
+ * `onOpenChange` del diálogo de Radix, que reemplazó al `onCancel` del `<dialog>` nativo— y
+ * confirmar es el único que borra. Un cambio que uniera dos de las tres borraría un gasto sin
+ * querer, que es lo único de esta historia que no se puede deshacer.
  */
 test('cancelar y Escape no eliminan el gasto, y confirmar lo elimina', async ({ page }) => {
   await openNewTrip(page)

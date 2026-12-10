@@ -34,7 +34,7 @@ type Props = {
 }
 
 /** Largo del concepto del abono, con el mismo criterio que los textos del flete. */
-const conceptLimit = 120
+export const conceptLimit = 120
 
 /** Un abono recién empezado: identidad nueva y los tres datos vacíos. */
 export function newAdvance(): Advance {
