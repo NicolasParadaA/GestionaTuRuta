@@ -54,8 +54,7 @@ async function fillFirstAdvance(page: Page): Promise<void> {
   await group.getByLabel('Monto recibido (CLP)', { exact: true }).fill(advance.amount)
 }
 
-/** Abre el editor del flete nuevo desde el inicio y anota los datos del viaje. */
-async function openNewTrip(page: Page): Promise<void> {
+/** Abre el editor del flete nuevo desde el inicio y anota los datos del viaje. */async function openNewTrip(page: Page): Promise<void> {
   await page.goto('/')
   await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
   await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
@@ -67,6 +66,20 @@ async function saveAndReopen(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
+}
+
+/** La clave y la forma con las que una versión anterior dejaba los fletes en el navegador. */
+const storageKey = 'mi-cuaderno-de-ruta.fletes.v1'
+
+/** Siembra el almacén con fletes ya guardados, sin pasar por el formulario. */
+async function seed(page: Page, trips: readonly unknown[]): Promise<void> {
+  await page.goto('/')
+  await page.evaluate(
+    ({ key, payload }: { key: string; payload: string }) =>
+      window.localStorage.setItem(key, payload),
+    { key: storageKey, payload: JSON.stringify(trips) },
+  )
+  await page.goto('/fletes')
 }
 
 /**
@@ -125,6 +138,148 @@ test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page }) =
   await expect(expenseGroup(page, 2).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
     '12.000',
   )
+})
+
+/**
+ * G6 (CA5). Guardar un gasto sin monto y mostrarlo «por completar», no como cero.
+ *
+ * Un gasto de cero pesos no existe: el vacío significa «todavía no sé cuánto». Si esa diferencia se
+ * perdiera, el saldo de la Historia 4 restaría un gasto que nadie hizo, que es peor que no restar
+ * nada. La prueba afirma el valor vacío y además que no sea `0`, en los dos sentidos.
+ */
+test('guardar un gasto sin monto y mostrarlo por completar, no como cero', async ({ page }) => {
+  await openNewTrip(page)
+  await fillExpense(page, 1, { date: expense.date, concept: expense.concept, amount: '' })
+
+  await saveAndReopen(page)
+
+  // El gasto se guarda igual: lo que le falta es el monto, no el gasto.
+  await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(1)
+  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
+
+  const amount = expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })
+  await expect(amount, 'el monto sigue por completar').toHaveValue('')
+  await expect(amount, 'el monto no se rellenó con cero').not.toHaveValue('0')
+  await expect(amount, 'la casilla invita a completarlo').toHaveAttribute(
+    'placeholder',
+    'Por completar',
+  )
+})
+
+/**
+ * G7. El gasto nuevo propone la fecha del flete y se puede cambiar.
+ *
+ * La propuesta no es un valor inicial congelado: mientras nadie la toque, la fila sigue a la fecha
+ * del viaje, porque lo normal es anotar el flete primero y los gastos después. En cuanto el chofer
+ * escribe una fecha propia, esa fila deja de seguirlo; y si la vacía, vuelve a seguirlo.
+ *
+ * La prueba mira también lo guardado, y ahí está lo fino: la fecha propuesta **no se guarda** en el
+ * gasto. `''` significa «no la completé» y la pantalla la resuelve con la del flete, así que un
+ * flete viejo con filas sin fecha propia sigue mostrando la fecha correcta después de recargar.
+ */
+test('el gasto nuevo sigue a la fecha del flete hasta que se cambia a mano', async ({ page }) => {
+  await openNewTrip(page)
+
+  const tripDate = page.getByLabel('Fecha', { exact: true })
+  const firstDate = expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })
+  const secondDate = expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })
+
+  // La primera fila sigue a la fecha del viaje, que se escribió después de que la fila existiera.
+  await expect(firstDate).toHaveValue(trip.date)
+
+  await tripDate.fill(secondExpense.date)
+  await expect(firstDate).toHaveValue(secondExpense.date)
+
+  // Al agregar otro gasto, la fecha del viaje también es la propuesta.
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await expect(secondDate).toHaveValue(secondExpense.date)
+
+  // Una fecha escrita a mano manda: esa fila deja de seguir al viaje.
+  await fillExpense(page, 2, correctedExpense)
+  await tripDate.fill('2026-06-20')
+  await expect(secondDate).toHaveValue(correctedExpense.date)
+  await expect(firstDate).toHaveValue('2026-06-20')
+
+  // Vaciarla la vuelve a atar, y lo guardado respeta las dos cosas después de recargar.
+  await fillExpense(page, 1, { date: '', concept: expense.concept, amount: expense.amount })
+  await saveAndReopen(page)
+
+  await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
+    '2026-06-20',
+  )
+  await expect(expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
+    correctedExpense.date,
+  )
+})
+
+/**
+ * G8. Abrir un flete guardado antes de los gastos sin perder sus datos ni inventar gastos.
+ *
+ * Es el borde de dato guardado de esta historia: `expenses` es una clave nueva dentro del flete, y
+ * una lectura que la exigiera dejaría ilegible el flete que el chofer ya tenía. Se siembra el almacén
+ * con la forma exacta que dejaba la versión anterior —con abonos y sin gastos—, porque es un dato que
+ * la interfaz de hoy no puede producir.
+ *
+ * Se afirma además que guardarlo no inventa un gasto: la fila vacía se descarta, igual que en los
+ * abonos, así que un viaje sin gastos sigue sin gastos después de pasar por el editor.
+ */
+test('abrir un flete guardado antes de los gastos sin perder sus datos ni inventar gastos', async ({
+  page,
+}) => {
+  /** Un flete con la forma de la Historia 2: diez campos, abonos y ninguna clave `expenses`. */
+  const legacy = {
+    id: 'viejo-sin-gastos',
+    date: '2026-04-20',
+    guide: '8802',
+    origin: 'San Antonio',
+    destination: 'Rancagua',
+    product: 'ca-24 Asfalto',
+    weight: 31000,
+    departure: '06:15',
+    arrival: '11:40',
+    notes: 'Pesaje en balanza norte',
+    advances: [{ id: 'abono-1', date: '2026-04-20', concept: 'Peaje y petróleo', amount: 160000 }],
+  } as const
+
+  await seed(page, [legacy])
+
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/viejo-sin-gastos\/editar$/)
+
+  // Los datos del viaje y su abono, intactos.
+  await expect(page.getByLabel('Fecha', { exact: true })).toHaveValue(legacy.date)
+  await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(legacy.destination)
+  await expect(page.getByLabel('Kilos (kg)', { exact: true })).toHaveValue('31.000')
+  await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
+  await expect(
+    page.getByRole('group', { name: 'Abono 1', exact: true }).getByLabel('Monto recibido (CLP)', {
+      exact: true,
+    }),
+  ).toHaveValue('160.000')
+
+  // Sin gastos guardados el editor ofrece la fila vacía de siempre, con la fecha del viaje propuesta.
+  const expensesShown = page.getByRole('group', { name: /^Gasto \d+$/ })
+  await expect(expensesShown).toHaveCount(1)
+  await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
+    '',
+  )
+  await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
+    legacy.date,
+  )
+
+  // Guardar el flete viejo no le inventa un gasto ni le borra lo que tenía.
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await expect(page.getByRole('listitem')).toHaveCount(1)
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+
+  await expect(expensesShown).toHaveCount(1)
+  await expect(
+    expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true }),
+  ).toHaveValue('')
+  await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
 })
 
 /**
