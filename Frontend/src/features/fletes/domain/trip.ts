@@ -41,11 +41,13 @@ export type Trip = {
    */
   advances: Advance[]
   /**
-   * The expenses («gastos») of this trip, in the order they were noted.
+   * **Campo heredado.** Los gastos de este flete tal como los dejaba la Historia 3a.
    *
-   * Viven dentro del flete por la misma razón que los abonos, y como ellos un flete sin gastos
-   * guarda `[]`: así el flete que ya estaba guardado antes de esta historia se lee como un flete
-   * sin gastos, sin preguntar si la clave existe.
+   * Desde la Historia 3b los gastos son una lista propia (`mi-cuaderno-de-ruta.gastos.v1`) y cada
+   * gasto lleva el `tripId` del viaje al que pertenece. Esta lista sobrevive solo para leer lo que
+   * ya estaba guardado: la migración la copia a la lista nueva y la vacía, y nadie más la escribe
+   * —un flete guardado hoy lleva `[]`—. Un flete anterior a la Historia 3a no trae la clave y se lee
+   * como `[]`, igual que los abonos.
    */
   expenses: Expense[]
 }

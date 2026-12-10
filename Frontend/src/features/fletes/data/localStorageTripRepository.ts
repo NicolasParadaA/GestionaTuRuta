@@ -12,6 +12,10 @@ import type { TripRepository } from './tripRepository'
  * payload that is not an array all yield an empty list, and single entries that are not trip
  * shaped are dropped rather than breaking the whole list. Writing reads first, so the trips
  * already saved are never lost.
+ *
+ * Desde la Historia 3b los gastos ya no viven en el flete: este archivo solo conserva la clave
+ * heredada `expenses` para que la migración pueda leerla, y `localStorageExpenseRepository` la
+ * vacía con `update` cuando la copia quedó escrita.
  */
 
 /**
@@ -45,7 +49,14 @@ const asAdvance = (value: unknown): Advance | null => {
   }
 }
 
-/** One stored expense as an `Expense`, or `null` when it cannot be one (no identity, not an object). */
+/**
+ * One stored expense as an `Expense`, or `null` when it cannot be one (no identity, not an object).
+ *
+ * Lee los gastos **heredados**: los que la Historia 3a guardaba dentro del flete. Desde la
+ * Historia 3b el gasto vive en su propia lista (`localStorageExpenseRepository`) y esta clave solo
+ * la lee la migración. Por eso `tripId` llega en `null`: dentro del flete el gasto no necesita
+ * decir de qué flete es, y la migración le escribe la identidad del flete que lo contenía.
+ */
 const asExpense = (value: unknown): Expense | null => {
   if (typeof value !== 'object' || value === null) return null
 
@@ -57,6 +68,7 @@ const asExpense = (value: unknown): Expense | null => {
 
   return {
     id,
+    tripId: null,
     date: readText(record, 'date'),
     concept: readText(record, 'concept'),
     amount: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
@@ -91,9 +103,12 @@ const readList = <T>(value: unknown, asItem: (entry: unknown) => T | null): T[] 
  */
 const readAdvances = (value: unknown): Advance[] => readList(value, asAdvance)
 
-/** Los gastos de un flete guardado, con la misma tolerancia que los abonos. */
-
-/** The expenses of one stored trip. */
+/**
+ * Los gastos heredados de un flete guardado, con la misma tolerancia que los abonos.
+ *
+ * The legacy expenses of one stored trip: the only thing that still reads `trip.expenses`, and only
+ * so `localStorageExpenseRepository` can move them to their own list and clear this one.
+ */
 const readExpenses = (value: unknown): Expense[] => readList(value, asExpense)
 
 /** One stored entry as a `Trip`, or `null` when it cannot be one (no identity, not an object). */

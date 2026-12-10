@@ -23,9 +23,14 @@
  * selector ni por `data-testid`.
  *
  * Desde A1 el formulario también lleva los abonos del viaje, en su propio bloque (`TripAdvances`),
- * y desde la Historia 3a los gastos, en el suyo (`TripExpenses`). Esas dos listas son lo único que
- * vive en estado de React: una lista que crece y se acorta no se puede leer de un `FormData` ya
- * enviado, y el resto del formulario sigue leyéndose al enviar, como antes.
+ * y desde la Historia 3a los gastos, en el suyo (`TripExpenses`). La lista de abonos es lo único que
+ * vive en estado de React junto con la fecha del viaje: una lista que crece y se acorta no se puede
+ * leer de un `FormData` ya enviado, y el resto del formulario sigue leyéndose al enviar, como antes.
+ *
+ * Desde la Historia 3b los gastos ya no se guardan dentro del flete: viven en la lista propia de
+ * gastos, con el `tripId` de este viaje, y el editor los lee de ahí. Por eso los gastos que se editan
+ * llegan a esta pantalla como una prop —la lista del viaje— y al guardar se escriben por
+ * `replaceForTrip`, que reemplaza los de este flete y deja los demás como estaban.
  */
 
 import { useState } from 'react'
@@ -36,6 +41,7 @@ import { Label } from '../../../components/ui/label'
 import { Textarea } from '../../../components/ui/textarea'
 import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
+import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
@@ -55,15 +61,14 @@ type TextField = 'date' | 'guide' | 'origin' | 'destination' | 'product' | 'depa
  * La identidad entra por parámetro y no se genera aquí: al anotar un flete nuevo es una recién
  * creada, y al corregir uno guardado es la que ese flete ya tenía.
  *
- * Los abonos y los gastos llegan en estado y no del `FormData`: son listas, y una fila que quedó
- * entera vacía se descarta aquí, para que un flete sin abonos ni gastos no guarde filas en blanco.
+ * Los abonos llegan en estado y no del `FormData`: son una lista, y una fila que quedó entera vacía
+ * se descarta aquí, para que un flete sin abonos no guarde filas en blanco.
+ *
+ * Los gastos **no** entran acá: desde la Historia 3b no viven en el flete. `expenses` se guarda
+ * siempre vacío, como el campo heredado que es, y la migración es la única que lo leyó con algo
+ * adentro.
  */
-function readTrip(
-  form: HTMLFormElement,
-  id: string,
-  advances: readonly Advance[],
-  expenses: readonly Expense[],
-): Trip {
+function readTrip(form: HTMLFormElement, id: string, advances: readonly Advance[]): Trip {
   const data = new FormData(form)
   const text = (field: string): string => {
     const value = data.get(field)
@@ -84,11 +89,19 @@ function readTrip(
     advances: advances.filter(
       (advance) => advance.date !== '' || advance.concept !== '' || advance.amount !== null,
     ),
-    expenses: expenses.filter(
-      (expense) => expense.date !== '' || expense.concept !== '' || expense.amount !== null,
-    ),
+    expenses: [],
   }
 }
+
+/**
+ * Si el gasto tiene algo escrito.
+ *
+ * Una fila entera vacía se descarta al guardar, igual que en los abonos: el formulario siempre
+ * muestra una fila para que se pueda anotar el primero, y guardar sin escribir nada no puede dejar
+ * un gasto «por completar» que nadie anotó.
+ */
+const hasContent = (expense: Expense): boolean =>
+  expense.date !== '' || expense.concept !== '' || expense.amount !== null
 
 /**
  * Topes de largo de los casilleros. Son deliberadamente generosos: cortan el párrafo que se pegó
@@ -104,9 +117,17 @@ const notesLimit = 500
 
 /**
  * El formulario del flete. `trip` es el flete que se está mirando, o `null` cuando se anota uno
- * nuevo: de ahí salen los valores iniciales de cada control y el título de la pantalla.
+ * nuevo: de ahí salen los valores iniciales de cada control y el título de la pantalla. `expenses`
+ * son los gastos guardados de ese flete —la lista propia, ya filtrada por su `tripId`—, y llegan
+ * como prop porque no viven en el flete desde la Historia 3b.
  */
-function TripForm({ trip }: { trip: Trip | null }) {
+function TripForm({
+  trip,
+  expenses: savedExpenses,
+}: {
+  trip: Trip | null
+  expenses: readonly Expense[]
+}) {
   const navigate = useNavigate()
   const editing = trip !== null
 
@@ -127,7 +148,7 @@ function TripForm({ trip }: { trip: Trip | null }) {
 
   /** Los gastos que se están editando, con la misma regla: un flete sin gastos muestra una fila vacía. */
   const [expenses, setExpenses] = useState<Expense[]>(() =>
-    trip === null || trip.expenses.length === 0 ? [newExpense()] : [...trip.expenses],
+    savedExpenses.length === 0 ? [newExpense()] : [...savedExpenses],
   )
 
   /** Lo guardado en un campo de texto, o el vacío de un flete que todavía no existe. */
@@ -155,11 +176,18 @@ function TripForm({ trip }: { trip: Trip | null }) {
         onSubmit={(event) => {
           event.preventDefault()
 
+          // Los gastos se escriben por su propio repositorio, y solo los que tienen algo escrito: la
+          // fila vacía del formulario se descarta acá, antes de tocar lo guardado.
+          const expensesToSave = expenses.filter(hasContent)
+
           // Un flete nuevo se anota con una identidad recién creada y se suma a la lista.
           if (trip === null) {
-            localStorageTripRepository.save(
-              readTrip(event.currentTarget, newId(), advances, expenses),
-            )
+            const created = readTrip(event.currentTarget, newId(), advances)
+
+            // El flete primero: sus gastos solo tienen sentido con él, y un gasto que apunta a un
+            // flete que no llegó a guardarse sería basura visible en «Gastos».
+            localStorageTripRepository.save(created)
+            localStorageExpenseRepository.replaceForTrip(created.id, expensesToSave)
             navigate('/fletes')
             return
           }
@@ -168,10 +196,13 @@ function TripForm({ trip }: { trip: Trip | null }) {
           // por `update`, que reemplaza ese flete en vez de agregar otro. Si el `id` ya no está
           // guardado, `update` no escribe nada y esta pantalla no vuelve a la lista: los valores
           // escritos siguen a la vista, en vez de perderse como si se hubieran guardado.
-          if (localStorageTripRepository.update(
-            readTrip(event.currentTarget, trip.id, advances, expenses),
-          ))
-            navigate('/fletes')
+          const edited = readTrip(event.currentTarget, trip.id, advances)
+          if (!localStorageTripRepository.update(edited)) return
+
+          // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los
+          // demás fletes y los que no son de ningún viaje no se tocan.
+          localStorageExpenseRepository.replaceForTrip(edited.id, expensesToSave)
+          navigate('/fletes')
         }}
       >
         <h2 className="text-title-medium text-on-surface">Datos del flete</h2>
@@ -297,12 +328,13 @@ function TripForm({ trip }: { trip: Trip | null }) {
 
 /** Pantalla «Nuevo flete»: el formulario sin flete de partida, que se guarda como uno nuevo. */
 export function NewTripScreen() {
-  return <TripForm trip={null} />
+  return <TripForm trip={null} expenses={[]} />
 }
 
 /**
  * Pantalla de un flete guardado (P6a): el mismo formulario, con los datos del flete que nombra
- * la dirección. El flete se busca en el puerto —que ya sabía listar— por su `id`.
+ * la dirección. El flete se busca en el puerto —que ya sabía listar— por su `id`, y sus gastos en
+ * el repositorio de gastos por el `tripId` del flete (Historia 3b).
  *
  * Si el `id` no está guardado no se dibuja el formulario vacío: un formulario en blanco bajo una
  * dirección de edición se ve como un flete sin datos y, al guardarlo, crearía otro flete encima
@@ -331,5 +363,11 @@ export function EditTripScreen() {
     )
   }
 
-  return <TripForm trip={trip} />
+  // Los gastos de este flete son los de la lista propia que lo apuntan; la migración ya corrió al
+  // leerlos, porque es el repositorio de gastos el que la ejecuta.
+  const expenses = localStorageExpenseRepository
+    .list()
+    .filter((expense) => expense.tripId === trip.id)
+
+  return <TripForm trip={trip} expenses={expenses} />
 }

@@ -2,6 +2,10 @@
  * Los gastos de un flete, dentro de su editor: el mismo dibujo que los abonos, con la fecha propia
  * que el artboard no dibuja.
  *
+ * Desde la Historia 3b la lista que se edita acá no vive dentro del flete: son los gastos de la
+ * lista general que apuntan a este viaje, y los trae la pantalla. Al guardar, el repositorio de
+ * gastos reemplaza los de este flete y deja los demás como estaban.
+ *
  * Una fila es un `fieldset` con su `legend` —«Gasto 1», «Gasto 2»—, que es la misma forma de los
  * abonos y por la misma razón: los rótulos «Fecha del gasto» y «Concepto del gasto» llevan el
  * «del gasto» para no volverse ambiguos con la «Fecha» del flete ni con el «Concepto del abono».
@@ -30,7 +34,9 @@ type Props = {
 
 /** Un gasto vacío: la fila que un flete sin gastos muestra al abrirse. */
 export function newExpense(): Expense {
-  return { id: newId(), date: '', concept: '', amount: null }
+  // `tripId` en `null` y no el flete abierto: la identidad del viaje la escribe el repositorio al
+  // guardar (`replaceForTrip`), y así la fila nueva no puede apuntar a un flete que no sea el suyo.
+  return { id: newId(), tripId: null, date: '', concept: '', amount: null }
 }
 
 export function TripExpenses({ expenses, onChange, tripDate }: Props) {
