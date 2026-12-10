@@ -7,6 +7,7 @@
  * «del gasto» para no volverse ambiguos con la «Fecha» del flete ni con el «Concepto del abono».
  */
 
+import { CirclePlus } from 'lucide-react'
 import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Expense } from '../domain/expense'
@@ -97,6 +98,17 @@ export function TripExpenses({ expenses, onChange }: Props) {
           </div>
         </fieldset>
       ))}
+
+      {/* `type="button"` no es opcional: dentro del formulario, sin tipo, agregaría el gasto y
+          guardaría el flete en el mismo clic. */}
+      <button
+        type="button"
+        onClick={() => onChange([...expenses, newExpense()])}
+        className="inline-flex min-h-md-12 w-full items-center justify-center gap-md-2 rounded-full border border-outline px-md-6 text-title-medium text-primary"
+      >
+        <CirclePlus aria-hidden="true" size={20} />
+        Agregar otro gasto
+      </button>
     </div>
   )
 }

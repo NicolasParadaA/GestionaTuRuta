@@ -17,6 +17,9 @@ const trip = { date: '2026-06-14', destination: 'Rancagua' } as const
 /** El gasto que se repite en casi todas las pruebas: un peaje. */
 const expense = { date: '2026-06-14', concept: 'Peaje', amount: '4000' } as const
 
+/** El segundo gasto de un mismo flete, con otra fecha y otro concepto: una pensión. */
+const secondExpense = { date: '2026-06-15', concept: 'Pensión', amount: '12000' } as const
+
 /** Los datos de un gasto tal como se escriben en el formulario. */
 type ExpenseFields = { date: string; concept: string; amount: string }
 
@@ -68,5 +71,40 @@ test('anotar un gasto en un flete y verlo al volver a abrirlo', async ({ page })
   )
   await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
     '4.000',
+  )
+})
+
+/**
+ * G2 (CA2). Anotar dos gastos en el mismo flete y conservar ambos.
+ *
+ * Un viaje tiene varios gastos —peaje, pensión, estacionamiento—, así que la lista tiene que
+ * crecer sin que el segundo borre al primero ni se confundan: cada uno se distingue por su
+ * `legend` y conserva sus propios tres datos.
+ */
+test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page }) => {
+  await openNewTrip(page)
+  await fillExpense(page, 1, expense)
+
+  await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
+  await fillExpense(page, 2, secondExpense)
+
+  await saveAndReopen(page)
+
+  await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(2)
+
+  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
+  await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
+    '4.000',
+  )
+  await expect(expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
+    secondExpense.date,
+  )
+  await expect(expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    secondExpense.concept,
+  )
+  await expect(expenseGroup(page, 2).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
+    '12.000',
   )
 })
