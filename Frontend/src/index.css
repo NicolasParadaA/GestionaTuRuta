@@ -37,46 +37,58 @@
 }
 
 
+/*
+ * Paleta: la de shadcn/ui de fábrica (estilo new-york, base `neutral`), en `oklch`.
+ *
+ * Los nombres son los roles MD3 porque los elementos que se conservan por ser nativos de móvil
+ * —`<fieldset>`, `<ul>`, `<nav>`— siguen escribiendo `bg-surface`, `border-outline-variant` y
+ * compañía. Cada rol apunta al token de shadcn que le corresponde, así los dos mundos comparten
+ * un solo color: no hay dos paletas.
+ *
+ * Esta capa reemplaza la decisión S4 anterior, que hacía lo contrario —shadcn como alias de
+ * MD3—. Los valores de `design/system.md` dejan de ser la fuente de verdad del color.
+ */
 @theme static {
-  /* Color · roles primarios */
-  --md-primary: #326859;
-  --md-on-primary: #ffffff;
-  --md-primary-container: #b5eedb;
-  --md-on-primary-container: #002019;
-  --md-secondary: #4b635b;
-  --md-on-secondary: #ffffff;
-  --md-secondary-container: #cde9de;
-  --md-on-secondary-container: #072019;
-  --md-tertiary: #416277;
-  --md-on-tertiary: #ffffff;
-  --md-tertiary-container: #c5e7ff;
-  --md-on-tertiary-container: #001e2d;
-  --md-error: #ba1a1a;
-  --md-on-error: #ffffff;
-  --md-error-container: #ffdad6;
-  --md-on-error-container: #410002;
-  --md-warning: #825500;
-  --md-on-warning: #ffffff;
-  --md-warning-container: #ffddb2;
-  --md-on-warning-container: #291800;
+  /* Color · roles primarios (= primary, secondary, accent y destructive de shadcn) */
+  --md-primary: oklch(0.205 0 0);
+  --md-on-primary: oklch(0.985 0 0);
+  --md-primary-container: oklch(0.97 0 0);
+  --md-on-primary-container: oklch(0.205 0 0);
+  --md-secondary: oklch(0.556 0 0);
+  --md-on-secondary: oklch(0.985 0 0);
+  --md-secondary-container: oklch(0.97 0 0);
+  --md-on-secondary-container: oklch(0.205 0 0);
+  --md-tertiary: oklch(0.556 0 0);
+  --md-on-tertiary: oklch(0.985 0 0);
+  --md-tertiary-container: oklch(0.97 0 0);
+  --md-on-tertiary-container: oklch(0.205 0 0);
+  --md-error: oklch(0.577 0.245 27.325);
+  --md-on-error: oklch(0.985 0 0);
+  --md-error-container: oklch(0.95 0.03 27);
+  --md-on-error-container: oklch(0.4 0.15 27);
+  /* shadcn no tiene rol de aviso: se conserva uno propio, en el mismo tono neutro. */
+  --md-warning: oklch(0.55 0.12 65);
+  --md-on-warning: oklch(0.985 0 0);
+  --md-warning-container: oklch(0.97 0.03 85);
+  --md-on-warning-container: oklch(0.3 0.08 65);
 
-  /* Color · superficies */
-  --md-surface: #fbfdfa;
-  --md-on-surface: #191c1b;
-  --md-surface-dim: #d8dbd8;
-  --md-surface-container-lowest: #ffffff;
-  --md-surface-container-low: #f2f4f1;
-  --md-surface-container: #eceeeb;
-  --md-surface-container-high: #e6e9e6;
-  --md-surface-container-highest: #e1e3e0;
-  --md-on-surface-variant: #3f4945;
-  --md-surface-variant: #dbe5df;
-  --md-outline: #6f7975;
-  --md-outline-variant: #bfc9c4;
-  --md-inverse-surface: #2e312f;
-  --md-inverse-on-surface: #eff1ee;
-  --md-inverse-primary: #9ad2bf;
-  --md-scrim: #000000;
+  /* Color · superficies (= background, card, muted, border y ring de shadcn) */
+  --md-surface: oklch(1 0 0);
+  --md-on-surface: oklch(0.145 0 0);
+  --md-surface-dim: oklch(0.922 0 0);
+  --md-surface-container-lowest: oklch(1 0 0);
+  --md-surface-container-low: oklch(0.985 0 0);
+  --md-surface-container: oklch(0.97 0 0);
+  --md-surface-container-high: oklch(0.94 0 0);
+  --md-surface-container-highest: oklch(0.922 0 0);
+  --md-on-surface-variant: oklch(0.556 0 0);
+  --md-surface-variant: oklch(0.94 0 0);
+  --md-outline: oklch(0.87 0 0);
+  --md-outline-variant: oklch(0.922 0 0);
+  --md-inverse-surface: oklch(0.205 0 0);
+  --md-inverse-on-surface: oklch(0.985 0 0);
+  --md-inverse-primary: oklch(0.708 0 0);
+  --md-scrim: oklch(0 0 0);
 
   /* Tipografía */
   --md-font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -238,28 +250,24 @@
 }
 
 /*
- * shadcn/ui · capa de alias (S4)
+ * shadcn/ui · capa de alias
  *
- * Las variables de shadcn no son colores nuevos: son alias de los roles MD3 de arriba. Se
- * declaran como custom properties en `:root` (el nombre que espera el registry) y se
- * proyectan al namespace `--color-*` dentro de `@theme inline`, que emite `var(--x)` en
- * lugar del valor resuelto: así el token `--md-*` sigue siendo la única fuente de verdad y
- * mover un token mueve también a shadcn. Ningún valor literal aquí: si apareciera un hex,
- * el alias dejaría de ser alias y derivaría en cuanto cambie el token.
+ * Las variables de shadcn no son colores nuevos: son alias de los roles de arriba, que desde la
+ * migración a shadcn llevan la paleta `neutral` de la librería. Se declaran como custom properties
+ * en `:root` (el nombre que espera el registry) y se proyectan al namespace `--color-*` dentro de
+ * `@theme inline`: así hay una sola fuente de verdad y el rol MD3 que sobrevive sigue disponible.
  *
- * Dos nombres ya existían como proyección MD3: `--color-primary` valía
- * `var(--md-primary)`, que es exactamente `--primary`, así que no se duplica; y
- * `--color-secondary` valía `var(--md-secondary)` mientras shadcn espera el rol tonal
- * `--md-secondary-container`, de modo que la declaración de abajo lo re-asigna y gana
- * (ninguna utilidad `*-secondary` de la app usa hoy ese nombre; el rol MD3 sigue
- * disponible como `bg-(--md-secondary)`).
+ * Dos nombres ya existían como proyección MD3: `--color-primary` valía `var(--md-primary)`, que es
+ * exactamente `--primary`, así que no se duplica; y `--color-secondary` valía `var(--md-secondary)`
+ * mientras shadcn espera el rol tonal `--md-secondary-container`, de modo que la declaración de
+ * abajo lo re-asigna y gana (ninguna utilidad `*-secondary` de la app usa hoy ese nombre).
  *
  * No hay bloque `.dark`: la app declara `color-scheme: light` y no tiene tema oscuro.
  */
 :root {
   /* Radio (S5): MD3 usa una escala (`--md-shape-*`), no `calc` sobre un radio base.
      `--radius` solo fija el punto de arranque para los componentes de shadcn. */
-  --radius: 12px;
+  --radius: 0.625rem;
 
   --background: var(--md-surface);
   --foreground: var(--md-on-surface);
