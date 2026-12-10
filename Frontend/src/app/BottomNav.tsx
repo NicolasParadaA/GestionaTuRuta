@@ -1,14 +1,21 @@
 import { CirclePlus, House, Truck, type LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router'
+import { Button } from '../components/ui/button'
 
 /**
  * Barra de navegación inferior del armazón (`.nav-bar` del artboard aprobado
  * `design/trucker-notebook/06-material-mobile.html`): los tres destinos de la aplicación.
  *
  * Es `NavLink` y no `Link` más estado local: el destino activo lo decide la URL, así que abrir
- * una URL pegada o volver con el botón «atrás» deja la píldora en el destino correcto sin código
+ * una URL pegada o volver con el botón «atrás» deja el destino correcto marcado sin código
  * extra. `end` reproduce la comparación exacta del artboard (`href === target`); sin él, `/fletes`
- * seguiría activo en `/fletes/nuevo` y se verían dos píldoras a la vez.
+ * seguiría activo en `/fletes/nuevo` y se verían dos destinos a la vez.
+ *
+ * Cada destino es un `Button` de shadcn/ui con `asChild` sobre el `NavLink`: el control sigue
+ * siendo un enlace —`role="link"`, `href`, clic del navegador— y el botón solo aporta la
+ * superficie. Como `Slot` combina el `className` del botón con el del hijo como texto, el del
+ * enlace tiene que ser una cadena; por eso el destino activo no cambia de clase sino que llega
+ * por `aria-current="page"` —lo pone `NavLink`— y el CSS lo lee con `aria-[current=page]:…`.
  */
 
 /** Un destino de la barra: ruta, rótulo del artboard e icono. */
@@ -24,20 +31,14 @@ const destinations: readonly Destination[] = [
   { to: '/fletes', label: 'Mis fletes', Icon: Truck },
 ]
 
-/** Enlace de destino: píldora arriba y rótulo debajo, centrados como en el artboard. */
-const linkClass = (isActive: boolean): string =>
-  `grid min-h-md-12 justify-items-center gap-md-1 pt-md-1 pb-md-2 text-label-medium no-underline ${
-    isActive ? 'text-on-surface' : 'text-on-surface-variant'
-  }`
-
 /**
- * La píldora MD3, única marca visual del destino activo. Mide 48×32 px, el token `md-12` de ancho
- * (el artboard dibuja 64 px; no hay token para esa medida) por `md-8` de alto.
+ * Un destino: icono arriba y rótulo debajo, centrados como en el artboard, y el fondo tonal del
+ * botón como única marca del destino activo. `h-auto`, `flex-col` y `text-xs` desarman la altura,
+ * la fila y el tamaño de texto del botón de fábrica, que está pensado para una acción sola; el
+ * ancho lo pone la columna de la grilla.
  */
-const pillClass = (isActive: boolean): string =>
-  `grid h-md-8 w-md-12 place-items-center rounded-full transition-colors ${
-    isActive ? 'bg-primary-container text-on-primary-container' : 'bg-transparent'
-  }`
+const linkClass =
+  'h-auto w-full flex-col gap-1 text-xs text-on-surface-variant aria-[current=page]:bg-primary-container aria-[current=page]:text-on-primary-container'
 
 export function BottomNav() {
   return (
@@ -49,16 +50,12 @@ export function BottomNav() {
       style={{ paddingBottom: 'calc(var(--md-space-3) + env(safe-area-inset-bottom, 0px))' }}
     >
       {destinations.map(({ to, label, Icon }) => (
-        <NavLink key={to} to={to} end className={({ isActive }) => linkClass(isActive)}>
-          {({ isActive }) => (
-            <>
-              <span className={pillClass(isActive)}>
-                <Icon aria-hidden="true" className="size-md-6" />
-              </span>
-              <span>{label}</span>
-            </>
-          )}
-        </NavLink>
+        <Button key={to} asChild variant="ghost" className={linkClass}>
+          <NavLink to={to} end>
+            <Icon aria-hidden="true" className="size-5" />
+            <span>{label}</span>
+          </NavLink>
+        </Button>
       ))}
     </nav>
   )

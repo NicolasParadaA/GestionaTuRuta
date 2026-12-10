@@ -1,4 +1,13 @@
 import { Link } from 'react-router'
+import { Button } from '../../../components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '../../../components/ui/card'
 import { formatDecimal } from '../../../lib/number'
 import type { Trip } from '../domain/trip'
 
@@ -11,12 +20,18 @@ import type { Trip } from '../domain/trip'
  * final. Cada parte se omite entera cuando el flete no tiene ese dato: un campo vacío no
  * imprime «—» ni «Por completar», porque eso sería texto que parece dato sin serlo.
  *
+ * La fila sigue siendo un `<li>` —la lista y su elemento son nativos y se conservan— y la tarjeta
+ * que dibuja dentro es la `Card` de shadcn/ui con sus partes: `CardHeader` para la guía y el
+ * recorrido, `CardContent` para los datos y las observaciones, y `CardFooter` para el enlace que
+ * abre el flete.
+ *
  * Desde P6a la fila se abre (P6): lleva un enlace real a la dirección de ese flete, con su `id`,
- * así que el botón «atrás» del teléfono vuelve a la lista. Es un `<Link>` y no un botón con
- * `navigate()` justamente por eso: tiene `href`, se abre en otra pestaña y el navegador lo
- * anuncia como enlace. El nombre accesible dice qué hace y sobre qué flete —«Abrir flete Maipú
- * → Rancagua»—, porque dos filas distintas no pueden anunciarse igual. El chevron es del
- * artboard y va oculto para el lector de pantalla: el nombre ya lo dice todo.
+ * así que el botón «atrás» del teléfono vuelve a la lista. Es un `Button` con `asChild` sobre el
+ * `Link` y no un botón con `navigate()` justamente por eso: el control sigue siendo un `<Link>`,
+ * con `href`, se abre en otra pestaña y el navegador lo anuncia como enlace; el botón solo aporta
+ * la superficie. El nombre accesible dice qué hace y sobre qué flete —«Abrir flete Maipú →
+ * Rancagua»—, porque dos filas distintas no pueden anunciarse igual. El chevron es del artboard y
+ * va oculto para el lector de pantalla: el nombre ya lo dice todo.
  *
  * Queda fuera lo que aún no tiene regla o prueba propias: la etiqueta de avance («Terminado» /
  * «Por completar»), el grupo «Fecha por completar» (P5) y el orden por fecha (P4).
@@ -78,39 +93,48 @@ export function TripRow({ trip }: { trip: Trip }) {
   const facts = factsOf(trip)
 
   return (
-    <li className="rounded-md border border-outline-variant bg-surface-container-lowest p-md-4">
-      {heading !== '' && <p className="text-label-medium text-on-surface-variant">{heading}</p>}
+    <li>
+      <Card>
+        {(heading !== '' || route !== '') && (
+          <CardHeader>
+            {heading !== '' && <CardDescription>{heading}</CardDescription>}
+            {route !== '' && (
+              <CardTitle className="text-balance leading-snug break-words">{route}</CardTitle>
+            )}
+          </CardHeader>
+        )}
 
-      {route !== '' && (
-        <p className="mt-md-1 text-title-medium text-balance break-words text-on-surface">{route}</p>
-      )}
+        {facts.length > 0 && (
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-md-3">
+              {facts.map((fact) => (
+                <div key={fact.label} className="min-w-0">
+                  <dt className="text-body-small text-on-surface-variant">{fact.label}</dt>
+                  <dd className="mt-md-1 text-title-small break-words text-on-surface">{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        )}
 
-      {facts.length > 0 && (
-        <dl className="mt-md-3 grid grid-cols-2 gap-md-3">
-          {facts.map((fact) => (
-            <div key={fact.label} className="min-w-0">
-              <dt className="text-body-small text-on-surface-variant">{fact.label}</dt>
-              <dd className="mt-md-1 text-title-small break-words text-on-surface">{fact.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+        {trip.notes !== '' && (
+          <CardContent>
+            <p className="text-body-medium break-words text-on-surface-variant">
+              <span className="text-title-small text-on-surface">Observaciones: </span>
+              {trip.notes}
+            </p>
+          </CardContent>
+        )}
 
-      {trip.notes !== '' && (
-        <p className="mt-md-3 text-body-medium break-words text-on-surface-variant">
-          <span className="text-title-small text-on-surface">Observaciones: </span>
-          {trip.notes}
-        </p>
-      )}
-
-      <Link
-        to={`/fletes/${trip.id}/editar`}
-        aria-label={`Abrir flete ${linkNameOf(trip)}`}
-        className="mt-md-3 flex min-h-md-12 items-center justify-between rounded-xs border border-outline px-md-4 text-label-large text-primary"
-      >
-        Abrir
-        <span aria-hidden="true">›</span>
-      </Link>
+        <CardFooter>
+          <Button asChild variant="outline" className="w-full justify-between">
+            <Link to={`/fletes/${trip.id}/editar`} aria-label={`Abrir flete ${linkNameOf(trip)}`}>
+              Abrir
+              <span aria-hidden="true">›</span>
+            </Link>
+          </Button>
+        </CardFooter>
+      </Card>
     </li>
   )
 }
