@@ -207,7 +207,7 @@ Un gasto tiene tres datos: fecha, concepto (por ejemplo «peaje» o «pensión»
 
 # Historia 3b — Gastos generales
 
-**Estado:** historia refinada y aprobada el 10/12/2026. Implementación en curso con la dinámica de `/pair`, empezando por la migración (`E6`), que es lo único de esta historia que puede perder datos.
+**Estado:** historia implementada y verificada. Los seis criterios están probados por la suite E2E (10 pruebas nuevas en verde el 10/12/2026: `E1`–`E5` en `Frontend/e2e/expenses-screen.spec.ts`, `E6`–`E7` en `expenses-migration.spec.ts` y tres más en `expenses-migration-recovery.spec.ts`; la suite pasó de 38 a 48). La migración de lo guardado la revisó un verificador independiente: probó cortes entre cada escritura y almacenes manipulados a mano, y el veredicto fue `ok` —sin pérdida ni duplicación en ningún orden— con un defecto que sí se corrigió: un `setItem` que lanza (almacén lleno o modo privado) dejaba la aplicación en pantalla en blanco. `E4` trajo código (el borrado con confirmación) y `E5` es de fijación: el monto vacío ya se guardaba como `null`.
 
 ## Historia
 
@@ -215,12 +215,12 @@ Como camionero, quiero anotar los gastos que no son de un viaje, para no perder 
 
 ## Criterios de aceptación
 
-- [ ] **CA1.** **Dado** que no estoy en ningún flete, **cuando** entro a «Gastos» y anoto uno con fecha, concepto y monto, **entonces** al volver aparece en la lista.
-- [ ] **CA2.** **Dado** un gasto sin flete, **cuando** le asigno un flete, **entonces** aparece también en el editor de ese flete.
-- [ ] **CA3.** **Dado** un gasto asignado a un flete, **cuando** le quito el flete, **entonces** deja de aparecer ahí y sigue en la lista de gastos.
-- [ ] **CA4.** **Dado** un gasto sin monto, **cuando** lo guardo, **entonces** queda «por completar» y nunca como cero.
-- [ ] **CA5.** **Dado** un gasto guardado, **cuando** lo elimino, **entonces** pregunta antes y no borra nada si cancelo o aprieto Escape.
-- [ ] **CA6.** **Dados** los gastos que hoy viven dentro de los fletes, **cuando** abro la aplicación después del cambio, **entonces** siguen todos y siguen asociados a su viaje.
+- [x] **CA1.** **Dado** que no estoy en ningún flete, **cuando** entro a «Gastos» y anoto uno con fecha, concepto y monto, **entonces** al volver aparece en la lista.
+- [x] **CA2.** **Dado** un gasto sin flete, **cuando** le asigno un flete, **entonces** aparece también en el editor de ese flete.
+- [x] **CA3.** **Dado** un gasto asignado a un flete, **cuando** le quito el flete, **entonces** deja de aparecer ahí y sigue en la lista de gastos.
+- [x] **CA4.** **Dado** un gasto sin monto, **cuando** lo guardo, **entonces** queda «por completar» y nunca como cero.
+- [x] **CA5.** **Dado** un gasto guardado, **cuando** lo elimino, **entonces** pregunta antes y no borra nada si cancelo o aprieto Escape.
+- [x] **CA6.** **Dados** los gastos que hoy viven dentro de los fletes, **cuando** abro la aplicación después del cambio, **entonces** siguen todos y siguen asociados a su viaje.
 
 ## Plan aprobado
 
