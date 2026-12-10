@@ -37,8 +37,13 @@ const destinations: readonly Destination[] = [
  * la fila y el tamaño de texto del botón de fábrica, que está pensado para una acción sola; el
  * ancho lo pone la columna de la grilla.
  */
+/**
+ * El destino de la barra. `h-auto` deja que el botón crezca con el icono y el rótulo —que van en
+ * columna— y `min-h-12` garantiza que nunca baje de los 48 px que la app usa como objetivo táctil
+ * (`h-12` de Tailwind es exactamente 3rem). Sin el mínimo, el alto quedaba a cargo del contenido.
+ */
 const linkClass =
-  'h-auto w-full flex-col gap-1 text-xs text-on-surface-variant aria-[current=page]:bg-primary-container aria-[current=page]:text-on-primary-container'
+  'h-auto min-h-12 w-full flex-col gap-1 text-xs text-on-surface-variant aria-[current=page]:bg-primary-container aria-[current=page]:text-on-primary-container'
 
 export function BottomNav() {
   return (
