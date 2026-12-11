@@ -270,3 +270,52 @@ Nada de esto borra un flete ni toca los abonos.
 | E7 | Un flete guardado sin gastos no inventa ninguno | Interfaz, navegador (E2E) | Compatibilidad |
 
 **Verificación manual:** legibilidad de la lista de gastos con fletes largos, uso del selector de flete en móvil y fidelidad al artboard.
+
+# Historia 4 — Saldo del flete
+
+**Estado:** historia refinada y aprobada el 2026-12-10; en construcción con `/pair`. Sale del backlog #4, que pedía un saldo acumulado: la historia se **acota al flete** por decisión del usuario, y el acumulado queda como trabajo posterior.
+
+## Historia
+
+Como camionero, quiero ver el saldo de cada flete en «Mis fletes», para saber cuánto me dejó ese viaje o cuánto puse yo de mi bolsillo.
+
+## Criterios de aceptación
+
+- [ ] **CA1.** Dado un flete con abonos que suman $300.000 y gastos que suman $98.000, cuando abro «Mis fletes», entonces ese flete muestra un saldo de $202.000.
+- [ ] **CA2.** Dado un flete cuyos gastos suman más que sus abonos, cuando veo su fila, entonces el saldo aparece en negativo, con su signo, y se distingue de uno positivo.
+- [ ] **CA3.** Dado un flete con un abono o un gasto sin monto, cuando veo su fila, entonces ese registro cuenta como cero y el saldo se calcula solo con los montos que existen.
+- [ ] **CA4.** Dado un flete al que le corrijo un abono o un gasto y vuelvo a la lista, entonces el saldo es el nuevo.
+
+## Plan
+
+- El saldo no se guarda: se calcula cada vez desde lo que el flete ya tiene anotado, así no puede quedar desfasado.
+- «Mis fletes» lee los gastos una sola vez y los reparte por flete; los gastos sin flete no entran, porque no son de ningún viaje.
+- Cada fila gana una línea de dinero —rótulo «Saldo» y la cifra— antes del botón «Abrir».
+- La cifra usa el formato de pesos que ya usa la app; negativa lleva su signo y color de débito, y cero se muestra como $0.
+- Cuatro pruebas E2E: la diferencia, el negativo, los montos vacíos y el recálculo después de corregir.
+
+## Fuera de alcance
+
+- El saldo acumulado de todos los fletes y el «cierre del día» que dibuja el artboard.
+- Los gastos generales sin flete: no pertenecen a ningún viaje.
+- Totales por día, filtros, exportar.
+- El combustible y los km/L (Historia 5).
+- Guardar el saldo dentro del flete: sería un número que puede quedar viejo.
+
+## Decisiones aprobadas
+
+- **Saldo por flete**, no acumulado ni por día. El backlog #4 pedía «acumulado» y el artboard dibuja «Saldo del día»; las dos quedan fuera.
+- **Se muestra en «Mis fletes»**, dentro de la fila de cada flete, no en una pantalla propia ni en Inicio.
+- **Los montos «por completar» cuentan como cero.** Un flete con un abono sin monto muestra $0, y ese $0 se lee como «no me dejó nada» aunque en realidad no se sepa. Se acepta el riesgo; cambiarlo por un aviso es barato.
+- **Un gasto pertenece a un flete solo si lo tiene asociado.** Los gastos generales sin flete no restan en el saldo de ningún viaje.
+
+## Lista de pruebas propuesta para /pair
+
+| ID | Nombre de la prueba | Dónde se verifica | Cobertura |
+| --- | --- | --- | --- |
+| P1 | El saldo de un flete es sus abonos menos sus gastos | Interfaz, navegador (E2E) | CA1 |
+| P2 | Un flete que gastó más de lo abonado muestra el saldo en negativo | Interfaz, navegador (E2E) | CA2 |
+| P3 | Un abono y un gasto sin monto cuentan como cero | Interfaz, navegador (E2E) | CA3 |
+| P4 | Corregir un monto en el editor cambia el saldo al volver a la lista | Interfaz, navegador (E2E) | CA4 |
+
+**Verificación manual:** que el negativo se distinga de un vistazo —color y signo— en mobile y desktop.

@@ -87,7 +87,7 @@ const factsOf = (trip: Trip): Fact[] => {
   return facts.filter((fact) => fact.value !== '')
 }
 
-export function TripRow({ trip }: { trip: Trip }) {
+export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
   const heading = headingOf(trip)
   const route = routeOf(trip)
   const facts = factsOf(trip)
@@ -125,6 +125,14 @@ export function TripRow({ trip }: { trip: Trip }) {
             </p>
           </CardContent>
         )}
+
+        {/* El saldo se muestra siempre, también en cero: es un dato, no un campo que falte. */}
+        <CardContent>
+          <dl className="flex items-baseline justify-between gap-md-3">
+            <dt className="text-body-small text-on-surface-variant">Saldo</dt>
+            <dd className="text-title-medium text-on-surface">${formatDecimal(balance)}</dd>
+          </dl>
+        </CardContent>
 
         <CardFooter>
           <Button asChild variant="outline" className="w-full justify-between">

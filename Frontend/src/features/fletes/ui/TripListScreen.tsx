@@ -1,4 +1,6 @@
+import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
+import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
 import { sortTripsNewestFirst } from '../domain/tripOrder'
 import { TripRow } from './TripRow'
@@ -28,11 +30,30 @@ const undatedStartOf = (trips: readonly Trip[]): number => {
   return index === -1 ? trips.length : index
 }
 
+/**
+ * Lo que el flete dejó: sus abonos menos sus gastos. Se calcula al leer y no se guarda, así no
+ * puede quedar desfasado de lo que el chofer corrige en el editor.
+ *
+ * Solo restan los gastos que tienen este flete asociado: un gasto general no es de ningún viaje y
+ * no puede restarle a ninguno. Un monto sin completar cuenta como cero, que es lo aprobado para
+ * esta historia.
+ */
+const balanceOf = (trip: Trip, expenses: readonly Expense[]): number => {
+  const sum = (amounts: readonly (number | null)[]): number =>
+    amounts.reduce<number>((total, amount) => total + (amount ?? 0), 0)
+
+  const spent = expenses.filter((expense) => expense.tripId === trip.id)
+  return sum(trip.advances.map((advance) => advance.amount)) - sum(spent.map((e) => e.amount))
+}
+
 export function TripListScreen() {
   const trips = sortTripsNewestFirst(localStorageTripRepository.list())
   const undatedStart = undatedStartOf(trips)
   const datedTrips = trips.slice(0, undatedStart)
   const undatedTrips = trips.slice(undatedStart)
+
+  // Los gastos se leen una sola vez para toda la pantalla: cada flete solo toma los suyos.
+  const expenses = localStorageExpenseRepository.list()
 
   return (
     <section aria-labelledby="trip-list-title">
@@ -49,7 +70,7 @@ export function TripListScreen() {
           {datedTrips.length > 0 && (
             <ul className="mt-md-4 grid gap-md-2">
               {datedTrips.map((trip) => (
-                <TripRow key={trip.id} trip={trip} />
+                <TripRow key={trip.id} trip={trip} balance={balanceOf(trip, expenses)} />
               ))}
             </ul>
           )}
@@ -61,7 +82,7 @@ export function TripListScreen() {
               </h2>
               <ul aria-labelledby="trip-list-undated-title" className="mt-md-2 grid gap-md-2">
                 {undatedTrips.map((trip) => (
-                  <TripRow key={trip.id} trip={trip} />
+                  <TripRow key={trip.id} trip={trip} balance={balanceOf(trip, expenses)} />
                 ))}
               </ul>
             </>
