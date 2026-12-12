@@ -8,7 +8,8 @@ import {
   CardHeader,
   CardTitle,
 } from '../../../components/ui/card'
-import { formatDecimal } from '../../../lib/number'
+import { formatDecimal, formatMoney } from '../../../lib/number'
+import { cn } from '../../../lib/utils'
 import type { Trip } from '../domain/trip'
 
 /**
@@ -130,7 +131,15 @@ export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
         <CardContent>
           <dl className="flex items-baseline justify-between gap-md-3">
             <dt className="text-body-small text-on-surface-variant">Saldo</dt>
-            <dd className="text-title-medium text-on-surface">${formatDecimal(balance)}</dd>
+            <dd
+              className={cn(
+                'text-title-medium',
+                // En rojo solo cuando gastó de más: el color avisa que ese flete le costó plata de su bolsillo.
+                balance < 0 ? 'text-destructive' : 'text-on-surface',
+              )}
+            >
+              {formatMoney(balance)}
+            </dd>
           </dl>
         </CardContent>
 

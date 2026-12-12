@@ -97,3 +97,10 @@ export function parseDecimal(value: string): number | null {
 export function formatDecimal(value: number): string {
   return decimalFormat.format(value)
 }
+
+/**
+ * Un monto en pesos como lo lee el chofer: `$202.000`, y el signo **antes** del peso cuando es
+ * negativo —`-$60.000`—, que es como se escribe el dinero en español. El cero no lleva signo.
+ */
+export const formatMoney = (amount: number): string =>
+  `${amount < 0 ? '-' : ''}$${formatDecimal(Math.abs(amount))}`
