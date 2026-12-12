@@ -1,17 +1,13 @@
-import { CirclePlus, Truck } from 'lucide-react'
+import { Card } from 'primereact/card'
 import { Link } from 'react-router'
-import { Button } from '../components/ui/button'
-import { Card, CardDescription, CardHeader } from '../components/ui/card'
 
 /**
  * Inicio (P0): pantalla de entrada con las dos acciones del flete.
  *
  * Reproduce solo la pantalla de inicio de `design/trucker-notebook/06-material-mobile.html`.
- * Cada acción es una `Card` de shadcn/ui y su botón también es de la librería: `Button` con
- * `asChild` sobre el `Link`, de modo que el control siga siendo un enlace —conserva el `href`, se
- * abre en otra pestaña y el navegador lo anuncia como enlace— aunque se vea como el botón. El
- * ayudante de cada acción cuelga del enlace por `aria-describedby` y se dibuja con
- * `CardDescription`, que es la parte de la tarjeta que la librería le da al texto secundario.
+ * Cada acción conserva un `Link` real para mantener su ruta, comportamiento de navegador y
+ * semántica; la clase `p-button` aplica la apariencia de botón sin convertirlo en un `<button>`.
+ * El texto de ayuda sigue vinculado al enlace por `aria-describedby`.
  */
 
 export function HomeScreen() {
@@ -29,31 +25,31 @@ export function HomeScreen() {
 
       <div className="mt-md-6 grid gap-md-4 sm:grid-cols-2">
         <Card>
-          <CardHeader>
-            <Button asChild className="w-full">
-              <Link to="/fletes/nuevo" aria-describedby="inicio-ayuda-nuevo">
-                <CirclePlus aria-hidden="true" className="size-5" />
-                Nuevo flete
-              </Link>
-            </Button>
-            <CardDescription id="inicio-ayuda-nuevo">
-              Anota un viaje nuevo. Puedes dejar datos para después.
-            </CardDescription>
-          </CardHeader>
+          <Link
+            to="/fletes/nuevo"
+            aria-describedby="inicio-ayuda-nuevo"
+            className="p-button p-component flex min-h-12 w-full items-center gap-md-2 bg-(--blue-600) hover:bg-(--blue-700)"
+          >
+            <i aria-hidden="true" className="pi pi-plus-circle" />
+            <span>Nuevo flete</span>
+          </Link>
+          <p id="inicio-ayuda-nuevo" className="mt-md-2 text-body-small text-on-surface-variant">
+            Anota un viaje nuevo. Puedes dejar datos para después.
+          </p>
         </Card>
 
         <Card>
-          <CardHeader>
-            <Button asChild variant="secondary" className="w-full">
-              <Link to="/fletes" aria-describedby="inicio-ayuda-fletes">
-                <Truck aria-hidden="true" className="size-5" />
-                Ver mis fletes
-              </Link>
-            </Button>
-            <CardDescription id="inicio-ayuda-fletes">
-              Busca tus viajes por fecha y consulta sus detalles.
-            </CardDescription>
-          </CardHeader>
+          <Link
+            to="/fletes"
+            aria-describedby="inicio-ayuda-fletes"
+            className="p-button p-component p-button-secondary flex min-h-12 w-full items-center gap-md-2"
+          >
+            <i aria-hidden="true" className="pi pi-truck" />
+            <span>Ver mis fletes</span>
+          </Link>
+          <p id="inicio-ayuda-fletes" className="mt-md-2 text-body-small text-on-surface-variant">
+            Busca tus viajes por fecha y consulta sus detalles.
+          </p>
         </Card>
       </div>
     </section>

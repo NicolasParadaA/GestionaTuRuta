@@ -1,13 +1,5 @@
+import { Card } from 'primereact/card'
 import { Link } from 'react-router'
-import { Button } from '../../../components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '../../../components/ui/card'
 import { formatDecimal, formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
 import type { Trip } from '../domain/trip'
@@ -22,17 +14,14 @@ import type { Trip } from '../domain/trip'
  * imprime «—» ni «Por completar», porque eso sería texto que parece dato sin serlo.
  *
  * La fila sigue siendo un `<li>` —la lista y su elemento son nativos y se conservan— y la tarjeta
- * que dibuja dentro es la `Card` de shadcn/ui con sus partes: `CardHeader` para la guía y el
- * recorrido, `CardContent` para los datos y las observaciones, y `CardFooter` para el enlace que
- * abre el flete.
+ * que dibuja dentro es la `Card` de PrimeReact.
  *
  * Desde P6a la fila se abre (P6): lleva un enlace real a la dirección de ese flete, con su `id`,
- * así que el botón «atrás» del teléfono vuelve a la lista. Es un `Button` con `asChild` sobre el
- * `Link` y no un botón con `navigate()` justamente por eso: el control sigue siendo un `<Link>`,
- * con `href`, se abre en otra pestaña y el navegador lo anuncia como enlace; el botón solo aporta
- * la superficie. El nombre accesible dice qué hace y sobre qué flete —«Abrir flete Maipú →
- * Rancagua»—, porque dos filas distintas no pueden anunciarse igual. El chevron es del artboard y
- * va oculto para el lector de pantalla: el nombre ya lo dice todo.
+ * así que el botón «atrás» del teléfono vuelve a la lista. El enlace conserva su `href`, se abre
+ * en otra pestaña y el navegador lo anuncia como enlace; la clase `p-button` solo aporta la
+ * superficie. El nombre accesible dice qué hace y sobre qué flete —«Abrir flete Maipú →
+ * Rancagua»—, porque dos filas distintas no pueden anunciarse igual. El chevron va oculto para el
+ * lector de pantalla: el nombre ya lo dice todo.
  *
  * Queda fuera lo que aún no tiene regla o prueba propias: la etiqueta de avance («Terminado» /
  * «Por completar»), el grupo «Fecha por completar» (P5) y el orden por fecha (P4).
@@ -95,40 +84,36 @@ export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
 
   return (
     <li>
-      <Card>
+      <Card pt={{ content: { className: 'flex flex-col gap-md-6' } }}>
         {(heading !== '' || route !== '') && (
-          <CardHeader>
-            {heading !== '' && <CardDescription>{heading}</CardDescription>}
+          <div className="grid gap-md-1">
+            {heading !== '' && <p className="text-body-small text-on-surface-variant">{heading}</p>}
             {route !== '' && (
-              <CardTitle className="text-balance leading-snug break-words">{route}</CardTitle>
+              <div className="text-title-medium text-balance leading-snug break-words">{route}</div>
             )}
-          </CardHeader>
+          </div>
         )}
 
         {facts.length > 0 && (
-          <CardContent>
-            <dl className="grid grid-cols-2 gap-md-3">
-              {facts.map((fact) => (
-                <div key={fact.label} className="min-w-0">
-                  <dt className="text-body-small text-on-surface-variant">{fact.label}</dt>
-                  <dd className="mt-md-1 text-title-small break-words text-on-surface">{fact.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </CardContent>
+          <dl className="grid grid-cols-2 gap-md-3">
+            {facts.map((fact) => (
+              <div key={fact.label} className="min-w-0">
+                <dt className="text-body-small text-on-surface-variant">{fact.label}</dt>
+                <dd className="mt-md-1 text-title-small break-words text-on-surface">{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
         )}
 
         {trip.notes !== '' && (
-          <CardContent>
-            <p className="text-body-medium break-words text-on-surface-variant">
-              <span className="text-title-small text-on-surface">Observaciones: </span>
-              {trip.notes}
-            </p>
-          </CardContent>
+          <p className="text-body-medium break-words text-on-surface-variant">
+            <span className="text-title-small text-on-surface">Observaciones: </span>
+            {trip.notes}
+          </p>
         )}
 
         {/* El saldo se muestra siempre, también en cero: es un dato, no un campo que falte. */}
-        <CardContent>
+        <div>
           <dl className="flex items-baseline justify-between gap-md-3">
             <dt className="text-body-small text-on-surface-variant">Saldo</dt>
             <dd
@@ -141,16 +126,16 @@ export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
               {formatMoney(balance)}
             </dd>
           </dl>
-        </CardContent>
+        </div>
 
-        <CardFooter>
-          <Button asChild variant="outline" className="w-full justify-between">
-            <Link to={`/fletes/${trip.id}/editar`} aria-label={`Abrir flete ${linkNameOf(trip)}`}>
-              Abrir
-              <span aria-hidden="true">›</span>
-            </Link>
-          </Button>
-        </CardFooter>
+        <Link
+          to={`/fletes/${trip.id}/editar`}
+          aria-label={`Abrir flete ${linkNameOf(trip)}`}
+          className="p-button p-component p-button-outlined flex min-h-12 w-full items-center justify-between"
+        >
+          Abrir
+          <i aria-hidden="true" className="pi pi-chevron-right" />
+        </Link>
       </Card>
     </li>
   )

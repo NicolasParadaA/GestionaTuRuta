@@ -1,6 +1,4 @@
-import { CirclePlus, House, Receipt, Truck, type LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router'
-import { Button } from '../components/ui/button'
 
 /**
  * Barra de navegación inferior del armazón (`.nav-bar` del artboard aprobado
@@ -14,40 +12,31 @@ import { Button } from '../components/ui/button'
  * extra. `end` reproduce la comparación exacta del artboard (`href === target`); sin él, `/fletes`
  * seguiría activo en `/fletes/nuevo` y se verían dos destinos a la vez.
  *
- * Cada destino es un `Button` de shadcn/ui con `asChild` sobre el `NavLink`: el control sigue
- * siendo un enlace —`role="link"`, `href`, clic del navegador— y el botón solo aporta la
- * superficie. Como `Slot` combina el `className` del botón con el del hijo como texto, el del
- * enlace tiene que ser una cadena; por eso el destino activo no cambia de clase sino que llega
- * por `aria-current="page"` —lo pone `NavLink`— y el CSS lo lee con `aria-[current=page]:…`.
+ * Cada destino conserva un `NavLink` real y recibe la apariencia de botón de PrimeReact con la
+ * clase documentada `p-button`, sin cambiar la semántica de enlace. `NavLink` establece
+ * `aria-current="page"` en el destino activo y el estilo lo usa directamente.
  */
 
-/** Un destino de la barra: ruta, rótulo del artboard e icono. */
+/** Un destino de la barra: ruta, rótulo del artboard e icono PrimeIcons. */
 type Destination = {
   to: string
   label: string
-  Icon: LucideIcon
+  icon: string
 }
 
 const destinations: readonly Destination[] = [
-  { to: '/', label: 'Inicio', Icon: House },
-  { to: '/fletes/nuevo', label: 'Nuevo flete', Icon: CirclePlus },
-  { to: '/fletes', label: 'Mis fletes', Icon: Truck },
-  { to: '/gastos', label: 'Gastos', Icon: Receipt },
+  { to: '/', label: 'Inicio', icon: 'pi-home' },
+  { to: '/fletes/nuevo', label: 'Nuevo flete', icon: 'pi-plus-circle' },
+  { to: '/fletes', label: 'Mis fletes', icon: 'pi-truck' },
+  { to: '/gastos', label: 'Gastos', icon: 'pi-receipt' },
 ]
 
 /**
- * Un destino: icono arriba y rótulo debajo, centrados como en el artboard, y el fondo tonal del
- * botón como única marca del destino activo. `h-auto`, `flex-col` y `text-xs` desarman la altura,
- * la fila y el tamaño de texto del botón de fábrica, que está pensado para una acción sola; el
- * ancho lo pone la columna de la grilla.
- */
-/**
- * El destino de la barra. `h-auto` deja que el botón crezca con el icono y el rótulo —que van en
- * columna— y `min-h-12` garantiza que nunca baje de los 48 px que la app usa como objetivo táctil
- * (`h-12` de Tailwind es exactamente 3rem). Sin el mínimo, el alto quedaba a cargo del contenido.
+ * Un destino: icono arriba y rótulo debajo, centrados como en el artboard, y el fondo tonal como
+ * única marca del destino activo. `min-h-12` garantiza un objetivo táctil mínimo de 48 px.
  */
 const linkClass =
-  'h-auto min-h-12 w-full flex-col gap-1 text-xs text-on-surface-variant aria-[current=page]:bg-primary-container aria-[current=page]:text-on-primary-container'
+  'p-button p-component p-button-text min-h-12 w-full flex-col gap-1 px-1 py-2 text-xs text-on-surface-variant aria-[current=page]:bg-primary-container aria-[current=page]:text-on-primary-container'
 
 export function BottomNav() {
   return (
@@ -58,13 +47,11 @@ export function BottomNav() {
       // artboard (md-3). Su reserva en el contenido vive en `RootLayout`.
       style={{ paddingBottom: 'calc(var(--md-space-3) + env(safe-area-inset-bottom, 0px))' }}
     >
-      {destinations.map(({ to, label, Icon }) => (
-        <Button key={to} asChild variant="ghost" className={linkClass}>
-          <NavLink to={to} end>
-            <Icon aria-hidden="true" className="size-5" />
-            <span>{label}</span>
-          </NavLink>
-        </Button>
+      {destinations.map(({ to, label, icon }) => (
+        <NavLink key={to} to={to} end className={linkClass}>
+          <i aria-hidden="true" className={`pi ${icon}`} />
+          <span>{label}</span>
+        </NavLink>
       ))}
     </nav>
   )
