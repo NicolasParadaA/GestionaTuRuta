@@ -39,6 +39,8 @@ export function ConfirmDialog({
       closeOnEscape
       closable
       showCloseIcon={false}
+      draggable={false}
+      resizable={false}
       header={title}
       className="w-11/12 max-w-md"
       footer={
