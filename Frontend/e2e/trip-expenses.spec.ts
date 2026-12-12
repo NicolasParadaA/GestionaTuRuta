@@ -371,9 +371,18 @@ test('cancelar y Escape no eliminan el gasto, y confirmar lo elimina', async ({ 
   const confirmation = page.getByRole('dialog')
   const expensesShown = page.getByRole('group', { name: /^Gasto \d+$/ })
 
-  // Cancelar: el gasto se queda tal como estaba.
-  await expenseGroup(page, 2).getByRole('button', { name: 'Eliminar gasto 2' }).click()
+  // Cancelar: el gasto se queda tal como estaba; el diálogo expone su nombre y descripción.
+  const deleteSecond = expenseGroup(page, 2).getByRole('button', { name: 'Eliminar gasto 2' })
+  await deleteSecond.click()
   await expect(confirmation).toBeVisible()
+  await expect(confirmation).toHaveAccessibleName('¿Eliminar Gasto 2?')
+  await expect(confirmation).toHaveAccessibleDescription(
+    'Se quita solo de este flete. Los demás gastos, los abonos y los datos del viaje quedan como están.',
+  )
+  const confirmButton = confirmation.getByRole('button', { name: 'Sí, eliminar gasto' })
+  await confirmButton.focus()
+  await page.keyboard.press('Tab')
+  await expect(confirmation.locator(':focus')).toHaveCount(1)
   await confirmation.getByRole('button', { name: 'Cancelar' }).click()
   await expect(confirmation).toBeHidden()
   await expect(expensesShown).toHaveCount(2)
@@ -392,6 +401,33 @@ test('cancelar y Escape no eliminan el gasto, y confirmar lo elimina', async ({ 
   await expect(confirmation).toBeHidden()
 
   await expect(expensesShown).toHaveCount(1)
+  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
+})
+
+test('descartar la eliminación desde el fondo conserva el gasto guardado', async ({ page }) => {
+  await openNewTrip(page)
+  await fillExpense(page, 1, expense)
+  await saveAndReopen(page)
+
+  const expenseRows = page.getByRole('group', { name: /^Gasto \d+$/ })
+  const confirmation = page.getByRole('dialog')
+  await expenseGroup(page, 1).getByRole('button', { name: 'Eliminar gasto 1' }).click()
+  await expect(confirmation).toBeVisible()
+
+  // El clic fuera de la superficie visible del diálogo es una cancelación, no una confirmación.
+  await page.mouse.click(5, 5)
+  await expect(confirmation).toBeHidden()
+  await expect(expenseRows).toHaveCount(1)
+  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(expenseRows).toHaveCount(1)
   await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
     expense.concept,
   )
