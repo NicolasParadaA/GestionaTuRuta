@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import { CirclePlus, Trash2 } from 'lucide-react'
-import { Button } from '../../../components/ui/button'
-import { Input } from '../../../components/ui/input'
-import { Label } from '../../../components/ui/label'
+import { Button } from 'primereact/button'
+import { InputText } from 'primereact/inputtext'
 import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Advance } from '../domain/advance'
@@ -17,11 +15,10 @@ import { ConfirmDialog } from './ConfirmDialog'
  * al segundo, y quien busca el control por su nombre accesible —una prueba, un lector de pantalla
  * con navegación por grupos— no sabría de cuál se trata.
  *
- * Los controles son los de shadcn/ui (`Input`, `Label`, `Button`) y siguen no controlados a
- * propósito, como los del flete: el valor que se muestra es el que se guardó, y lo que el chofer
- * escribe queda en el campo. Por eso el monto se lee con `parseDecimal` en cada tecla y nunca se
- * vuelve a formatear mientras se escribe: reformatear «1500» a «1.500» a media palabra convierte
- * la siguiente tecla en otro número.
+ * Los campos de texto son `InputText` de PrimeReact con valores iniciales no controlados, como los
+ * del flete: lo que el chofer escribe queda en el campo. Por eso el monto se lee con `parseDecimal`
+ * en cada tecla y nunca se vuelve a formatear mientras se escribe: reformatear «1500» a «1.500» a
+ * media palabra convierte la siguiente tecla en otro número.
  *
  * Eliminar un abono (A5, A6) pide confirmación en el `Dialog` de shadcn/Radix (`ConfirmDialog`): el
  * abono solo sale de la lista cuando se confirma, y cancelar no toca nada, así que el abono que se
@@ -78,9 +75,15 @@ export function TripAdvances({ advances, onChange }: Props) {
 
           <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
             <div className="grid gap-2">
-              <Label htmlFor={`${advance.id}-date`}>Fecha del abono</Label>
-              <Input
+              <label
+                htmlFor={`${advance.id}-date`}
+                className="text-sm leading-none font-medium"
+              >
+                Fecha del abono
+              </label>
+              <InputText
                 id={`${advance.id}-date`}
+                className="h-12 w-full min-w-0"
                 type="date"
                 defaultValue={advance.date}
                 onChange={(event) => update(advance.id, { date: event.currentTarget.value })}
@@ -88,9 +91,15 @@ export function TripAdvances({ advances, onChange }: Props) {
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor={`${advance.id}-concept`}>Concepto del abono</Label>
-              <Input
+              <label
+                htmlFor={`${advance.id}-concept`}
+                className="text-sm leading-none font-medium"
+              >
+                Concepto del abono
+              </label>
+              <InputText
                 id={`${advance.id}-concept`}
+                className="h-12 w-full min-w-0"
                 type="text"
                 maxLength={conceptLimit}
                 spellCheck={false}
@@ -101,9 +110,15 @@ export function TripAdvances({ advances, onChange }: Props) {
             </div>
 
             <div className="col-span-full grid gap-2">
-              <Label htmlFor={`${advance.id}-amount`}>Monto recibido (CLP)</Label>
-              <Input
+              <label
+                htmlFor={`${advance.id}-amount`}
+                className="text-sm leading-none font-medium"
+              >
+                Monto recibido (CLP)
+              </label>
+              <InputText
                 id={`${advance.id}-amount`}
+                className="h-12 w-full min-w-0"
                 type="text"
                 inputMode="numeric"
                 placeholder="Por completar"
@@ -119,11 +134,12 @@ export function TripAdvances({ advances, onChange }: Props) {
               sin tipo envía el flete. */}
           <Button
             type="button"
-            variant="ghost"
+            text
+            severity="danger"
             onClick={() => setDeletingId(advance.id)}
-            className="justify-self-start text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="min-h-12 justify-self-start gap-md-2 text-(--red-700) hover:text-(--red-700)"
           >
-            <Trash2 aria-hidden="true" className="size-4" />
+            <i aria-hidden="true" className="pi pi-trash text-base" />
             Eliminar abono {index + 1}
           </Button>
         </fieldset>
@@ -135,11 +151,11 @@ export function TripAdvances({ advances, onChange }: Props) {
        */}
       <Button
         type="button"
-        variant="outline"
+        outlined
         onClick={() => onChange([...advances, newAdvance()])}
-        className="w-full"
+        className="min-h-12 w-full gap-md-2 text-(--blue-600) hover:text-(--blue-700)"
       >
-        <CirclePlus aria-hidden="true" className="size-5" />
+        <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
         Agregar otro abono
       </Button>
 

@@ -1,8 +1,6 @@
 import { useRef, useState } from 'react'
-import { CirclePlus, Trash2 } from 'lucide-react'
-import { Button } from '../../../components/ui/button'
-import { Input } from '../../../components/ui/input'
-import { Label } from '../../../components/ui/label'
+import { Button } from 'primereact/button'
+import { InputText } from 'primereact/inputtext'
 import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
@@ -189,7 +187,12 @@ function ExpenseRow({ expense, tripDate, position, trips, onChange, onDelete }: 
 
         <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
           <div className="grid gap-2">
-            <Label htmlFor={`${expense.id}-date`}>Fecha del gasto</Label>
+            <label
+              htmlFor={`${expense.id}-date`}
+              className="text-sm leading-none font-medium"
+            >
+              Fecha del gasto
+            </label>
             {/*
              * Una fecha vacía no significa «no hay fecha»: significa «no la completé», y la fila se
              * resuelve con la fecha de su flete, igual que en el editor del flete. Por eso el valor
@@ -199,8 +202,9 @@ function ExpenseRow({ expense, tripDate, position, trips, onChange, onDelete }: 
              * Lo mostrado no se guarda: se guarda `''`, para que un gasto sin fecha propia siga
              * mostrando la fecha correcta si mañana cambia la del viaje.
              */}
-            <Input
+            <InputText
               id={`${expense.id}-date`}
+              className="h-12 w-full min-w-0"
               type="date"
               value={expense.date === '' ? tripDate : expense.date}
               onChange={(event) => update({ date: event.currentTarget.value })}
@@ -208,9 +212,15 @@ function ExpenseRow({ expense, tripDate, position, trips, onChange, onDelete }: 
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor={`${expense.id}-concept`}>Concepto del gasto</Label>
-            <Input
+            <label
+              htmlFor={`${expense.id}-concept`}
+              className="text-sm leading-none font-medium"
+            >
+              Concepto del gasto
+            </label>
+            <InputText
               id={`${expense.id}-concept`}
+              className="h-12 w-full min-w-0"
               type="text"
               maxLength={conceptLimit}
               spellCheck={false}
@@ -221,9 +231,15 @@ function ExpenseRow({ expense, tripDate, position, trips, onChange, onDelete }: 
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor={`${expense.id}-amount`}>Monto del gasto (CLP)</Label>
-            <Input
+            <label
+              htmlFor={`${expense.id}-amount`}
+              className="text-sm leading-none font-medium"
+            >
+              Monto del gasto (CLP)
+            </label>
+            <InputText
               id={`${expense.id}-amount`}
+              className="h-12 w-full min-w-0"
               type="text"
               inputMode="numeric"
               placeholder="Por completar"
@@ -233,7 +249,12 @@ function ExpenseRow({ expense, tripDate, position, trips, onChange, onDelete }: 
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor={`${expense.id}-trip`}>Flete del gasto</Label>
+            <label
+              htmlFor={`${expense.id}-trip`}
+              className="text-sm leading-none font-medium"
+            >
+              Flete del gasto
+            </label>
             <select
               id={`${expense.id}-trip`}
               className={selectClass}
@@ -259,11 +280,12 @@ function ExpenseRow({ expense, tripDate, position, trips, onChange, onDelete }: 
             sin tipo guardaría la lista en el mismo clic. */}
         <Button
           type="button"
-          variant="ghost"
+          text
+          severity="danger"
           onClick={() => onDelete(expense.id)}
-          className="justify-self-start text-destructive hover:bg-destructive/10 hover:text-destructive"
+          className="min-h-12 justify-self-start gap-md-2 text-(--red-700) hover:text-(--red-700)"
         >
-          <Trash2 aria-hidden="true" className="size-4" />
+          <i aria-hidden="true" className="pi pi-trash text-base" />
           Eliminar gasto {position}
         </Button>
       </fieldset>
@@ -399,15 +421,15 @@ export function ExpensesScreen() {
 
         <Button
           type="button"
-          variant="outline"
+          outlined
           onClick={() => setExpenses((current) => [...current, newExpense()])}
-          className="w-full"
+          className="min-h-12 w-full gap-md-2 text-(--blue-600) hover:text-(--blue-700)"
         >
-          <CirclePlus aria-hidden="true" size={20} />
+          <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
           Agregar otro gasto
         </Button>
 
-        <Button type="submit" size="lg" className="w-full">
+        <Button type="submit" size="large" className="h-14 w-full justify-center border-(--blue-600) bg-(--blue-600) hover:border-(--blue-700) hover:bg-(--blue-700)">
           Guardar gastos
         </Button>
       </form>

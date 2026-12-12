@@ -18,9 +18,9 @@
  * lo que el formulario muestra de un flete guardado son sus datos, así que los campos que nadie
  * tocó vuelven a guardarse tal como llegaron.
  *
- * Los controles son los de shadcn/ui (`Input`, `Textarea`, `Label`, `Button`), y cada uno sigue
- * asociado a su `<label htmlFor>`: la prueba E2E los encuentra por su nombre accesible, no por
- * selector ni por `data-testid`.
+ * Los campos usan `InputText` y `InputTextarea` de PrimeReact y siguen asociados a sus etiquetas
+ * HTML `<label htmlFor>`: la prueba E2E los encuentra por su nombre accesible, no por selector ni
+ * por `data-testid`.
  *
  * Desde A1 el formulario también lleva los abonos del viaje, en su propio bloque (`TripAdvances`),
  * y desde la Historia 3a los gastos, en el suyo (`TripExpenses`). La lista de abonos es lo único que
@@ -35,10 +35,9 @@
 
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Button } from '../../../components/ui/button'
-import { Input } from '../../../components/ui/input'
-import { Label } from '../../../components/ui/label'
-import { Textarea } from '../../../components/ui/textarea'
+import { Button } from 'primereact/button'
+import { InputText } from 'primereact/inputtext'
+import { InputTextarea } from 'primereact/inputtextarea'
 import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
@@ -241,9 +240,12 @@ function TripForm({
 
         <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
           <div className="grid gap-2">
-            <Label htmlFor="date">Fecha</Label>
-            <Input
+            <label htmlFor="date" className="text-sm leading-none font-medium">
+              Fecha
+            </label>
+            <InputText
               id="date"
+              className="h-12 w-full min-w-0"
               name="date"
               type="date"
               value={date}
@@ -252,9 +254,12 @@ function TripForm({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="guide">N.º de guía</Label>
-            <Input
+            <label htmlFor="guide" className="text-sm leading-none font-medium">
+              N.º de guía
+            </label>
+            <InputText
               id="guide"
+              className="h-12 w-full min-w-0"
               name="guide"
               type="text"
               maxLength={guideLimit}
@@ -265,9 +270,12 @@ function TripForm({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="origin">Origen</Label>
-            <Input
+            <label htmlFor="origin" className="text-sm leading-none font-medium">
+              Origen
+            </label>
+            <InputText
               id="origin"
+              className="h-12 w-full min-w-0"
               name="origin"
               type="text"
               maxLength={textLimit}
@@ -277,9 +285,12 @@ function TripForm({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="destination">Destino</Label>
-            <Input
+            <label htmlFor="destination" className="text-sm leading-none font-medium">
+              Destino
+            </label>
+            <InputText
               id="destination"
+              className="h-12 w-full min-w-0"
               name="destination"
               type="text"
               maxLength={textLimit}
@@ -289,9 +300,12 @@ function TripForm({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="product">Producto</Label>
-            <Input
+            <label htmlFor="product" className="text-sm leading-none font-medium">
+              Producto
+            </label>
+            <InputText
               id="product"
+              className="h-12 w-full min-w-0"
               name="product"
               type="text"
               maxLength={textLimit}
@@ -302,9 +316,12 @@ function TripForm({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="weight">Kilos (kg)</Label>
-            <Input
+            <label htmlFor="weight" className="text-sm leading-none font-medium">
+              Kilos (kg)
+            </label>
+            <InputText
               id="weight"
+              className="h-12 w-full min-w-0"
               name="weight"
               type="text"
               inputMode="decimal"
@@ -314,9 +331,12 @@ function TripForm({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="departure">Hora de salida</Label>
-            <Input
+            <label htmlFor="departure" className="text-sm leading-none font-medium">
+              Hora de salida
+            </label>
+            <InputText
               id="departure"
+              className="h-12 w-full min-w-0"
               name="departure"
               type="time"
               defaultValue={saved('departure')}
@@ -324,9 +344,12 @@ function TripForm({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="arrival">Hora de llegada</Label>
-            <Input
+            <label htmlFor="arrival" className="text-sm leading-none font-medium">
+              Hora de llegada
+            </label>
+            <InputText
               id="arrival"
+              className="h-12 w-full min-w-0"
               name="arrival"
               type="time"
               defaultValue={saved('arrival')}
@@ -334,9 +357,12 @@ function TripForm({
           </div>
 
           <div className="col-span-full grid gap-2">
-            <Label htmlFor="notes">Observaciones</Label>
-            <Textarea
+            <label htmlFor="notes" className="text-sm leading-none font-medium">
+              Observaciones
+            </label>
+            <InputTextarea
               id="notes"
+              className="field-sizing-content min-h-16 w-full"
               name="notes"
               rows={4}
               maxLength={notesLimit}
@@ -350,7 +376,7 @@ function TripForm({
 
         <TripExpenses expenses={expenses} onChange={setExpenses} tripDate={date} />
 
-        <Button type="submit" size="lg" className="w-full">
+        <Button type="submit" size="large" className="h-14 w-full justify-center border-(--blue-600) bg-(--blue-600) hover:border-(--blue-700) hover:bg-(--blue-700)">
           Guardar avance
         </Button>
       </form>

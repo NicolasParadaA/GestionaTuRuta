@@ -10,15 +10,13 @@
  * abonos y por la misma razón: los rótulos «Fecha del gasto» y «Concepto del gasto» llevan el
  * «del gasto» para no volverse ambiguos con la «Fecha» del flete ni con el «Concepto del abono».
  *
- * Los controles son los de shadcn/ui (`Input`, `Label`, `Button`), los mismos que usan el resto del
- * formulario y los abonos.
+ * Los campos de texto son `InputText` de PrimeReact, los mismos que usan el resto del formulario y
+ * los abonos.
  */
 
 import { useState } from 'react'
-import { CirclePlus, Trash2 } from 'lucide-react'
-import { Button } from '../../../components/ui/button'
-import { Input } from '../../../components/ui/input'
-import { Label } from '../../../components/ui/label'
+import { Button } from 'primereact/button'
+import { InputText } from 'primereact/inputtext'
 import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Expense } from '../domain/expense'
@@ -76,7 +74,12 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
 
           <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
             <div className="grid gap-2">
-              <Label htmlFor={`${expense.id}-date`}>Fecha del gasto</Label>
+              <label
+                htmlFor={`${expense.id}-date`}
+                className="text-sm leading-none font-medium"
+              >
+                Fecha del gasto
+              </label>
               {/*
                * Una fecha vacía no significa «no hay fecha»: significa «no la completé», y la
                * pantalla resuelve esa fila con la fecha del flete. Por eso el valor que se muestra
@@ -86,8 +89,9 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
                * Lo propuesto no se guarda: se guarda `''`, para que un flete con filas sin fecha
                * propia siga mostrando la fecha correcta si mañana cambia la del viaje.
                */}
-              <Input
+              <InputText
                 id={`${expense.id}-date`}
+                className="h-12 w-full min-w-0"
                 type="date"
                 value={expense.date === '' ? tripDate : expense.date}
                 onChange={(event) => update(expense.id, { date: event.currentTarget.value })}
@@ -95,9 +99,15 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor={`${expense.id}-concept`}>Concepto del gasto</Label>
-              <Input
+              <label
+                htmlFor={`${expense.id}-concept`}
+                className="text-sm leading-none font-medium"
+              >
+                Concepto del gasto
+              </label>
+              <InputText
                 id={`${expense.id}-concept`}
+                className="h-12 w-full min-w-0"
                 type="text"
                 maxLength={conceptLimit}
                 spellCheck={false}
@@ -108,9 +118,15 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor={`${expense.id}-amount`}>Monto del gasto (CLP)</Label>
-              <Input
+              <label
+                htmlFor={`${expense.id}-amount`}
+                className="text-sm leading-none font-medium"
+              >
+                Monto del gasto (CLP)
+              </label>
+              <InputText
                 id={`${expense.id}-amount`}
+                className="h-12 w-full min-w-0"
                 type="text"
                 inputMode="numeric"
                 placeholder="Por completar"
@@ -126,11 +142,12 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
               sin tipo envía el flete. */}
           <Button
             type="button"
-            variant="ghost"
+            text
+            severity="danger"
             onClick={() => setDeletingId(expense.id)}
-            className="justify-self-start text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="min-h-12 justify-self-start gap-md-2 text-(--red-700) hover:text-(--red-700)"
           >
-            <Trash2 aria-hidden="true" className="size-4" />
+            <i aria-hidden="true" className="pi pi-trash text-base" />
             Eliminar gasto {index + 1}
           </Button>
         </fieldset>
@@ -140,11 +157,11 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
           guardaría el flete en el mismo clic. */}
       <Button
         type="button"
-        variant="outline"
+        outlined
         onClick={() => onChange([...expenses, newExpense()])}
-        className="w-full"
+        className="min-h-12 w-full gap-md-2 text-(--blue-600) hover:text-(--blue-700)"
       >
-        <CirclePlus aria-hidden="true" size={20} />
+        <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
         Agregar otro gasto
       </Button>
 
