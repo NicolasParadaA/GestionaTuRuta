@@ -147,7 +147,7 @@ const hasContent = (expense: Expense): boolean =>
   expense.date !== '' || expense.concept !== '' || expense.amount !== null
 
 /**
- * El selector de flete. Es un `<select>` nativo y no uno de Radix, por la misma razón que los
+ * El selector de flete. Es un `<select>` nativo y no uno de PrimeReact, por la misma razón que los
  * casilleros son `<input>` y `<textarea>` nativos: en el teléfono abre la rueda del sistema —el
  * control que dibuja el artboard— y no necesita JavaScript para funcionar.
  */

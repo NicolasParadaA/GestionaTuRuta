@@ -14,7 +14,6 @@
 @layer theme, base, primereact, components, utilities;
 
 @import "tailwindcss";
-@import "tw-animate-css";
 @import "primereact/resources/themes/lara-light-blue/theme.css";
 @import "primeicons/primeicons.css";
 
@@ -43,18 +42,15 @@
 
 
 /*
- * Paleta: la de shadcn/ui de fábrica (estilo new-york, base `neutral`), en `oklch`.
+ * Paleta en `oklch` para los controles nativos y las partes propias de la app.
  *
- * Los nombres son los roles MD3 porque los elementos que se conservan por ser nativos de móvil
- * —`<fieldset>`, `<ul>`, `<nav>`— siguen escribiendo `bg-surface`, `border-outline-variant` y
- * compañía. Cada rol apunta al token de shadcn que le corresponde, así los dos mundos comparten
- * un solo color: no hay dos paletas.
- *
- * Esta capa reemplaza la decisión S4 anterior, que hacía lo contrario —shadcn como alias de
- * MD3—. Los valores de `design/system.md` dejan de ser la fuente de verdad del color.
+ * Los componentes visuales usan PrimeReact 10 con el tema Lara Light Blue y PrimeIcons.
+ * Los nombres `--md-*` son los roles MD3 que conservan los elementos nativos de móvil
+ * —`<fieldset>`, `<ul>`, `<nav>`— y el saldo negativo. `design/system.md` guarda la
+ * historia de la escala; los valores que aplica la app son los de este bloque.
  */
 @theme static {
-  /* Color · roles primarios (= primary, secondary, accent y destructive de shadcn) */
+  /* Color · roles primarios */
   --md-primary: oklch(0.205 0 0);
   --md-on-primary: oklch(0.985 0 0);
   --md-primary-container: oklch(0.97 0 0);
@@ -64,7 +60,7 @@
   --md-on-secondary-container: oklch(0.205 0 0);
   --md-error: oklch(0.577 0.245 27.325);
 
-  /* Color · superficies (= background, card, muted-foreground, border y ring de shadcn) */
+  /* Color · superficies */
   --md-surface: oklch(1 0 0);
   --md-on-surface: oklch(0.145 0 0);
   --md-surface-container-lowest: oklch(1 0 0);
@@ -103,10 +99,7 @@
   --color-on-primary: var(--md-on-primary);
   --color-primary-container: var(--md-primary-container);
   --color-on-primary-container: var(--md-on-primary-container);
-  /* --color-secondary NO se proyecta aquí: la capa de shadcn más abajo define
-     ese nombre con semántica de rol tonal (secondary-container), porque sus
-     componentes usan `bg-secondary` como superficie de botón tonal. El rol MD3
-     de tono 40 sigue disponible como `--md-secondary`. */
+  --color-secondary: var(--md-secondary-container);
   --color-surface: var(--md-surface);
   --color-on-surface: var(--md-on-surface);
   --color-surface-container-lowest: var(--md-surface-container-lowest);
@@ -160,63 +153,13 @@
 }
 
 /*
- * shadcn/ui · capa de alias
- *
- * Las variables de shadcn no son colores nuevos: son alias de los roles de arriba, que desde la
- * migración a shadcn llevan la paleta `neutral` de la librería. Se declaran como custom properties
- * en `:root` (el nombre que espera el registry) y se proyectan al namespace `--color-*` dentro de
- * `@theme inline`: así hay una sola fuente de verdad y el rol MD3 que sobrevive sigue disponible.
- *
- * Dos nombres ya existían como proyección MD3: `--color-primary` valía `var(--md-primary)`, que es
- * exactamente `--primary`, así que no se duplica; y `--color-secondary` valía `var(--md-secondary)`
- * mientras shadcn espera el rol tonal `--md-secondary-container`, de modo que la declaración de
- * abajo lo re-asigna y gana. Eso sí: `bg-secondary` ya se usa —lo lleva el botón secundario de la
- * pantalla de inicio—, así que ese nombre pinta el rol tonal y no el tono 40 de MD3.
- *
- * No hay bloque `.dark`: la app declara `color-scheme: light` y no tiene tema oscuro.
- */
-:root {
-  /* Radio (S5): MD3 usa una escala (`--md-shape-*`), no `calc` sobre un radio base.
-     `--radius` solo fija el punto de arranque para los componentes de shadcn. */
-  --radius: 0.625rem;
-
-  --background: var(--md-surface);
-  --foreground: var(--md-on-surface);
-  --card: var(--md-surface-container-lowest);
-  --card-foreground: var(--md-on-surface);
-  --primary: var(--md-primary);
-  --primary-foreground: var(--md-on-primary);
-  --secondary: var(--md-secondary-container);
-  --secondary-foreground: var(--md-on-secondary-container);
-  --muted-foreground: var(--md-on-surface-variant);
-  --accent: var(--md-primary-container);
-  --accent-foreground: var(--md-on-primary-container);
-  --destructive: var(--md-error);
-  --border: var(--md-outline-variant);
-  --input: var(--md-outline);
-  --ring: var(--md-primary);
-}
-
-/*
- * Proyección de los alias al namespace de color de Tailwind: `bg-background`,
- * `text-muted-foreground`, `border-border`, `ring-ring`…
+ * Colores de los controles nativos conservados y del saldo negativo.
+ * No hay una segunda paleta: todos salen de los roles MD3 de arriba.
  */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-primary-foreground: var(--primary-foreground);
-  /* Re-asigna el nombre que la proyección MD3 ocupaba con `var(--md-secondary)`. */
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
+  --color-input: var(--md-outline);
+  --color-ring: var(--md-primary);
+  --color-destructive: var(--md-error);
 }
 
 @layer base {

@@ -20,7 +20,7 @@ import { ConfirmDialog } from './ConfirmDialog'
  * en cada tecla y nunca se vuelve a formatear mientras se escribe: reformatear «1500» a «1.500» a
  * media palabra convierte la siguiente tecla en otro número.
  *
- * Eliminar un abono (A5, A6) pide confirmación en el `Dialog` de shadcn/Radix (`ConfirmDialog`): el
+ * Eliminar un abono (A5, A6) pide confirmación en el `Dialog` de PrimeReact (`ConfirmDialog`): el
  * abono solo sale de la lista cuando se confirma, y cancelar no toca nada, así que el abono que se
  * estaba mirando sigue ahí con sus tres datos.
  */

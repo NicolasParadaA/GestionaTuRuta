@@ -1,12 +1,12 @@
 # Sistema de diseño · Mi cuaderno de ruta
 
-> **Nota de vigencia (10/12/2026).** La app migró a **shadcn/ui** (estilo new-york, base `neutral`).
-> La paleta de este documento quedó **histórica**: los valores de color salen ahora de la paleta de
-> shadcn en `Frontend/src/index.css`, y los roles MD3 sobreviven como nombres que apuntan a ella.
-> Siguen vigentes la tipografía, la geometría, la escala de espaciado, la elevación y las reglas de
-> uso de cada rol; lo que ya no vale es que estos valores sean la fuente de verdad del color.
-> Los elementos que se conservan por ser nativos de móvil —`<fieldset>`, `<ul>`, `<nav>`,
-> `<label htmlFor>`— siguen escribiendo `bg-surface`, `border-outline-variant` y compañía.
+> **Nota de vigencia (13/12/2026).** La app usa **PrimeReact 10** con el tema **Lara Light Blue** y
+> **PrimeIcons** (versiones exactas en `Frontend/package.json`). La paleta de este documento quedó
+> **histórica**: los valores de color vigentes están en `Frontend/src/index.css`, en roles `--md-*`
+> que conservan los controles nativos y el saldo negativo. Siguen vigentes la tipografía, la
+> geometría, la escala de espaciado, la elevación y las reglas de uso de cada rol. Los elementos
+> que se conservan por ser nativos de móvil —`<fieldset>`, `<ul>`, `<nav>`, `<label htmlFor>`—
+> siguen escribiendo `bg-surface`, `border-outline-variant` y compañía.
 
 Tokens de Material Design 3 para la app de fletes. **No** son una extracción de tokens
 existentes: son roles MD3 generados desde la semilla de marca `#2f6f5e` (verde de la
