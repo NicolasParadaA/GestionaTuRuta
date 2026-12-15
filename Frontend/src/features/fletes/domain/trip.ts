@@ -1,5 +1,6 @@
 import type { Advance } from './advance'
 import type { Expense } from './expense'
+import type { FuelLoad } from './fuelLoad'
 
 /**
  * A trip as the notebook keeps it: a loose record the driver fills in as the trip advances.
@@ -27,6 +28,22 @@ export type Trip = {
    * used because `JSON.stringify` drops the key, so the field would vanish from storage.
    */
   weight: number | null
+  /**
+   * Odómetro inicial y final del viaje en kilómetros, o `null` mientras falten.
+   *
+   * Igual que `weight`, la cantidad se guarda como número o `null`; el texto del formulario se
+   * convierte en la frontera de la UI. Un flete anterior a la Historia 5 no trae estas claves y se
+   * lee con ambos odómetros en `null`.
+   */
+  startOdometer: number | null
+  endOdometer: number | null
+  /**
+   * Las cargas de combustible del viaje, en el orden en que se anotaron.
+   *
+   * Un flete anterior a la Historia 5 no trae la clave y se lee con `[]`, igual que los abonos;
+   * un flete nuevo guarda `[]` aunque todavía no tenga cargas.
+   */
+  fuelLoads: FuelLoad[]
   departure: string
   arrival: string
   notes: string

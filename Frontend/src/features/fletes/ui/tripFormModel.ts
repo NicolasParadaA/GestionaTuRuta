@@ -1,8 +1,9 @@
-import { parseDecimal } from '../../../lib/number'
+import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
+import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
-import { hasAdvanceContent } from './formDrafts'
+import { hasAdvanceContent, hasFuelLoadContent } from './formDrafts'
 
 /** Los campos de texto del flete que se leen con `saved(field)`: todos menos la fecha y los kilos. */
 export type TextField =
@@ -37,6 +38,7 @@ export function readTrip(
   id: string,
   advances: readonly Advance[],
   legacyExpenses: readonly Expense[],
+  fuelLoads: readonly FuelLoad[],
 ): Trip {
   const data = new FormData(form)
   const text = (field: string): string => {
@@ -52,6 +54,9 @@ export function readTrip(
     destination: text('destination'),
     product: text('product'),
     weight: parseDecimal(text('weight')),
+    startOdometer: parseDecimal(text('startOdometer')),
+    endOdometer: parseDecimal(text('endOdometer')),
+    fuelLoads: fuelLoads.filter(hasFuelLoadContent),
     departure: text('departure'),
     arrival: text('arrival'),
     notes: text('notes'),
@@ -59,3 +64,7 @@ export function readTrip(
     expenses: [...legacyExpenses],
   }
 }
+
+/** El número guardado tal como se muestra en un campo, o `''` cuando todavía no hay valor. */
+export const formatSavedNumber = (value: number | null): string =>
+  value === null ? '' : formatDecimal(value)

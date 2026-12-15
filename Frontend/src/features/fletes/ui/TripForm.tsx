@@ -2,17 +2,18 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from 'primereact/button'
 import { newId } from '../../../lib/id'
-import { formatDecimal } from '../../../lib/number'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
+import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
 import { TripAdvances } from './TripAdvances'
 import { TripDataFields } from './TripDataFields'
 import { TripExpenses } from './TripExpenses'
-import { hasExpenseContent, newAdvance, newExpense } from './formDrafts'
-import { readTrip, type TextField } from './tripFormModel'
+import { TripFuel } from './TripFuel'
+import { hasExpenseContent, newAdvance, newExpense, newFuelLoad } from './formDrafts'
+import { formatSavedNumber, readTrip, type TextField } from './tripFormModel'
 
 /**
  * El formulario del flete (P1a, P1b, P6a): los mismos nueve campos sirven para anotar un flete
@@ -74,6 +75,15 @@ export function TripForm({
   )
 
   /**
+   * Las cargas de combustible que se están editando. Igual que los abonos: un flete nuevo —o uno
+   * guardado sin cargas— arranca con una fila vacía, que al guardar se descarta si nadie escribió
+   * nada.
+   */
+  const [fuelLoads, setFuelLoads] = useState<FuelLoad[]>(() =>
+    trip === null || trip.fuelLoads.length === 0 ? [newFuelLoad()] : [...trip.fuelLoads],
+  )
+
+  /**
    * Los gastos que se están editando: los del flete en la lista nueva y, si la migración no pudo
    * copiarlos —almacén lleno, modo privado—, los heredados que todavía viven dentro del flete.
    *
@@ -97,7 +107,7 @@ export function TripForm({
    * Los kilos tal como los lee el chofer en la fila, con el punto de miles de es-CL, para que
    * el número se vea igual en las dos pantallas. `parseDecimal` los vuelve a leer como 28000.
    */
-  const savedWeight = trip === null || trip.weight === null ? '' : formatDecimal(trip.weight)
+  const savedWeight = formatSavedNumber(trip?.weight ?? null)
 
   return (
     <section aria-labelledby="trip-form-title">
@@ -125,7 +135,7 @@ export function TripForm({
           // actualiza en lugar de dejar un flete duplicado.
           if (trip === null) {
             const id = (createdId.current ??= newId())
-            const created = readTrip(event.currentTarget, id, advances, [])
+            const created = readTrip(event.currentTarget, id, advances, [], fuelLoads)
 
             // Los gastos **primero** y el flete al final, que es el orden que hace visible el
             // fallo menos malo: si la segunda escritura no llega —el almacén lleno, el modo
@@ -142,7 +152,7 @@ export function TripForm({
           // por `update`, que reemplaza ese flete en vez de agregar otro. Si el `id` ya no está
           // guardado, `update` no escribe nada y esta pantalla no vuelve a la lista: los valores
           // escritos siguen a la vista, en vez de perderse como si se hubieran guardado.
-          const edited = readTrip(event.currentTarget, trip.id, advances, trip.expenses)
+          const edited = readTrip(event.currentTarget, trip.id, advances, trip.expenses, fuelLoads)
           if (!localStorageTripRepository.update(edited)) return
 
           // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los
@@ -156,6 +166,13 @@ export function TripForm({
           onDateChange={setDate}
           saved={saved}
           savedWeight={savedWeight}
+        />
+
+        <TripFuel
+          savedStartOdometer={trip?.startOdometer ?? null}
+          savedEndOdometer={trip?.endOdometer ?? null}
+          fuelLoads={fuelLoads}
+          onChange={setFuelLoads}
         />
 
         <TripAdvances advances={advances} onChange={setAdvances} />

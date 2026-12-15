@@ -1,6 +1,7 @@
 import { newId } from '../../../lib/id'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
+import { isContentfulFuelLoad, type FuelLoad } from '../domain/fuelLoad'
 
 /** Un abono recién empezado: identidad nueva y los tres datos vacíos. */
 export function newAdvance(): Advance {
@@ -35,3 +36,11 @@ export const hasAdvanceContent = (advance: Advance): boolean =>
  */
 export const hasExpenseContent = (expense: Expense): boolean =>
   expense.date !== '' || expense.concept !== '' || expense.amount !== null
+
+/** Una carga de combustible recién empezada: identidad nueva y los tres datos vacíos. */
+export function newFuelLoad(): FuelLoad {
+  return { id: newId(), odometer: null, liters: null, amount: null }
+}
+
+/** Si la carga tiene algo escrito; una fila entera vacía se descarta al guardar. */
+export const hasFuelLoadContent = (load: FuelLoad): boolean => isContentfulFuelLoad(load)

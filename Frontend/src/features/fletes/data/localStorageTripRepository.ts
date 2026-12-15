@@ -1,5 +1,6 @@
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
+import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
 import type { TripRepository } from './tripRepository'
 import {
@@ -90,6 +91,25 @@ const readAdvances = (value: unknown): Advance[] => readList(value, asAdvance)
  */
 const readExpenses = (value: unknown): Expense[] => readList(value, asExpense)
 
+/** Una carga de combustible guardada, o `null` cuando no tiene la forma mínima. */
+const asFuelLoad = (value: unknown): FuelLoad | null => {
+  if (typeof value !== 'object' || value === null) return null
+
+  const record = value as Record<string, unknown>
+  const id = record['id']
+  if (typeof id !== 'string') return null
+
+  return {
+    id,
+    odometer: readFiniteNumber(record, 'odometer'),
+    liters: readFiniteNumber(record, 'liters'),
+    amount: readFiniteNumber(record, 'amount'),
+  }
+}
+
+/** Las cargas de combustible de un flete guardado; un flete anterior no trae la clave y lee `[]`. */
+const readFuelLoads = (value: unknown): FuelLoad[] => readList(value, asFuelLoad)
+
 /** One stored entry as a `Trip`, or `null` when it cannot be one (no identity, not an object). */
 const asTrip = (value: unknown): Trip | null => {
   if (typeof value !== 'object' || value === null) return null
@@ -106,6 +126,9 @@ const asTrip = (value: unknown): Trip | null => {
     destination: readText(record, 'destination'),
     product: readText(record, 'product'),
     weight: readFiniteNumber(record, 'weight'),
+    startOdometer: readFiniteNumber(record, 'startOdometer'),
+    endOdometer: readFiniteNumber(record, 'endOdometer'),
+    fuelLoads: readFuelLoads(record['fuelLoads']),
     departure: readText(record, 'departure'),
     arrival: readText(record, 'arrival'),
     notes: readText(record, 'notes'),

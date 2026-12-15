@@ -2,7 +2,9 @@ import { Card } from 'primereact/card'
 import { Link } from 'react-router'
 import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
+import { fuelSummaryOf } from '../domain/fuelEfficiency'
 import type { Trip } from '../domain/trip'
+import { TripFuelSummary } from './TripFuelSummary'
 import { factsOf, headingOf, linkNameOf, routeOf } from './tripRowModel'
 
 /**
@@ -24,6 +26,9 @@ import { factsOf, headingOf, linkNameOf, routeOf } from './tripRowModel'
  * Rancagua»—, porque dos filas distintas no pueden anunciarse igual. El chevron va oculto para el
  * lector de pantalla: el nombre ya lo dice todo.
  *
+ * El resumen de combustible es el mismo del editor (`TripFuelSummary`), con su «Rendimiento» en
+ * km/L cuando se puede calcular y los avisos de carga incompleta o falta de cargas.
+ *
  * Queda fuera lo que aún no tiene regla o prueba propias: la etiqueta de avance («Terminado» /
  * «Por completar»), el grupo «Fecha por completar» (P5) y el orden por fecha (P4).
  */
@@ -32,6 +37,7 @@ export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
   const heading = headingOf(trip)
   const route = routeOf(trip)
   const facts = factsOf(trip)
+  const fuelSummary = fuelSummaryOf(trip)
 
   return (
     <li>
@@ -55,6 +61,8 @@ export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
             ))}
           </dl>
         )}
+
+        <TripFuelSummary summary={fuelSummary} showEfficiency />
 
         {trip.notes !== '' && (
           <p className="text-body-medium break-words text-on-surface-variant">
