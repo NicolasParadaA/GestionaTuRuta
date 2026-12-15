@@ -18,7 +18,7 @@ export const tripDateOf = (expense: Expense, trips: readonly Trip[]): string => 
  * Lo resuelto no se guarda: se guarda `''`, para que el gasto siga mostrando la fecha correcta si
  * mañana cambia la del viaje.
  */
-export const effectiveDateOf = (expense: Expense, trips: readonly Trip[]): string =>
+const effectiveDateOf = (expense: Expense, trips: readonly Trip[]): string =>
   expense.date === '' ? tripDateOf(expense, trips) : expense.date
 
 /**
