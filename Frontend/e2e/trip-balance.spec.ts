@@ -102,3 +102,50 @@ test('un flete que gastó más de lo abonado muestra el saldo en negativo', asyn
   await expect(row).toHaveCount(1)
   await expect(row, '$100.000 abonados menos $160.000 gastados').toContainText('-$60.000')
 })
+
+/** Un flete con un abono y un gasto sin monto, además de montos sí anotados. */
+const tripWithEmptyAmounts = {
+  ...trip,
+  id: 'flete-3',
+  guide: 'F-300',
+  date: '2026-06-16',
+  advances: [
+    { id: 'abono-3', date: '2026-06-16', concept: 'Abono del jefe', amount: 300000 },
+    { id: 'abono-4', date: '2026-06-16', concept: 'Abono por completar', amount: null },
+  ],
+}
+
+const expensesWithEmptyAmount = [
+  { id: 'gasto-4', date: '2026-06-16', concept: 'Peaje', amount: 98000, tripId: 'flete-3' },
+  { id: 'gasto-5', date: '2026-06-16', concept: 'Almuerzo por completar', amount: null, tripId: 'flete-3' },
+]
+
+test('un abono y un gasto sin monto cuentan como cero', async ({ page }) => {
+  await seed(page, { trips: [tripWithEmptyAmounts], expenses: expensesWithEmptyAmount })
+
+  await page.goto('/fletes')
+
+  const row = onlyRow(page)
+  await expect(row).toHaveCount(1)
+  await expect(row, '$300.000 abonados menos $98.000 gastados; los montos por completar no restan ni suman')
+    .toContainText('$202.000')
+})
+
+test('corregir un monto en el editor cambia el saldo al volver a la lista', async ({ page }) => {
+  await seed(page, { trips: [trip], expenses })
+
+  await page.goto('/fletes')
+  const initialRow = onlyRow(page)
+  await expect(initialRow).toHaveCount(1)
+  await expect(initialRow, 'saldo antes de corregir el abono').toContainText('$202.000')
+
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  const advance = page.getByRole('group', { name: 'Abono 1', exact: true })
+  await advance.getByLabel('Monto recibido (CLP)', { exact: true }).fill('250000')
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL('/fletes')
+
+  const updatedRow = onlyRow(page)
+  await expect(updatedRow).toHaveCount(1)
+  await expect(updatedRow, '$250.000 abonados menos $98.000 gastados').toContainText('$152.000')
+})
