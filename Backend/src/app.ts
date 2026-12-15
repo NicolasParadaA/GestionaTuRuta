@@ -7,18 +7,13 @@ import express, {
   type Response,
 } from 'express';
 
-/**
- * Body of `GET /health`.
- *
- * Exported so clients and future tests can assert on the exact shape instead of
- * duplicating it.
- */
-export interface HealthResponse {
+/** Body of `GET /health`. */
+interface HealthResponse {
   status: 'ok';
 }
 
 /** Body of every error response, including the 404 fallback. */
-export interface ErrorResponse {
+interface ErrorResponse {
   error: {
     message: string;
   };
@@ -61,11 +56,8 @@ const errorHandler: ErrorRequestHandler = (
   res.status(500).json(INTERNAL_ERROR_BODY);
 };
 
-/**
- * Builds the configured Express application without opening a socket, so tests
- * can exercise routes in-process later.
- */
-export function createApp(): Express {
+/** Builds the configured Express application without opening a socket. */
+function createApp(): Express {
   const app = express();
 
   app.disable('x-powered-by');
@@ -82,5 +74,3 @@ export function createApp(): Express {
 
 /** Singleton instance consumed by `src/server.ts`. */
 export const app: Express = createApp();
-
-export default app;
