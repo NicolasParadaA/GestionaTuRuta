@@ -1,3 +1,10 @@
+import { useState } from 'react'
+import { Button } from 'primereact/button'
+import type { Expense } from '../domain/expense'
+import { ConfirmDialog } from './ConfirmDialog'
+import { newExpense } from './formDrafts'
+import { TripExpenseRow } from './TripExpenseRow'
+
 /**
  * Los gastos de un flete, dentro de su editor: el mismo dibujo que los abonos, con la fecha propia
  * que el artboard no dibuja.
@@ -11,17 +18,8 @@
  * «del gasto» para no volverse ambiguos con la «Fecha» del flete ni con el «Concepto del abono».
  *
  * Los campos de texto son `InputText` de PrimeReact, los mismos que usan el resto del formulario y
- * los abonos.
+ * los abonos; los tres casilleros compartidos con la pantalla «Gastos» viven en `ExpenseFields`.
  */
-
-import { useState } from 'react'
-import { Button } from 'primereact/button'
-import { InputText } from 'primereact/inputtext'
-import { formatDecimal, parseDecimal } from '../../../lib/number'
-import type { Expense } from '../domain/expense'
-import { ConfirmDialog } from './ConfirmDialog'
-import { conceptLimit } from './fieldLimits'
-import { newExpense } from './formDrafts'
 
 type Props = {
   expenses: readonly Expense[]
@@ -31,9 +29,9 @@ type Props = {
 }
 
 export function TripExpenses({ expenses, onChange, tripDate }: Props) {
-  /** Reemplaza un dato del gasto que se está escribiendo y deja los demás como están. */
-  const update = (id: string, patch: Partial<Expense>) => {
-    onChange(expenses.map((expense) => (expense.id === id ? { ...expense, ...patch } : expense)))
+  /** Reemplaza la fila que tiene esa identidad y deja las demás como están. */
+  const replaceRow = (replaced: Expense) => {
+    onChange(expenses.map((expense) => (expense.id === replaced.id ? replaced : expense)))
   }
 
   /** El gasto cuya eliminación está a la espera de confirmación; `null` cuando no hay ninguna. */
@@ -57,93 +55,14 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
       </p>
 
       {expenses.map((expense, index) => (
-        <fieldset
+        <TripExpenseRow
           key={expense.id}
-          className="grid gap-md-4 rounded-md border border-outline-variant p-md-4"
-        >
-          <legend className="px-md-1 text-label-large text-on-surface-variant">
-            Gasto {index + 1}
-          </legend>
-
-          <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
-            <div className="grid gap-2">
-              <label
-                htmlFor={`${expense.id}-date`}
-                className="text-sm leading-none font-medium"
-              >
-                Fecha del gasto
-              </label>
-              {/*
-               * Una fecha vacía no significa «no hay fecha»: significa «no la completé», y la
-               * pantalla resuelve esa fila con la fecha del flete. Por eso el valor que se muestra
-               * es la del viaje mientras el gasto no tenga una propia, y basta con escribir en la
-               * casilla para que ese gasto deje de seguirla; vaciarla lo vuelve a atar.
-               *
-               * Lo propuesto no se guarda: se guarda `''`, para que un flete con filas sin fecha
-               * propia siga mostrando la fecha correcta si mañana cambia la del viaje.
-               */}
-              <InputText
-                id={`${expense.id}-date`}
-                className="h-12 w-full min-w-0"
-                type="date"
-                value={expense.date === '' ? tripDate : expense.date}
-                onChange={(event) => update(expense.id, { date: event.currentTarget.value })}
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <label
-                htmlFor={`${expense.id}-concept`}
-                className="text-sm leading-none font-medium"
-              >
-                Concepto del gasto
-              </label>
-              <InputText
-                id={`${expense.id}-concept`}
-                className="h-12 w-full min-w-0"
-                type="text"
-                maxLength={conceptLimit}
-                spellCheck={false}
-                placeholder="Peaje, pensión…"
-                defaultValue={expense.concept}
-                onChange={(event) => update(expense.id, { concept: event.currentTarget.value })}
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <label
-                htmlFor={`${expense.id}-amount`}
-                className="text-sm leading-none font-medium"
-              >
-                Monto del gasto (CLP)
-              </label>
-              <InputText
-                id={`${expense.id}-amount`}
-                className="h-12 w-full min-w-0"
-                type="text"
-                inputMode="numeric"
-                placeholder="Por completar"
-                defaultValue={expense.amount === null ? '' : formatDecimal(expense.amount)}
-                onChange={(event) =>
-                  update(expense.id, { amount: parseDecimal(event.currentTarget.value) })
-                }
-              />
-            </div>
-          </div>
-
-          {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
-              sin tipo envía el flete. */}
-          <Button
-            type="button"
-            text
-            severity="danger"
-            onClick={() => setDeletingId(expense.id)}
-            className="min-h-12 justify-self-start gap-md-2 text-(--red-700) hover:text-(--red-700)"
-          >
-            <i aria-hidden="true" className="pi pi-trash text-base" />
-            Eliminar gasto {index + 1}
-          </Button>
-        </fieldset>
+          expense={expense}
+          tripDate={tripDate}
+          position={index + 1}
+          onChange={replaceRow}
+          onDelete={setDeletingId}
+        />
       ))}
 
       {/* `type="button"` no es opcional: dentro del formulario, sin tipo, agregaría el gasto y

@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import { Button } from 'primereact/button'
-import { InputText } from 'primereact/inputtext'
-import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Advance } from '../domain/advance'
 import { ConfirmDialog } from './ConfirmDialog'
-import { conceptLimit } from './fieldLimits'
 import { newAdvance } from './formDrafts'
+import { TripAdvanceRow } from './TripAdvanceRow'
 
 /**
  * El bloque de abonos del flete (A1, A2): la plata que la empresa entregó para este viaje,
@@ -32,9 +30,9 @@ type Props = {
 }
 
 export function TripAdvances({ advances, onChange }: Props) {
-  /** Reemplaza un dato del abono que se está escribiendo y deja los demás como están. */
-  const update = (id: string, patch: Partial<Advance>) => {
-    onChange(advances.map((advance) => (advance.id === id ? { ...advance, ...patch } : advance)))
+  /** Reemplaza la fila que tiene esa identidad y deja las demás como están. */
+  const replaceRow = (replaced: Advance) => {
+    onChange(advances.map((advance) => (advance.id === replaced.id ? replaced : advance)))
   }
 
   /** El abono cuya eliminación está a la espera de confirmación; `null` cuando no hay ninguna. */
@@ -58,84 +56,13 @@ export function TripAdvances({ advances, onChange }: Props) {
       </p>
 
       {advances.map((advance, index) => (
-        <fieldset
+        <TripAdvanceRow
           key={advance.id}
-          className="grid gap-md-4 rounded-md border border-outline-variant p-md-4"
-        >
-          <legend className="px-md-1 text-label-large text-on-surface-variant">
-            Abono {index + 1}
-          </legend>
-
-          <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
-            <div className="grid gap-2">
-              <label
-                htmlFor={`${advance.id}-date`}
-                className="text-sm leading-none font-medium"
-              >
-                Fecha del abono
-              </label>
-              <InputText
-                id={`${advance.id}-date`}
-                className="h-12 w-full min-w-0"
-                type="date"
-                defaultValue={advance.date}
-                onChange={(event) => update(advance.id, { date: event.currentTarget.value })}
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <label
-                htmlFor={`${advance.id}-concept`}
-                className="text-sm leading-none font-medium"
-              >
-                Concepto del abono
-              </label>
-              <InputText
-                id={`${advance.id}-concept`}
-                className="h-12 w-full min-w-0"
-                type="text"
-                maxLength={conceptLimit}
-                spellCheck={false}
-                placeholder="Ej.: peaje y petróleo"
-                defaultValue={advance.concept}
-                onChange={(event) => update(advance.id, { concept: event.currentTarget.value })}
-              />
-            </div>
-
-            <div className="col-span-full grid gap-2">
-              <label
-                htmlFor={`${advance.id}-amount`}
-                className="text-sm leading-none font-medium"
-              >
-                Monto recibido (CLP)
-              </label>
-              <InputText
-                id={`${advance.id}-amount`}
-                className="h-12 w-full min-w-0"
-                type="text"
-                inputMode="numeric"
-                placeholder="Por completar"
-                defaultValue={advance.amount === null ? '' : formatDecimal(advance.amount)}
-                onChange={(event) =>
-                  update(advance.id, { amount: parseDecimal(event.currentTarget.value) })
-                }
-              />
-            </div>
-          </div>
-
-          {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
-              sin tipo envía el flete. */}
-          <Button
-            type="button"
-            text
-            severity="danger"
-            onClick={() => setDeletingId(advance.id)}
-            className="min-h-12 justify-self-start gap-md-2 text-(--red-700) hover:text-(--red-700)"
-          >
-            <i aria-hidden="true" className="pi pi-trash text-base" />
-            Eliminar abono {index + 1}
-          </Button>
-        </fieldset>
+          advance={advance}
+          position={index + 1}
+          onChange={replaceRow}
+          onDelete={setDeletingId}
+        />
       ))}
 
       {/*
