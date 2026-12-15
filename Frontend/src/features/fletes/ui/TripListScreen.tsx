@@ -41,7 +41,10 @@ export function TripListScreen() {
 
   return (
     <section aria-labelledby="trip-list-title">
-      <h1 id="trip-list-title" className="text-headline-medium text-balance text-on-surface">
+      <h1
+        id="trip-list-title"
+        className="text-headline-medium text-balance text-on-surface lg:text-headline-large"
+      >
         Mis fletes
       </h1>
 
@@ -52,7 +55,7 @@ export function TripListScreen() {
       ) : (
         <>
           {datedTrips.length > 0 && (
-            <ul className="mt-md-4 grid gap-md-2">
+            <ul className="mt-md-4 grid gap-md-2 lg:mt-md-6 lg:gap-md-3">
               {datedTrips.map((trip) => (
                 <TripRow key={trip.id} trip={trip} balance={balanceOf(trip, expenses)} />
               ))}
@@ -61,10 +64,16 @@ export function TripListScreen() {
 
           {undatedTrips.length > 0 && (
             <>
-              <h2 id="trip-list-undated-title" className="mt-md-4 text-title-medium text-on-surface">
+              <h2
+                id="trip-list-undated-title"
+                className="mt-md-4 text-title-medium text-on-surface lg:mt-md-6"
+              >
                 Fecha por completar
               </h2>
-              <ul aria-labelledby="trip-list-undated-title" className="mt-md-2 grid gap-md-2">
+              <ul
+                aria-labelledby="trip-list-undated-title"
+                className="mt-md-2 grid gap-md-2 lg:mt-md-3 lg:gap-md-3"
+              >
                 {undatedTrips.map((trip) => (
                   <TripRow key={trip.id} trip={trip} balance={balanceOf(trip, expenses)} />
                 ))}

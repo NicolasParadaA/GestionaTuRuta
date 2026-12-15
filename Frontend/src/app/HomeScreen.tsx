@@ -15,7 +15,7 @@ export function HomeScreen() {
     <section aria-labelledby="inicio-titulo">
       <h1
         id="inicio-titulo"
-        className="text-headline-medium text-balance text-on-surface"
+        className="text-headline-medium text-balance text-on-surface lg:text-headline-large"
       >
         ¿Qué necesitas hacer?
       </h1>
@@ -23,7 +23,7 @@ export function HomeScreen() {
         Anota un flete nuevo o revisa los anteriores.
       </p>
 
-      <div className="mt-md-6 grid gap-md-4 sm:grid-cols-2">
+      <div className="mt-md-6 grid gap-md-4 sm:grid-cols-2 lg:mt-8 lg:gap-md-6">
         <Card>
           <Link
             to="/fletes/nuevo"

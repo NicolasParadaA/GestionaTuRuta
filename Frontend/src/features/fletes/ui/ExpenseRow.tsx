@@ -48,12 +48,12 @@ export function ExpenseRow({ expense, tripDate, position, trips, onChange, onDel
 
   return (
     <li>
-      <fieldset className="grid gap-md-4 rounded-md border border-outline-variant p-md-4">
+      <fieldset className="grid gap-md-4 rounded-md border border-outline-variant p-md-4 lg:gap-md-6 lg:p-md-6">
         <legend className="px-md-1 text-label-large text-on-surface-variant">
           Gasto {position}
         </legend>
 
-        <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
+        <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3 lg:grid-cols-4">
           <ExpenseFields expense={expense} tripDate={tripDate} onChange={onChange} />
 
           <div className="grid gap-2">

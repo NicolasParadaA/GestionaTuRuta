@@ -92,7 +92,10 @@ export function ExpensesScreen() {
 
   return (
     <section aria-labelledby="expense-list-title">
-      <h1 id="expense-list-title" className="text-headline-medium text-balance text-on-surface">
+      <h1
+        id="expense-list-title"
+        className="text-headline-medium text-balance text-on-surface lg:text-headline-large"
+      >
         Gastos
       </h1>
       <p className="mt-md-2 text-body-large text-on-surface-variant">
@@ -111,7 +114,7 @@ export function ExpensesScreen() {
        * y guardaría la lista en el mismo clic.
        */}
       <form
-        className="mt-md-4 grid gap-md-4"
+        className="mt-md-4 grid gap-md-4 lg:mt-md-6 lg:gap-md-6"
         onSubmit={(event) => {
           event.preventDefault()
 
@@ -133,7 +136,7 @@ export function ExpensesScreen() {
         }}
       >
         {datedExpenses.length > 0 && (
-          <ul className="grid gap-md-2">
+          <ul className="grid gap-md-2 lg:gap-md-3">
             {datedExpenses.map((expense, index) => (
               <ExpenseRow
                 key={expense.id}
@@ -153,7 +156,7 @@ export function ExpensesScreen() {
             <h2 id="expense-list-undated-title" className="text-title-medium text-on-surface">
               Fecha por completar
             </h2>
-            <ul aria-labelledby="expense-list-undated-title" className="grid gap-md-2">
+            <ul aria-labelledby="expense-list-undated-title" className="grid gap-md-2 lg:gap-md-3">
               {undatedExpenses.map((expense, index) => (
                 <ExpenseRow
                   key={expense.id}
@@ -173,13 +176,17 @@ export function ExpensesScreen() {
           type="button"
           outlined
           onClick={() => setExpenses((current) => [...current, newExpense()])}
-          className="min-h-12 w-full gap-md-2 text-(--blue-600) hover:text-(--blue-700)"
+          className="min-h-12 w-full gap-md-2 text-(--blue-600) hover:text-(--blue-700) lg:w-auto lg:justify-self-start"
         >
           <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
           Agregar otro gasto
         </Button>
 
-        <Button type="submit" size="large" className="h-14 w-full justify-center border-(--blue-600) bg-(--blue-600) hover:border-(--blue-700) hover:bg-(--blue-700)">
+        <Button
+          type="submit"
+          size="large"
+          className="h-14 w-full justify-center border-(--blue-600) bg-(--blue-600) hover:border-(--blue-700) hover:bg-(--blue-700) lg:w-auto lg:justify-self-end"
+        >
           Guardar gastos
         </Button>
       </form>

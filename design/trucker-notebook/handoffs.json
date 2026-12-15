@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "07-material-desktop.html",
+  "handoffs": {
+    "07-material-desktop.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-15T22:10:37.302Z",
+      "startedAt": "2026-12-15T22:12:40.038Z",
+      "implementedAt": "2026-12-15T22:26:32.308Z",
+      "feature": "odd/tasks/reinicio-md3-vite-express.md",
+      "note": "Versión desktop implementada y verificada: rail lateral, top app bar, contenido amplio, filas de fletes adaptadas y editor en dos bloques; móvil conservado. 72 E2E en verde y revisión visual a 1440 y 390 px.",
+      "previewUrl": "http://localhost:5174/"
+    }
+  }
+}

@@ -111,7 +111,10 @@ export function TripForm({
 
   return (
     <section aria-labelledby="trip-form-title">
-      <h1 id="trip-form-title" className="text-headline-medium text-balance text-on-surface">
+      <h1
+        id="trip-form-title"
+        className="text-headline-medium text-balance text-on-surface lg:text-headline-large"
+      >
         {editing ? 'Editar flete' : 'Nuevo flete'}
       </h1>
       <p className="mt-md-2 text-body-large text-on-surface-variant">
@@ -121,7 +124,7 @@ export function TripForm({
       </p>
 
       <form
-        className="mt-md-4 grid gap-md-4 rounded-md border border-outline-variant bg-surface-container-lowest p-md-4"
+        className="mt-md-4 grid gap-md-4 rounded-md border border-outline-variant bg-surface-container-lowest p-md-4 lg:mt-md-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-start lg:gap-7 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
         onSubmit={(event) => {
           event.preventDefault()
 
@@ -161,25 +164,44 @@ export function TripForm({
           navigate('/fletes')
         }}
       >
-        <TripDataFields
-          date={date}
-          onDateChange={setDate}
-          saved={saved}
-          savedWeight={savedWeight}
-        />
+        {/*
+         * En móvil cada bloque es hijo directo de la grilla del formulario y conserva el orden
+         * Datos → Combustible → Abonos → Gastos. En escritorio cada uno se envuelve en su
+         * tarjeta y se ubica en dos columnas: Datos y Gastos a la izquierda, Combustible y
+         * Abonos a la derecha. El envoltorio de Datos mantiene `gap-md-4` para que el título y
+         * los campos sigan separados 16 px también en móvil.
+         */}
+        <div className="grid min-w-0 gap-md-4 lg:col-start-1 lg:row-start-1 lg:rounded-md lg:border lg:border-outline-variant lg:bg-surface-container-lowest lg:p-md-4">
+          <TripDataFields
+            date={date}
+            onDateChange={setDate}
+            saved={saved}
+            savedWeight={savedWeight}
+          />
+        </div>
 
-        <TripFuel
-          savedStartOdometer={trip?.startOdometer ?? null}
-          savedEndOdometer={trip?.endOdometer ?? null}
-          fuelLoads={fuelLoads}
-          onChange={setFuelLoads}
-        />
+        <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:rounded-md lg:border lg:border-outline-variant lg:bg-surface-container-lowest lg:p-md-4">
+          <TripFuel
+            savedStartOdometer={trip?.startOdometer ?? null}
+            savedEndOdometer={trip?.endOdometer ?? null}
+            fuelLoads={fuelLoads}
+            onChange={setFuelLoads}
+          />
+        </div>
 
-        <TripAdvances advances={advances} onChange={setAdvances} />
+        <div className="min-w-0 lg:col-start-2 lg:row-start-2 lg:rounded-md lg:border lg:border-outline-variant lg:bg-surface-container-lowest lg:p-md-4">
+          <TripAdvances advances={advances} onChange={setAdvances} />
+        </div>
 
-        <TripExpenses expenses={expenses} onChange={setExpenses} tripDate={date} />
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:rounded-md lg:border lg:border-outline-variant lg:bg-surface-container-lowest lg:p-md-4">
+          <TripExpenses expenses={expenses} onChange={setExpenses} tripDate={date} />
+        </div>
 
-        <Button type="submit" size="large" className="h-14 w-full justify-center border-(--blue-600) bg-(--blue-600) hover:border-(--blue-700) hover:bg-(--blue-700)">
+        <Button
+          type="submit"
+          size="large"
+          className="h-14 w-full justify-center border-(--blue-600) bg-(--blue-600) hover:border-(--blue-700) hover:bg-(--blue-700) lg:col-span-2 lg:w-auto lg:min-w-[240px] lg:justify-self-end"
+        >
           Guardar avance
         </Button>
       </form>

@@ -41,60 +41,82 @@ export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
 
   return (
     <li>
-      <Card pt={{ content: { className: 'flex flex-col gap-md-6' } }}>
-        {(heading !== '' || route !== '') && (
-          <div className="grid gap-md-1">
-            {heading !== '' && <p className="text-body-small text-on-surface-variant">{heading}</p>}
-            {route !== '' && (
-              <div className="text-title-medium text-balance leading-snug break-words">{route}</div>
-            )}
-          </div>
-        )}
-
-        {facts.length > 0 && (
-          <dl className="grid grid-cols-2 gap-md-3">
-            {facts.map((fact) => (
-              <div key={fact.label} className="min-w-0">
-                <dt className="text-body-small text-on-surface-variant">{fact.label}</dt>
-                <dd className="mt-md-1 text-title-small break-words text-on-surface">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-
-        <TripFuelSummary summary={fuelSummary} showEfficiency />
-
-        {trip.notes !== '' && (
-          <p className="text-body-medium break-words text-on-surface-variant">
-            <span className="text-title-small text-on-surface">Observaciones: </span>
-            {trip.notes}
-          </p>
-        )}
-
-        {/* El saldo se muestra siempre, también en cero: es un dato, no un campo que falte. */}
-        <div>
-          <dl className="flex items-baseline justify-between gap-md-3">
-            <dt className="text-body-small text-on-surface-variant">Saldo</dt>
-            <dd
-              className={cn(
-                'text-title-medium',
-                // En rojo solo cuando gastó de más: el color avisa que ese flete le costó plata de su bolsillo.
-                balance < 0 ? 'text-destructive' : 'text-on-surface',
+      <Card
+        pt={{
+          content: {
+            className:
+              'flex flex-col gap-md-6 lg:grid lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start lg:gap-md-6',
+          },
+        }}
+      >
+        {/*
+         * En móvil los dos grupos son `contents`: sus hijos participan del flex de la tarjeta
+         * con el mismo orden y los mismos huecos que antes. En escritorio pasan a ser las dos
+         * columnas de la tarjeta: datos a la izquierda y saldo con el enlace a la derecha.
+         */}
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-md-6">
+          {(heading !== '' || route !== '') && (
+            <div className="grid gap-md-1">
+              {heading !== '' && (
+                <p className="text-body-small text-on-surface-variant">{heading}</p>
               )}
-            >
-              {formatMoney(balance)}
-            </dd>
-          </dl>
+              {route !== '' && (
+                <div className="text-title-medium text-balance leading-snug break-words">
+                  {route}
+                </div>
+              )}
+            </div>
+          )}
+
+          {facts.length > 0 && (
+            <dl className="grid grid-cols-2 gap-md-3 lg:grid-cols-4">
+              {facts.map((fact) => (
+                <div key={fact.label} className="min-w-0">
+                  <dt className="text-body-small text-on-surface-variant">{fact.label}</dt>
+                  <dd className="mt-md-1 text-title-small break-words text-on-surface">
+                    {fact.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          <TripFuelSummary summary={fuelSummary} showEfficiency />
+
+          {trip.notes !== '' && (
+            <p className="text-body-medium break-words text-on-surface-variant">
+              <span className="text-title-small text-on-surface">Observaciones: </span>
+              {trip.notes}
+            </p>
+          )}
         </div>
 
-        <Link
-          to={`/fletes/${trip.id}/editar`}
-          aria-label={`Abrir flete ${linkNameOf(trip)}`}
-          className="p-button p-component p-button-outlined flex min-h-12 w-full items-center justify-between"
-        >
-          Abrir
-          <i aria-hidden="true" className="pi pi-chevron-right" />
-        </Link>
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-md-4 lg:self-stretch lg:border-l lg:border-outline-variant lg:pl-md-6">
+          {/* El saldo se muestra siempre, también en cero: es un dato, no un campo que falte. */}
+          <div>
+            <dl className="flex items-baseline justify-between gap-md-3">
+              <dt className="text-body-small text-on-surface-variant">Saldo</dt>
+              <dd
+                className={cn(
+                  'text-title-medium',
+                  // En rojo solo cuando gastó de más: el color avisa que ese flete le costó plata de su bolsillo.
+                  balance < 0 ? 'text-destructive' : 'text-on-surface',
+                )}
+              >
+                {formatMoney(balance)}
+              </dd>
+            </dl>
+          </div>
+
+          <Link
+            to={`/fletes/${trip.id}/editar`}
+            aria-label={`Abrir flete ${linkNameOf(trip)}`}
+            className="p-button p-component p-button-outlined flex min-h-12 w-full items-center justify-between"
+          >
+            Abrir
+            <i aria-hidden="true" className="pi pi-chevron-right" />
+          </Link>
+        </div>
       </Card>
     </li>
   )

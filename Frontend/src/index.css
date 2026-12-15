@@ -108,7 +108,10 @@
   --color-outline: var(--md-outline);
   --color-outline-variant: var(--md-outline-variant);
 
-  /* Tipografía → `text-headline-medium`, `text-label-large`… */
+  /* Tipografía → `text-headline-large`, `text-headline-medium`, `text-label-large`… */
+  --text-headline-large: 32px;
+  --text-headline-large--line-height: 40px;
+  --text-headline-large--font-weight: 400;
   --text-headline-medium: 28px;
   --text-headline-medium--line-height: 36px;
   --text-headline-medium--font-weight: 400;
