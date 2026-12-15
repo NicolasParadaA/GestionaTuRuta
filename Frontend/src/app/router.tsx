@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
+import { EditTripScreen } from '../features/fletes/ui/EditTripScreen'
 import { ExpensesScreen } from '../features/fletes/ui/ExpensesScreen'
-import { EditTripScreen, NewTripScreen } from '../features/fletes/ui/NewTripScreen'
+import { NewTripScreen } from '../features/fletes/ui/NewTripScreen'
 import { TripListScreen } from '../features/fletes/ui/TripListScreen'
 import { HomeScreen } from './HomeScreen'
 import { RootLayout } from './RootLayout'
