@@ -1,8 +1,9 @@
 import { Card } from 'primereact/card'
 import { Link } from 'react-router'
-import { formatDecimal, formatMoney } from '../../../lib/number'
+import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
 import type { Trip } from '../domain/trip'
+import { factsOf, headingOf, linkNameOf, routeOf } from './tripRowModel'
 
 /**
  * Una fila de «Mis fletes» (P2): muestra lo que el flete tiene anotado y calla lo que falta.
@@ -26,56 +27,6 @@ import type { Trip } from '../domain/trip'
  * Queda fuera lo que aún no tiene regla o prueba propias: la etiqueta de avance («Terminado» /
  * «Por completar»), el grupo «Fecha por completar» (P5) y el orden por fecha (P4).
  */
-
-/** La fecha guardada es `YYYY-MM-DD`; el sufijo `T00:00:00` la lee como hora local, sin correr el día. */
-const dateFormat = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })
-
-/** Una fecha como «14 de mayo de 2026», o `''` si el valor guardado no es una fecha legible. */
-const formatDate = (date: string): string => {
-  const parsed = new Date(`${date}T00:00:00`)
-  return Number.isNaN(parsed.getTime()) ? '' : dateFormat.format(parsed)
-}
-
-/** Guía y fecha del flete, en una sola línea, con las partes que sí existen. */
-const headingOf = (trip: Trip): string => {
-  const parts: string[] = []
-  if (trip.guide !== '') parts.push(`Guía ${trip.guide}`)
-  const date = trip.date === '' ? '' : formatDate(trip.date)
-  if (date !== '') parts.push(date)
-  return parts.join(' · ')
-}
-
-/** Recorrido «origen → destino»; si falta un extremo se muestra el que existe, sin flecha. */
-const routeOf = (trip: Trip): string => {
-  if (trip.origin !== '' && trip.destination !== '') return `${trip.origin} → ${trip.destination}`
-  if (trip.origin !== '') return trip.origin
-  return trip.destination
-}
-
-/**
- * Con qué se nombra el flete en el enlace: el recorrido si lo tiene, o lo que la fila sí sepa de
- * él. Un flete sin ningún dato igual se puede abrir, y su enlace lo dice sin inventar texto.
- */
-const linkNameOf = (trip: Trip): string => {
-  const route = routeOf(trip)
-  if (route !== '') return route
-  const heading = headingOf(trip)
-  return heading !== '' ? heading : 'sin datos'
-}
-
-/** Un dato del flete con su rótulo, tal como el artboard lo presenta bajo el recorrido. */
-type Fact = { label: string; value: string }
-
-/** Los datos del artboard que solo aparecen cuando tienen valor: sin kilos no hay «Kilos». */
-const factsOf = (trip: Trip): Fact[] => {
-  const facts: Fact[] = [
-    { label: 'Producto', value: trip.product },
-    { label: 'Kilos', value: trip.weight === null ? '' : `${formatDecimal(trip.weight)} kg` },
-    { label: 'Hora de salida', value: trip.departure },
-    { label: 'Hora de llegada', value: trip.arrival },
-  ]
-  return facts.filter((fact) => fact.value !== '')
-}
 
 export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
   const heading = headingOf(trip)

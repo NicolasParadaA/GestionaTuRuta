@@ -1,0 +1,37 @@
+import { newId } from '../../../lib/id'
+import type { Advance } from '../domain/advance'
+import type { Expense } from '../domain/expense'
+
+/** Un abono recién empezado: identidad nueva y los tres datos vacíos. */
+export function newAdvance(): Advance {
+  return { id: newId(), date: '', concept: '', amount: null }
+}
+
+/**
+ * Un gasto vacío: la fila que agrega «Agregar otro gasto» o la que un flete sin gastos muestra al
+ * abrirse.
+ *
+ * `tripId` en `null` y la fecha vacía a propósito: un gasto general nace sin flete y sin fecha, y
+ * las dos cosas las elige el chofer. El flete que se le asigne después lo hace seguir la fecha de
+ * ese viaje, igual que en el editor del flete, mientras no le escriba una propia.
+ */
+export function newExpense(): Expense {
+  return { id: newId(), tripId: null, date: '', concept: '', amount: null }
+}
+
+/** Si el abono tiene algo escrito; una fila entera vacía se descarta al guardar. */
+export const hasAdvanceContent = (advance: Advance): boolean =>
+  advance.date !== '' || advance.concept !== '' || advance.amount !== null
+
+/**
+ * Si el gasto tiene algo escrito.
+ *
+ * Una fila entera vacía se descarta al guardar, igual que en el editor del flete: la fila que se
+ * agregó y quedó en blanco no puede guardarse como un gasto «por completar» que nadie anotó. Elegir
+ * un flete sin escribir nada tampoco alcanza: el gasto es su fecha, su concepto y su monto.
+ *
+ * Se mira la fecha escrita y no la que el gasto hereda de su flete: una fila a la que solo se le
+ * eligió el flete sigue sin tener nada anotado, así que no se guarda.
+ */
+export const hasExpenseContent = (expense: Expense): boolean =>
+  expense.date !== '' || expense.concept !== '' || expense.amount !== null

@@ -17,24 +17,17 @@
 import { useState } from 'react'
 import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
-import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Expense } from '../domain/expense'
 import { ConfirmDialog } from './ConfirmDialog'
-import { conceptLimit } from './TripAdvances'
+import { conceptLimit } from './fieldLimits'
+import { newExpense } from './formDrafts'
 
 type Props = {
   expenses: readonly Expense[]
   onChange: (expenses: Expense[]) => void
   /** La fecha del flete, que es la propuesta para los gastos que no tienen fecha propia. */
   tripDate: string
-}
-
-/** Un gasto vacío: la fila que un flete sin gastos muestra al abrirse. */
-export function newExpense(): Expense {
-  // `tripId` en `null` y no el flete abierto: la identidad del viaje la escribe el repositorio al
-  // guardar (`replaceForTrip`), y así la fila nueva no puede apuntar a un flete que no sea el suyo.
-  return { id: newId(), tripId: null, date: '', concept: '', amount: null }
 }
 
 export function TripExpenses({ expenses, onChange, tripDate }: Props) {

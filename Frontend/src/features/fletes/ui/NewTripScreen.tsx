@@ -45,8 +45,10 @@ import { localStorageTripRepository } from '../data/localStorageTripRepository'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
-import { TripAdvances, newAdvance } from './TripAdvances'
-import { TripExpenses, newExpense } from './TripExpenses'
+import { TripAdvances } from './TripAdvances'
+import { TripExpenses } from './TripExpenses'
+import { guideLimit, notesLimit, textLimit } from './fieldLimits'
+import { hasAdvanceContent, hasExpenseContent, newAdvance, newExpense } from './formDrafts'
 
 /** Los campos de texto del formulario, que son todos menos los kilos. */
 type TextField = 'date' | 'guide' | 'origin' | 'destination' | 'product' | 'departure' | 'arrival' | 'notes'
@@ -92,34 +94,10 @@ function readTrip(
     departure: text('departure'),
     arrival: text('arrival'),
     notes: text('notes'),
-    advances: advances.filter(
-      (advance) => advance.date !== '' || advance.concept !== '' || advance.amount !== null,
-    ),
+    advances: advances.filter(hasAdvanceContent),
     expenses: [...legacyExpenses],
   }
 }
-
-/**
- * Si el gasto tiene algo escrito.
- *
- * Una fila entera vacía se descarta al guardar, igual que en los abonos: el formulario siempre
- * muestra una fila para que se pueda anotar el primero, y guardar sin escribir nada no puede dejar
- * un gasto «por completar» que nadie anotó.
- */
-const hasContent = (expense: Expense): boolean =>
-  expense.date !== '' || expense.concept !== '' || expense.amount !== null
-
-/**
- * Topes de largo de los casilleros. Son deliberadamente generosos: cortan el párrafo que se pegó
- * por error y no cortan nada que un chofer escriba de verdad. Una dirección de descarga completa
- * —«Ruta 5 Norte Km 12, Bodega 3, sector industrial, San Bernardo»— entra entera.
- *
- * No hay campos obligatorios ni reglas de «solo letras» o «solo números»: un flete se puede
- * guardar casi vacío, y «ca-24 Asfalto» es un producto real con guion y dígitos.
- */
-const guideLimit = 40
-const textLimit = 120
-const notesLimit = 500
 
 /**
  * El formulario del flete. `trip` es el flete que se está mirando, o `null` cuando se anota uno
@@ -202,7 +180,7 @@ function TripForm({
 
           // Los gastos se escriben por su propio repositorio, y solo los que tienen algo escrito: la
           // fila vacía del formulario se descarta acá, antes de tocar lo guardado.
-          const expensesToSave = expenses.filter(hasContent)
+          const expensesToSave = expenses.filter(hasExpenseContent)
 
           // Un flete nuevo se anota con una identidad que se genera **una sola vez** por formulario.
           // Si la segunda escritura falla —el almacén lleno, el modo privado—, el flete ya quedó

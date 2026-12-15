@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
-import { newId } from '../../../lib/id'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Advance } from '../domain/advance'
 import { ConfirmDialog } from './ConfirmDialog'
+import { conceptLimit } from './fieldLimits'
+import { newAdvance } from './formDrafts'
 
 /**
  * El bloque de abonos del flete (A1, A2): la plata que la empresa entregó para este viaje,
@@ -28,14 +29,6 @@ import { ConfirmDialog } from './ConfirmDialog'
 type Props = {
   advances: readonly Advance[]
   onChange: (advances: Advance[]) => void
-}
-
-/** Largo del concepto del abono, con el mismo criterio que los textos del flete. */
-export const conceptLimit = 120
-
-/** Un abono recién empezado: identidad nueva y los tres datos vacíos. */
-export function newAdvance(): Advance {
-  return { id: newId(), date: '', concept: '', amount: null }
 }
 
 export function TripAdvances({ advances, onChange }: Props) {

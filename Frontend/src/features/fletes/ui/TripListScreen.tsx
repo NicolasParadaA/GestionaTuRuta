@@ -1,8 +1,8 @@
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
-import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
 import { sortTripsNewestFirst } from '../domain/tripOrder'
+import { balanceOf } from '../domain/tripBalance'
 import { TripRow } from './TripRow'
 
 /**
@@ -28,22 +28,6 @@ import { TripRow } from './TripRow'
 const undatedStartOf = (trips: readonly Trip[]): number => {
   const index = trips.findIndex((trip) => trip.date === '')
   return index === -1 ? trips.length : index
-}
-
-/**
- * Lo que el flete dejó: sus abonos menos sus gastos. Se calcula al leer y no se guarda, así no
- * puede quedar desfasado de lo que el chofer corrige en el editor.
- *
- * Solo restan los gastos que tienen este flete asociado: un gasto general no es de ningún viaje y
- * no puede restarle a ninguno. Un monto sin completar cuenta como cero, que es lo aprobado para
- * esta historia.
- */
-const balanceOf = (trip: Trip, expenses: readonly Expense[]): number => {
-  const sum = (amounts: readonly (number | null)[]): number =>
-    amounts.reduce<number>((total, amount) => total + (amount ?? 0), 0)
-
-  const spent = expenses.filter((expense) => expense.tripId === trip.id)
-  return sum(trip.advances.map((advance) => advance.amount)) - sum(spent.map((e) => e.amount))
 }
 
 export function TripListScreen() {

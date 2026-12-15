@@ -1,14 +1,16 @@
 import { useRef, useState } from 'react'
 import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
-import { newId } from '../../../lib/id'
+import { formatDate } from '../../../lib/date'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
 import type { Expense } from '../domain/expense'
+import { sortExpensesNewestFirst, tripDateOf, undatedStartOf } from '../domain/expenseOrder'
 import type { Trip } from '../domain/trip'
 import { ConfirmDialog } from './ConfirmDialog'
-import { conceptLimit } from './TripAdvances'
+import { conceptLimit } from './fieldLimits'
+import { hasExpenseContent, newExpense } from './formDrafts'
 
 /**
  * Pantalla «Gastos» (Historia 3b): todos los gastos guardados, sean de un flete o de ninguno, y el
@@ -45,15 +47,6 @@ import { conceptLimit } from './TripAdvances'
  * con «Guardar gastos», igual que una corrección.
  */
 
-/** La fecha guardada es `YYYY-MM-DD`; el sufijo `T00:00:00` la lee como hora local, sin correr el día. */
-const dateFormat = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })
-
-/** Una fecha como «14 de mayo de 2026», o `''` si el valor guardado no es una fecha legible. */
-const formatDate = (date: string): string => {
-  const parsed = new Date(`${date}T00:00:00`)
-  return Number.isNaN(parsed.getTime()) ? '' : dateFormat.format(parsed)
-}
-
 /**
  * Un flete nombrado por su fecha —«Flete del 14 de junio de 2026»—, que es lo que el conductor
  * reconoce de un viaje cuando lo busca en una lista. Sin fecha es «Flete sin fecha»: el flete puede
@@ -63,88 +56,6 @@ const tripLabel = (trip: Trip): string => {
   const date = formatDate(trip.date)
   return date === '' ? 'Flete sin fecha' : `Flete del ${date}`
 }
-
-/**
- * La fecha del flete al que el gasto apunta, o `''` cuando no apunta a ninguno —o cuando ese flete
- * ya no está—. Es la fecha que el gasto sigue mientras no tenga una propia, igual que en el editor
- * del flete.
- */
-const tripDateOf = (expense: Expense, trips: readonly Trip[]): string => {
-  const trip = trips.find((candidate) => candidate.id === expense.tripId)
-  return trip === undefined ? '' : trip.date
-}
-
-/**
- * La fecha con la que el gasto se lee: la suya, o la de su flete si no la completó. `''` es «no
- * tiene fecha de ninguna de las dos formas», y es lo único que lo manda a «Fecha por completar».
- *
- * Lo resuelto no se guarda: se guarda `''`, para que el gasto siga mostrando la fecha correcta si
- * mañana cambia la del viaje.
- */
-const effectiveDateOf = (expense: Expense, trips: readonly Trip[]): string =>
-  expense.date === '' ? tripDateOf(expense, trips) : expense.date
-
-/**
- * De la fecha efectiva más reciente a la más antigua, y al final los gastos sin fecha, que conservan
- * entre ellos el orden en que se guardaron (`sort` es estable).
- *
- * La comparación es de texto sobre `YYYY-MM-DD`, que ordena igual que el calendario sin pasar por
- * `Date`: no hay zona horaria que pueda correr el día.
- */
-const sortNewestFirst = (expenses: readonly Expense[], trips: readonly Trip[]): Expense[] => {
-  const dated: { expense: Expense; date: string }[] = []
-  const undated: Expense[] = []
-
-  for (const expense of expenses) {
-    const date = effectiveDateOf(expense, trips)
-    if (date === '') undated.push(expense)
-    else dated.push({ expense, date })
-  }
-
-  dated.sort((left, right) => {
-    if (left.date === right.date) return 0
-    return left.date < right.date ? 1 : -1
-  })
-
-  return [...dated.map((entry) => entry.expense), ...undated]
-}
-
-/**
- * Posición del primer gasto sin fecha efectiva en la lista ya ordenada, o el final si todos la
- * tienen.
- */
-const undatedStartOf = (expenses: readonly Expense[], trips: readonly Trip[]): number => {
-  const index = expenses.findIndex((expense) => effectiveDateOf(expense, trips) === '')
-  return index === -1 ? expenses.length : index
-}
-
-/**
- * Un gasto vacío: la fila que agrega «Agregar otro gasto».
- *
- * `tripId` en `null` y la fecha vacía a propósito: un gasto general nace sin flete y sin fecha, y
- * las dos cosas las elige el chofer. El flete que se le asigne después lo hace seguir la fecha de
- * ese viaje, igual que en el editor del flete, mientras no le escriba una propia.
- */
-const newExpense = (): Expense => ({
-  id: newId(),
-  tripId: null,
-  date: '',
-  concept: '',
-  amount: null,
-})
-
-/**
- * Si el gasto tiene algo escrito.
- *
- * Una fila entera vacía se descarta al guardar, igual que en el editor del flete: la fila que se
- * agregó y quedó en blanco no puede guardarse como un gasto «por completar» que nadie anotó. Elegir
- * un flete sin escribir nada tampoco alcanza: el gasto es su fecha, su concepto y su monto.
- *
- * Se mira la fecha escrita y no la que el gasto hereda de su flete: una fila a la que solo se le
- * eligió el flete sigue sin tener nada anotado, así que no se guarda.
- */
-const hasContent = (expense: Expense): boolean =>
-  expense.date !== '' || expense.concept !== '' || expense.amount !== null
 
 /**
  * El selector de flete. Es un `<select>` nativo y no uno de PrimeReact, por la misma razón que los
@@ -313,7 +224,7 @@ export function ExpensesScreen() {
   // que vacía los `expenses` viejos de cada flete.
   const trips = localStorageTripRepository.list()
 
-  const ordered = sortNewestFirst(expenses, trips)
+  const ordered = sortExpensesNewestFirst(expenses, trips)
   const undatedStart = undatedStartOf(ordered, trips)
   const datedExpenses = ordered.slice(0, undatedStart)
   const undatedExpenses = ordered.slice(undatedStart)
@@ -368,7 +279,7 @@ export function ExpensesScreen() {
           // La fila que quedó entera vacía se descarta acá, antes de tocar lo guardado. Lo que se
           // borró del formulario se calcula contra lo que estaba al abrir, y es lo único que la
           // escritura puede quitar del almacén.
-          const kept = expenses.filter(hasContent)
+          const kept = expenses.filter(hasExpenseContent)
           const keptIds = new Set(kept.map((expense) => expense.id))
           localStorageExpenseRepository.replaceAll(
             kept,
