@@ -2,10 +2,18 @@ import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
 import type { TripRepository } from './tripRepository'
+import {
+  readFiniteNumber,
+  readList,
+  readStoredArray,
+  readText,
+  writeStoredArray,
+} from './storedRecords'
 
 /**
  * Adapter that keeps the trips in this browser (`localStorage`), behind the `TripRepository`
- * port. It is the only file in `Frontend/` allowed to touch `localStorage`.
+ * port. Los adaptadores de este directorio concentran el acceso a `localStorage`; ningún
+ * componente de UI lo toca.
  *
  * A browser store is not a schema: it can hold nothing at all, something a previous version
  * wrote, or a value a person edited by hand. Reading never throws — no key, invalid JSON or a
@@ -25,12 +33,6 @@ import type { TripRepository } from './tripRepository'
  */
 const storageKey = 'mi-cuaderno-de-ruta.fletes.v1'
 
-/** Text of a stored field: anything that is not a string is read as «no lo completé». */
-const readText = (record: Record<string, unknown>, field: string): string => {
-  const value = record[field]
-  return typeof value === 'string' ? value : ''
-}
-
 /** One stored advance as an `Advance`, or `null` when it cannot be one (no identity, not an object). */
 const asAdvance = (value: unknown): Advance | null => {
   if (typeof value !== 'object' || value === null) return null
@@ -39,13 +41,11 @@ const asAdvance = (value: unknown): Advance | null => {
   const id = record['id']
   if (typeof id !== 'string') return null
 
-  const amount = record['amount']
-
   return {
     id,
     date: readText(record, 'date'),
     concept: readText(record, 'concept'),
-    amount: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
+    amount: readFiniteNumber(record, 'amount'),
   }
 }
 
@@ -64,36 +64,15 @@ const asExpense = (value: unknown): Expense | null => {
   const id = record['id']
   if (typeof id !== 'string') return null
 
-  const amount = record['amount']
-
   return {
     id,
     tripId: null,
     date: readText(record, 'date'),
     concept: readText(record, 'concept'),
-    amount: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
+    amount: readFiniteNumber(record, 'amount'),
   }
 }
 
-/**
- * Las entradas de una lista guardada que tienen forma de registro.
- *
- * Un flete guardado antes de una historia no trae la clave, y uno escrito a mano puede traer
- * cualquier cosa: los dos casos se leen como una lista vacía, en vez de romper el listado entero,
- * y los registros que no tienen forma de registro se descartan de a uno, igual que los fletes.
- */
-const readList = <T>(value: unknown, asItem: (entry: unknown) => T | null): T[] => {
-  if (!Array.isArray(value)) return []
-
-  const items: T[] = []
-  for (const entry of value) {
-    const item = asItem(entry)
-    if (item !== null) items.push(item)
-  }
-  return items
-}
-
-/** The advances of one stored trip. */
 /**
  * Los abonos de un flete guardado.
  *
@@ -119,8 +98,6 @@ const asTrip = (value: unknown): Trip | null => {
   const id = record['id']
   if (typeof id !== 'string') return null
 
-  const weight = record['weight']
-
   return {
     id,
     date: readText(record, 'date'),
@@ -128,7 +105,7 @@ const asTrip = (value: unknown): Trip | null => {
     origin: readText(record, 'origin'),
     destination: readText(record, 'destination'),
     product: readText(record, 'product'),
-    weight: typeof weight === 'number' && Number.isFinite(weight) ? weight : null,
+    weight: readFiniteNumber(record, 'weight'),
     departure: readText(record, 'departure'),
     arrival: readText(record, 'arrival'),
     notes: readText(record, 'notes'),
@@ -137,48 +114,28 @@ const asTrip = (value: unknown): Trip | null => {
   }
 }
 
-const readAll = (): Trip[] => {
-  const raw = window.localStorage.getItem(storageKey)
-  if (raw === null) return []
-
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    return []
-  }
-  if (!Array.isArray(parsed)) return []
-
-  const trips: Trip[] = []
-  for (const entry of parsed) {
-    const trip = asTrip(entry)
-    if (trip !== null) trips.push(trip)
-  }
-  return trips
-}
-
 export const localStorageTripRepository: TripRepository = {
-  list: readAll,
+  list: () => readStoredArray(storageKey, asTrip),
   save: (trip) => {
     // Si esa identidad ya está guardada se reemplaza en su lugar: guardar dos veces el mismo flete
     // —reintentar después de un fallo de escritura— no puede dejar dos entradas iguales.
-    const trips = readAll()
+    const trips = readStoredArray(storageKey, asTrip)
     const position = trips.findIndex((saved) => saved.id === trip.id)
     if (position === -1) trips.push(trip)
     else trips[position] = trip
 
-    window.localStorage.setItem(storageKey, JSON.stringify(trips))
+    writeStoredArray(storageKey, trips)
   },
   update: (trip) => {
     // Se lee primero, igual que al guardar: los otros fletes se reescriben tal como estaban.
-    const trips = readAll()
+    const trips = readStoredArray(storageKey, asTrip)
     const position = trips.findIndex((saved) => saved.id === trip.id)
     if (position === -1) return false
 
     // Se reemplaza en su misma posición: lo guardado queda igual salvo ese flete, y el listado
     // sigue ordenando por fecha como hasta ahora.
     trips[position] = trip
-    window.localStorage.setItem(storageKey, JSON.stringify(trips))
+    writeStoredArray(storageKey, trips)
     return true
   },
 }
