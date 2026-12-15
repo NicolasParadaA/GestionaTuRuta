@@ -273,7 +273,7 @@ Nada de esto borra un flete ni toca los abonos.
 
 # Historia 4 — Saldo del flete
 
-**Estado:** historia refinada y aprobada el 2026-12-10; en construcción con `/pair`. Sale del backlog #4, que pedía un saldo acumulado: la historia se **acota al flete** por decisión del usuario, y el acumulado queda como trabajo posterior.
+**Estado:** historia implementada y verificada el 15/12/2026. Los cuatro criterios están probados por la suite E2E (`P1`–`P4` en `Frontend/e2e/trip-balance.spec.ts`); la suite completa tiene 70 pruebas E2E en verde. Se trabajó con `/pair`; `P3` y `P4` quedaron como pruebas de fijación porque el cálculo ya cumplía la regla. La revisión nativa del corte `P3`–`P4` (`review-7c79bb23ca12000f`) quedó aprobada y consumida. Sale del backlog #4, que pedía un saldo acumulado: la historia se **acota al flete** por decisión del usuario, y el acumulado queda como trabajo posterior.
 
 ## Historia
 
@@ -281,10 +281,10 @@ Como camionero, quiero ver el saldo de cada flete en «Mis fletes», para saber 
 
 ## Criterios de aceptación
 
-- [ ] **CA1.** Dado un flete con abonos que suman $300.000 y gastos que suman $98.000, cuando abro «Mis fletes», entonces ese flete muestra un saldo de $202.000.
-- [ ] **CA2.** Dado un flete cuyos gastos suman más que sus abonos, cuando veo su fila, entonces el saldo aparece en negativo, con su signo, y se distingue de uno positivo.
-- [ ] **CA3.** Dado un flete con un abono o un gasto sin monto, cuando veo su fila, entonces ese registro cuenta como cero y el saldo se calcula solo con los montos que existen.
-- [ ] **CA4.** Dado un flete al que le corrijo un abono o un gasto y vuelvo a la lista, entonces el saldo es el nuevo.
+- [x] **CA1.** Dado un flete con abonos que suman $300.000 y gastos que suman $98.000, cuando abro «Mis fletes», entonces ese flete muestra un saldo de $202.000.
+- [x] **CA2.** Dado un flete cuyos gastos suman más que sus abonos, cuando veo su fila, entonces el saldo aparece en negativo, con su signo, y se distingue de uno positivo.
+- [x] **CA3.** Dado un flete con un abono o un gasto sin monto, cuando veo su fila, entonces ese registro cuenta como cero y el saldo se calcula solo con los montos que existen.
+- [x] **CA4.** Dado un flete al que le corrijo un abono o un gasto y vuelvo a la lista, entonces el saldo es el nuevo.
 
 ## Plan
 
@@ -319,3 +319,72 @@ Como camionero, quiero ver el saldo de cada flete en «Mis fletes», para saber 
 | P4 | Corregir un monto en el editor cambia el saldo al volver a la lista | Interfaz, navegador (E2E) | CA4 |
 
 **Verificación manual:** que el negativo se distinga de un vistazo —color y signo— en mobile y desktop.
+
+# Historia 5 — Combustible y km/L
+
+**Estado:** historia implementada, revisada y verificada el 15/12/2026. Tiene 12 pruebas E2E en `Frontend/e2e/trip-fuel.spec.ts` y la suite completa suma 70 pruebas en verde; `typecheck`, `lint` y `build` también pasaron. Se trabajó con `/pair`; varias pruebas pasaron como fijación porque la lógica ya cubría el caso. La revisión nativa `review-ea5c63b865b777b1` quedó **aprobada y consumida** (tier medio), con cinco avisos no bloqueantes registrados para trabajo posterior. El commit de esta historia es `8f9d5d6`.
+
+## Historia
+
+Como camionero, quiero registrar el kilometraje y las cargas de combustible de cada flete, y ver sus km/L en el editor y en «Mis fletes», para evaluar la eficiencia de la ruta.
+
+## Criterios de aceptación
+
+- [x] **CA1.** Dado un flete, cuando anoto odómetro inicial y final y guardo, entonces ambos valores siguen al reabrir el editor.
+- [x] **CA2.** Dado un flete, cuando agrego una o más cargas con odómetro, litros y monto y guardo, entonces se conservan al reabrir; las incompletas también se guardan.
+- [x] **CA3.** Dado un flete con cargas, cuando miro el bloque «Combustible», entonces veo el monto de cada carga sin que cambie el saldo del flete.
+- [x] **CA4.** Dado un flete con odómetro inicial y final y cargas completas, cuando abro el editor o miro la tarjeta en «Mis fletes», entonces veo los km/L como (odómetro final − inicial) ÷ suma de litros de cargas completas.
+- [x] **CA5.** Dado un flete con cargas completas y también una carga incompleta, cuando se calcula km/L, entonces las incompletas no suman litros y tanto el editor como la tarjeta de «Mis fletes» muestran el rendimiento y además «carga incompleta».
+- [x] **CA6.** Dado un flete sin cargas con contenido, cuando miro el editor o su tarjeta en «Mis fletes», entonces aparece «no hay registro de cargas» y no se muestra «Rendimiento».
+- [x] **CA7.** Dado un flete con cargas pero sin km/L calculable —falta un odómetro, no hay cargas completas, los litros suman cero o la distancia no es positiva—, cuando miro el editor o su tarjeta en «Mis fletes», entonces aparece «carga incompleta» y no se muestra «Rendimiento».
+- [x] **CA8.** Dado un flete con una carga de combustible, cuando pido eliminarla, entonces la aplicación pide confirmación; cancelar conserva la carga y confirmar elimina solo esa carga, que no vuelve al guardar y reabrir.
+
+Los casilleros indican verificación de la implementación, no aprobación de la especificación.
+
+Cada carga de combustible tiene tres datos: odómetro, litros y monto en CLP, que pueden quedar sin completar mientras la carga esté incompleta.
+
+## Plan aprobado
+
+- Extender el flete con odómetro inicial, odómetro final y una lista de cargas con identidad propia; los fletes existentes se leen sin datos de combustible (`null` y `[]`).
+- Agregar el bloque «Combustible» en el editor con los dos odómetros y filas de carga que se agregan y eliminan con confirmación, sin pantalla nueva.
+- Calcular km/L en el dominio con la distancia entre los odómetros del flete y la suma de litros de las cargas completas, excluyendo las incompletas y sin tocar el saldo.
+- Mostrar el resumen de combustible en el editor y en las tarjetas de «Mis fletes»: km/L, «no hay registro de cargas» o «carga incompleta» según corresponda.
+- Cubrir con E2E el guardado, el cálculo, la exclusión de incompletas, los mensajes, el saldo intacto y el borrado con confirmación.
+
+## Fuera de alcance
+
+- El saldo (abonos − gastos) no incluye el monto de combustible.
+- km/L no se acumula entre viajes ni se calcula rendimiento entre recargas; el odómetro de cada carga solo se guarda y la fórmula usa los extremos del flete.
+- Sin pantalla propia de combustible ni cambios en el backend.
+- No se valida coherencia entre los odómetros de las cargas y los extremos del flete.
+- El saldo acumulado de todos los fletes sigue fuera de alcance (Historia 4).
+
+## Decisiones aprobadas
+
+- **Las cargas viven dentro de cada flete**; cada una guarda odómetro, litros y monto. Un flete puede tener varias.
+- **Los datos de combustible son opcionales:** una carga incompleta se guarda, pero no suma litros al cálculo hasta estar completa; una fila totalmente vacía no se guarda y la fila vacía inicial del editor no cuenta como registro.
+- **km/L por flete:** (odómetro final − odómetro inicial) ÷ suma de litros de las cargas completas. Si falta algún odómetro, no hay cargas completas, los litros suman cero o la distancia no es positiva, no se muestra rendimiento.
+- **Mensajes:** sin cargas con contenido se muestra «no hay registro de cargas»; si hay cargas pero no se puede calcular, «carga incompleta». En el caso mixto se muestra el rendimiento y además «carga incompleta» tanto en el editor como en la tarjeta de «Mis fletes».
+- **El monto de combustible no modifica el saldo** (abonos − gastos); solo se muestra en el bloque «Combustible».
+- **Compatibilidad:** los fletes guardados antes de Historia 5 se leen sin datos de combustible; el formato guardado agrega `startOdometer`, `endOdometer` y `fuelLoads` sin migrar ni reescribir registros existentes.
+- **Eliminar una carga pide confirmación** con el diálogo compartido, igual que abonos y gastos: cancelar no borra nada y confirmar elimina solo esa carga.
+- **La tarjeta de «Mis fletes» muestra el km/L cuando se puede calcular** y los avisos de estado; no se agrega una pantalla nueva ni se cambia la fórmula del saldo.
+
+## Lista de pruebas propuesta para /pair
+
+| ID | Nombre de la prueba | Dónde se verifica | Cobertura |
+| --- | --- | --- | --- |
+| F1 | Guardar el odómetro inicial y final y verlos al reabrir el flete | Interfaz, navegador (E2E) | CA1 |
+| F2 | Agregar dos cargas de combustible y conservar ambas al reabrir el flete | Interfaz, navegador (E2E) | CA2 |
+| F3 | Guardar una carga incompleta y verla al reabrir el flete | Interfaz, navegador (E2E) | CA2 |
+| F4 | Mostrar el monto de la carga en «Combustible» sin cambiar el saldo del flete | Interfaz, navegador (E2E) | CA3 |
+| F5 | Calcular km/L con la distancia y los litros de las cargas completas | Interfaz, navegador (E2E) | CA4 |
+| F6 | Calcular km/L aunque haya una carga incompleta y avisarla | Interfaz, navegador (E2E) | CA5 |
+| F7 | Avisar carga incompleta sin km/L cuando falta el odómetro inicial o el final | Interfaz, navegador (E2E) | CA7 |
+| F8 | Avisar no hay registro de cargas o carga incompleta sin km/L cuando no hay cargas completas | Interfaz, navegador (E2E) | CA6, CA7 |
+| F9 | Mostrar km/L en la tarjeta de «Mis fletes» con una carga completa | Interfaz, navegador (E2E) | CA4 |
+| F10 | Mostrar «carga incompleta» cuando las cargas completas suman cero litros | Interfaz, navegador (E2E) | CA7 |
+| F11 | Mostrar «carga incompleta» cuando la distancia no es positiva | Interfaz, navegador (E2E) | CA7 |
+| F12 | Eliminar una carga de combustible con confirmación | Interfaz, navegador (E2E) | CA8 |
+
+**Verificación manual:** no hay criterios manuales pendientes para esta historia.
