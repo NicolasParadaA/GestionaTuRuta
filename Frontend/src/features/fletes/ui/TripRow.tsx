@@ -1,4 +1,3 @@
-import { Card } from 'primereact/card'
 import { Link } from 'react-router'
 import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
@@ -8,31 +7,15 @@ import { TripFuelSummary } from './TripFuelSummary'
 import { factsOf, headingOf, linkNameOf, routeOf } from './tripRowModel'
 
 /**
- * Una fila de «Mis fletes» (P2): muestra lo que el flete tiene anotado y calla lo que falta.
+ * Una fila de «Mis fletes»: muestra lo que el flete tiene anotado y calla lo que falta.
  *
- * La estructura sale de la tarjeta de flete del artboard aprobado
- * `design/trucker-notebook/06-material-mobile.html`, sección «Mis fletes»: guía y fecha arriba,
- * el recorrido origen → destino, los datos del flete en dos columnas y las observaciones al
- * final. Cada parte se omite entera cuando el flete no tiene ese dato: un campo vacío no
- * imprime «—» ni «Por completar», porque eso sería texto que parece dato sin serlo.
+ * La tarjeta usa superficies, bordes y radios nativos de Tailwind. En móvil apila los datos y el
+ * bloque de saldo/enlace; en escritorio reparte los datos a la izquierda y el saldo con el enlace
+ * a la derecha. Cada parte se omite entera cuando el flete no tiene ese dato.
  *
- * La fila sigue siendo un `<li>` —la lista y su elemento son nativos y se conservan— y la tarjeta
- * que dibuja dentro es la `Card` de PrimeReact.
- *
- * Desde P6a la fila se abre (P6): lleva un enlace real a la dirección de ese flete, con su `id`,
- * así que el botón «atrás» del teléfono vuelve a la lista. El enlace conserva su `href`, se abre
- * en otra pestaña y el navegador lo anuncia como enlace; la clase `p-button` solo aporta la
- * superficie. El nombre accesible dice qué hace y sobre qué flete —«Abrir flete Maipú →
- * Rancagua»—, porque dos filas distintas no pueden anunciarse igual. El chevron va oculto para el
- * lector de pantalla: el nombre ya lo dice todo.
- *
- * El resumen de combustible es el mismo del editor (`TripFuelSummary`), con su «Rendimiento» en
- * km/L cuando se puede calcular y los avisos de carga incompleta o falta de cargas.
- *
- * Queda fuera lo que aún no tiene regla o prueba propias: la etiqueta de avance («Terminado» /
- * «Por completar»), el grupo «Fecha por completar» (P5) y el orden por fecha (P4).
+ * La fila sigue siendo un `<li>` y el enlace «Abrir» conserva su `href` y su nombre accesible.
+ * El resumen de combustible es el mismo del editor (`TripFuelSummary`).
  */
-
 export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
   const heading = headingOf(trip)
   const route = routeOf(trip)
@@ -41,27 +24,15 @@ export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
 
   return (
     <li>
-      <Card
-        pt={{
-          content: {
-            className:
-              'flex flex-col gap-md-6 lg:grid lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start lg:gap-md-6',
-          },
-        }}
-      >
-        {/*
-         * En móvil los dos grupos son `contents`: sus hijos participan del flex de la tarjeta
-         * con el mismo orden y los mismos huecos que antes. En escritorio pasan a ser las dos
-         * columnas de la tarjeta: datos a la izquierda y saldo con el enlace a la derecha.
-         */}
-        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-md-6">
+      <article className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-4 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
           {(heading !== '' || route !== '') && (
-            <div className="grid gap-md-1">
+            <div className="flex flex-col gap-1">
               {heading !== '' && (
-                <p className="text-body-small text-on-surface-variant">{heading}</p>
+                <p className="text-xs font-medium text-gray-500">{heading}</p>
               )}
               {route !== '' && (
-                <div className="text-title-medium text-balance leading-snug break-words">
+                <div className="text-base font-semibold leading-snug break-words text-gray-900">
                   {route}
                 </div>
               )}
@@ -69,11 +40,11 @@ export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
           )}
 
           {facts.length > 0 && (
-            <dl className="grid grid-cols-2 gap-md-3 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {facts.map((fact) => (
                 <div key={fact.label} className="min-w-0">
-                  <dt className="text-body-small text-on-surface-variant">{fact.label}</dt>
-                  <dd className="mt-md-1 text-title-small break-words text-on-surface">
+                  <dt className="text-xs font-medium text-gray-500">{fact.label}</dt>
+                  <dd className="mt-1 text-sm font-medium break-words text-gray-900">
                     {fact.value}
                   </dd>
                 </div>
@@ -84,29 +55,25 @@ export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
           <TripFuelSummary summary={fuelSummary} showEfficiency />
 
           {trip.notes !== '' && (
-            <p className="text-body-medium break-words text-on-surface-variant">
-              <span className="text-title-small text-on-surface">Observaciones: </span>
+            <p className="text-sm break-words text-gray-600">
+              <span className="font-medium text-gray-900">Observaciones: </span>
               {trip.notes}
             </p>
           )}
         </div>
 
-        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-md-4 lg:self-stretch lg:border-l lg:border-outline-variant lg:pl-md-6">
-          {/* El saldo se muestra siempre, también en cero: es un dato, no un campo que falte. */}
-          <div>
-            <dl className="flex items-baseline justify-between gap-md-3">
-              <dt className="text-body-small text-on-surface-variant">Saldo</dt>
-              <dd
-                className={cn(
-                  'text-title-medium',
-                  // En rojo solo cuando gastó de más: el color avisa que ese flete le costó plata de su bolsillo.
-                  balance < 0 ? 'text-destructive' : 'text-on-surface',
-                )}
-              >
-                {formatMoney(balance)}
-              </dd>
-            </dl>
-          </div>
+        <div className="flex flex-col gap-3 border-t border-gray-200 pt-3 lg:col-span-1 lg:h-full lg:justify-between lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+          <dl className="flex items-baseline justify-between gap-3">
+            <dt className="text-xs font-medium text-gray-500">Saldo</dt>
+            <dd
+              className={cn(
+                'text-lg font-semibold',
+                balance < 0 ? 'text-red-600' : 'text-gray-900',
+              )}
+            >
+              {formatMoney(balance)}
+            </dd>
+          </dl>
 
           <Link
             to={`/fletes/${trip.id}/editar`}
@@ -117,7 +84,7 @@ export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
             <i aria-hidden="true" className="pi pi-chevron-right" />
           </Link>
         </div>
-      </Card>
+      </article>
     </li>
   )
 }

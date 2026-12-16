@@ -26,11 +26,11 @@ export function TripFuelSummary({ summary, showEfficiency = false }: Props) {
   const efficiencyLabelId = useId()
 
   if (summary.status === 'without-loads') {
-    return <p className="text-body-small text-on-surface-variant">{WITHOUT_LOADS_MESSAGE}</p>
+    return <p className="text-xs font-medium text-gray-500">{WITHOUT_LOADS_MESSAGE}</p>
   }
 
   if (summary.status === 'incomplete') {
-    return <p className="text-body-small text-on-surface-variant">{INCOMPLETE_LOAD_MESSAGE}</p>
+    return <p className="text-xs font-medium text-gray-500">{INCOMPLETE_LOAD_MESSAGE}</p>
   }
 
   if (!showEfficiency && !summary.hasIncompleteLoads) return null
@@ -38,20 +38,20 @@ export function TripFuelSummary({ summary, showEfficiency = false }: Props) {
   return (
     <>
       {showEfficiency && (
-        <div className="flex items-baseline justify-between gap-md-3">
-          <span id={efficiencyLabelId} className="text-body-small text-on-surface-variant">
+        <div className="flex items-baseline justify-between gap-3">
+          <span id={efficiencyLabelId} className="text-xs font-medium text-gray-500">
             Rendimiento
           </span>
           <output
             aria-labelledby={efficiencyLabelId}
-            className="text-title-medium text-on-surface"
+            className="text-base font-semibold text-gray-900"
           >
             {formatDecimal(summary.efficiency)} km/L
           </output>
         </div>
       )}
       {summary.hasIncompleteLoads && (
-        <p className="text-body-small text-on-surface-variant">{INCOMPLETE_LOAD_MESSAGE}</p>
+        <p className="text-xs font-medium text-gray-500">{INCOMPLETE_LOAD_MESSAGE}</p>
       )}
     </>
   )
