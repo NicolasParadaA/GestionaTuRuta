@@ -89,7 +89,7 @@ export const tripFormCollapsedRows = [
   {
     key: 'expenses',
     ...tripFormSectionMeta.expenses,
-    subtitle: 'Peajes, pensión, otros',
+    subtitle: 'Peajes, Combustible, Otros',
     action: '+ Gasto',
   },
   {

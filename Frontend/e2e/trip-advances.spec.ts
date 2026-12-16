@@ -607,7 +607,7 @@ test('Escape en la confirmación no elimina el abono', async ({ page }) => {
  */
 test('corregir concepto y monto de un abono deja el flete como estaba', async ({ page }) => {
   /** Concepto y monto corregidos del segundo abono. */
-  const corrected: AdvanceFields = { concept: 'Peaje y pensión', amount: '99000' }
+  const corrected: AdvanceFields = { concept: 'Peaje y estacionamiento', amount: '99000' }
 
   await page.goto('/')
 

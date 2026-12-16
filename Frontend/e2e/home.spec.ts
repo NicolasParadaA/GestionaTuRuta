@@ -257,10 +257,10 @@ test('el inicio móvil cuenta fletes, borradores y gasto mensual y retoma el úl
       needsReview: false,
     },
     {
-      id: 'gasto-pension',
+      id: 'gasto-estacionamiento',
       tripId: null,
       date: currentMonthDate,
-      concept: 'Pensión',
+      concept: 'Estacionamiento',
       amount: 12000,
       category: 'other',
       needsReview: false,
@@ -271,7 +271,7 @@ test('el inicio móvil cuenta fletes, borradores y gasto mensual y retoma el úl
   await seedStorage(page, [latestDraft, olderDraft, completedTrip, inRouteTrip], expenses)
   await page.goto('/')
 
-  // 100.000 de la carga de combustible de `olderDraft` + 4.000 del peaje + 12.000 de la pensión.
+  // 100.000 de la carga de combustible de `olderDraft` + 4.000 del peaje + 12.000 del estacionamiento.
   const expectedTotalSpent =
     olderDraft.fuelLoads.reduce((total, load) => total + (load.amount ?? 0), 0) +
     expenses.reduce((total, expense) => total + (expense.amount ?? 0), 0)
@@ -400,7 +400,7 @@ test('los gastos heredados migrados no se cuentan dos veces en Inicio', async ({
     fuelLoads: [{ id: 'carga-1', odometer: 120100, liters: 100, amount: 100000 }],
     expenses: [
       { id: 'gasto-legado-1', date: currentMonthDate, concept: 'Peaje', amount: 4000 },
-      { id: 'gasto-legado-2', date: currentMonthDate, concept: 'Pensión', amount: 12000 },
+      { id: 'gasto-legado-2', date: currentMonthDate, concept: 'Estacionamiento', amount: 12000 },
     ],
   })
 

@@ -176,7 +176,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
       amount: 1000,
       category: 'fuel',
     }),
-    // Peaje con fecha vacía: hereda la del flete y suma a Peajes y pensión.
+    // Peaje con fecha vacía: hereda la del flete y suma a Peajes y otros.
     seedExpense({
       id: 'gasto-peaje',
       tripId: 'diciembre',
@@ -186,9 +186,9 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
       category: 'toll',
       needsReview: true,
     }),
-    // Pensión general dentro del mes.
+    // Gasto de otros dentro del mes.
     seedExpense({
-      id: 'gasto-pension',
+      id: 'gasto-otros',
       tripId: null,
       date: '2026-12-15',
       concept: 'Colación',
@@ -222,7 +222,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
 
   // Cargas de diciembre: 138.000 + 7.600 = 145.600; litros 80 + 40 + 15 = 135 L.
   // Gastos combustible del mes: 8.000 (hereda 10-12) + 1.000 = 9.000.
-  // Peajes y pensión del mes: 18.400 (hereda 10-12) + 9.500 = 27.900.
+  // Peajes y otros del mes: 18.400 (hereda 10-12) + 9.500 = 27.900.
   // Total gastado: 145.600 + 9.000 + 27.900 = 182.500.
   // Abonos de fletes de diciembre: 300.000 + 130.000 + 50.000 = 480.000.
   await expect(summary.getByText('Total gastado este mes', { exact: true })).toBeVisible()
@@ -230,7 +230,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
   await expect(summary.getByText('Abonos recibidos: $480.000', { exact: true })).toBeVisible()
   await expect(summary.getByText('Combustible (135 L)', { exact: true })).toBeVisible()
   await expect(summary.getByText('$154.600', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Peajes y pensión', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Peajes y otros', { exact: true })).toBeVisible()
   await expect(summary.getByText('$27.900', { exact: true })).toBeVisible()
 
   // Los bordes excluidos no contaminan los importes del mes.
@@ -241,7 +241,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
   // El subtítulo de escritorio usa el período dinámico en es-CL.
   await expect(
     page.getByText(
-      'Resumen de combustible, peajes y pensión asociados a tus fletes de diciembre de 2026.',
+      'Resumen de combustible, peajes y otros gastos asociados a tus fletes de diciembre de 2026.',
       { exact: true },
     ),
   ).toBeVisible()
@@ -277,7 +277,7 @@ test('los chips filtran los movimientos por categoría y marcan aria-pressed', a
         category: 'toll',
       }),
       seedExpense({
-        id: 'gasto-pension',
+        id: 'gasto-otros',
         date: '2026-12-12',
         concept: 'Colación',
         amount: 9500,
@@ -291,7 +291,7 @@ test('los chips filtran los movimientos por categoría y marcan aria-pressed', a
   await expect(rows).toHaveCount(4)
 
   const filters = page.getByRole('group', { name: 'Filtrar gastos' })
-  const labels = ['Todos', 'Combustible', 'Peajes', 'Pensión y otros'] as const
+  const labels = ['Todos', 'Combustible', 'Peajes', 'Otros'] as const
   const chips = labels.map((label) => filters.getByRole('button', { name: label, exact: true }))
   const [allChip, fuelChip, tollChip, otherChip] = chips as [
     Locator,
@@ -408,7 +408,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
   const rows = movementRows(page)
   await expect(rows).toHaveCount(4)
 
-  // 1: gasto sin flete del 12-12, sin ruta ni Por revisar; icono de pensión/otros.
+  // 1: gasto sin flete del 12-12, sin ruta ni Por revisar; icono de otros gastos.
   const colacion = rows.nth(0)
   await expect(colacion.getByRole('button')).toBeVisible()
   await expect(colacion.getByText('Colación San Fernando', { exact: true })).toBeVisible()
@@ -499,7 +499,7 @@ test('crear un gasto con Sin flete conserva los defaults y no guarda filas vací
   await expect(dialog.getByLabel('Categoría del gasto', { exact: true }).locator('option')).toHaveText([
     'Combustible',
     'Peajes',
-    'Pensión y otros',
+    'Otros',
   ])
   await expect(dialog.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
   await expect(dialog.getByLabel('Por revisar', { exact: true })).not.toBeChecked()
@@ -665,19 +665,19 @@ test('editar categoría y Por revisar desde la fila persiste al recargar', async
   await expect(dialog.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('toll')
   await expect(dialog.getByLabel('Por revisar', { exact: true })).not.toBeChecked()
 
-  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('Pensión')
+  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('Estacionamiento')
   await dialog.getByLabel('Fecha del gasto', { exact: true }).fill('2026-12-16')
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('13500')
   await dialog
     .getByLabel('Categoría del gasto', { exact: true })
-    .selectOption({ label: 'Pensión y otros' })
+    .selectOption({ label: 'Otros' })
   await dialog.getByLabel('Por revisar', { exact: true }).check()
   await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(dialog).toBeHidden()
 
   rows = movementRows(page)
   await expect(rows).toHaveCount(1)
-  await expect(rows.first().getByText('Pensión', { exact: true })).toBeVisible()
+  await expect(rows.first().getByText('Estacionamiento', { exact: true })).toBeVisible()
   const meta = rows.first().getByText('16-12-2026 · Por revisar', { exact: true })
   await expect(meta).toBeVisible()
   await expect(meta).toHaveClass(/text-amber-700/)
@@ -688,9 +688,9 @@ test('editar categoría y Por revisar desde la fila persiste al recargar', async
   await page.reload()
   rows = movementRows(page)
   await expect(rows).toHaveCount(1)
-  await expect(rows.first().getByText('Pensión', { exact: true })).toBeVisible()
+  await expect(rows.first().getByText('Estacionamiento', { exact: true })).toBeVisible()
   await expect(rows.first().getByText('16-12-2026 · Por revisar', { exact: true })).toBeVisible()
-  dialog = await openExpenseEdit(page, 'Pensión')
+  dialog = await openExpenseEdit(page, 'Estacionamiento')
   await expect(dialog.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
   await expect(dialog.getByLabel('Por revisar', { exact: true })).toBeChecked()
 })
@@ -713,7 +713,7 @@ test('eliminar un gasto desde el modal pide ConfirmDialog con Cancelar, Escape y
       seedExpense({
         id: 'gasto-2',
         date: '2026-12-10',
-        concept: 'Pensión',
+        concept: 'Estacionamiento',
         amount: 12000,
         category: 'other',
       }),
@@ -725,10 +725,10 @@ test('eliminar un gasto desde el modal pide ConfirmDialog con Cancelar, Escape y
   await expect(rows).toHaveCount(2)
 
   const requestDelete = async () => {
-    const dialog = await openExpenseEdit(page, 'Pensión')
+    const dialog = await openExpenseEdit(page, 'Estacionamiento')
     await dialog.getByRole('button', { name: 'Eliminar gasto' }).click()
     await expect(dialog).toBeHidden()
-    const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Pensión»?' })
+    const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Estacionamiento»?' })
     await expect(confirmation).toBeVisible()
     await expect(confirmation).toHaveAccessibleDescription(
       'Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están.',
@@ -890,7 +890,7 @@ test('en escritorio la cabecera muestra el período dinámico y la acción princ
   await expect(page.getByRole('heading', { level: 1, name: 'Mis gastos' })).toBeVisible()
   await expect(
     page.getByText(
-      'Resumen de combustible, peajes y pensión asociados a tus fletes de diciembre de 2026.',
+      'Resumen de combustible, peajes y otros gastos asociados a tus fletes de diciembre de 2026.',
       { exact: true },
     ),
   ).toBeVisible()

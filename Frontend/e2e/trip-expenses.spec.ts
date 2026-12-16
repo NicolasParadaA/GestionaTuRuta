@@ -19,15 +19,15 @@ const trip = { date: '2026-06-14', destination: 'Rancagua' } as const
 /** El gasto que se repite en casi todas las pruebas: un peaje. */
 const expense = { concept: 'Peaje', amount: '4000' } as const
 
-/** El segundo gasto de un mismo flete: una pensión. */
-const secondExpense = { concept: 'Pensión', amount: '12000' } as const
+/** El segundo gasto de un mismo flete: un estacionamiento. */
+const secondExpense = { concept: 'Estacionamiento', amount: '12000' } as const
 
 /** Una fecha distinta de la del flete para probar que la fecha del gasto la sigue. */
 const movedTripDate = '2026-06-15'
 
 /** Concepto y monto corregidos del segundo gasto. */
 const correctedExpense = {
-  concept: 'Pensión y estacionamiento',
+  concept: 'Lavado y estacionamiento',
   amount: '13500',
 } as const
 
@@ -121,7 +121,7 @@ test('anotar un gasto en un flete y verlo al volver a abrirlo', async ({ page })
 /**
  * G2 (CA2). Anotar dos gastos en el mismo flete y conservar ambos.
  *
- * Un viaje tiene varios gastos —peaje, pensión, estacionamiento—, así que la lista tiene que
+ * Un viaje tiene varios gastos —peaje, lavado, estacionamiento—, así que la lista tiene que
  * crecer sin que el segundo borre al primero ni se confundan: cada uno se distingue por su
  * `legend` y conserva su concepto y su monto.
  */

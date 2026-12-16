@@ -28,7 +28,7 @@ const primaryActionClass =
 
 /** Subtítulo dinámico de escritorio con el período local en es-CL. */
 const desktopSubtitleOf = (period: string): string => {
-  const sentence = 'Resumen de combustible, peajes y pensión asociados a tus fletes'
+  const sentence = 'Resumen de combustible, peajes y otros gastos asociados a tus fletes'
   return period === '' ? `${sentence}.` : `${sentence} de ${period}.`
 }
 

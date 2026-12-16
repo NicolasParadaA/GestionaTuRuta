@@ -27,12 +27,12 @@ export const monthlySummaryLabels = {
   totalSpent: 'Total gastado este mes',
   advancesReceived: 'Abonos recibidos',
   fuel: 'Combustible',
-  tollAndOther: 'Peajes y pensión',
+  tollAndOther: 'Peajes y otros',
 } as const
 
 /**
  * Calcula el resumen del mes calendario local de `referenceDate` (hoy por defecto): total gastado,
- * abonos recibidos, litros y monto de combustible, y monto de peajes y pensión.
+ * abonos recibidos, litros y monto de combustible, y monto de peajes y otros gastos.
  */
 export function monthlySummaryOf(
   trips: readonly Trip[],

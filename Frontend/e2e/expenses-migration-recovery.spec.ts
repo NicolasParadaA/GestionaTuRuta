@@ -48,7 +48,7 @@ test('un respaldo restaurado después de migrar no duplica ni reasigna los gasto
     destination: 'Rancagua',
     expenses: [
       { id: 'gasto-1', date: '2026-06-14', concept: 'Peaje', amount: 4000 },
-      { id: 'gasto-2', date: '2026-06-15', concept: 'Pensión', amount: 12000 },
+      { id: 'gasto-2', date: '2026-06-15', concept: 'Estacionamiento', amount: 12000 },
     ],
   } as const
 
@@ -60,9 +60,9 @@ test('un respaldo restaurado después de migrar no duplica ni reasigna los gasto
   await expect(expenseRows(page), 'reintentar no duplica').toHaveCount(2)
 
   // La fila 1 es la del gasto más reciente (15 de junio) y la 2 la del peaje del 14.
-  const pension = expenseRows(page).nth(0)
-  await expect(pension.getByText('Pensión', { exact: true })).toBeVisible()
-  await expect(pension.getByText('$12.000', { exact: true })).toBeVisible()
+  const estacionamiento = expenseRows(page).nth(0)
+  await expect(estacionamiento.getByText('Estacionamiento', { exact: true })).toBeVisible()
+  await expect(estacionamiento.getByText('$12.000', { exact: true })).toBeVisible()
 
   const peaje = expenseRows(page).nth(1)
   await expect(peaje.getByRole('button')).toBeVisible()

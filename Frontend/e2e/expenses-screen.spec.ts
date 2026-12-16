@@ -44,7 +44,7 @@ const correctedExpense = {
  * Su fecha es anterior a la del peaje a propósito: la lista ordena de la más reciente a la más
  * antigua, así que el peaje sigue siendo el primero y el que se elimina es el segundo.
  */
-const secondExpense = { date: '2026-06-10', concept: 'Pensión', amount: '12000' } as const
+const secondExpense = { date: '2026-06-10', concept: 'Estacionamiento', amount: '12000' } as const
 
 /** Las filas de la lista de movimientos dentro del contenido principal. */
 const savedRows = (page: Page) => page.getByRole('main').getByRole('listitem')
@@ -245,7 +245,7 @@ test('eliminar un gasto pregunta antes y solo confirma lo que corresponde', asyn
     await dialog.getByRole('button', { name: 'Eliminar gasto' }).click()
     await expect(dialog).toBeHidden()
     await expect(confirmation).toBeVisible()
-    await expect(confirmation).toHaveAccessibleName('¿Eliminar gasto «Pensión»?')
+    await expect(confirmation).toHaveAccessibleName('¿Eliminar gasto «Estacionamiento»?')
     await expect(confirmation).toHaveAccessibleDescription(
       'Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están.',
     )

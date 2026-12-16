@@ -71,7 +71,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
             type="text"
             maxLength={conceptLimit}
             spellCheck={false}
-            placeholder="Peaje, pensión…"
+            placeholder="Peaje, estacionamiento…"
             defaultValue={expense.concept}
             onChange={(event) => update({ concept: event.currentTarget.value })}
           />
@@ -242,7 +242,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
           type="text"
           maxLength={conceptLimit}
           spellCheck={false}
-          placeholder="Peaje, pensión…"
+          placeholder="Peaje, estacionamiento…"
           defaultValue={expense.concept}
           onChange={(event) => update({ concept: event.currentTarget.value })}
         />

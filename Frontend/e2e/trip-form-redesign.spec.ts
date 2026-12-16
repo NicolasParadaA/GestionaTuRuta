@@ -182,7 +182,7 @@ test('el acordeón «Por completar cuando puedas» muestra los textos exactos y 
 
   const rows = [
     { title: 'Combustible y odómetro', subtitle: 'Sin cargas anotadas', action: '+ Carga' },
-    { title: 'Gastos del flete', subtitle: 'Peajes, pensión, otros', action: '+ Gasto' },
+    { title: 'Gastos del flete', subtitle: 'Peajes, Combustible, Otros', action: '+ Gasto' },
     { title: 'Abonos', subtitle: 'Plata recibida de la empresa', action: '+ Abono' },
   ] as const
 

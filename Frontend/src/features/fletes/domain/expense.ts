@@ -1,7 +1,7 @@
 /**
  * Categoría con la que se agrupa un gasto en «Mis gastos» y en el resumen mensual.
  *
- * `fuel` es combustible, `toll` peajes y `other` pensión y otros. Los gastos anteriores a esta
+ * `fuel` es combustible, `toll` peajes y `other` otros gastos. Los gastos anteriores a esta
  * clasificación se leen como `other`, que es el mismo default de un gasto nuevo.
  */
 export type ExpenseCategory = 'fuel' | 'toll' | 'other'
@@ -43,7 +43,7 @@ export type Expense = {
   tripId: string | null
   /** `YYYY-MM-DD`, exactly as the native date input reports it; `''` while unknown. */
   date: string
-  /** What the money went to, in the driver's words: «Peaje», «Pensión». */
+  /** What the money went to, in the driver's words: «Peaje», «Estacionamiento». */
   concept: string
   /** Pesos gastados, or `null` while the amount has not been written down. */
   amount: number | null

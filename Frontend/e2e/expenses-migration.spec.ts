@@ -46,7 +46,7 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
     advances: [{ id: 'abono-1', date: '2026-06-14', concept: 'Peaje y petróleo', amount: 150000 }],
     expenses: [
       { id: 'gasto-1', date: '2026-06-14', concept: 'Peaje', amount: 4000 },
-      { id: 'gasto-2', date: '2026-06-15', concept: 'Pensión', amount: 12000 },
+      { id: 'gasto-2', date: '2026-06-15', concept: 'Estacionamiento', amount: 12000 },
     ],
   } as const
 
@@ -64,10 +64,10 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
   // Los dos gastos migrados aparecen como movimientos ordenados por fecha descendente.
   await expect(expenseRows(page)).toHaveCount(2)
 
-  const pension = expenseRows(page).nth(0)
-  await expect(pension.getByText('Pensión', { exact: true }), 'la pensión migrada aparece en Mis gastos').toBeVisible()
-  await expect(pension.getByText('$12.000', { exact: true })).toBeVisible()
-  await expect(pension.getByText('15-06-2026 · Rancagua', { exact: true })).toBeVisible()
+  const estacionamiento = expenseRows(page).nth(0)
+  await expect(estacionamiento.getByText('Estacionamiento', { exact: true }), 'el estacionamiento migrado aparece en Mis gastos').toBeVisible()
+  await expect(estacionamiento.getByText('$12.000', { exact: true })).toBeVisible()
+  await expect(estacionamiento.getByText('15-06-2026 · Rancagua', { exact: true })).toBeVisible()
 
   const peaje = expenseRows(page).nth(1)
   await expect(peaje.getByText('Peaje', { exact: true }), 'el peaje migrado aparece en Mis gastos').toBeVisible()
@@ -99,7 +99,7 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
     '4.000',
   )
   await expect(expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    'Pensión',
+    'Estacionamiento',
   )
   await expect(expenseGroup(page, 2).getByLabel('Monto del gasto', { exact: true })).toHaveValue(
     '12.000',
@@ -122,7 +122,7 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
     'Peaje',
   )
   await expect(expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    'Pensión',
+    'Estacionamiento',
   )
 
   // Y en «Mis gastos» siguen los mismos dos, sin huérfanos ni repetidos.

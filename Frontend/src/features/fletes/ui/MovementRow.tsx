@@ -6,7 +6,7 @@ import { cn } from '../../../lib/utils'
 import type { ExpenseCategory } from '../domain/expense'
 import type { Movement } from '../domain/movements'
 
-/** Icono PrimeIcons por categoría: combustible, peajes y pensión/otros. */
+/** Icono PrimeIcons por categoría: combustible, peajes y otros. */
 const categoryIconClass: Record<ExpenseCategory, string> = {
   fuel: 'pi pi-bolt',
   toll: 'pi pi-ticket',

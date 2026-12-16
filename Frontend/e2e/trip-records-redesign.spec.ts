@@ -120,7 +120,7 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
       seedExpense({
         id: 'gasto-2',
         date: '',
-        concept: 'Pensión',
+        concept: 'Estacionamiento',
         amount: null,
       }),
     ],
@@ -204,7 +204,7 @@ test('el total de cada sección se actualiza al agregar y quitar filas', async (
 
   await main(page).getByRole('button', { name: 'Agregar otro gasto', exact: true }).click()
   const second = group(page, 'Gasto 2')
-  await second.getByLabel('Concepto del gasto', { exact: true }).fill('Pensión')
+  await second.getByLabel('Concepto del gasto', { exact: true }).fill('Estacionamiento')
   await second.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('12000')
   await expect(expensesCard.getByText('$16.000', { exact: true })).toBeVisible()
 
@@ -249,7 +249,7 @@ test('en escritorio las filas de Gasto y Abono son condensadas con título, aria
     ],
     [
       seedExpense({ id: 'gasto-1', date: '', concept: 'Peaje Angostura', amount: 18400 }),
-      seedExpense({ id: 'gasto-2', date: '2026-12-10', concept: 'Pensión', amount: 12000 }),
+      seedExpense({ id: 'gasto-2', date: '2026-12-10', concept: 'Estacionamiento', amount: 12000 }),
     ],
   )
 
@@ -321,7 +321,7 @@ test('las fechas readonly siguen la fecha del flete cuando están vacías y cons
     ],
     [
       seedExpense({ id: 'gasto-1', date: '', concept: 'Peaje sin fecha', amount: 18400 }),
-      seedExpense({ id: 'gasto-2', date: '2026-12-10', concept: 'Pensión con fecha', amount: 12000 }),
+      seedExpense({ id: 'gasto-2', date: '2026-12-10', concept: 'Estacionamiento con fecha', amount: 12000 }),
     ],
   )
 

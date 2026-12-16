@@ -14,14 +14,14 @@ export const expenseCategoryFilters: readonly ExpenseCategoryFilter[] = [
 export const expenseCategoryLabels: Record<ExpenseCategory, string> = {
   fuel: 'Combustible',
   toll: 'Peajes',
-  other: 'Pensión y otros',
+  other: 'Otros',
 }
 
 export const expenseCategoryFilterLabels: Record<ExpenseCategoryFilter, string> = {
   all: 'Todos',
   fuel: 'Combustible',
   toll: 'Peajes',
-  other: 'Pensión y otros',
+  other: 'Otros',
 }
 
 /** Si un gasto o movimiento de `category` pasa el chip `filter`. */

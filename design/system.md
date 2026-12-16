@@ -103,7 +103,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 - Grupo `role="group"` con `aria-label` (`Filtrar fletes` o `Filtrar gastos`), chips `rounded-full px-3 text-xs font-medium` con `aria-pressed`.
 - Chip activo: `bg-blue-600 text-white`. Chip inactivo: `border border-gray-300 bg-white text-gray-600 hover:bg-gray-50`. En móvil miden `min-h-12`.
-- Mis fletes filtra por estado (`Todos`, `En borrador`, `En ruta`, `Completados`); Mis gastos filtra la lista unificada por categoría (`Todos`, `Combustible`, `Peajes`, `Pensión y otros`).
+- Mis fletes filtra por estado (`Todos`, `En borrador`, `En ruta`, `Completados`); Mis gastos filtra la lista unificada por categoría (`Todos`, `Combustible`, `Peajes`, `Otros`).
 
 ### Tarjetas y secciones
 
@@ -135,13 +135,13 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 ### Tarjeta de resumen mensual
 
 - `MonthlySummaryCard` es un `<aside aria-label="Resumen mensual">` con `rounded-md border border-gray-200 bg-white p-4 lg:p-6`.
-- Muestra el total gastado del mes calendario actual (`text-3xl font-bold tracking-tight tabular-nums lg:text-4xl`), los abonos recibidos en `text-blue-700`, y las filas de combustible (litros y monto) y peajes/pensión con montos `font-mono`.
+- Muestra el total gastado del mes calendario actual (`text-3xl font-bold tracking-tight tabular-nums lg:text-4xl`), los abonos recibidos en `text-blue-700`, y las filas de combustible (litros y monto) y peajes/otros gastos con montos `font-mono`.
 - Los valores salen de `monthlySummaryOf`; la tarjeta solo formatea con es-CL y los rótulos aprobados.
 
 ### Lista unificada «Movimientos registrados»
 
 - `MovementList` es un contenedor `rounded-md border border-gray-200 bg-white` con `<ul className="divide-y divide-gray-100">`; cada `MovementRow` es un `<li>` con un único control activo: enlace al flete para una carga de combustible y botón para editar un gasto.
-- La fila (`min-h-16`, `hover:bg-gray-50`) muestra icono PrimeIcons por categoría (`pi-bolt` combustible, `pi-ticket` peajes, `pi-receipt` pensión y otros), título, metadato con fecha (`DD-MM` móvil, `DD-MM-YYYY` escritorio), ruta, litros cuando corresponde y `Por revisar`, y el monto o `Por completar`.
+- La fila (`min-h-16`, `hover:bg-gray-50`) muestra icono PrimeIcons por categoría (`pi-bolt` combustible, `pi-ticket` peajes, `pi-receipt` otros gastos), título, metadato con fecha (`DD-MM` móvil, `DD-MM-YYYY` escritorio), ruta, litros cuando corresponde y `Por revisar`, y el monto o `Por completar`.
 - Los colores de revisión usan `text-amber-700` nativo; el resto, `text-blue-600`/`text-gray-500`/`text-gray-900`.
 
 ### Modal «Anotar gasto en flete» y ConfirmDialog
