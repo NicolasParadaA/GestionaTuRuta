@@ -1,6 +1,8 @@
 import { InputText } from 'primereact/inputtext'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Expense } from '../domain/expense'
+import { expenseCategories, normalizeExpenseCategory } from '../domain/expense'
+import { expenseCategoryLabels } from '../domain/expenseCategories'
 import { conceptLimit } from './fieldLimits'
 
 type Props = {
@@ -10,10 +12,15 @@ type Props = {
   onChange: (expense: Expense) => void
 }
 
+/** Estilo nativo compartido por los selectores de gasto (flete y categoría). */
+export const expenseSelectClass =
+  'h-12 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 md:text-sm'
+
 /**
- * Los tres casilleros que comparten la fila de «Gastos» y la del editor del flete: fecha,
- * concepto y monto. Se renderizan como hijos directos de la grilla de la fila; el selector de
- * flete, que solo tiene la pantalla «Gastos», queda en `ExpenseRow`.
+ * Los casilleros compartidos por el modal de «Mis gastos» y las filas de gasto del editor del
+ * flete: fecha, concepto, categoría, monto y «Por revisar». Se renderizan como hijos directos de
+ * la grilla del contenedor; el selector de flete, que solo tiene el modal de «Mis gastos», queda
+ * en `ExpenseDialog`.
  */
 export function ExpenseFields({ expense, tripDate, onChange }: Props) {
   /** Reemplaza un dato del gasto de esta fila y deja los demás como están. */
@@ -67,6 +74,29 @@ export function ExpenseFields({ expense, tripDate, onChange }: Props) {
 
       <div className="grid gap-2">
         <label
+          htmlFor={`${expense.id}-category`}
+          className="text-sm leading-none font-medium text-gray-900"
+        >
+          Categoría del gasto
+        </label>
+        <select
+          id={`${expense.id}-category`}
+          className={expenseSelectClass}
+          value={expense.category}
+          onChange={(event) =>
+            update({ category: normalizeExpenseCategory(event.currentTarget.value) })
+          }
+        >
+          {expenseCategories.map((category) => (
+            <option key={category} value={category}>
+              {expenseCategoryLabels[category]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="grid gap-2">
+        <label
           htmlFor={`${expense.id}-amount`}
           className="text-sm leading-none font-medium text-gray-900"
         >
@@ -81,6 +111,22 @@ export function ExpenseFields({ expense, tripDate, onChange }: Props) {
           defaultValue={expense.amount === null ? '' : formatDecimal(expense.amount)}
           onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
         />
+      </div>
+
+      <div className="flex min-h-12 items-center gap-2 sm:col-span-2">
+        <input
+          id={`${expense.id}-needs-review`}
+          type="checkbox"
+          checked={expense.needsReview}
+          onChange={(event) => update({ needsReview: event.currentTarget.checked })}
+          className="h-5 w-5 accent-blue-600"
+        />
+        <label
+          htmlFor={`${expense.id}-needs-review`}
+          className="text-sm font-medium text-gray-900"
+        >
+          Por revisar
+        </label>
       </div>
     </>
   )

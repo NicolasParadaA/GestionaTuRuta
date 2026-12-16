@@ -1,198 +1,236 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { Button } from 'primereact/button'
+import { formatMonthYear, formatMonthYearLower } from '../../../lib/date'
+import { cn } from '../../../lib/utils'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
 import type { Expense } from '../domain/expense'
-import { sortExpensesNewestFirst, tripDateOf, undatedStartOf } from '../domain/expenseOrder'
+import {
+  expenseCategoryFilterLabels,
+  expenseCategoryFilters,
+  type ExpenseCategoryFilter,
+} from '../domain/expenseCategories'
+import { sortExpensesNewestFirst } from '../domain/expenseOrder'
+import { filterMovementsByCategory, movementsOf } from '../domain/movements'
+import { monthlySummaryOf } from '../domain/monthlySummary'
 import { ConfirmDialog } from './ConfirmDialog'
-import { ExpenseRow } from './ExpenseRow'
-import { hasExpenseContent, newExpense } from './formDrafts'
+import { ExpenseDialog } from './ExpenseDialog'
+import { MonthlySummaryCard } from './MonthlySummaryCard'
+import { MovementList } from './MovementList'
+
+/** Cantidad visible de movimientos: `N registros` con singular/plural. */
+const countLabelOf = (count: number): string =>
+  `${count} ${count === 1 ? 'registro' : 'registros'}`
+
+const primaryActionClass =
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700'
+
+/** Subtítulo dinámico de escritorio con el período local en es-CL. */
+const desktopSubtitleOf = (period: string): string => {
+  const sentence = 'Resumen de combustible, peajes y pensión asociados a tus fletes'
+  return period === '' ? `${sentence}.` : `${sentence} de ${period}.`
+}
+
+type DialogTarget = { mode: 'create' } | { mode: 'edit'; expenseId: string }
 
 /**
- * Pantalla «Gastos» (Historia 3b): todos los gastos guardados, sean de un flete o de ninguno, y el
- * lugar donde se anotan, se corrigen y se les asigna un viaje.
+ * Pantalla «Mis gastos» (S5, S8): cabecera con período y acción principal, chips de categoría,
+ * resumen mensual del mes calendario actual y lista unificada «Movimientos registrados» con
+ * cargas de combustible y gastos.
  *
- * En móvil muestra encabezado con volver y cantidad, y las filas en tarjetas blancas apiladas; en
- * escritorio el título se alinea con la página. El orden y los dos tramos son los de «Mis fletes»:
- * fecha más reciente arriba y los gastos sin fecha al final bajo «Fecha por completar».
- *
- * Un solo formulario guarda la lista completa. Eliminar pregunta antes con `ConfirmDialog`; el
- * borrado confirmado saca la fila de la pantalla sin tocar lo guardado hasta «Guardar gastos».
+ * En móvil la cabecera es fija con volver, la acción principal vive al pie y el listado toma el
+ * formato de dos líneas; en escritorio el resumen va a la izquierda y la lista a la derecha. El
+ * modal «Anotar gasto en flete» crea y edita gastos, y eliminarlos pregunta con `ConfirmDialog`.
+ * Los datos se leen y escriben por los mismos repositorios y claves de siempre, preservando la
+ * migración de legados y la fecha efectiva de los gastos.
  */
 export function ExpensesScreen() {
   const [expenses, setExpenses] = useState<Expense[]>(() => [
     ...localStorageExpenseRepository.list(),
   ])
 
-  /**
-   * Las identidades que estaban guardadas al abrir la pantalla. Guardar solo puede borrar lo que
-   * esta pantalla llegó a ver: lo que se le quedó fuera de vista —gastos recién migrados al leerla—
-   * no se toca, porque el almacén sigue siendo la verdad sobre lo que existe.
-   */
-  const loadedIds = useRef<string[]>(expenses.map((expense) => expense.id))
-
   // Los fletes se leen después de los gastos: la lectura de los gastos corre la migración, y es la
   // que vacía los `expenses` viejos de cada flete.
   const trips = localStorageTripRepository.list()
 
-  const ordered = sortExpensesNewestFirst(expenses, trips)
-  const undatedStart = undatedStartOf(ordered, trips)
-  const datedExpenses = ordered.slice(0, undatedStart)
-  const undatedExpenses = ordered.slice(undatedStart)
-
-  /** Reemplaza la fila que tiene esa identidad y deja las demás como están. */
-  const replaceRow = (replaced: Expense) => {
-    setExpenses((current) =>
-      current.map((expense) => (expense.id === replaced.id ? replaced : expense)),
-    )
-  }
-
-  /** El gasto cuya eliminación está a la espera de confirmación; `null` cuando no hay ninguna. */
+  const [filter, setFilter] = useState<ExpenseCategoryFilter>('all')
+  const [dialogTarget, setDialogTarget] = useState<DialogTarget | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
-  /** La posición que el chofer ve en el rótulo del grupo: la del `legend`, «Gasto 2» y no un id. */
-  const deletingPosition = ordered.findIndex((expense) => expense.id === deletingId) + 1
+  const movements = movementsOf(trips, expenses)
+  const visibleMovements = filterMovementsByCategory(movements, filter)
+  const summary = monthlySummaryOf(trips, expenses)
+  const countLabel = countLabelOf(visibleMovements.length)
+  const currentPeriod = formatMonthYear()
+  const desktopSubtitle = desktopSubtitleOf(formatMonthYearLower())
 
-  /**
-   * Confirmación aceptada: la fila sale de la lista que se está editando y solo esa. Nada se escribe
-   * acá; lo guardado cambia cuando el chofer guarda la lista.
-   */
-  const confirmDelete = () => {
-    setExpenses((current) => current.filter((expense) => expense.id !== deletingId))
+  const editingExpense =
+    dialogTarget?.mode === 'edit'
+      ? expenses.find((expense) => expense.id === dialogTarget.expenseId)
+      : undefined
+  const dialogOpen =
+    dialogTarget !== null &&
+    (dialogTarget.mode === 'create' || editingExpense !== undefined)
+
+  /** La posición que el chofer ve en el rótulo de confirmación: la del orden de gastos. */
+  const deletingPosition =
+    deletingId === null
+      ? 0
+      : sortExpensesNewestFirst(expenses, trips).findIndex(
+          (expense) => expense.id === deletingId,
+        ) + 1
+
+  /** Guarda un alta o edición del modal en la lista completa, por identidad. */
+  const handleSave = (saved: Expense) => {
+    const next = expenses.some((expense) => expense.id === saved.id)
+      ? expenses.map((expense) => (expense.id === saved.id ? saved : expense))
+      : [...expenses, saved]
+
+    localStorageExpenseRepository.replaceAll(next, [])
+    setExpenses(next)
+    setDialogTarget(null)
+  }
+
+  /** Confirmación aceptada: borra ese gasto de la lista y del almacén. */
+  const handleConfirmDelete = () => {
+    if (deletingId === null) return
+
+    const next = expenses.filter((expense) => expense.id !== deletingId)
+    localStorageExpenseRepository.replaceAll(next, [deletingId])
+    setExpenses(next)
     setDeletingId(null)
   }
 
+  const openCreate = () => setDialogTarget({ mode: 'create' })
+
   return (
-    <section aria-labelledby="expense-list-title">
-      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white px-4 py-3 lg:hidden">
-        <div className="flex items-center justify-between gap-2">
+    <section aria-label="Mis gastos">
+      <header className="sticky top-0 z-10 flex flex-col gap-2 border-b border-gray-200 bg-white px-4 py-3 lg:static lg:gap-6 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
+        <div className="flex items-center justify-between gap-2 lg:hidden">
           <div className="flex min-w-0 items-center gap-2">
             <Link
               to="/"
-              aria-label="Volver al inicio"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-900 transition-colors hover:bg-gray-50"
+              aria-label="Volver al menú inicio"
+              className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-900 transition-colors hover:bg-gray-50"
             >
               <i aria-hidden="true" className="pi pi-arrow-left" />
             </Link>
-            <h1 id="expense-list-title" className="text-xl font-semibold text-gray-900">
-              Gastos
-            </h1>
+            <h1 className="truncate text-xl font-semibold text-gray-900">Mis gastos</h1>
           </div>
-          {expenses.length > 0 && (
-            <span className="text-xs font-medium text-gray-500">
-              {expenses.length} {expenses.length === 1 ? 'gasto' : 'gastos'}
-            </span>
-          )}
+          <div className="flex shrink-0 flex-col items-end">
+            <span className="text-xs font-medium text-gray-500 tabular-nums">{countLabel}</span>
+            <span className="text-xs font-medium text-gray-500">{currentPeriod}</span>
+          </div>
+        </div>
+
+        <div className="hidden items-end justify-between gap-4 lg:flex">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-semibold text-gray-900">Mis gastos</h1>
+            <p className="text-sm text-gray-600">{desktopSubtitle}</p>
+          </div>
+          <button type="button" onClick={openCreate} className={primaryActionClass}>
+            <i aria-hidden="true" className="pi pi-plus" />
+            <span>Anotar gasto en flete</span>
+          </button>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Filtrar gastos"
+          className="flex items-center gap-2 overflow-x-auto"
+        >
+          {expenseCategoryFilters.map((value) => {
+            const selected = filter === value
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setFilter(value)}
+                className={cn(
+                  'inline-flex min-h-12 shrink-0 items-center justify-center rounded-full px-3 text-xs font-medium transition-colors',
+                  selected
+                    ? 'bg-blue-600 text-white'
+                    : 'border border-gray-300 bg-white text-gray-600 hover:bg-gray-50',
+                )}
+              >
+                {expenseCategoryFilterLabels[value]}
+              </button>
+            )
+          })}
         </div>
       </header>
 
-      <div className="px-4 pb-8 pt-4 lg:px-0 lg:py-0">
-        <h1 className="hidden text-3xl font-semibold text-gray-900 lg:block">Gastos</h1>
-        <p className="text-sm text-gray-600 lg:mt-1">
-          Lo que gastaste, del viaje que sea. Si todavía no sabes cuánto, déjalo por completar.
-        </p>
+      <div className="px-4 pb-24 pt-4 lg:px-0 lg:pb-0 lg:pt-6">
+        <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
+          <div className="lg:col-span-4">
+            <MonthlySummaryCard summary={summary} />
+          </div>
 
-        {expenses.length === 0 && (
-          <p className="mt-4 rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600">
-            Todavía no hay gastos guardados. Los que anotes en un flete aparecerán aquí.
-          </p>
-        )}
-
-        {/*
-         * Un solo formulario para toda la lista: lo que se guarda es la lista, no una fila. El botón
-         * de agregar va con `type="button"` porque dentro del formulario, sin tipo, agregaría la fila
-         * y guardaría la lista en el mismo clic.
-         */}
-        <form
-          className="mt-4 grid gap-4 lg:mt-6"
-          onSubmit={(event) => {
-            event.preventDefault()
-
-            // La fila que quedó entera vacía se descarta acá, antes de tocar lo guardado. Lo que se
-            // borró del formulario se calcula contra lo que estaba al abrir, y es lo único que la
-            // escritura puede quitar del almacén.
-            const kept = expenses.filter(hasExpenseContent)
-            const keptIds = new Set(kept.map((expense) => expense.id))
-            localStorageExpenseRepository.replaceAll(
-              kept,
-              loadedIds.current.filter((id) => !keptIds.has(id)),
-            )
-
-            // Lo descartado sale de la pantalla, para que no quede una fila visible que no se guardó,
-            // y la referencia de «lo que había» avanza con lo que quedó guardado: lo que se agregue
-            // después y se borre en la misma sesión también tiene que poder borrarse del almacén.
-            setExpenses(kept)
-            loadedIds.current = kept.map((expense) => expense.id)
-          }}
-        >
-          {datedExpenses.length > 0 && (
-            <ul className="grid gap-3 lg:gap-4">
-              {datedExpenses.map((expense, index) => (
-                <ExpenseRow
-                  key={expense.id}
-                  expense={expense}
-                  tripDate={tripDateOf(expense, trips)}
-                  position={index + 1}
-                  trips={trips}
-                  onChange={replaceRow}
-                  onDelete={setDeletingId}
-                />
-              ))}
-            </ul>
-          )}
-
-          {undatedExpenses.length > 0 && (
-            <>
-              <h2 id="expense-list-undated-title" className="text-base font-semibold text-gray-900">
-                Fecha por completar
-              </h2>
-              <ul aria-labelledby="expense-list-undated-title" className="grid gap-3 lg:gap-4">
-                {undatedExpenses.map((expense, index) => (
-                  <ExpenseRow
-                    key={expense.id}
-                    expense={expense}
-                    tripDate={tripDateOf(expense, trips)}
-                    position={datedExpenses.length + index + 1}
-                    trips={trips}
-                    onChange={replaceRow}
-                    onDelete={setDeletingId}
-                  />
-                ))}
-              </ul>
-            </>
-          )}
-
-          <Button
-            type="button"
-            outlined
-            onClick={() => setExpenses((current) => [...current, newExpense()])}
-            className="min-h-12 w-full gap-2 lg:w-auto lg:justify-self-start"
+          <section
+            aria-label="Detalle de gastos"
+            className="flex flex-col gap-2 lg:col-span-8"
           >
-            <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
-            Agregar otro gasto
-          </Button>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-gray-900">Movimientos registrados</h2>
+              <span className="text-xs font-medium text-gray-500 tabular-nums">{countLabel}</span>
+            </div>
 
-          <Button
-            type="submit"
-            size="large"
-            className="h-14 w-full justify-center lg:w-auto lg:justify-self-end"
-          >
-            Guardar gastos
-          </Button>
-        </form>
-
-        {/* La misma confirmación que el editor del flete, con el texto de esta pantalla: el gasto sale
-            de la lista y del viaje que lo tenga asignado, y lo demás queda como está. */}
-        <ConfirmDialog
-          open={deletingId !== null}
-          title={`¿Eliminar Gasto ${deletingPosition}?`}
-          description="Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están."
-          confirmLabel="Sí, eliminar gasto"
-          onConfirm={confirmDelete}
-          onCancel={() => setDeletingId(null)}
-        />
+            {movements.length === 0 ? (
+              <p
+                role="status"
+                className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600"
+              >
+                Todavía no hay gastos guardados. Los que anotes en un flete aparecerán aquí.
+              </p>
+            ) : visibleMovements.length === 0 ? (
+              <p
+                role="status"
+                className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600"
+              >
+                No hay movimientos que coincidan con este filtro.
+              </p>
+            ) : (
+              <MovementList
+                movements={visibleMovements}
+                onOpenExpense={(expenseId) =>
+                  setDialogTarget({ mode: 'edit', expenseId })
+                }
+              />
+            )}
+          </section>
+        </div>
       </div>
+
+      <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">
+        <button type="button" onClick={openCreate} className={cn(primaryActionClass, 'w-full')}>
+          <i aria-hidden="true" className="pi pi-plus" />
+          <span>Anotar gasto en flete</span>
+        </button>
+      </footer>
+
+      {dialogOpen && dialogTarget !== null && (
+        <ExpenseDialog
+          key={dialogTarget.mode === 'edit' ? dialogTarget.expenseId : 'new'}
+          expense={dialogTarget.mode === 'edit' ? (editingExpense ?? null) : null}
+          trips={trips}
+          onCancel={() => setDialogTarget(null)}
+          onSave={handleSave}
+          onDelete={(id) => {
+            setDialogTarget(null)
+            setDeletingId(id)
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={deletingId !== null}
+        title={`¿Eliminar Gasto ${deletingPosition}?`}
+        description="Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están."
+        confirmLabel="Sí, eliminar gasto"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingId(null)}
+      />
     </section>
   )
 }

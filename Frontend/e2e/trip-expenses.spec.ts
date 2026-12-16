@@ -469,3 +469,37 @@ test('eliminar un gasto deja intactos los demás y no vuelve al recargar', async
     '4.000',
   )
 })
+
+test('elegir categoría y Por revisar en un gasto del flete se guarda y se ve en Mis gastos', async ({
+  page,
+}) => {
+  await openNewTrip(page)
+  await fillExpense(page, 1, expense)
+
+  const group = expenseGroup(page, 1)
+  await expect(group.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
+  await expect(group.getByLabel('Por revisar', { exact: true })).not.toBeChecked()
+
+  await group
+    .getByLabel('Categoría del gasto', { exact: true })
+    .selectOption({ label: 'Peajes' })
+  await group.getByLabel('Por revisar', { exact: true }).check()
+
+  await saveAndReopen(page)
+
+  const reopened = expenseGroup(page, 1)
+  await expect(reopened.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('toll')
+  await expect(reopened.getByLabel('Por revisar', { exact: true })).toBeChecked()
+  await expect(reopened.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
+  await expect(reopened.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
+
+  // La categoría y la revisión también se reflejan en «Mis gastos».
+  await page.goto('/gastos')
+  const rows = page.getByRole('main').getByRole('listitem')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first().getByText(expense.concept, { exact: true })).toBeVisible()
+  await expect(rows.first().getByText(/Por revisar/)).toBeVisible()
+  await expect(rows.first().locator('i.pi-ticket')).toBeVisible()
+})
