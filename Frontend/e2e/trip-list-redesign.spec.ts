@@ -433,7 +433,7 @@ test('el encabezado de escritorio muestra el período dinámico y la acción pri
   await expect(newTrip).toBeVisible()
   await expect(newTrip).toHaveAttribute('href', '/fletes/nuevo')
   await expect(newTrip.locator('i.pi-plus')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Volver al menú inicio' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Volver atrás' })).toBeHidden()
 })
 
 test('el subtítulo de escritorio cuenta solo los fletes del mes actual', async ({ page }) => {
@@ -466,9 +466,9 @@ test('en móvil la cabecera fija, el volver, las pestañas y «Nuevo flete» cum
   await expect(page.getByRole('heading', { level: 1, name: 'Mis fletes' })).toBeVisible()
   await expect(page.getByText('2 registros', { exact: true })).toBeVisible()
 
-  const back = page.getByRole('link', { name: 'Volver al menú inicio' })
+  const back = page.getByRole('button', { name: 'Volver atrás' })
   await expect(back).toBeVisible()
-  await expect(back).toHaveAttribute('href', '/')
+  await expect(back).toHaveAttribute('type', 'button')
   const backBox = await boxOf(back)
   expect(backBox.width).toBeGreaterThanOrEqual(48)
   expect(backBox.height).toBeGreaterThanOrEqual(48)

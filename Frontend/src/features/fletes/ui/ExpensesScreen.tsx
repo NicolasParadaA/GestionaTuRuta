@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { formatMonthYear, formatMonthYearLower, formatShortDate } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
@@ -14,6 +13,7 @@ import { expenseEffectiveDateOf } from '../domain/expenseOrder'
 import type { Trip } from '../domain/trip'
 import { filterMovementsByCategory, movementsOf } from '../domain/movements'
 import { monthlySummaryOf } from '../domain/monthlySummary'
+import { BackButton } from './BackButton'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ExpenseDialog } from './ExpenseDialog'
 import { MonthlySummaryCard } from './MonthlySummaryCard'
@@ -118,13 +118,11 @@ export function ExpensesScreen() {
       <header className="sticky top-0 z-10 flex flex-col gap-2 border-b border-gray-200 bg-white px-4 py-3 lg:static lg:gap-6 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
         <div className="flex items-center justify-between gap-2 lg:hidden">
           <div className="flex min-w-0 items-center gap-2">
-            <Link
-              to="/"
-              aria-label="Volver al menú inicio"
-              className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-900 transition-colors hover:bg-gray-50"
-            >
-              <i aria-hidden="true" className="pi pi-arrow-left" />
-            </Link>
+            <BackButton
+              label="Volver atrás"
+              fallback="/"
+              className="min-h-12 min-w-12 shrink-0 border border-gray-200 bg-white text-gray-900 hover:bg-gray-50"
+            />
             <h1 className="truncate text-xl font-semibold text-gray-900">Mis gastos</h1>
           </div>
           <div className="flex shrink-0 flex-col items-end">

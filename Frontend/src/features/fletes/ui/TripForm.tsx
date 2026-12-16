@@ -11,6 +11,7 @@ import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
 import { advanceTotalOf, expenseTotalOf, fuelTotalOf } from '../domain/tripMetrics'
 import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
+import { BackButton } from './BackButton'
 import { TripAdvances } from './TripAdvances'
 import { TripDataFields } from './TripDataFields'
 import { TripExpenses } from './TripExpenses'
@@ -253,7 +254,7 @@ export function TripForm({
             // chofer acababa de anotar. Reintentar reusa la misma identidad y completa la faena.
             localStorageExpenseRepository.replaceForTrip(id, expensesToSave)
             localStorageTripRepository.save(created)
-            navigate('/fletes')
+            navigate('/fletes', { replace: true })
             return
           }
 
@@ -267,18 +268,16 @@ export function TripForm({
           // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los
           // demás fletes y los que no son de ningún viaje no se tocan.
           localStorageExpenseRepository.replaceForTrip(edited.id, expensesToSave)
-          navigate('/fletes')
+          navigate('/fletes', { replace: true })
         }}
       >
         <header className="sticky top-0 z-20 flex flex-col gap-2 border-b border-gray-200 bg-white px-4 py-3 lg:static lg:flex-row lg:items-end lg:justify-between lg:gap-4 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
           <div className="flex min-w-0 items-center gap-2 lg:flex-1 lg:flex-col lg:items-start lg:gap-1">
-            <Link
-              to="/fletes"
-              aria-label="Volver a Mis fletes"
-              className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-900 transition-colors hover:bg-gray-50 lg:hidden"
-            >
-              <i aria-hidden="true" className="pi pi-arrow-left" />
-            </Link>
+            <BackButton
+              label="Volver atrás"
+              fallback="/fletes"
+              className="min-h-12 min-w-12 shrink-0 border border-gray-200 bg-white text-gray-900 hover:bg-gray-50 lg:hidden"
+            />
             <div className="flex min-w-0 flex-1 flex-col gap-2 lg:flex-none lg:gap-1">
               <div className="flex min-w-0 items-center gap-2">
                 <h1 className="truncate text-xl font-semibold text-gray-900 lg:text-2xl">

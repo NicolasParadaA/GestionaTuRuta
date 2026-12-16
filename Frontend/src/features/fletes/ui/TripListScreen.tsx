@@ -13,6 +13,7 @@ import {
   tripFilters,
   type TripFilter,
 } from '../domain/tripStatus'
+import { BackButton } from './BackButton'
 import { FletesSectionTabs } from './FletesSectionTabs'
 import { TripRow } from './TripRow'
 
@@ -70,13 +71,11 @@ export function TripListScreen() {
       <header className="sticky top-0 z-10 flex flex-col gap-2 border-b border-gray-200 bg-white px-4 py-3 lg:static lg:gap-6 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
         <div className="flex items-center justify-between gap-2 lg:hidden">
           <div className="flex min-w-0 items-center gap-2">
-            <Link
-              to="/"
-              aria-label="Volver al menú inicio"
-              className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-900 transition-colors hover:bg-gray-50"
-            >
-              <i aria-hidden="true" className="pi pi-arrow-left" />
-            </Link>
+            <BackButton
+              label="Volver atrás"
+              fallback="/"
+              className="min-h-12 min-w-12 shrink-0 border border-gray-200 bg-white text-gray-900 hover:bg-gray-50"
+            />
             <h1 id="trip-list-title" className="truncate text-xl font-semibold text-gray-900">
               Mis fletes
             </h1>

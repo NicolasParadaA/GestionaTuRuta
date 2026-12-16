@@ -94,9 +94,9 @@ test('en móvil la cabecera fija, el volver, las pestañas, el badge y Guardar a
     }),
   ).toBeVisible()
 
-  const back = main(page).getByRole('link', { name: 'Volver a Mis fletes' })
+  const back = main(page).getByRole('button', { name: 'Volver atrás' })
   await expect(back).toBeVisible()
-  await expect(back).toHaveAttribute('href', '/fletes')
+  await expect(back).toHaveAttribute('type', 'button')
   const backBox = await boxOf(back)
   expect(backBox.height).toBeGreaterThanOrEqual(48)
   expect(backBox.width).toBeGreaterThanOrEqual(48)

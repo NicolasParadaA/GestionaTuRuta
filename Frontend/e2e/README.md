@@ -33,11 +33,13 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite covers Historias 1–5 and the Penpot parity work with **112 tests across 25 spec
+The E2E suite covers Historias 1–5 and the Penpot parity work with **119 tests across 26 spec
 files**. Product criteria and decisions live in the root `plan.md`, `backlog.md` and
 `odd/tasks/penpot-parity.md`.
 
-- **Shell, navigation and forms**: `navigation.spec.ts` and `desktop-layout.spec.ts` cover the
+- **Shell, navigation and forms**: `back-navigation.spec.ts` covers the PrimeReact «Volver
+  atrás» button (history back, direct-URL fallbacks and save replacing the form entry);
+  `navigation.spec.ts` and `desktop-layout.spec.ts` cover the
   desktop top bar, skip link, mobile/desktop headers, responsive editor columns and 48 px mobile
   actions; `new-trip.spec.ts`, `trip-edit.spec.ts`, `trip-open.spec.ts`, `trip-persist.spec.ts`,
   `trip-order.spec.ts`, `trip-balance.spec.ts`, `trip-field-limits.spec.ts`, `trip-values.spec.ts`,

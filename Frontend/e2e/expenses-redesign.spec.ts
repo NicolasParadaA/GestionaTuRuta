@@ -829,9 +829,9 @@ test('en móvil la cabecera fija, volver, chips y acción fija cumplen 48 px y n
   await expect(page.getByText('10 registros', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Diciembre 2026', { exact: true })).toBeVisible()
 
-  const back = page.getByRole('link', { name: 'Volver al menú inicio' })
+  const back = page.getByRole('button', { name: 'Volver atrás' })
   await expect(back).toBeVisible()
-  await expect(back).toHaveAttribute('href', '/')
+  await expect(back).toHaveAttribute('type', 'button')
   const backBox = await boxOf(back)
   expect(backBox.width).toBeGreaterThanOrEqual(48)
   expect(backBox.height).toBeGreaterThanOrEqual(48)
@@ -899,7 +899,7 @@ test('en escritorio la cabecera muestra el período dinámico y la acción princ
   await expect(action).toBeVisible()
   const actionBox = await boxOf(action)
   expect(actionBox.height).toBeGreaterThanOrEqual(48)
-  await expect(page.getByRole('link', { name: 'Volver al menú inicio' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Volver atrás' })).toBeHidden()
   await expect(page.locator('footer')).toBeHidden()
 
   // En escritorio el resumen va a la izquierda y la lista a la derecha.
