@@ -20,7 +20,6 @@ import {
   hasAnyTripRecord,
   tripFormCollapsedRows,
   tripFormSectionContentOf,
-  tripFormSectionKeys,
   tripFormStepLabelOf,
   type TripFormSectionKey,
 } from './tripFormLayout'
@@ -164,6 +163,9 @@ export function TripForm({
     (row) => !expandedSections.includes(row.key),
   )
 
+  const sectionVisible = (key: TripFormSectionKey) =>
+    hasRecords || expandedSections.includes(key)
+
   return (
     <section aria-label={title}>
       <form
@@ -256,74 +258,74 @@ export function TripForm({
               />
             </TripFormSection>
 
-            {hasRecords ? (
-              <div className="flex min-w-0 flex-col gap-4 lg:col-span-6">
-                <h2 className="text-base font-semibold text-gray-900 lg:hidden">
-                  Registros del flete
-                </h2>
-                {renderSection('fuel')}
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-stretch lg:gap-6">
-                  {renderSection('expenses')}
-                  {renderSection('advances')}
-                </div>
-              </div>
-            ) : (
-              <aside
-                className="flex min-w-0 flex-col gap-4 lg:col-span-5"
-                aria-label="Otras secciones por completar"
+            <aside
+              className={cn(
+                'flex min-w-0 flex-col gap-4',
+                hasRecords ? 'lg:col-span-6' : 'lg:col-span-5',
+              )}
+              aria-label={hasRecords ? 'Registros del flete' : 'Otras secciones por completar'}
+            >
+              <h2
+                className={cn(
+                  'text-base font-semibold text-gray-900',
+                  hasRecords && 'lg:hidden',
+                )}
               >
-                <div className="flex flex-col gap-2">
-                  <h2 className="text-base font-semibold text-gray-900">
-                    Por completar cuando puedas
-                  </h2>
+                {hasRecords ? 'Registros del flete' : 'Por completar cuando puedas'}
+              </h2>
 
-                  {expandedSections.length > 0 && (
-                    <div className="flex flex-col gap-3">
-                      {tripFormSectionKeys
-                        .filter((key) => expandedSections.includes(key))
-                        .map((key) => renderSection(key))}
-                    </div>
-                  )}
-
-                  {unexpandedRows.length > 0 && (
-                    <div className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
-                      {unexpandedRows.map((row) => (
-                        <div
-                          key={row.key}
-                          className="flex min-h-16 items-center justify-between gap-3 px-4 py-3"
-                        >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <i
-                              aria-hidden="true"
-                              className={cn('pi shrink-0 text-blue-700', row.icon)}
-                            />
-                            <div className="flex min-w-0 flex-col">
-                              <span className="text-sm font-semibold text-gray-900">
-                                {row.title}
-                              </span>
-                              <span className="text-xs font-medium text-gray-600">
-                                {row.subtitle}
-                              </span>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => expandSection(row.key)}
-                            className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-md border border-gray-300 px-3 text-xs font-medium text-blue-700 transition-colors hover:bg-gray-50 lg:min-h-10"
-                          >
-                            {row.action}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+              <div
+                className={cn(
+                  'grid grid-cols-1 gap-4',
+                  hasRecords && 'lg:grid-cols-2 lg:items-stretch lg:gap-6',
+                )}
+              >
+                <div className={cn('min-w-0', hasRecords && 'lg:col-span-2')}>
+                  {sectionVisible('fuel') && renderSection('fuel')}
                 </div>
+                <div className="min-w-0">{sectionVisible('expenses') && renderSection('expenses')}</div>
+                <div className="min-w-0">{sectionVisible('advances') && renderSection('advances')}</div>
+              </div>
 
+              {!hasRecords && unexpandedRows.length > 0 && (
+                <div className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
+                  {unexpandedRows.map((row) => (
+                    <div
+                      key={row.key}
+                      className="flex min-h-16 items-center justify-between gap-3 px-4 py-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <i
+                          aria-hidden="true"
+                          className={cn('pi shrink-0 text-blue-700', row.icon)}
+                        />
+                        <div className="flex min-w-0 flex-col">
+                          <span className="text-sm font-semibold text-gray-900">
+                            {row.title}
+                          </span>
+                          <span className="text-xs font-medium text-gray-600">
+                            {row.subtitle}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => expandSection(row.key)}
+                        className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-md border border-gray-300 px-3 text-xs font-medium text-blue-700 transition-colors hover:bg-gray-50 lg:min-h-10"
+                      >
+                        {row.action}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {!hasRecords && (
                 <button type="submit" className={cn(primaryButtonClass, 'hidden w-full lg:inline-flex')}>
                   Guardar avance
                 </button>
-              </aside>
-            )}
+              )}
+            </aside>
           </div>
         </div>
 

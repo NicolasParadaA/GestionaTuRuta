@@ -392,3 +392,44 @@ test('en escritorio con registros Guardar avance va arriba a la derecha y Combus
   expect(Math.abs(advancesBox.y - expensesBox.y)).toBeLessThan(4)
   expect(fuelBox.y).toBeLessThan(expensesBox.y)
 })
+
+test('al pasar a registros se conservan los odómetros escritos y el foco de la fila activa', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedStorage(page, [])
+  await page.goto('/fletes/nuevo')
+
+  await main(page).getByRole('button', { name: '+ Carga' }).click()
+
+  const startOdometer = page.getByLabel('Odómetro inicial (km)', { exact: true })
+  const endOdometer = page.getByLabel('Odómetro final (km)', { exact: true })
+  await startOdometer.fill('120000')
+  await endOdometer.fill('120500')
+
+  const loadOdometer = page.getByLabel('Odómetro de la carga (km)', { exact: true })
+  await loadOdometer.click()
+  await page.keyboard.type('120100', { delay: 20 })
+
+  await expect(loadOdometer).toBeFocused()
+  await expect(loadOdometer).toHaveValue('120100')
+  await expect(startOdometer).toHaveValue('120000')
+  await expect(endOdometer).toHaveValue('120500')
+
+  await main(page).getByRole('button', { name: 'Guardar avance' }).first().click()
+  await expect(page).toHaveURL('/fletes')
+
+  const stored = await page.evaluate((key) => {
+    const trips = JSON.parse(window.localStorage.getItem(key) ?? '[]') as Array<{
+      startOdometer: number | null
+      endOdometer: number | null
+      fuelLoads: Array<{ odometer: number | null }>
+    }>
+    return trips[0]
+  }, tripsKey)
+  expect(stored).toBeDefined()
+  if (stored === undefined) throw new Error('sin flete guardado')
+  expect(stored.startOdometer).toBe(120000)
+  expect(stored.endOdometer).toBe(120500)
+  expect(stored.fuelLoads[0]?.odometer).toBe(120100)
+})
