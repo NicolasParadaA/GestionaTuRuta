@@ -48,9 +48,9 @@ export function TripAdvances({ advances, onChange }: Props) {
   }
 
   return (
-    <div className="grid gap-md-3">
-      <h2 className="text-title-medium text-on-surface">Abonos</h2>
-      <p className="text-body-medium text-on-surface-variant">
+    <div className="grid gap-3">
+      <h2 className="text-base font-semibold text-gray-900">Abonos</h2>
+      <p className="text-sm text-gray-600">
         La plata que la empresa te dio para este viaje. Los depósitos se realizan fuera de la
         aplicación. Aquí solo se anotan.
       </p>
@@ -73,7 +73,7 @@ export function TripAdvances({ advances, onChange }: Props) {
         type="button"
         outlined
         onClick={() => onChange([...advances, newAdvance()])}
-        className="min-h-12 w-full gap-md-2 text-(--blue-600) hover:text-(--blue-700)"
+        className="min-h-12 w-full gap-2"
       >
         <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
         Agregar otro abono

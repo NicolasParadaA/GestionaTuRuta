@@ -14,11 +14,11 @@ type Props = {
 export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props) {
   return (
     <>
-      <h2 className="text-title-medium text-on-surface">Datos del flete</h2>
+      <h2 className="text-base font-semibold text-gray-900">Datos del flete</h2>
 
-      <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-3">
         <div className="grid gap-2">
-          <label htmlFor="date" className="text-sm leading-none font-medium">
+          <label htmlFor="date" className="text-sm leading-none font-medium text-gray-900">
             Fecha
           </label>
           <InputText
@@ -32,7 +32,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor="guide" className="text-sm leading-none font-medium">
+          <label htmlFor="guide" className="text-sm leading-none font-medium text-gray-900">
             N.º de guía
           </label>
           <InputText
@@ -48,7 +48,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor="origin" className="text-sm leading-none font-medium">
+          <label htmlFor="origin" className="text-sm leading-none font-medium text-gray-900">
             Origen
           </label>
           <InputText
@@ -63,7 +63,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor="destination" className="text-sm leading-none font-medium">
+          <label htmlFor="destination" className="text-sm leading-none font-medium text-gray-900">
             Destino
           </label>
           <InputText
@@ -78,7 +78,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor="product" className="text-sm leading-none font-medium">
+          <label htmlFor="product" className="text-sm leading-none font-medium text-gray-900">
             Producto
           </label>
           <InputText
@@ -94,7 +94,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor="weight" className="text-sm leading-none font-medium">
+          <label htmlFor="weight" className="text-sm leading-none font-medium text-gray-900">
             Kilos (kg)
           </label>
           <InputText
@@ -109,7 +109,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor="departure" className="text-sm leading-none font-medium">
+          <label htmlFor="departure" className="text-sm leading-none font-medium text-gray-900">
             Hora de salida
           </label>
           <InputText
@@ -122,7 +122,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor="arrival" className="text-sm leading-none font-medium">
+          <label htmlFor="arrival" className="text-sm leading-none font-medium text-gray-900">
             Hora de llegada
           </label>
           <InputText
@@ -135,7 +135,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
         </div>
 
         <div className="col-span-full grid gap-2">
-          <label htmlFor="notes" className="text-sm leading-none font-medium">
+          <label htmlFor="notes" className="text-sm leading-none font-medium text-gray-900">
             Observaciones
           </label>
           <InputTextarea

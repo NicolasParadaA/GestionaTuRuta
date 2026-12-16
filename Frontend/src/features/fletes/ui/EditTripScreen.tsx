@@ -19,18 +19,25 @@ export function EditTripScreen() {
   if (trip === undefined) {
     return (
       <section aria-labelledby="edit-trip-missing-title">
-        <h1 id="edit-trip-missing-title" className="text-headline-medium text-balance text-on-surface">
-          No encontramos ese flete
-        </h1>
-        <p className="mt-md-2 text-body-large text-on-surface-variant">
-          Puede que no se haya guardado, o que ya no esté en este teléfono.
-        </p>
-        <Link
-          to="/fletes"
-          className="mt-md-4 inline-flex min-h-md-12 items-center rounded-full border border-outline px-md-6 text-title-medium text-primary"
-        >
-          Volver a Mis fletes
-        </Link>
+        <div className="px-4 py-6 lg:px-0 lg:py-0">
+          <div className="mx-auto max-w-lg rounded-xl border border-gray-200 bg-white p-6">
+            <h1
+              id="edit-trip-missing-title"
+              className="text-2xl font-semibold text-gray-900"
+            >
+              No encontramos ese flete
+            </h1>
+            <p className="mt-2 text-sm text-gray-600">
+              Puede que no se haya guardado, o que ya no esté en este teléfono.
+            </p>
+            <Link
+              to="/fletes"
+              className="mt-4 inline-flex min-h-12 items-center rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-blue-700 hover:bg-gray-50"
+            >
+              Volver a Mis fletes
+            </Link>
+          </div>
+        </div>
       </section>
     )
   }

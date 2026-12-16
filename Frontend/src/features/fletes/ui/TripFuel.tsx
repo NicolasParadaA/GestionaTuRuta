@@ -52,12 +52,15 @@ export function TripFuel({
   })
 
   return (
-    <div className="grid gap-md-3">
-      <h2 className="text-title-medium text-on-surface">Combustible</h2>
+    <div className="grid gap-3">
+      <h2 className="text-base font-semibold text-gray-900">Combustible</h2>
 
-      <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-3">
         <div className="grid gap-2">
-          <label htmlFor="startOdometer" className="text-sm leading-none font-medium">
+          <label
+            htmlFor="startOdometer"
+            className="text-sm leading-none font-medium text-gray-900"
+          >
             Odómetro inicial (km)
           </label>
           <InputText
@@ -72,7 +75,7 @@ export function TripFuel({
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor="endOdometer" className="text-sm leading-none font-medium">
+          <label htmlFor="endOdometer" className="text-sm leading-none font-medium text-gray-900">
             Odómetro final (km)
           </label>
           <InputText
@@ -105,7 +108,7 @@ export function TripFuel({
         type="button"
         outlined
         onClick={() => onChange([...fuelLoads, newFuelLoad()])}
-        className="min-h-12 w-full gap-md-2 text-(--blue-600) hover:text-(--blue-700)"
+        className="min-h-12 w-full gap-2"
       >
         <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
         Agregar otra carga

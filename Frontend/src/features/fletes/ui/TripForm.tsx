@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Button } from 'primereact/button'
 import { newId } from '../../../lib/id'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
@@ -111,20 +111,42 @@ export function TripForm({
 
   return (
     <section aria-labelledby="trip-form-title">
-      <h1
-        id="trip-form-title"
-        className="text-headline-medium text-balance text-on-surface lg:text-headline-large"
-      >
-        {editing ? 'Editar flete' : 'Nuevo flete'}
-      </h1>
-      <p className="mt-md-2 text-body-large text-on-surface-variant">
-        {editing
-          ? 'Estos son los datos guardados de este flete.'
-          : 'Escribe lo que tengas a mano. El resto puede esperar.'}
-      </p>
+      <header className="border-b border-gray-200 bg-white px-4 py-3 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
+        <h1 id="trip-form-title" className="text-xl font-semibold text-gray-900 lg:text-3xl">
+          {editing ? 'Editar flete' : 'Nuevo flete'}
+        </h1>
+        <p className="mt-1 text-sm text-gray-600">
+          {editing
+            ? 'Estos son los datos guardados de este flete.'
+            : 'Escribe lo que tengas a mano. El resto puede esperar.'}
+        </p>
+        <nav
+          aria-label="Secciones de fletes"
+          className="mt-3 grid grid-cols-2 gap-1 rounded-md border border-gray-300 bg-gray-100 p-1 lg:hidden"
+        >
+          <Link
+            to="/fletes/nuevo"
+            aria-current={!editing ? 'page' : undefined}
+            className={
+              !editing
+                ? 'flex min-h-9 items-center justify-center rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white'
+                : 'flex min-h-9 items-center justify-center rounded-md px-3 py-2 text-xs font-medium text-gray-600 hover:text-gray-900'
+            }
+          >
+            Nuevo flete
+          </Link>
+          <Link
+            to="/fletes"
+            className="flex min-h-9 items-center justify-center rounded-md px-3 py-2 text-xs font-medium text-gray-600 hover:text-gray-900"
+          >
+            Ver mis fletes
+          </Link>
+        </nav>
+      </header>
 
-      <form
-        className="mt-md-4 grid gap-md-4 rounded-md border border-outline-variant bg-surface-container-lowest p-md-4 lg:mt-md-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-start lg:gap-7 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
+      <div className="px-4 pb-8 pt-4 lg:px-0 lg:py-0">
+        <form
+          className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6"
         onSubmit={(event) => {
           event.preventDefault()
 
@@ -165,13 +187,11 @@ export function TripForm({
         }}
       >
         {/*
-         * En móvil cada bloque es hijo directo de la grilla del formulario y conserva el orden
-         * Datos → Combustible → Abonos → Gastos. En escritorio cada uno se envuelve en su
-         * tarjeta y se ubica en dos columnas: Datos y Gastos a la izquierda, Combustible y
-         * Abonos a la derecha. El envoltorio de Datos mantiene `gap-md-4` para que el título y
-         * los campos sigan separados 16 px también en móvil.
+         * En móvil cada bloque es una tarjeta blanca apilada en el orden Datos → Combustible
+         * → Abonos → Gastos. En escritorio la grilla es de dos columnas: Datos y Gastos a la
+         * izquierda, Combustible y Abonos a la derecha.
          */}
-        <div className="grid min-w-0 gap-md-4 lg:col-start-1 lg:row-start-1 lg:rounded-md lg:border lg:border-outline-variant lg:bg-surface-container-lowest lg:p-md-4">
+        <div className="grid min-w-0 gap-3 rounded-xl border border-gray-200 bg-white p-4 lg:col-start-1 lg:row-start-1 lg:p-6">
           <TripDataFields
             date={date}
             onDateChange={setDate}
@@ -180,7 +200,7 @@ export function TripForm({
           />
         </div>
 
-        <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:rounded-md lg:border lg:border-outline-variant lg:bg-surface-container-lowest lg:p-md-4">
+        <div className="min-w-0 rounded-xl border border-gray-200 bg-white p-4 lg:col-start-2 lg:row-start-1 lg:p-6">
           <TripFuel
             savedStartOdometer={trip?.startOdometer ?? null}
             savedEndOdometer={trip?.endOdometer ?? null}
@@ -189,22 +209,23 @@ export function TripForm({
           />
         </div>
 
-        <div className="min-w-0 lg:col-start-2 lg:row-start-2 lg:rounded-md lg:border lg:border-outline-variant lg:bg-surface-container-lowest lg:p-md-4">
+        <div className="min-w-0 rounded-xl border border-gray-200 bg-white p-4 lg:col-start-2 lg:row-start-2 lg:p-6">
           <TripAdvances advances={advances} onChange={setAdvances} />
         </div>
 
-        <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:rounded-md lg:border lg:border-outline-variant lg:bg-surface-container-lowest lg:p-md-4">
+        <div className="min-w-0 rounded-xl border border-gray-200 bg-white p-4 lg:col-start-1 lg:row-start-2 lg:p-6">
           <TripExpenses expenses={expenses} onChange={setExpenses} tripDate={date} />
         </div>
 
-        <Button
-          type="submit"
-          size="large"
-          className="h-14 w-full justify-center border-(--blue-600) bg-(--blue-600) hover:border-(--blue-700) hover:bg-(--blue-700) lg:col-span-2 lg:w-auto lg:min-w-[240px] lg:justify-self-end"
-        >
-          Guardar avance
-        </Button>
-      </form>
+          <Button
+            type="submit"
+            size="large"
+            className="h-14 w-full justify-center lg:col-span-2 lg:w-auto lg:justify-self-end"
+          >
+            Guardar avance
+          </Button>
+        </form>
+      </div>
     </section>
   )
 }

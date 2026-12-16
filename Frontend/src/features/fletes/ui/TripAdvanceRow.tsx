@@ -19,16 +19,14 @@ export function TripAdvanceRow({ advance, position, onChange, onDelete }: Props)
   const update = (patch: Partial<Advance>) => onChange({ ...advance, ...patch })
 
   return (
-    <fieldset className="grid gap-md-4 rounded-md border border-outline-variant p-md-4">
-      <legend className="px-md-1 text-label-large text-on-surface-variant">
-        Abono {position}
-      </legend>
+    <fieldset className="grid gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+      <legend className="px-1 text-sm font-medium text-gray-600">Abono {position}</legend>
 
-      <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-3">
         <div className="grid gap-2">
           <label
             htmlFor={`${advance.id}-date`}
-            className="text-sm leading-none font-medium"
+            className="text-sm leading-none font-medium text-gray-900"
           >
             Fecha del abono
           </label>
@@ -44,7 +42,7 @@ export function TripAdvanceRow({ advance, position, onChange, onDelete }: Props)
         <div className="grid gap-2">
           <label
             htmlFor={`${advance.id}-concept`}
-            className="text-sm leading-none font-medium"
+            className="text-sm leading-none font-medium text-gray-900"
           >
             Concepto del abono
           </label>
@@ -63,7 +61,7 @@ export function TripAdvanceRow({ advance, position, onChange, onDelete }: Props)
         <div className="col-span-full grid gap-2">
           <label
             htmlFor={`${advance.id}-amount`}
-            className="text-sm leading-none font-medium"
+            className="text-sm leading-none font-medium text-gray-900"
           >
             Monto recibido (CLP)
           </label>
@@ -86,7 +84,7 @@ export function TripAdvanceRow({ advance, position, onChange, onDelete }: Props)
         text
         severity="danger"
         onClick={() => onDelete(advance.id)}
-        className="min-h-12 justify-self-start gap-md-2 text-(--red-700) hover:text-(--red-700)"
+        className="min-h-12 justify-self-start gap-2"
       >
         <i aria-hidden="true" className="pi pi-trash text-base" />
         Eliminar abono {position}

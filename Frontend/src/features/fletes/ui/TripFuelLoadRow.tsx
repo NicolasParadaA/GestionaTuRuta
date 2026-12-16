@@ -19,16 +19,14 @@ export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
   const update = (patch: Partial<FuelLoad>) => onChange({ ...load, ...patch })
 
   return (
-    <fieldset className="grid gap-md-4 rounded-md border border-outline-variant p-md-4">
-      <legend className="px-md-1 text-label-large text-on-surface-variant">
-        Carga {position}
-      </legend>
+    <fieldset className="grid gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+      <legend className="px-1 text-sm font-medium text-gray-600">Carga {position}</legend>
 
-      <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-3">
         <div className="grid gap-2">
           <label
             htmlFor={`${load.id}-odometer`}
-            className="text-sm leading-none font-medium"
+            className="text-sm leading-none font-medium text-gray-900"
           >
             Odómetro de la carga (km)
           </label>
@@ -44,7 +42,10 @@ export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor={`${load.id}-liters`} className="text-sm leading-none font-medium">
+          <label
+            htmlFor={`${load.id}-liters`}
+            className="text-sm leading-none font-medium text-gray-900"
+          >
             Litros
           </label>
           <InputText
@@ -59,7 +60,10 @@ export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
         </div>
 
         <div className="col-span-full grid gap-2">
-          <label htmlFor={`${load.id}-amount`} className="text-sm leading-none font-medium">
+          <label
+            htmlFor={`${load.id}-amount`}
+            className="text-sm leading-none font-medium text-gray-900"
+          >
             Monto de combustible (CLP)
           </label>
           <InputText
@@ -81,7 +85,7 @@ export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
         text
         severity="danger"
         onClick={() => onDelete(load.id)}
-        className="min-h-12 justify-self-start gap-md-2 text-(--red-700) hover:text-(--red-700)"
+        className="min-h-12 justify-self-start gap-2"
       >
         <i aria-hidden="true" className="pi pi-trash text-base" />
         Eliminar carga {position}

@@ -16,12 +16,10 @@ type Props = {
 /** Una fila de gastos dentro del editor del flete, con los casilleros compartidos de gasto. */
 export function TripExpenseRow({ expense, tripDate, position, onChange, onDelete }: Props) {
   return (
-    <fieldset className="grid gap-md-4 rounded-md border border-outline-variant p-md-4">
-      <legend className="px-md-1 text-label-large text-on-surface-variant">
-        Gasto {position}
-      </legend>
+    <fieldset className="grid gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+      <legend className="px-1 text-sm font-medium text-gray-600">Gasto {position}</legend>
 
-      <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-3">
         <ExpenseFields expense={expense} tripDate={tripDate} onChange={onChange} />
       </div>
 
@@ -32,7 +30,7 @@ export function TripExpenseRow({ expense, tripDate, position, onChange, onDelete
         text
         severity="danger"
         onClick={() => onDelete(expense.id)}
-        className="min-h-12 justify-self-start gap-md-2 text-(--red-700) hover:text-(--red-700)"
+        className="min-h-12 justify-self-start gap-2"
       >
         <i aria-hidden="true" className="pi pi-trash text-base" />
         Eliminar gasto {position}
