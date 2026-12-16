@@ -4,6 +4,7 @@ import type { Advance } from '../domain/advance'
 import { ConfirmDialog } from './ConfirmDialog'
 import { newAdvance } from './formDrafts'
 import { TripAdvanceRow } from './TripAdvanceRow'
+import { useIsDesktop } from './tripFormLayout'
 
 /**
  * El bloque de abonos del flete (A1, A2): la plata que la empresa entregó para este viaje,
@@ -14,10 +15,8 @@ import { TripAdvanceRow } from './TripAdvanceRow'
  * al segundo, y quien busca el control por su nombre accesible —una prueba, un lector de pantalla
  * con navegación por grupos— no sabría de cuál se trata.
  *
- * Los campos de texto son `InputText` de PrimeReact con valores iniciales no controlados, como los
- * del flete: lo que el chofer escribe queda en el campo. Por eso el monto se lee con `parseDecimal`
- * en cada tecla y nunca se vuelve a formatear mientras se escribe: reformatear «1500» a «1.500» a
- * media palabra convierte la siguiente tecla en otro número.
+ * La fecha dentro del flete es de solo lectura: la propia del abono o, si está vacía, la del
+ * viaje. En escritorio la fila es condensada y lleva la fecha en el título.
  *
  * Eliminar un abono (A5, A6) pide confirmación en el `Dialog` de PrimeReact (`ConfirmDialog`): el
  * abono solo sale de la lista cuando se confirma, y cancelar no toca nada, así que el abono que se
@@ -27,9 +26,13 @@ import { TripAdvanceRow } from './TripAdvanceRow'
 type Props = {
   advances: readonly Advance[]
   onChange: (advances: Advance[]) => void
+  /** La fecha del flete, que es la propuesta para los abonos que no tienen fecha propia. */
+  tripDate: string
 }
 
-export function TripAdvances({ advances, onChange }: Props) {
+export function TripAdvances({ advances, onChange, tripDate }: Props) {
+  const isDesktop = useIsDesktop()
+
   /** Reemplaza la fila que tiene esa identidad y deja las demás como están. */
   const replaceRow = (replaced: Advance) => {
     onChange(advances.map((advance) => (advance.id === replaced.id ? replaced : advance)))
@@ -49,15 +52,11 @@ export function TripAdvances({ advances, onChange }: Props) {
 
   return (
     <div className="grid gap-3">
-      <p className="text-sm text-gray-600">
-        La plata que la empresa te dio para este viaje. Los depósitos se realizan fuera de la
-        aplicación. Aquí solo se anotan.
-      </p>
-
       {advances.map((advance, index) => (
         <TripAdvanceRow
           key={advance.id}
           advance={advance}
+          tripDate={tripDate}
           position={index + 1}
           onChange={replaceRow}
           onDelete={setDeletingId}
@@ -72,10 +71,10 @@ export function TripAdvances({ advances, onChange }: Props) {
         type="button"
         outlined
         onClick={() => onChange([...advances, newAdvance()])}
-        className="min-h-12 w-full gap-2"
+        className="min-h-12 w-full gap-2 lg:min-h-10"
       >
         <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
-        Agregar otro abono
+        {isDesktop ? 'Agregar abono' : 'Agregar otro abono'}
       </Button>
 
       <ConfirmDialog

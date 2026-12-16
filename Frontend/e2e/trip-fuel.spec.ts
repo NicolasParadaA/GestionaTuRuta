@@ -15,9 +15,9 @@ async function expandFuel(page: Page): Promise<void> {
 async function fillFuelLoad(page: Page, position: number, load: FuelLoadFields): Promise<void> {
   await expandFuel(page)
   const group = fuelLoadGroup(page, position)
-  await group.getByLabel('Odómetro de la carga (km)', { exact: true }).fill(load.odometer)
+  await group.getByLabel('Odómetro carga', { exact: true }).fill(load.odometer)
   await group.getByLabel('Litros', { exact: true }).fill(load.liters)
-  await group.getByLabel('Monto de combustible (CLP)', { exact: true }).fill(load.amount)
+  await group.getByLabel('Monto (CLP)', { exact: true }).fill(load.amount)
 }
 
 test('guardar el odómetro inicial y final y verlos al reabrir el flete', async ({ page }) => {
@@ -70,15 +70,15 @@ test('agregar dos cargas de combustible y conservar ambas al reabrir el flete', 
 
   const first = fuelLoadGroup(page, 1)
   await expect(first).toBeVisible()
-  await expect(first.getByLabel('Odómetro de la carga (km)', { exact: true })).toHaveValue('120.100')
+  await expect(first.getByLabel('Odómetro carga', { exact: true })).toHaveValue('120.100')
   await expect(first.getByLabel('Litros', { exact: true })).toHaveValue('80')
-  await expect(first.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue('95.000')
+  await expect(first.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('95.000')
 
   const second = fuelLoadGroup(page, 2)
   await expect(second).toBeVisible()
-  await expect(second.getByLabel('Odómetro de la carga (km)', { exact: true })).toHaveValue('120.500')
+  await expect(second.getByLabel('Odómetro carga', { exact: true })).toHaveValue('120.500')
   await expect(second.getByLabel('Litros', { exact: true })).toHaveValue('120')
-  await expect(second.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue('140.000')
+  await expect(second.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('140.000')
 })
 
 test('guardar una carga incompleta y verla al reabrir el flete', async ({ page }) => {
@@ -92,7 +92,7 @@ test('guardar una carga incompleta y verla al reabrir el flete', async ({ page }
 
   await expandFuel(page)
   const completed = fuelLoadGroup(page, 1)
-  await completed.getByLabel('Odómetro de la carga (km)', { exact: true }).fill('120100')
+  await completed.getByLabel('Odómetro carga', { exact: true }).fill('120100')
   await completed.getByLabel('Litros', { exact: true }).fill('80')
 
   await page.getByRole('button', { name: 'Guardar avance' }).click()
@@ -107,9 +107,9 @@ test('guardar una carga incompleta y verla al reabrir el flete', async ({ page }
 
   const reopened = fuelLoadGroup(page, 1)
   await expect(reopened).toBeVisible()
-  await expect(reopened.getByLabel('Odómetro de la carga (km)', { exact: true })).toHaveValue('120.100')
+  await expect(reopened.getByLabel('Odómetro carga', { exact: true })).toHaveValue('120.100')
   await expect(reopened.getByLabel('Litros', { exact: true })).toHaveValue('80')
-  await expect(reopened.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue('')
+  await expect(reopened.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('')
 })
 
 const tripsKey = 'mi-cuaderno-de-ruta.fletes.v1'
@@ -162,10 +162,10 @@ test('mostrar el monto de la carga en «Combustible» sin cambiar el saldo del f
   await expect(page.getByRole('heading', { name: 'Combustible' })).toBeVisible()
 
   const first = fuelLoadGroup(page, 1)
-  await expect(first.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue('95.000')
+  await expect(first.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('95.000')
 
   const second = fuelLoadGroup(page, 2)
-  await expect(second.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue('140.000')
+  await expect(second.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('140.000')
 })
 
 /** Un flete con sus dos odómetros y dos cargas completas: 600 km entre 300 L dan 2 km/L. */
@@ -255,7 +255,7 @@ test('calcular km/L aunque haya una carga incompleta y avisarla', async ({ page 
   await expect(editor.getByRole('group', { name: /^Carga \d+$/ })).toHaveCount(3)
   const incomplete = fuelLoadGroup(page, 3)
   await expect(incomplete.getByLabel('Litros', { exact: true })).toHaveValue('100')
-  await expect(incomplete.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue('')
+  await expect(incomplete.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('')
 
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('2 km/L')
   await expect(editor.getByText('carga incompleta', { exact: true })).toBeVisible()
@@ -562,15 +562,15 @@ test('eliminar una carga de combustible con confirmación', async ({ page }) => 
   await expect(loads).toHaveCount(2)
 
   const first = fuelLoadGroup(page, 1)
-  await expect(first.getByLabel('Odómetro de la carga (km)', { exact: true })).toHaveValue('120.100')
+  await expect(first.getByLabel('Odómetro carga', { exact: true })).toHaveValue('120.100')
   await expect(first.getByLabel('Litros', { exact: true })).toHaveValue('100')
-  await expect(first.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue(
+  await expect(first.getByLabel('Monto (CLP)', { exact: true })).toHaveValue(
     '95.000',
   )
   const second = fuelLoadGroup(page, 2)
-  await expect(second.getByLabel('Odómetro de la carga (km)', { exact: true })).toHaveValue('120.400')
+  await expect(second.getByLabel('Odómetro carga', { exact: true })).toHaveValue('120.400')
   await expect(second.getByLabel('Litros', { exact: true })).toHaveValue('200')
-  await expect(second.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue(
+  await expect(second.getByLabel('Monto (CLP)', { exact: true })).toHaveValue(
     '190.000',
   )
 
@@ -581,11 +581,11 @@ test('eliminar una carga de combustible con confirmación', async ({ page }) => 
 
   await expect(loads).toHaveCount(1)
   const remaining = fuelLoadGroup(page, 1)
-  await expect(remaining.getByLabel('Odómetro de la carga (km)', { exact: true })).toHaveValue(
+  await expect(remaining.getByLabel('Odómetro carga', { exact: true })).toHaveValue(
     '120.400',
   )
   await expect(remaining.getByLabel('Litros', { exact: true })).toHaveValue('200')
-  await expect(remaining.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue(
+  await expect(remaining.getByLabel('Monto (CLP)', { exact: true })).toHaveValue(
     '190.000',
   )
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('3 km/L')
@@ -603,11 +603,11 @@ test('eliminar una carga de combustible con confirmación', async ({ page }) => 
   await expect(editor).toBeVisible()
   await expect(loads).toHaveCount(1)
   const reopened = fuelLoadGroup(page, 1)
-  await expect(reopened.getByLabel('Odómetro de la carga (km)', { exact: true })).toHaveValue(
+  await expect(reopened.getByLabel('Odómetro carga', { exact: true })).toHaveValue(
     '120.400',
   )
   await expect(reopened.getByLabel('Litros', { exact: true })).toHaveValue('200')
-  await expect(reopened.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue(
+  await expect(reopened.getByLabel('Monto (CLP)', { exact: true })).toHaveValue(
     '190.000',
   )
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('3 km/L')

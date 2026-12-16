@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+test.use({ viewport: { width: 390, height: 844 } })
+
 /**
  * A1 y A2 (CA1): los abonos anotados dentro del flete vuelven a verse, con sus datos, al volver a
  * abrir ese flete, y un viaje puede llevar más de uno.
@@ -58,7 +60,6 @@ async function expandSection(page: Page, action: string): Promise<void> {
 async function fillAdvance(page: Page, position: number, data: AdvanceFields): Promise<void> {
   await expandSection(page, '+ Abono')
   const group = advanceGroup(page, position)
-  await group.getByLabel('Fecha del abono', { exact: true }).fill(data.date)
   await group.getByLabel('Concepto del abono', { exact: true }).fill(data.concept)
   await group.getByLabel('Monto recibido (CLP)', { exact: true }).fill(data.amount)
 }
@@ -77,7 +78,6 @@ test('anotar un abono en un flete y verlo al volver a abrirlo', async ({ page })
   const abono = firstAdvance(page)
   await expect(abono, 'el bloque del abono').toBeVisible()
 
-  await abono.getByLabel('Fecha del abono', { exact: true }).fill(advance.date)
   await abono.getByLabel('Concepto del abono', { exact: true }).fill(advance.concept)
   await abono.getByLabel('Monto recibido (CLP)', { exact: true }).fill(advance.amount)
 
@@ -92,7 +92,7 @@ test('anotar un abono en un flete y verlo al volver a abrirlo', async ({ page })
 
   const reopened = firstAdvance(page)
   await expect(reopened, 'el bloque del abono al reabrir el flete').toBeVisible()
-  await expect(reopened.getByLabel('Fecha del abono', { exact: true })).toHaveValue(advance.date)
+  await expect(reopened.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-05-2026')
   await expect(reopened.getByLabel('Concepto del abono', { exact: true })).toHaveValue(advance.concept)
   await expect(reopened.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
 })
@@ -131,7 +131,7 @@ test('anotar dos abonos en el mismo flete y conservar ambos', async ({ page }) =
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(2)
 
   const reopenedFirst = advanceGroup(page, 1)
-  await expect(reopenedFirst.getByLabel('Fecha del abono', { exact: true })).toHaveValue(advance.date)
+  await expect(reopenedFirst.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-05-2026')
   await expect(reopenedFirst.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
     advance.concept,
   )
@@ -141,7 +141,7 @@ test('anotar dos abonos en el mismo flete y conservar ambos', async ({ page }) =
 
   const reopenedSecond = advanceGroup(page, 2)
   await expect(reopenedSecond.getByLabel('Fecha del abono', { exact: true })).toHaveValue(
-    secondAdvance.date,
+    '14-05-2026',
   )
   await expect(reopenedSecond.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
     secondAdvance.concept,
@@ -190,13 +190,13 @@ test('recuperar los abonos y sus datos después de recargar', async ({ page }) =
   )
 
   const first = advanceGroup(page, 1)
-  await expect(first.getByLabel('Fecha del abono', { exact: true })).toHaveValue(advance.date)
+  await expect(first.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-05-2026')
   await expect(first.getByLabel('Concepto del abono', { exact: true })).toHaveValue(advance.concept)
   await expect(first.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
 
   const second = advanceGroup(page, 2)
   await expect(second.getByLabel('Fecha del abono', { exact: true })).toHaveValue(
-    secondAdvance.date,
+    '14-05-2026',
   )
   await expect(second.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
     secondAdvance.concept,
@@ -306,7 +306,7 @@ test('cancelar la eliminación de un abono y conservarlo tal como estaba', async
 
   // Cancelar no borra: el abono sigue a la vista con sus tres datos.
   const kept = advanceGroup(page, 1)
-  await expect(kept.getByLabel('Fecha del abono', { exact: true })).toHaveValue(advance.date)
+  await expect(kept.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-05-2026')
   await expect(kept.getByLabel('Concepto del abono', { exact: true })).toHaveValue(advance.concept)
   await expect(kept.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
 
@@ -364,7 +364,7 @@ test('eliminar un abono deja intactos los demás y no vuelve al recargar', async
 
   const survivor = advanceGroup(page, 1)
   await expect(survivor.getByLabel('Fecha del abono', { exact: true })).toHaveValue(
-    secondAdvance.date,
+    '14-05-2026',
   )
   await expect(survivor.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
     secondAdvance.concept,
@@ -408,7 +408,6 @@ test('guardar un abono sin monto y mostrarlo por completar, no como cero', async
   // Fecha y concepto, sin tocar el monto.
   await page.getByRole('button', { name: '+ Abono', exact: true }).click()
   const abono = firstAdvance(page)
-  await abono.getByLabel('Fecha del abono', { exact: true }).fill(advance.date)
   await abono.getByLabel('Concepto del abono', { exact: true }).fill(advance.concept)
   await expect(abono.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('')
 
@@ -543,7 +542,7 @@ test('descartar un abono guardado con datos rotos sin perder los buenos', async 
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
 
   const survived = advanceGroup(page, 1)
-  await expect(survived.getByLabel('Fecha del abono', { exact: true })).toHaveValue('2026-05-02')
+  await expect(survived.getByLabel('Fecha del abono', { exact: true })).toHaveValue('02-05-2026')
   await expect(survived.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
     'Peaje y petróleo',
   )
@@ -606,7 +605,7 @@ test('Escape en la confirmación no elimina el abono', async ({ page }) => {
  * pasaba igual. Acá se cambian los tres, se cambia uno solo de los dos abonos, y además se afirma
  * que los datos del flete siguen como estaban: guardar desde el editor no puede llevarse el viaje.
  */
-test('corregir fecha, concepto y monto de un abono deja el flete como estaba', async ({ page }) => {
+test('corregir concepto y monto de un abono deja el flete como estaba', async ({ page }) => {
   /** Los tres datos corregidos del segundo abono. */
   const corrected: AdvanceFields = { date: '2026-05-20', concept: 'Peaje y pensión', amount: '99000' }
 
@@ -623,7 +622,6 @@ test('corregir fecha, concepto y monto de un abono deja el flete como estaba', a
   await expect(page).toHaveURL('/fletes')
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
 
-  await advanceGroup(page, 2).getByLabel('Fecha del abono', { exact: true }).fill(corrected.date)
   await advanceGroup(page, 2).getByLabel('Concepto del abono', { exact: true }).fill(corrected.concept)
   await advanceGroup(page, 2)
     .getByLabel('Monto recibido (CLP)', { exact: true })
@@ -634,10 +632,10 @@ test('corregir fecha, concepto y monto de un abono deja el flete como estaba', a
   await expect(page.getByRole('listitem')).toHaveCount(1)
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
 
-  // Los tres datos corregidos del segundo abono.
+  // El segundo abono conserva la fecha del viaje y muestra concepto y monto corregidos.
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(2)
   await expect(advanceGroup(page, 2).getByLabel('Fecha del abono', { exact: true })).toHaveValue(
-    corrected.date,
+    '14-05-2026',
   )
   await expect(
     advanceGroup(page, 2).getByLabel('Concepto del abono', { exact: true }),
@@ -648,7 +646,7 @@ test('corregir fecha, concepto y monto de un abono deja el flete como estaba', a
 
   // El otro abono, intacto.
   await expect(advanceGroup(page, 1).getByLabel('Fecha del abono', { exact: true })).toHaveValue(
-    advance.date,
+    '14-05-2026',
   )
   await expect(
     advanceGroup(page, 1).getByLabel('Concepto del abono', { exact: true }),

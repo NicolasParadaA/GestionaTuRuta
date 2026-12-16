@@ -4,21 +4,18 @@ import type { Expense } from '../domain/expense'
 import { ConfirmDialog } from './ConfirmDialog'
 import { newExpense } from './formDrafts'
 import { TripExpenseRow } from './TripExpenseRow'
+import { useIsDesktop } from './tripFormLayout'
 
 /**
- * Los gastos de un flete, dentro de su editor: el mismo dibujo que los abonos, con la fecha propia
- * que el artboard no dibuja.
+ * Los gastos de un flete, dentro de su editor: una tarjeta por gasto con la fecha de solo lectura
+ * que sigue la fecha del viaje cuando está vacía.
  *
- * Desde la Historia 3b la lista que se edita acá no vive dentro del flete: son los gastos de la
- * lista general que apuntan a este viaje, y los trae la pantalla. Al guardar, el repositorio de
- * gastos reemplaza los de este flete y deja los demás como estaban.
+ * La lista que se edita acá no vive dentro del flete: son los gastos de la lista general que
+ * apuntan a este viaje, y los trae la pantalla. Al guardar, el repositorio de gastos reemplaza los
+ * de este flete y deja los demás como estaban.
  *
- * Una fila es un `fieldset` con su `legend` —«Gasto 1», «Gasto 2»—, que es la misma forma de los
- * abonos y por la misma razón: los rótulos «Fecha del gasto» y «Concepto del gasto» llevan el
- * «del gasto» para no volverse ambiguos con la «Fecha» del flete ni con el «Concepto del abono».
- *
- * Los campos de texto son `InputText` de PrimeReact, los mismos que usan el resto del formulario y
- * los abonos; los tres casilleros compartidos con la pantalla «Gastos» viven en `ExpenseFields`.
+ * Eliminar un gasto pide confirmación con el `ConfirmDialog` de siempre: el gasto solo sale de la
+ * lista cuando se confirma, y cancelar no toca nada.
  */
 
 type Props = {
@@ -29,6 +26,8 @@ type Props = {
 }
 
 export function TripExpenses({ expenses, onChange, tripDate }: Props) {
+  const isDesktop = useIsDesktop()
+
   /** Reemplaza la fila que tiene esa identidad y deja las demás como están. */
   const replaceRow = (replaced: Expense) => {
     onChange(expenses.map((expense) => (expense.id === replaced.id ? replaced : expense)))
@@ -48,11 +47,6 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
 
   return (
     <div className="grid gap-3">
-      <p className="text-sm text-gray-600">
-        Lo que gastaste en este viaje: peajes, pensión, lo que sea. Si todavía no sabes cuánto,
-        déjalo por completar.
-      </p>
-
       {expenses.map((expense, index) => (
         <TripExpenseRow
           key={expense.id}
@@ -70,10 +64,10 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
         type="button"
         outlined
         onClick={() => onChange([...expenses, newExpense()])}
-        className="min-h-12 w-full gap-2"
+        className="min-h-12 w-full gap-2 lg:min-h-10"
       >
         <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
-        Agregar otro gasto
+        {isDesktop ? 'Agregar gasto' : 'Agregar otro gasto'}
       </Button>
 
       <ConfirmDialog

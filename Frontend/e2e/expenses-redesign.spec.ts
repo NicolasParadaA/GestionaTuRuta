@@ -599,7 +599,7 @@ test('crear un gasto con Flete hereda la fecha del viaje y editarlo conserva la 
   await page.goto('/fletes/flete-a/editar')
   const tripGroup = page.getByRole('group', { name: 'Gasto 1', exact: true })
   await expect(tripGroup.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje')
-  await expect(tripGroup.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('2026-12-10')
+  await expect(tripGroup.getByText('Gasto 1 · 10-12-2026', { exact: true })).toBeVisible()
 
   // Quitarle el flete deja la fecha vacía: vuelve a no tener fecha efectiva.
   await page.goto('/gastos')

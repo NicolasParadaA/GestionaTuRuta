@@ -407,7 +407,7 @@ test('al pasar a registros se conservan los odómetros escritos y el foco de la 
   await startOdometer.fill('120000')
   await endOdometer.fill('120500')
 
-  const loadOdometer = page.getByLabel('Odómetro de la carga (km)', { exact: true })
+  const loadOdometer = page.getByLabel('Odómetro carga (km)', { exact: true })
   await loadOdometer.click()
   await page.keyboard.type('120100', { delay: 20 })
 

@@ -1,11 +1,15 @@
 import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
+import { effectiveDateOf, formatShortDate } from '../../../lib/date'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Advance } from '../domain/advance'
 import { conceptLimit } from './fieldLimits'
+import { useIsDesktop } from './tripFormLayout'
 
 type Props = {
   advance: Advance
+  /** La fecha del flete, que es la propuesta para los abonos que no tienen fecha propia. */
+  tripDate: string
   /** La posición que el chofer ve en el rótulo del grupo: la del `legend`, «Abono 2» y no un id. */
   position: number
   onChange: (advance: Advance) => void
@@ -13,82 +17,121 @@ type Props = {
   onDelete: (id: string) => void
 }
 
-/** Una fila de abonos: fecha, concepto y monto, con el grupo y su botón de eliminar. */
-export function TripAdvanceRow({ advance, position, onChange, onDelete }: Props) {
+/** Una fila de abonos: fecha de solo lectura, concepto y monto, con el grupo y su eliminar. */
+export function TripAdvanceRow({ advance, tripDate, position, onChange, onDelete }: Props) {
+  const isDesktop = useIsDesktop()
+
   /** Reemplaza un dato del abono de esta fila y deja los demás como están. */
   const update = (patch: Partial<Advance>) => onChange({ ...advance, ...patch })
 
+  const dateLabel = formatShortDate(effectiveDateOf(advance.date, tripDate))
+  const desktopTitle =
+    dateLabel === '' ? `Abono ${position}` : `Abono ${position} · ${dateLabel}`
+
   return (
-    <fieldset className="grid gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
-      <legend className="px-1 text-sm font-medium text-gray-600">Abono {position}</legend>
+    <fieldset
+      aria-label={`Abono ${position}`}
+      className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 lg:gap-2 lg:p-2"
+    >
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-3">
-        <div className="grid gap-2">
-          <label
-            htmlFor={`${advance.id}-date`}
-            className="text-sm leading-none font-medium text-gray-900"
-          >
-            Fecha del abono
-          </label>
-          <InputText
-            id={`${advance.id}-date`}
-            className="h-12 w-full min-w-0"
-            type="date"
-            defaultValue={advance.date}
-            onChange={(event) => update({ date: event.currentTarget.value })}
-          />
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-gray-600">
+          {isDesktop ? desktopTitle : `Abono ${position}`}
+        </span>
+        {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
+            sin tipo envía el flete. */}
+        <Button
+          type="button"
+          text
+          severity="danger"
+          aria-label={`Eliminar abono ${position}`}
+          onClick={() => onDelete(advance.id)}
+          className="min-h-12 gap-1 px-2 lg:min-h-8"
+        >
+          <i aria-hidden="true" className="pi pi-trash text-base" />
+          {!isDesktop && <span className="text-xs">Eliminar abono {position}</span>}
+        </Button>
+      </div>
 
+      {isDesktop ? (
         <div className="grid gap-2">
-          <label
-            htmlFor={`${advance.id}-concept`}
-            className="text-sm leading-none font-medium text-gray-900"
-          >
-            Concepto del abono
-          </label>
           <InputText
-            id={`${advance.id}-concept`}
-            className="h-12 w-full min-w-0"
+            aria-label="Concepto del abono"
+            className="min-h-10 w-full min-w-0"
             type="text"
             maxLength={conceptLimit}
             spellCheck={false}
-            placeholder="Ej.: peaje y petróleo"
+            placeholder="Concepto"
             defaultValue={advance.concept}
             onChange={(event) => update({ concept: event.currentTarget.value })}
           />
-        </div>
-
-        <div className="col-span-full grid gap-2">
-          <label
-            htmlFor={`${advance.id}-amount`}
-            className="text-sm leading-none font-medium text-gray-900"
-          >
-            Monto recibido (CLP)
-          </label>
           <InputText
-            id={`${advance.id}-amount`}
-            className="h-12 w-full min-w-0"
+            aria-label="Monto recibido"
+            className="min-h-10 w-full min-w-0"
             type="text"
             inputMode="numeric"
-            placeholder="Por completar"
+            placeholder="Monto"
             defaultValue={advance.amount === null ? '' : formatDecimal(advance.amount)}
             onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
           />
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-2">
+            <label
+              htmlFor={`${advance.id}-date`}
+              className="text-xs leading-none font-medium text-gray-900"
+            >
+              Fecha del abono
+            </label>
+            <InputText
+              id={`${advance.id}-date`}
+              className="h-12 w-full min-w-0"
+              type="text"
+              value={dateLabel}
+              readOnly
+            />
+          </div>
 
-      {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
-          sin tipo envía el flete. */}
-      <Button
-        type="button"
-        text
-        severity="danger"
-        onClick={() => onDelete(advance.id)}
-        className="min-h-12 justify-self-start gap-2"
-      >
-        <i aria-hidden="true" className="pi pi-trash text-base" />
-        Eliminar abono {position}
-      </Button>
+          <div className="grid gap-2">
+            <label
+              htmlFor={`${advance.id}-concept`}
+              className="text-xs leading-none font-medium text-gray-900"
+            >
+              Concepto
+            </label>
+            <InputText
+              id={`${advance.id}-concept`}
+              aria-label="Concepto del abono"
+              className="h-12 w-full min-w-0"
+              type="text"
+              maxLength={conceptLimit}
+              spellCheck={false}
+              placeholder="Ej.: peaje y petróleo"
+              defaultValue={advance.concept}
+              onChange={(event) => update({ concept: event.currentTarget.value })}
+            />
+          </div>
+
+          <div className="col-span-full grid gap-2">
+            <label
+              htmlFor={`${advance.id}-amount`}
+              className="text-xs leading-none font-medium text-gray-900"
+            >
+              Monto recibido (CLP)
+            </label>
+            <InputText
+              id={`${advance.id}-amount`}
+              className="h-12 w-full min-w-0"
+              type="text"
+              inputMode="numeric"
+              placeholder="Por completar"
+              defaultValue={advance.amount === null ? '' : formatDecimal(advance.amount)}
+              onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
+            />
+          </div>
+        </div>
+      )}
     </fieldset>
   )
 }

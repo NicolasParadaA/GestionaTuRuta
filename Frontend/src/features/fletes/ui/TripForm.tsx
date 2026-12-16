@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { newId } from '../../../lib/id'
+import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
@@ -8,6 +9,7 @@ import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
 import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
+import { advanceTotalOf, expenseTotalOf, fuelTotalOf } from '../domain/tripMetrics'
 import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
 import { TripAdvances } from './TripAdvances'
 import { TripDataFields } from './TripDataFields'
@@ -132,10 +134,26 @@ export function TripForm({
     )
   }
 
+  const totalMeta = (amount: number, accent = false) => (
+    <span
+      className={cn(
+        'font-mono text-sm font-medium tabular-nums',
+        accent ? 'text-blue-700' : 'text-gray-900',
+      )}
+    >
+      {formatMoney(amount)}
+    </span>
+  )
+
   const renderSection = (key: TripFormSectionKey) => {
     if (key === 'fuel') {
       return (
-        <TripFormSection key={key} title="Combustible y odómetro" icon="pi-truck">
+        <TripFormSection
+          key={key}
+          title="Combustible y odómetro"
+          icon="pi-truck"
+          meta={totalMeta(fuelTotalOf(fuelLoads))}
+        >
           <TripFuel
             savedStartOdometer={trip?.startOdometer ?? null}
             savedEndOdometer={trip?.endOdometer ?? null}
@@ -147,14 +165,24 @@ export function TripForm({
     }
     if (key === 'expenses') {
       return (
-        <TripFormSection key={key} title="Gastos del flete" icon="pi-receipt">
+        <TripFormSection
+          key={key}
+          title="Gastos del flete"
+          icon="pi-receipt"
+          meta={totalMeta(expenseTotalOf(expenses))}
+        >
           <TripExpenses expenses={expenses} onChange={setExpenses} tripDate={date} />
         </TripFormSection>
       )
     }
     return (
-      <TripFormSection key={key} title="Abonos" icon="pi-wallet">
-        <TripAdvances advances={advances} onChange={setAdvances} />
+      <TripFormSection
+        key={key}
+        title="Abonos"
+        icon="pi-wallet"
+        meta={totalMeta(advanceTotalOf(advances), true)}
+      >
+        <TripAdvances advances={advances} onChange={setAdvances} tripDate={date} />
       </TripFormSection>
     )
   }

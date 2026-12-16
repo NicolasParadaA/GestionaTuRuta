@@ -1,7 +1,24 @@
+import { useSyncExternalStore } from 'react'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
 import type { FuelLoad } from '../domain/fuelLoad'
 import { hasAdvancesContent, hasExpensesContent, hasFuelContent } from '../domain/tripMetrics'
+
+/** El mismo corte que `lg` de Tailwind: escritorio desde 1024 px. */
+const desktopMediaQuery = '(min-width: 1024px)'
+
+const subscribeToDesktop = (onChange: () => void): (() => void) => {
+  const media = window.matchMedia(desktopMediaQuery)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
+
+const desktopSnapshot = (): boolean => window.matchMedia(desktopMediaQuery).matches
+
+/** Si la pantalla está en el layout de escritorio del rediseño. */
+export function useIsDesktop(): boolean {
+  return useSyncExternalStore(subscribeToDesktop, desktopSnapshot, () => false)
+}
 
 /** Las tres secciones de registros del formulario de flete. */
 export type TripFormSectionKey = 'fuel' | 'expenses' | 'advances'

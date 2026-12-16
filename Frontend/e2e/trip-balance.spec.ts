@@ -145,7 +145,7 @@ test('corregir un monto en el editor cambia el saldo al volver a la lista', asyn
 
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
   const advance = page.getByRole('group', { name: 'Abono 1', exact: true })
-  await advance.getByLabel('Monto recibido (CLP)', { exact: true }).fill('250000')
+  await advance.getByLabel('Monto recibido', { exact: true }).fill('250000')
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')
 

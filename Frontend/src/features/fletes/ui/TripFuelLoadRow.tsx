@@ -2,6 +2,7 @@ import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
 import { parseDecimal } from '../../../lib/number'
 import type { FuelLoad } from '../domain/fuelLoad'
+import { useIsDesktop } from './tripFormLayout'
 import { formatSavedNumber } from './tripFormModel'
 
 type Props = {
@@ -15,24 +16,45 @@ type Props = {
 
 /** Una fila de carga de combustible: odómetro, litros y monto, con el grupo y su botón de eliminar. */
 export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
+  const isDesktop = useIsDesktop()
+
   /** Reemplaza un dato de esta carga y deja los demás como están. */
   const update = (patch: Partial<FuelLoad>) => onChange({ ...load, ...patch })
 
   return (
-    <fieldset className="grid gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
-      <legend className="px-1 text-sm font-medium text-gray-600">Carga {position}</legend>
+    <fieldset
+      aria-label={`Carga ${position}`}
+      className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 lg:gap-2 lg:p-2"
+    >
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-gray-600">Carga {position}</span>
+        {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
+            sin tipo envía el flete. */}
+        <Button
+          type="button"
+          text
+          severity="danger"
+          aria-label={`Eliminar carga ${position}`}
+          onClick={() => onDelete(load.id)}
+          className="min-h-12 gap-1 px-2 lg:min-h-8"
+        >
+          <i aria-hidden="true" className="pi pi-trash text-base" />
+          <span className="text-xs">Eliminar carga {position}</span>
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <div className="grid gap-2">
           <label
             htmlFor={`${load.id}-odometer`}
-            className="text-sm leading-none font-medium text-gray-900"
+            className="text-xs leading-none font-medium text-gray-900"
           >
-            Odómetro de la carga (km)
+            {isDesktop ? 'Odómetro carga' : 'Odómetro carga (km)'}
           </label>
           <InputText
             id={`${load.id}-odometer`}
-            className="h-12 w-full min-w-0"
+            className="h-12 w-full min-w-0 lg:min-h-10"
             type="text"
             inputMode="decimal"
             placeholder="Por completar"
@@ -44,13 +66,13 @@ export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
         <div className="grid gap-2">
           <label
             htmlFor={`${load.id}-liters`}
-            className="text-sm leading-none font-medium text-gray-900"
+            className="text-xs leading-none font-medium text-gray-900"
           >
             Litros
           </label>
           <InputText
             id={`${load.id}-liters`}
-            className="h-12 w-full min-w-0"
+            className="h-12 w-full min-w-0 lg:min-h-10"
             type="text"
             inputMode="decimal"
             placeholder="Por completar"
@@ -59,16 +81,16 @@ export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
           />
         </div>
 
-        <div className="col-span-full grid gap-2">
+        <div className="col-span-2 grid gap-2 lg:col-span-1">
           <label
             htmlFor={`${load.id}-amount`}
-            className="text-sm leading-none font-medium text-gray-900"
+            className="text-xs leading-none font-medium text-gray-900"
           >
-            Monto de combustible (CLP)
+            {isDesktop ? 'Monto (CLP)' : 'Monto de combustible (CLP)'}
           </label>
           <InputText
             id={`${load.id}-amount`}
-            className="h-12 w-full min-w-0"
+            className="h-12 w-full min-w-0 lg:min-h-10"
             type="text"
             inputMode="numeric"
             placeholder="Por completar"
@@ -77,19 +99,6 @@ export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
           />
         </div>
       </div>
-
-      {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
-          sin tipo envía el flete. */}
-      <Button
-        type="button"
-        text
-        severity="danger"
-        onClick={() => onDelete(load.id)}
-        className="min-h-12 justify-self-start gap-2"
-      >
-        <i aria-hidden="true" className="pi pi-trash text-base" />
-        Eliminar carga {position}
-      </Button>
     </fieldset>
   )
 }

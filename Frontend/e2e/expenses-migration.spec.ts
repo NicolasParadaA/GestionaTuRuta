@@ -91,20 +91,20 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
   await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
     'Peaje',
   )
-  await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
+  await expect(expenseGroup(page, 1).getByLabel('Monto del gasto', { exact: true })).toHaveValue(
     '4.000',
   )
   await expect(expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
     'Pensión',
   )
-  await expect(expenseGroup(page, 2).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
+  await expect(expenseGroup(page, 2).getByLabel('Monto del gasto', { exact: true })).toHaveValue(
     '12.000',
   )
 
   // La migración no tocó los abonos.
   const advanceGroup = page.getByRole('group', { name: 'Abono 1', exact: true })
   await expect(
-    advanceGroup.getByLabel('Monto recibido (CLP)', { exact: true }),
+    advanceGroup.getByLabel('Monto recibido', { exact: true }),
     'el abono quedó como estaba',
   ).toHaveValue('150.000')
 
@@ -170,10 +170,10 @@ test('un flete guardado sin gastos no inventa ninguno', async ({ page }) => {
     'la fila vacía no se rellenó con nada',
   ).toHaveValue('')
   await expect(
-    expensesShown.getByLabel('Monto del gasto (CLP)', { exact: true }),
+    expensesShown.getByLabel('Monto del gasto', { exact: true }),
     'la fila vacía no se rellenó con un cero',
   ).toHaveValue('')
-  await expect(expensesShown.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(legacy.date)
+  await expect(expensesShown.getByText('Gasto 1 · 20-04-2026', { exact: true })).toBeVisible()
 
   // Guardar el flete sin anotar el gasto no inventa uno.
   await page.getByRole('button', { name: 'Guardar avance' }).click()

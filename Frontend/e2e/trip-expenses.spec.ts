@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+test.use({ viewport: { width: 390, height: 844 } })
+
 /**
  * Historia 3a — Gastos del flete (`plan.md`, «Historia 3a — Gastos del flete»).
  *
@@ -49,7 +51,6 @@ async function expandSection(page: Page, action: string): Promise<void> {
 async function fillExpense(page: Page, position: number, fields: ExpenseFields): Promise<void> {
   await expandSection(page, '+ Gasto')
   const group = expenseGroup(page, position)
-  await group.getByLabel('Fecha del gasto', { exact: true }).fill(fields.date)
   await group.getByLabel('Concepto del gasto', { exact: true }).fill(fields.concept)
   await group.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(fields.amount)
 }
@@ -58,7 +59,6 @@ async function fillExpense(page: Page, position: number, fields: ExpenseFields):
 async function fillFirstAdvance(page: Page): Promise<void> {
   await expandSection(page, '+ Abono')
   const group = page.getByRole('group', { name: 'Abono 1', exact: true })
-  await group.getByLabel('Fecha del abono', { exact: true }).fill(advance.date)
   await group.getByLabel('Concepto del abono', { exact: true }).fill(advance.concept)
   await group.getByLabel('Monto recibido (CLP)', { exact: true }).fill(advance.amount)
 }
@@ -105,7 +105,7 @@ test('anotar un gasto en un flete y verlo al volver a abrirlo', async ({ page })
 
   await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(1)
   await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
-    expense.date,
+    '14-06-2026',
   )
   await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
     expense.concept,
@@ -140,7 +140,7 @@ test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page }) =
     '4.000',
   )
   await expect(expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
-    secondExpense.date,
+    '14-06-2026',
   )
   await expect(expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
     secondExpense.concept,
@@ -189,7 +189,7 @@ test('guardar un gasto sin monto y mostrarlo por completar, no como cero', async
  * gasto. `''` significa «no la completé» y la pantalla la resuelve con la del flete, así que un
  * flete viejo con filas sin fecha propia sigue mostrando la fecha correcta después de recargar.
  */
-test('el gasto nuevo sigue a la fecha del flete hasta que se cambia a mano', async ({ page }) => {
+test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', async ({ page }) => {
   await openNewTrip(page)
 
   const tripDate = page.getByLabel('Fecha', { exact: true })
@@ -197,30 +197,29 @@ test('el gasto nuevo sigue a la fecha del flete hasta que se cambia a mano', asy
   const secondDate = expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })
 
   // La primera fila sigue a la fecha del viaje, que se escribió después de que la fila existiera.
-  await expect(firstDate).toHaveValue(trip.date)
+  await expect(firstDate).toHaveValue('14-06-2026')
+  await expect(firstDate).toHaveAttribute('readonly', '')
 
   await tripDate.fill(secondExpense.date)
-  await expect(firstDate).toHaveValue(secondExpense.date)
+  await expect(firstDate).toHaveValue('15-06-2026')
 
   // Al agregar otro gasto, la fecha del viaje también es la propuesta.
   await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
-  await expect(secondDate).toHaveValue(secondExpense.date)
+  await expect(secondDate).toHaveValue('15-06-2026')
 
-  // Una fecha escrita a mano manda: esa fila deja de seguir al viaje.
-  await fillExpense(page, 2, correctedExpense)
-  await tripDate.fill('2026-06-20')
-  await expect(secondDate).toHaveValue(correctedExpense.date)
-  await expect(firstDate).toHaveValue('2026-06-20')
-
-  // Vaciarla la vuelve a atar, y lo guardado respeta las dos cosas después de recargar.
+  await fillExpense(page, 2, { date: '', concept: correctedExpense.concept, amount: correctedExpense.amount })
   await fillExpense(page, 1, { date: '', concept: expense.concept, amount: expense.amount })
+  await tripDate.fill('2026-06-20')
+  await expect(secondDate).toHaveValue('20-06-2026')
+  await expect(firstDate).toHaveValue('20-06-2026')
+
   await saveAndReopen(page)
 
   await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
-    '2026-06-20',
+    '20-06-2026',
   )
   await expect(expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
-    correctedExpense.date,
+    '20-06-2026',
   )
 })
 
@@ -276,7 +275,7 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
     '',
   )
   await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
-    legacy.date,
+    '20-04-2026',
   )
 
   // Guardar el flete viejo no le inventa un gasto ni le borra lo que tenía.
@@ -298,7 +297,7 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
  * Un gasto se corrige mal de dos maneras: no cambia nada, o se lleva puesto lo que estaba al lado.
  * Por eso se cambian los tres datos de un gasto y se afirma el otro gasto, el abono y el viaje.
  */
-test('corregir fecha, concepto y monto de un gasto deja los demás y los abonos como estaban', async ({
+test('corregir concepto y monto de un gasto deja los demás y los abonos como estaban', async ({
   page,
 }) => {
   await openNewTrip(page)
@@ -309,9 +308,6 @@ test('corregir fecha, concepto y monto de un gasto deja los demás y los abonos 
 
   await saveAndReopen(page)
 
-  await expenseGroup(page, 2)
-    .getByLabel('Fecha del gasto', { exact: true })
-    .fill(correctedExpense.date)
   await expenseGroup(page, 2)
     .getByLabel('Concepto del gasto', { exact: true })
     .fill(correctedExpense.concept)
@@ -325,9 +321,9 @@ test('corregir fecha, concepto y monto de un gasto deja los demás y los abonos 
   await expect(page.getByRole('listitem')).toHaveCount(1)
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
 
-  // El gasto corregido, con sus tres datos nuevos.
+  // El gasto corregido conserva la fecha del viaje y muestra concepto y monto nuevos.
   await expect(expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
-    correctedExpense.date,
+    '14-06-2026',
   )
   await expect(expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
     correctedExpense.concept,
@@ -338,7 +334,7 @@ test('corregir fecha, concepto y monto de un gasto deja los demás y los abonos 
 
   // El otro gasto, intacto.
   await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
-    expense.date,
+    '14-06-2026',
   )
   await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
     expense.concept,
@@ -349,7 +345,7 @@ test('corregir fecha, concepto y monto de un gasto deja los demás y los abonos 
 
   // El abono, intacto.
   const advanceGroup = page.getByRole('group', { name: 'Abono 1', exact: true })
-  await expect(advanceGroup.getByLabel('Fecha del abono', { exact: true })).toHaveValue(advance.date)
+  await expect(advanceGroup.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-06-2026')
   await expect(advanceGroup.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
     advance.concept,
   )
@@ -470,7 +466,7 @@ test('eliminar un gasto deja intactos los demás y no vuelve al recargar', async
   const expensesShown = page.getByRole('group', { name: /^Gasto \d+$/ })
   await expect(expensesShown).toHaveCount(1)
   await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
-    expense.date,
+    '14-06-2026',
   )
   await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
     expense.concept,

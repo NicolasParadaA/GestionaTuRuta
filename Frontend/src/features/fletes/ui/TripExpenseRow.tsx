@@ -1,6 +1,8 @@
 import { Button } from 'primereact/button'
+import { effectiveDateOf, formatShortDate } from '../../../lib/date'
 import type { Expense } from '../domain/expense'
 import { ExpenseFields } from './ExpenseFields'
+import { useIsDesktop } from './tripFormLayout'
 
 type Props = {
   expense: Expense
@@ -13,28 +15,52 @@ type Props = {
   onDelete: (id: string) => void
 }
 
-/** Una fila de gastos dentro del editor del flete, con los casilleros compartidos de gasto. */
+/**
+ * Una fila de gastos dentro del editor del flete, con los casilleros compartidos de gasto.
+ *
+ * En móvil es una tarjeta con etiquetas visibles y la fecha de solo lectura; en escritorio es una
+ * fila condensada cuyo título lleva la fecha efectiva `DD-MM-YYYY`, con los campos nombrados por
+ * `aria-label`. La fecha propia guardada se conserva; la vacía sigue la fecha del flete.
+ */
 export function TripExpenseRow({ expense, tripDate, position, onChange, onDelete }: Props) {
-  return (
-    <fieldset className="grid gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
-      <legend className="px-1 text-sm font-medium text-gray-600">Gasto {position}</legend>
+  const isDesktop = useIsDesktop()
+  const dateLabel = formatShortDate(effectiveDateOf(expense.date, tripDate))
+  const desktopTitle =
+    dateLabel === '' ? `Gasto ${position}` : `Gasto ${position} · ${dateLabel}`
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-3">
-        <ExpenseFields expense={expense} tripDate={tripDate} onChange={onChange} />
+  return (
+    <fieldset
+      aria-label={`Gasto ${position}`}
+      className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 lg:gap-2 lg:p-2"
+    >
+
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-gray-600">
+          {isDesktop ? desktopTitle : `Gasto ${position}`}
+        </span>
+        {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
+            sin tipo envía el flete. */}
+        <Button
+          type="button"
+          text
+          severity="danger"
+          aria-label={`Eliminar gasto ${position}`}
+          onClick={() => onDelete(expense.id)}
+          className="min-h-12 gap-1 px-2 lg:min-h-8"
+        >
+          <i aria-hidden="true" className="pi pi-trash text-base" />
+          {!isDesktop && <span className="text-xs">Eliminar gasto {position}</span>}
+        </Button>
       </div>
 
-      {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
-          sin tipo envía el flete. */}
-      <Button
-        type="button"
-        text
-        severity="danger"
-        onClick={() => onDelete(expense.id)}
-        className="min-h-12 justify-self-start gap-2"
-      >
-        <i aria-hidden="true" className="pi pi-trash text-base" />
-        Eliminar gasto {position}
-      </Button>
+      <div className={isDesktop ? 'grid gap-2' : 'grid grid-cols-2 gap-3'}>
+        <ExpenseFields
+          expense={expense}
+          tripDate={tripDate}
+          onChange={onChange}
+          variant={isDesktop ? 'trip-desktop' : 'trip-mobile'}
+        />
+      </div>
     </fieldset>
   )
 }

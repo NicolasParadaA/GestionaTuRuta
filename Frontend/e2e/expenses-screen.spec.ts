@@ -197,9 +197,9 @@ test('asignarle un flete y verlo también en el editor de ese flete', async ({ p
   const tripExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
   await expect(tripExpenses, 'el flete tiene el gasto que se le asignó').toHaveCount(1)
   const group = page.getByRole('group', { name: 'Gasto 1', exact: true })
-  await expect(group.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(expense.date)
+  await expect(group.getByText('Gasto 1 · 14-06-2026', { exact: true })).toBeVisible()
   await expect(group.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(expense.concept)
-  await expect(group.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
+  await expect(group.getByLabel('Monto del gasto', { exact: true })).toHaveValue('4.000')
 })
 
 test('quitarle el flete lo saca del editor y lo deja en la lista de gastos', async ({ page }) => {
@@ -227,8 +227,8 @@ test('quitarle el flete lo saca del editor y lo deja en la lista de gastos', asy
   const tripExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
   await expect(tripExpenses, 'el gasto salió del flete').toHaveCount(1)
   await expect(tripExpenses.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('')
-  await expect(tripExpenses.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('')
-  await expect(tripExpenses.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(trip.date)
+  await expect(tripExpenses.getByLabel('Monto del gasto', { exact: true })).toHaveValue('')
+  await expect(tripExpenses.getByText('Gasto 1 · 14-06-2026', { exact: true })).toBeVisible()
 })
 
 test('eliminar un gasto pregunta antes y solo confirma lo que corresponde', async ({ page }) => {
