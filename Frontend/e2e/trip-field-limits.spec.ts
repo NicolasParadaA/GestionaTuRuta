@@ -58,5 +58,12 @@ test('los casilleros aceptan direcciones reales completas y cortan un párrafo e
 
   const trip = page.getByRole('listitem').first()
   await expect(trip).toContainText(longAddress)
-  await expect(trip).toContainText('y'.repeat(NOTES_LIMIT))
+
+  // Las observaciones siguen guardadas: se leen al reabrir el flete.
+  await trip.getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/[^/]+\/editar$/)
+  await expect(page.getByLabel('Origen', { exact: true })).toHaveValue(longAddress)
+  await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(
+    'y'.repeat(NOTES_LIMIT),
+  )
 })

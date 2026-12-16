@@ -57,11 +57,17 @@ test('los fletes sin fecha van al final, bajo «Fecha por completar», sin fecha
   // Lo que esta fila tiene que callar es la fecha, no el resto: se afirma la ausencia de fecha y
   // no el texto completo, que se rompe con cada línea que la fila gane. Y el flete de arriba
   // prueba antes que el patrón reconoce una fecha de verdad, para que la ausencia no pase por vacío.
-  await expect(trips.first()).toContainText('14 de mayo de 2026')
+  await expect(trips.first()).toContainText('14-05-2026')
+  await expect(trips.first()).toContainText('14-05-2026 · Guía por completar')
+  await expect(trips.first()).toContainText('Mayo → Destino por completar')
   await expect(undatedRows).not.toContainText(/\d{1,2} de \p{L}+ de \d{4}/u)
+  await expect(undatedRows).not.toContainText('14-05-2026')
+  await expect(undatedRows).toContainText('Fecha por completar · Guía por completar')
 
   // Y el enlace dice qué hace y sobre qué flete, para que el chofer sepa que eso se abre.
-  await expect(undatedRows.getByRole('link')).toHaveAccessibleName('Abrir flete Sin fecha')
+  await expect(undatedRows.getByRole('link', { name: /^Abrir flete/ })).toHaveAccessibleName(
+    'Abrir flete Sin fecha → Destino por completar',
+  )
 })
 
 /**

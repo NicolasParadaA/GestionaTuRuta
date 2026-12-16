@@ -54,10 +54,9 @@ async function expectOneCorrectedTrip(page: Page): Promise<void> {
   // La mitad intacta: los datos que el formulario mostró y nadie tocó.
   for (const value of [
     `Guía ${saved.guide}`,
-    '14 de mayo de 2026',
+    '14-05-2026',
     saved.product,
     '28.000 kg',
-    saved.notes,
   ]) {
     await expect(trip, `dato «${value}» sin tocar`).toContainText(value)
   }
@@ -97,4 +96,8 @@ test('corregir un flete guardado conserva sus otros datos, sin duplicarlo y tras
 
   await expect(page).toHaveURL('/fletes')
   await expectOneCorrectedTrip(page)
+
+  // Las observaciones tampoco se tocaron: siguen guardadas al reabrir el flete.
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(saved.notes)
 })

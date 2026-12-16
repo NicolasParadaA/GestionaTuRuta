@@ -1,88 +1,149 @@
+import { Fragment } from 'react'
 import { Link } from 'react-router'
+import { formatSavedTime } from '../../../lib/date'
 import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
+import type { Expense } from '../domain/expense'
 import { fuelSummaryOf } from '../domain/fuelEfficiency'
 import type { Trip } from '../domain/trip'
+import { advanceTotalOf, fuelTotalOf, tripExpenseTotalOf } from '../domain/tripMetrics'
+import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
 import { TripFuelSummary } from './TripFuelSummary'
-import { factsOf, headingOf, linkNameOf, routeOf } from './tripRowModel'
+import { descriptionPartsOf, linkNameOf, metaOf, routeOf } from './tripRowModel'
+
+const statusBadgeClass: Record<TripStatus, string> = {
+  draft: 'bg-gray-200 text-gray-700',
+  in_route: 'bg-blue-50 text-blue-700',
+  completed: 'bg-gray-100 text-gray-600',
+}
 
 /**
- * Una fila de «Mis fletes»: muestra lo que el flete tiene anotado y calla lo que falta.
+ * Una tarjeta de «Mis fletes»: estado derivado del contenido, recorrido, descripción breve y la
+ * acción principal de la tarjeta (métricas o borrador) sobre el saldo y el resumen de combustible
+ * en un área secundaria compacta, para conservar la funcionalidad previa sin alterar el diseño.
  *
- * La tarjeta usa superficies, bordes y radios nativos de Tailwind. En móvil apila los datos y el
- * bloque de saldo/enlace; en escritorio reparte los datos a la izquierda y el saldo con el enlace
- * a la derecha. Cada parte se omite entera cuando el flete no tiene ese dato.
- *
- * La fila sigue siendo un `<li>` y el enlace «Abrir» conserva su `href` y su nombre accesible.
- * El resumen de combustible es el mismo del editor (`TripFuelSummary`).
+ * La fila sigue siendo un `<li>` y el título del recorrido es el enlace «Abrir flete ...» que
+ * lleva al editor. El resumen de combustible es el mismo del editor (`TripFuelSummary`).
  */
-export function TripRow({ trip, balance }: { trip: Trip; balance: number }) {
-  const heading = headingOf(trip)
+export function TripRow({
+  trip,
+  expenses,
+  balance,
+}: {
+  trip: Trip
+  expenses: readonly Expense[]
+  balance: number
+}) {
+  const status = tripStatusOf(trip)
   const route = routeOf(trip)
-  const facts = factsOf(trip)
+  const meta = metaOf(trip)
+  const descriptionParts = descriptionPartsOf(trip, expenses)
   const fuelSummary = fuelSummaryOf(trip)
+  const savedTime = formatSavedTime(trip.updatedAt)
+  const editPath = `/fletes/${trip.id}/editar`
+
+  const metrics = [
+    {
+      label: 'Diésel',
+      value: fuelTotalOf(trip.fuelLoads),
+      valueClass: 'text-sm font-semibold tabular-nums text-gray-900',
+    },
+    {
+      label: 'Gastos',
+      value: tripExpenseTotalOf(trip.id, expenses),
+      valueClass: 'text-sm font-semibold tabular-nums text-gray-900',
+    },
+    {
+      label: 'Abonos',
+      value: advanceTotalOf(trip.advances),
+      valueClass: 'text-sm font-semibold tabular-nums text-blue-700',
+    },
+  ] as const
 
   return (
     <li>
-      <article className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-4 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-          {(heading !== '' || route !== '') && (
-            <div className="flex flex-col gap-1">
-              {heading !== '' && (
-                <p className="text-xs font-medium text-gray-500">{heading}</p>
-              )}
-              {route !== '' && (
-                <div className="text-base font-semibold leading-snug break-words text-gray-900">
+      <article className="flex h-full flex-col justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
+        <div className="flex flex-col gap-2">
+          <header className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="text-xs font-medium text-gray-500 tabular-nums">{meta}</span>
+              <h2 className="text-base font-semibold leading-snug text-gray-900">
+                <Link
+                  to={editPath}
+                  aria-label={`Abrir flete ${linkNameOf(trip)}`}
+                  className="inline-flex min-h-12 items-center rounded-md break-words transition-colors hover:text-blue-700"
+                >
                   {route}
-                </div>
-              )}
+                </Link>
+              </h2>
             </div>
-          )}
+            <span
+              className={cn(
+                'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
+                statusBadgeClass[status],
+              )}
+            >
+              {tripStatusLabels[status]}
+            </span>
+          </header>
 
-          {facts.length > 0 && (
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {facts.map((fact) => (
-                <div key={fact.label} className="min-w-0">
-                  <dt className="text-xs font-medium text-gray-500">{fact.label}</dt>
-                  <dd className="mt-1 text-sm font-medium break-words text-gray-900">
-                    {fact.value}
-                  </dd>
+          {descriptionParts.length > 0 && (
+            <p className="text-sm break-words text-gray-600 tabular-nums">
+              {descriptionParts.map((part, index) => (
+                <Fragment key={`${part}-${index}`}>
+                  {index > 0 && <span aria-hidden="true"> · </span>}
+                  <span>{part}</span>
+                </Fragment>
+              ))}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-2 border-t border-gray-200 pt-2">
+          {status === 'draft' ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {savedTime !== '' && (
+                <span className="text-xs font-medium text-gray-600">
+                  Guardado {savedTime}
+                </span>
+              )}
+              <Link
+                to={editPath}
+                className="ml-auto inline-flex min-h-12 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 transition-colors hover:bg-gray-50"
+              >
+                Seguir editando
+              </Link>
+            </div>
+          ) : (
+            <dl className="grid grid-cols-3 gap-2">
+              {metrics.map((metric, index) => (
+                <div
+                  key={metric.label}
+                  className={cn('flex flex-col', index === 2 && 'text-right')}
+                >
+                  <dt className="text-xs font-medium text-gray-500">{metric.label}</dt>
+                  <dd className={metric.valueClass}>{formatMoney(metric.value)}</dd>
                 </div>
               ))}
             </dl>
           )}
 
-          <TripFuelSummary summary={fuelSummary} showEfficiency />
-
-          {trip.notes !== '' && (
-            <p className="text-sm break-words text-gray-600">
-              <span className="font-medium text-gray-900">Observaciones: </span>
-              {trip.notes}
-            </p>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-3 border-t border-gray-200 pt-3 lg:col-span-1 lg:h-full lg:justify-between lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
-          <dl className="flex items-baseline justify-between gap-3">
-            <dt className="text-xs font-medium text-gray-500">Saldo</dt>
-            <dd
-              className={cn(
-                'text-lg font-semibold',
-                balance < 0 ? 'text-red-600' : 'text-gray-900',
-              )}
-            >
-              {formatMoney(balance)}
-            </dd>
-          </dl>
-
-          <Link
-            to={`/fletes/${trip.id}/editar`}
-            aria-label={`Abrir flete ${linkNameOf(trip)}`}
-            className="p-button p-component p-button-outlined flex min-h-12 w-full items-center justify-between"
-          >
-            Abrir
-            <i aria-hidden="true" className="pi pi-chevron-right" />
-          </Link>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-gray-100 pt-2">
+            <dl className="flex items-baseline gap-2">
+              <dt className="text-xs font-medium text-gray-500">Saldo</dt>
+              <dd
+                className={cn(
+                  'text-sm font-semibold tabular-nums',
+                  balance < 0 ? 'text-red-600' : 'text-gray-900',
+                )}
+              >
+                {formatMoney(balance)}
+              </dd>
+            </dl>
+            <div className="min-w-0">
+              <TripFuelSummary summary={fuelSummary} showEfficiency />
+            </div>
+          </div>
         </div>
       </article>
     </li>

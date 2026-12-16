@@ -37,6 +37,8 @@ test('guardar un flete a medio completar muestra los datos ingresados', async ({
   for (const value of ['Maipú', 'Rancagua', 'ca-24 Asfalto', '28.000']) {
     await expect(trip, `dato «${value}»`).toContainText(value)
   }
+  await expect(trip.getByText('En ruta', { exact: true })).toBeVisible()
+  await expect(trip).toContainText('ca-24 Asfalto · 28.000 kg')
 
   for (const leaked of ['undefined', 'null', 'NaN']) {
     await expect(trip, `campo vacío filtrado como «${leaked}»`).not.toContainText(leaked)

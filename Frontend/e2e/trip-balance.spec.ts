@@ -100,7 +100,11 @@ test('un flete que gastó más de lo abonado muestra el saldo en negativo', asyn
 
   const row = onlyRow(page)
   await expect(row).toHaveCount(1)
+  const negative = row.getByText('-$60.000', { exact: true })
   await expect(row, '$100.000 abonados menos $160.000 gastados').toContainText('-$60.000')
+  await expect(negative, 'el saldo negativo se muestra en rojo').toHaveClass(/text-red-600/)
+  await expect(row.getByText('$100.000', { exact: true })).toBeVisible()
+  await expect(row.getByText('$160.000', { exact: true })).toBeVisible()
 })
 
 /** Un flete con un abono y un gasto sin monto, además de montos sí anotados. */

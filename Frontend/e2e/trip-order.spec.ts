@@ -42,5 +42,9 @@ test('los fletes se listan de la fecha más reciente a la más antigua', async (
   await expect(trips).toHaveCount(3)
 
   // La lista de textos se compara posición por posición: junio (más reciente), mayo, marzo.
-  await expect(trips).toContainText(['Junio', 'Mayo', 'Marzo'])
+  await expect(trips).toContainText([
+    'Junio → Destino por completar',
+    'Mayo → Destino por completar',
+    'Marzo → Destino por completar',
+  ])
 })

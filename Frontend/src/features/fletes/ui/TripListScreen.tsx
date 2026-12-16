@@ -1,19 +1,30 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { formatMonthYearLower } from '../../../lib/date'
+import { cn } from '../../../lib/utils'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
+import { balanceOf } from '../domain/tripBalance'
 import type { Trip } from '../domain/trip'
 import { sortTripsNewestFirst } from '../domain/tripOrder'
-import { balanceOf } from '../domain/tripBalance'
+import {
+  matchesTripFilter,
+  tripFilterLabels,
+  tripFilters,
+  type TripFilter,
+} from '../domain/tripStatus'
+import { FletesSectionTabs } from './FletesSectionTabs'
 import { TripRow } from './TripRow'
 
 /**
- * Pantalla «Mis fletes»: una fila por flete guardado, leída por el puerto de guardado y ordenada
- * de la fecha más reciente a la más antigua.
+ * Pantalla «Mis fletes»: una tarjeta por flete guardado, leída por el puerto de guardado y
+ * ordenada de la fecha más reciente a la más antigua, con los fletes sin fecha agrupados al final
+ * bajo «Fecha por completar».
  *
- * En móvil muestra encabezado con volver, cantidad, pestañas locales y las tarjetas apiladas; en
- * escritorio el encabezado se alinea con la página y las tarjetas se reparten en dos columnas.
- * Los fletes sin fecha cierran el listado bajo el encabezado «Fecha por completar», sin inventar
- * una fecha. Un flete guardado con todos los campos vacíos sigue ocupando una fila visible.
+ * En móvil muestra cabecera fija con volver, cantidad, pestañas y chips de filtro, tarjetas
+ * apiladas y la acción fija «Nuevo flete» al pie. En escritorio el encabezado se alinea con la
+ * página, las tarjetas se reparten en dos columnas y la acción principal vive en el encabezado.
+ * Los chips filtran por estado derivado del contenido sin alterar el orden de lectura.
  */
 
 /** Posición del primer flete sin fecha en la lista ya ordenada, o el final si todos la tienen. */
@@ -22,89 +33,112 @@ const undatedStartOf = (trips: readonly Trip[]): number => {
   return index === -1 ? trips.length : index
 }
 
+/** Cantidad visible de la cabecera móvil: `N registros` con singular/plural. */
+const countLabelOf = (count: number): string =>
+  `${count} ${count === 1 ? 'registro' : 'registros'}`
+
+/** Subtítulo dinámico de escritorio con el período local en es-CL. */
+const desktopSubtitleOf = (count: number): string => {
+  const noun = count === 1 ? 'flete registrado' : 'fletes registrados'
+  return `${count} ${noun} en ${formatMonthYearLower()}.`
+}
+
 export function TripListScreen() {
+  // Los gastos se leen después de los fletes, igual que antes: la lectura de gastos corre la
+  // migración de los gastos heredados y la lista ya puede calcular saldos y avisos con ellos.
   const trips = sortTripsNewestFirst(localStorageTripRepository.list())
-  const undatedStart = undatedStartOf(trips)
-  const datedTrips = trips.slice(0, undatedStart)
-  const undatedTrips = trips.slice(undatedStart)
   const expenses = localStorageExpenseRepository.list()
+  const [filter, setFilter] = useState<TripFilter>('all')
+
+  const filteredTrips = trips.filter((trip) => matchesTripFilter(trip, filter))
+  const undatedStart = undatedStartOf(filteredTrips)
+  const datedTrips = filteredTrips.slice(0, undatedStart)
+  const undatedTrips = filteredTrips.slice(undatedStart)
+
+  const renderRow = (trip: Trip) => (
+    <TripRow key={trip.id} trip={trip} expenses={expenses} balance={balanceOf(trip, expenses)} />
+  )
 
   return (
     <section aria-labelledby="trip-list-title">
-      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white px-4 py-3 lg:hidden">
-        <div className="flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-10 flex flex-col gap-2 border-b border-gray-200 bg-white px-4 py-3 lg:static lg:gap-6 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
+        <div className="flex items-center justify-between gap-2 lg:hidden">
           <div className="flex min-w-0 items-center gap-2">
             <Link
               to="/"
-              aria-label="Volver al inicio"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-900 transition-colors hover:bg-gray-50"
+              aria-label="Volver al menú inicio"
+              className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-900 transition-colors hover:bg-gray-50"
             >
               <i aria-hidden="true" className="pi pi-arrow-left" />
             </Link>
-            <h1 id="trip-list-title" className="text-xl font-semibold text-gray-900">
+            <h1 id="trip-list-title" className="truncate text-xl font-semibold text-gray-900">
               Mis fletes
             </h1>
           </div>
-          {trips.length > 0 && (
-            <span className="text-xs font-medium text-gray-500">
-              {trips.length} {trips.length === 1 ? 'registro' : 'registros'}
-            </span>
-          )}
+          <span className="shrink-0 text-xs font-medium text-gray-500 tabular-nums">
+            {countLabelOf(trips.length)}
+          </span>
         </div>
 
-        <nav
-          aria-label="Secciones de fletes"
-          className="mt-3 grid grid-cols-2 gap-1 rounded-md border border-gray-300 bg-gray-100 p-1"
-        >
-          <Link
-            to="/fletes/nuevo"
-            className="flex min-h-9 items-center justify-center rounded-md px-3 py-2 text-xs font-medium text-gray-600 hover:text-gray-900"
-          >
-            Nuevo flete
-          </Link>
-          <Link
-            to="/fletes"
-            aria-current="page"
-            className="flex min-h-9 items-center justify-center rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white"
-          >
-            Ver mis fletes
-          </Link>
-        </nav>
-      </header>
+        <FletesSectionTabs className="lg:hidden" />
 
-      <div className="px-4 pb-8 pt-4 lg:px-0 lg:py-0">
         <div className="hidden items-end justify-between gap-4 lg:flex">
-          <div>
-            <h1 className="text-3xl font-semibold text-gray-900">Mis fletes</h1>
-            <p className="mt-1 text-sm text-gray-600">
-              Revisa los fletes guardados y abre el que quieras continuar.
-            </p>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-semibold text-gray-900">Mis fletes</h1>
+            <p className="text-sm text-gray-600">{desktopSubtitleOf(trips.length)}</p>
           </div>
           <Link
             to="/fletes/nuevo"
-            className="p-button p-component inline-flex min-h-11 items-center gap-2 px-4"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
           >
             <i aria-hidden="true" className="pi pi-plus" />
             <span>Nuevo flete</span>
           </Link>
         </div>
 
+        <div role="group" aria-label="Filtrar fletes" className="flex items-center gap-2 overflow-x-auto">
+          {tripFilters.map((value) => {
+            const selected = filter === value
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setFilter(value)}
+                className={cn(
+                  'inline-flex min-h-12 shrink-0 items-center justify-center rounded-full px-3 text-xs font-medium transition-colors',
+                  selected
+                    ? 'bg-blue-600 text-white'
+                    : 'border border-gray-300 bg-white text-gray-600 hover:bg-gray-50',
+                )}
+              >
+                {tripFilterLabels[value]}
+              </button>
+            )
+          })}
+        </div>
+      </header>
+
+      <div className="px-4 pb-24 pt-4 lg:px-0 lg:pb-0 lg:pt-6">
         {trips.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600 lg:mt-6">
+          <p className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600">
             Todavía no hay fletes guardados. Anota uno nuevo y aparecerá aquí.
+          </p>
+        ) : filteredTrips.length === 0 ? (
+          <p
+            role="status"
+            className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600"
+          >
+            No hay fletes que coincidan con este filtro.
           </p>
         ) : (
           <>
             {datedTrips.length > 0 && (
-              <ul className="mt-4 grid gap-3 lg:mt-6 lg:grid-cols-2 lg:gap-4">
-                {datedTrips.map((trip) => (
-                  <TripRow key={trip.id} trip={trip} balance={balanceOf(trip, expenses)} />
-                ))}
-              </ul>
+              <ul className="grid gap-3 lg:grid-cols-2 lg:gap-4">{datedTrips.map(renderRow)}</ul>
             )}
 
             {undatedTrips.length > 0 && (
-              <div className="mt-4 lg:mt-6">
+              <div className={datedTrips.length > 0 ? 'mt-4 lg:mt-6' : ''}>
                 <h2 id="trip-list-undated-title" className="text-base font-semibold text-gray-900">
                   Fecha por completar
                 </h2>
@@ -112,15 +146,23 @@ export function TripListScreen() {
                   aria-labelledby="trip-list-undated-title"
                   className="mt-2 grid gap-3 lg:mt-3 lg:grid-cols-2 lg:gap-4"
                 >
-                  {undatedTrips.map((trip) => (
-                    <TripRow key={trip.id} trip={trip} balance={balanceOf(trip, expenses)} />
-                  ))}
+                  {undatedTrips.map(renderRow)}
                 </ul>
               </div>
             )}
           </>
         )}
       </div>
+
+      <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">
+        <Link
+          to="/fletes/nuevo"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+        >
+          <i aria-hidden="true" className="pi pi-plus" />
+          <span>Nuevo flete</span>
+        </Link>
+      </footer>
     </section>
   )
 }

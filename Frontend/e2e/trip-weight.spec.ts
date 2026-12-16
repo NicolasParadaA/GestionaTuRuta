@@ -52,13 +52,13 @@ async function saveTripWithTypedWeight(page: Page, typed: string) {
  * Acotar la afirmación a la celda evita que un «2,5» de otro dato (una hora, una guía) haga
  * pasar la prueba sin que el peso esté bien.
  */
-const weightOf = (trip: Locator): Locator => trip.locator('dd').filter({ hasText: 'kg' })
+const weightOf = (trip: Locator): Locator => trip.getByText(/^[\d.,]+ kg$/)
 
 test('los kilos tecleados con coma decimal se guardan como dos coma cinco', async ({ page }) => {
   const trip = await saveTripWithTypedWeight(page, '2,5')
 
   await expect(trip, 'peso del flete').toContainText('2,5')
-  await expect(trip, 'coma concatenada como veinticinco').not.toContainText('25')
+  await expect(weightOf(trip), 'coma concatenada como veinticinco').not.toHaveText('25 kg')
   await expect(weightOf(trip), 'celda «Kilos»').toHaveText('2,5 kg')
 })
 
@@ -84,12 +84,12 @@ test('los miles tecleados con punto son miles, no decimales', async ({ page }) =
   const trip = await saveTripWithTypedWeight(page, '28.000')
 
   await expect(weightOf(trip), 'celda «Kilos»').toHaveText('28.000 kg')
-  await expect(trip, 'punto de miles leído como coma decimal').not.toContainText('28 kg')
+  await expect(weightOf(trip), 'punto de miles leído como coma decimal').not.toHaveText('28 kg')
 })
 
 test('los miles de cuatro cifras tecleados con punto también son miles', async ({ page }) => {
   const trip = await saveTripWithTypedWeight(page, '2.500')
 
   await expect(weightOf(trip), 'celda «Kilos»').toHaveText('2.500 kg')
-  await expect(trip, 'punto de miles leído como coma decimal').not.toContainText('2,5 kg')
+  await expect(weightOf(trip), 'punto de miles leído como coma decimal').not.toHaveText('2,5 kg')
 })

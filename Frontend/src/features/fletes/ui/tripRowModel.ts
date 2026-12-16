@@ -1,44 +1,40 @@
-import { formatDate } from '../../../lib/date'
+import { formatShortDate } from '../../../lib/date'
 import { formatDecimal } from '../../../lib/number'
+import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
+import { distanceKmOf } from '../domain/tripMetrics'
+import { draftMissingHintOf, tripStatusOf } from '../domain/tripStatus'
 
-/** Guía y fecha del flete, en una sola línea, con las partes que sí existen. */
-export const headingOf = (trip: Trip): string => {
-  const parts: string[] = []
-  if (trip.guide !== '') parts.push(`Guía ${trip.guide}`)
-  const date = trip.date === '' ? '' : formatDate(trip.date)
-  if (date !== '') parts.push(date)
-  return parts.join(' · ')
+/** Fecha corta `DD-MM-YYYY` o «Fecha por completar», y guía o «Guía por completar». */
+export const metaOf = (trip: Trip): string => {
+  const date = formatShortDate(trip.date) || 'Fecha por completar'
+  const guide = trip.guide !== '' ? `Guía ${trip.guide}` : 'Guía por completar'
+  return `${date} · ${guide}`
 }
 
-/** Recorrido «origen → destino»; si falta un extremo se muestra el que existe, sin flecha. */
+/** Recorrido «origen → destino» con marcadores para los extremos que faltan. */
 export const routeOf = (trip: Trip): string => {
-  if (trip.origin !== '' && trip.destination !== '') return `${trip.origin} → ${trip.destination}`
-  if (trip.origin !== '') return trip.origin
-  return trip.destination
+  const origin = trip.origin !== '' ? trip.origin : 'Origen por completar'
+  const destination = trip.destination !== '' ? trip.destination : 'Destino por completar'
+  return `${origin} → ${destination}`
 }
 
-/**
- * Con qué se nombra el flete en el enlace: el recorrido si lo tiene, o lo que la fila sí sepa de
- * él. Un flete sin ningún dato igual se puede abrir, y su enlace lo dice sin inventar texto.
- */
-export const linkNameOf = (trip: Trip): string => {
-  const route = routeOf(trip)
-  if (route !== '') return route
-  const heading = headingOf(trip)
-  return heading !== '' ? heading : 'sin datos'
-}
+/** Con qué se nombra el flete en el enlace accesible: su recorrido, con marcadores si falta. */
+export const linkNameOf = (trip: Trip): string => routeOf(trip)
 
-/** Un dato del flete con su rótulo, tal como el artboard lo presenta bajo el recorrido. */
-type Fact = { label: string; value: string }
+/** Partes de la descripción: producto, kilos, km y el aviso de borrador cuando falta algo. */
+export const descriptionPartsOf = (trip: Trip, expenses: readonly Expense[]): string[] => {
+  const parts: string[] = []
+  if (trip.product !== '') parts.push(trip.product)
+  if (trip.weight !== null) parts.push(`${formatDecimal(trip.weight)} kg`)
 
-/** Los datos del artboard que solo aparecen cuando tienen valor: sin kilos no hay «Kilos». */
-export const factsOf = (trip: Trip): Fact[] => {
-  const facts: Fact[] = [
-    { label: 'Producto', value: trip.product },
-    { label: 'Kilos', value: trip.weight === null ? '' : `${formatDecimal(trip.weight)} kg` },
-    { label: 'Hora de salida', value: trip.departure },
-    { label: 'Hora de llegada', value: trip.arrival },
-  ]
-  return facts.filter((fact) => fact.value !== '')
+  const distance = distanceKmOf(trip)
+  if (distance !== null) parts.push(`${formatDecimal(distance)} km`)
+
+  if (tripStatusOf(trip) === 'draft') {
+    const hint = draftMissingHintOf(trip, expenses)
+    if (hint !== null) parts.push(hint)
+  }
+
+  return parts
 }
