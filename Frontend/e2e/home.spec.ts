@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test'
 
 /**
- * P0: el inicio ofrece las dos acciones del flete.
+ * P0: el inicio ofrece crear un flete nuevo y revisar los fletes o los gastos.
  *
- * Los dos enlaces se buscan dentro de `<main>`: desde que existe la barra de navegación inferior,
- * el shell repite el nombre «Nuevo flete» en cada pantalla. Acotar la búsqueda mantiene la
- * afirmación sobre la acción principal del inicio, no sobre el destino de la barra.
+ * Los enlaces se buscan dentro de `<main>` para no confundirlos con los destinos de la barra
+ * superior de escritorio; cada uno debe conservar su ruta y su nombre accesible.
  */
-test('el inicio ofrece crear un flete nuevo o ver los existentes', async ({ page }) => {
+test('el inicio ofrece crear un flete nuevo o revisar fletes y gastos', async ({ page }) => {
   await page.goto('/')
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('¿Qué necesitas hacer?')
@@ -19,4 +18,8 @@ test('el inicio ofrece crear un flete nuevo o ver los existentes', async ({ page
   const tripList = page.getByRole('main').getByRole('link', { name: 'Ver mis fletes' })
   await expect(tripList).toBeVisible()
   await expect(tripList).toHaveAttribute('href', '/fletes')
+
+  const expenses = page.getByRole('main').getByRole('link', { name: 'Ver mis gastos' })
+  await expect(expenses).toBeVisible()
+  await expect(expenses).toHaveAttribute('href', '/gastos')
 })

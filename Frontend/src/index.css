@@ -1,16 +1,3 @@
-/*
- * Tokens de Material Design 3 · «Mi cuaderno de ruta»
- *
- * design/system.md documenta la escala MD3 completa; aquí solo quedan los roles que la app
- * referencia —los que escriben los elementos conservados por ser nativos de móvil (`<fieldset>`,
- * `<ul>`, `<nav>`) y la `@layer base`— con el mismo nombre (`--md-…`) y el mismo valor.
- *
- * Los nombres `--md-*` no pertenecen a ningún namespace de Tailwind, así que se emiten
- * como custom properties (`@theme static`) y no generan utilidades por sí solos. El
- * bloque «Utilidades» los proyecta a los namespaces de Tailwind (`--color-*`,
- * `--text-*`, `--radius-*`, `--shadow-*`, `--spacing-*`) para poder usarlos como
- * clases sin duplicar valores.
- */
 @layer theme, base, primereact, components, utilities;
 
 @import "tailwindcss";
@@ -40,150 +27,14 @@
   src: url('/fonts/roboto-latin-700-normal.woff2') format('woff2');
 }
 
-
-/*
- * Paleta en `oklch` para los controles nativos y las partes propias de la app.
- *
- * Los componentes visuales usan PrimeReact 10 con el tema Lara Light Blue y PrimeIcons.
- * Los nombres `--md-*` son los roles MD3 que conservan los elementos nativos de móvil
- * —`<fieldset>`, `<ul>`, `<nav>`— y el saldo negativo. `design/system.md` guarda la
- * historia de la escala; los valores que aplica la app son los de este bloque.
- */
-@theme static {
-  /* Color · roles primarios */
-  --md-primary: oklch(0.205 0 0);
-  --md-on-primary: oklch(0.985 0 0);
-  --md-primary-container: oklch(0.97 0 0);
-  --md-on-primary-container: oklch(0.205 0 0);
-  --md-secondary: oklch(0.556 0 0);
-  --md-secondary-container: oklch(0.97 0 0);
-  --md-on-secondary-container: oklch(0.205 0 0);
-  --md-error: oklch(0.577 0.245 27.325);
-
-  /* Color · superficies */
-  --md-surface: oklch(1 0 0);
-  --md-on-surface: oklch(0.145 0 0);
-  --md-surface-container-lowest: oklch(1 0 0);
-  --md-surface-container: oklch(0.97 0 0);
-  --md-on-surface-variant: oklch(0.556 0 0);
-  --md-outline: oklch(0.87 0 0);
-  --md-outline-variant: oklch(0.922 0 0);
-
-  /* Tipografía */
-  --md-font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
-
-  /* Forma */
-  --md-shape-md: 12px;
-  --md-shape-lg: 16px;
-  --md-shape-xl: 28px;
-  --md-shape-full: 9999px;
-
-  /* Elevación */
-  --md-elevation-3: 0 1px 3px rgb(0 0 0/.30), 0 4px 8px 3px rgb(0 0 0/.15);
-
-  /* Espaciado (grilla de 4) */
-  --md-space-1: 4px;
-  --md-space-2: 8px;
-  --md-space-3: 12px;
-  --md-space-4: 16px;
-  --md-space-6: 24px;
-  --md-space-12: 48px;
-}
-
-/*
- * Utilidades: misma fuente, nombres de Tailwind.
- * Color → `bg-primary`, `text-on-surface-variant`, `border-outline-variant`…
- */
-@theme {
-  --color-primary: var(--md-primary);
-  --color-on-primary: var(--md-on-primary);
-  --color-primary-container: var(--md-primary-container);
-  --color-on-primary-container: var(--md-on-primary-container);
-  --color-secondary: var(--md-secondary-container);
-  --color-surface: var(--md-surface);
-  --color-on-surface: var(--md-on-surface);
-  --color-surface-container-lowest: var(--md-surface-container-lowest);
-  --color-surface-container: var(--md-surface-container);
-  --color-on-surface-variant: var(--md-on-surface-variant);
-  --color-outline: var(--md-outline);
-  --color-outline-variant: var(--md-outline-variant);
-
-  /* Tipografía → `text-headline-large`, `text-headline-medium`, `text-label-large`… */
-  --text-headline-large: 32px;
-  --text-headline-large--line-height: 40px;
-  --text-headline-large--font-weight: 400;
-  --text-headline-medium: 28px;
-  --text-headline-medium--line-height: 36px;
-  --text-headline-medium--font-weight: 400;
-  --text-title-large: 22px;
-  --text-title-large--line-height: 28px;
-  --text-title-large--font-weight: 400;
-  --text-title-medium: 16px;
-  --text-title-medium--line-height: 24px;
-  --text-title-medium--font-weight: 500;
-  --text-title-small: 14px;
-  --text-title-small--line-height: 20px;
-  --text-title-small--font-weight: 500;
-  --text-body-large: 16px;
-  --text-body-large--line-height: 24px;
-  --text-body-large--font-weight: 400;
-  --text-body-medium: 14px;
-  --text-body-medium--line-height: 20px;
-  --text-body-medium--font-weight: 400;
-  --text-body-small: 12px;
-  --text-body-small--line-height: 16px;
-  --text-body-small--font-weight: 400;
-  --text-label-large: 14px;
-  --text-label-large--line-height: 20px;
-  --text-label-large--font-weight: 500;
-
-  /* Forma → `rounded-md`, `rounded-lg`, `rounded-full`… */
-  --radius-md: var(--md-shape-md);
-  --radius-lg: var(--md-shape-lg);
-  --radius-xl: var(--md-shape-xl);
-  --radius-full: var(--md-shape-full);
-
-  /* Elevación → `shadow-elevation-3`, la única que usa la app (BottomNav). */
-  --shadow-elevation-3: var(--md-elevation-3);
-
-  /* Espaciado → `p-md-4`, `gap-md-6`, `mt-md-12`… */
-  --spacing-md-1: var(--md-space-1);
-  --spacing-md-2: var(--md-space-2);
-  --spacing-md-3: var(--md-space-3);
-  --spacing-md-4: var(--md-space-4);
-  --spacing-md-6: var(--md-space-6);
-  --spacing-md-12: var(--md-space-12);
-}
-
-/*
- * Colores de los controles nativos conservados y del saldo negativo.
- * No hay una segunda paleta: todos salen de los roles MD3 de arriba.
- */
-@theme inline {
-  --color-input: var(--md-outline);
-  --color-ring: var(--md-primary);
-  --color-destructive: var(--md-error);
-}
-
 @layer base {
   :root {
     color-scheme: light;
   }
 
   body {
-    margin: 0;
-    background-color: var(--md-surface);
-    color: var(--md-on-surface);
-    font-family: var(--md-font-family);
-    font-size: 16px;
-    line-height: 24px;
+    font-family: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
     -webkit-text-size-adjust: 100%;
-  }
-
-  /* Anillo de foco documentado: 3px en --md-primary, separado 2px de la superficie. */
-  :focus-visible {
-    outline: 3px solid var(--md-primary);
-    outline-offset: 2px;
   }
 
   @media (prefers-reduced-motion: reduce) {

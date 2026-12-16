@@ -33,6 +33,8 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite covers Historias 1–5 with 70 tests, including the 12 fuel tests in
-`trip-fuel.spec.ts` (odometers, fuel loads, km/L summaries and deletion confirmation). Product
-criteria and decisions live in the root `plan.md` and `backlog.md`.
+The E2E suite covers Historias 1–5 with 72 tests, including the 12 fuel tests in
+`trip-fuel.spec.ts` (odometers, fuel loads, km/L summaries and deletion confirmation) and the
+shell/layout coverage in `navigation.spec.ts` and `desktop-layout.spec.ts` (desktop top bar and
+responsive editor columns). Product criteria and decisions live in the root `plan.md` and
+`backlog.md`.
