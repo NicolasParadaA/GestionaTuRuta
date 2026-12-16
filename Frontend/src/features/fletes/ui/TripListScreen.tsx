@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { formatMonthYearLower } from '../../../lib/date'
+import { formatMonthYearLower, isInMonth } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
@@ -37,11 +37,15 @@ const undatedStartOf = (trips: readonly Trip[]): number => {
 const countLabelOf = (count: number): string =>
   `${count} ${count === 1 ? 'registro' : 'registros'}`
 
-/** Subtítulo dinámico de escritorio con el período local en es-CL. */
+/** Subtítulo dinámico de escritorio con el período local en es-CL y los fletes de ese mes. */
 const desktopSubtitleOf = (count: number): string => {
   const noun = count === 1 ? 'flete registrado' : 'fletes registrados'
   return `${count} ${noun} en ${formatMonthYearLower()}.`
 }
+
+/** Fletes cuya fecha cae en el mes calendario local actual; los sin fecha no cuentan. */
+const tripsInCurrentMonthOf = (trips: readonly Trip[]): number =>
+  trips.filter((trip) => isInMonth(trip.date)).length
 
 export function TripListScreen() {
   // Los gastos se leen después de los fletes, igual que antes: la lectura de gastos corre la
@@ -58,6 +62,8 @@ export function TripListScreen() {
   const renderRow = (trip: Trip) => (
     <TripRow key={trip.id} trip={trip} expenses={expenses} balance={balanceOf(trip, expenses)} />
   )
+
+  const currentMonthCount = tripsInCurrentMonthOf(trips)
 
   return (
     <section aria-labelledby="trip-list-title">
@@ -85,7 +91,7 @@ export function TripListScreen() {
         <div className="hidden items-end justify-between gap-4 lg:flex">
           <div className="flex flex-col gap-1">
             <h1 className="text-2xl font-semibold text-gray-900">Mis fletes</h1>
-            <p className="text-sm text-gray-600">{desktopSubtitleOf(trips.length)}</p>
+            <p className="text-sm text-gray-600">{desktopSubtitleOf(currentMonthCount)}</p>
           </div>
           <Link
             to="/fletes/nuevo"

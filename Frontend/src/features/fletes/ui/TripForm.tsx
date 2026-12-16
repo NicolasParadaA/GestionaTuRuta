@@ -22,6 +22,7 @@ import {
   hasAnyTripRecord,
   tripFormCollapsedRows,
   tripFormSectionContentOf,
+  tripFormSectionMeta,
   tripFormStepLabelOf,
   type TripFormSectionKey,
 } from './tripFormLayout'
@@ -85,6 +86,22 @@ function TripFormTabs({
  * locales; acción fija «Guardar avance» en móvil; en escritorio grilla de 12 columnas con Datos
  * a la izquierda y, según haya registros o no, el acordeón colapsado o las tarjetas de secciones.
  * El estado derivado del flete y el rótulo de avance usan los helpers de dominio de T1.
+ *
+ * `trip` es el flete abierto o `null` en un alta; `expenses` son los gastos guardados de ese
+ * flete —la lista propia, ya filtrada por su `tripId`—, que no viven dentro del flete desde la
+ * Historia 3b. Al guardar, un alta usa una identidad generada **una sola vez** por formulario
+ * (`createdId`) y escribe los gastos **primero** y el flete al final: si la segunda escritura
+ * falla, reintentar reusa la misma identidad en lugar de duplicar el flete. Un flete existente se
+ * guarda con su identidad por `update`, que reemplaza ese flete en vez de agregar otro, y si el
+ * `id` ya no está no navega para no perder lo escrito.
+ *
+ * La fecha del viaje vive en estado de React porque los gastos la proponen y la siguen mientras no
+ * tengan fecha propia; los otros ocho campos se leen al enviar junto con abonos y cargas, que
+ * también viven en estado para poder crecer y acortarse.
+ *
+ * Los gastos que se editan son los de la lista nueva y, si la migración no pudo copiarlos —almacén
+ * lleno, modo privado—, los heredados que todavía viven dentro del flete: se muestran con sus
+ * mismas identidades para que guardar los reescriba en la lista nueva en vez de borrarlos.
  */
 export function TripForm({
   trip,
@@ -96,8 +113,17 @@ export function TripForm({
   const navigate = useNavigate()
   const editing = trip !== null
 
+  /**
+   * La fecha del viaje. Es el único de los nueve campos que vive en estado: los gastos la proponen
+   * y la siguen mientras no tengan fecha propia, y eso no se puede resolver desde un `FormData`
+   * que todavía no existe. Los otros ocho se leen al enviar.
+   */
   const [date, setDate] = useState(trip === null ? '' : trip.date)
 
+  /**
+   * La identidad del flete que se está anotando, generada una sola vez por formulario: reintentar
+   * después de un fallo de escritura no puede crear un segundo flete.
+   */
   const createdId = useRef<string | null>(null)
 
   const [advances, setAdvances] = useState<Advance[]>(() =>
@@ -108,6 +134,13 @@ export function TripForm({
     trip === null || trip.fuelLoads.length === 0 ? [newFuelLoad()] : [...trip.fuelLoads],
   )
 
+  /**
+   * Los gastos que se están editando: los del flete en la lista nueva y, si la migración no pudo
+   * copiarlos —almacén lleno, modo privado—, los heredados que todavía viven dentro del flete.
+   *
+   * Ese segundo caso evita la pérdida: el editor los muestra como filas propias con sus mismas
+   * identidades, así que guardar los vuelve a escribir en la lista nueva en vez de borrarlos.
+   */
   const [expenses, setExpenses] = useState<Expense[]>(() => {
     if (savedExpenses.length > 0) return [...savedExpenses]
     if (trip !== null && trip.expenses.length > 0) {
@@ -146,12 +179,14 @@ export function TripForm({
   )
 
   const renderSection = (key: TripFormSectionKey) => {
+    const { title: sectionTitle, icon } = tripFormSectionMeta[key]
+
     if (key === 'fuel') {
       return (
         <TripFormSection
           key={key}
-          title="Combustible y odómetro"
-          icon="pi-truck"
+          title={sectionTitle}
+          icon={icon}
           meta={totalMeta(fuelTotalOf(fuelLoads))}
         >
           <TripFuel
@@ -167,8 +202,8 @@ export function TripForm({
       return (
         <TripFormSection
           key={key}
-          title="Gastos del flete"
-          icon="pi-receipt"
+          title={sectionTitle}
+          icon={icon}
           meta={totalMeta(expenseTotalOf(expenses))}
         >
           <TripExpenses expenses={expenses} onChange={setExpenses} tripDate={date} />
@@ -178,8 +213,8 @@ export function TripForm({
     return (
       <TripFormSection
         key={key}
-        title="Abonos"
-        icon="pi-wallet"
+        title={sectionTitle}
+        icon={icon}
         meta={totalMeta(advanceTotalOf(advances), true)}
       >
         <TripAdvances advances={advances} onChange={setAdvances} tripDate={date} />
@@ -201,21 +236,36 @@ export function TripForm({
         onSubmit={(event) => {
           event.preventDefault()
 
+          // Los gastos se escriben por su propio repositorio, y solo los que tienen algo escrito: la
+          // fila vacía del formulario se descarta acá, antes de tocar lo guardado.
           const expensesToSave = expenses.filter(hasExpenseContent)
 
+          // Un flete nuevo se anota con una identidad que se genera **una sola vez** por formulario.
+          // Si la segunda escritura falla —el almacén lleno, el modo privado—, el flete ya quedó
+          // guardado y el formulario sigue a la vista; reintentar con la misma identidad lo
+          // actualiza en lugar de dejar un flete duplicado.
           if (trip === null) {
             const id = (createdId.current ??= newId())
             const created = readTrip(event.currentTarget, id, advances, [], fuelLoads)
 
+            // Los gastos **primero** y el flete al final: si la segunda escritura no llega, quedan
+            // gastos que apuntan a un flete que no existe antes que un flete sin los gastos que el
+            // chofer acababa de anotar. Reintentar reusa la misma identidad y completa la faena.
             localStorageExpenseRepository.replaceForTrip(id, expensesToSave)
             localStorageTripRepository.save(created)
             navigate('/fletes')
             return
           }
 
+          // Una corrección se guarda con la identidad del flete abierto —nunca con una nueva— por
+          // `update`, que reemplaza ese flete en vez de agregar otro. Si el `id` ya no está
+          // guardado, `update` no escribe nada y esta pantalla no vuelve a la lista: los valores
+          // escritos siguen a la vista, en vez de perderse como si se hubieran guardado.
           const edited = readTrip(event.currentTarget, trip.id, advances, trip.expenses, fuelLoads)
           if (!localStorageTripRepository.update(edited)) return
 
+          // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los
+          // demás fletes y los que no son de ningún viaje no se tocan.
           localStorageExpenseRepository.replaceForTrip(edited.id, expensesToSave)
           navigate('/fletes')
         }}

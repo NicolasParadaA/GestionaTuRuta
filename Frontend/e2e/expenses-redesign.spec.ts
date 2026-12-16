@@ -728,7 +728,7 @@ test('eliminar un gasto desde el modal pide ConfirmDialog con Cancelar, Escape y
     const dialog = await openExpenseEdit(page, 'Pensión')
     await dialog.getByRole('button', { name: 'Eliminar gasto' }).click()
     await expect(dialog).toBeHidden()
-    const confirmation = page.getByRole('dialog', { name: '¿Eliminar Gasto 2?' })
+    const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Pensión»?' })
     await expect(confirmation).toBeVisible()
     await expect(confirmation).toHaveAccessibleDescription(
       'Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están.',

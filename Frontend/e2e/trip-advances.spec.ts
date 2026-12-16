@@ -13,7 +13,8 @@ test.use({ viewport: { width: 390, height: 844 } })
  * Los campos del abono llevan en su rótulo la palabra «abono» a propósito: el flete ya tiene una
  * «Fecha», y dos controles con el mismo nombre accesible dejan ambiguas las búsquedas por nombre
  * —incluidas las de las pruebas que ya existen—. El grupo «Abono 1» es el `fieldset` que reúne
- * los tres datos de ese abono, así que también se puede acotar por ahí.
+ * sus datos editables (concepto y monto), así que también se puede acotar por ahí. La fecha es de
+ * solo lectura y sigue la del flete.
  *
  * El monto se afirma como «150.000» y no como «150000»: la pantalla lo lee en es-CL, con el punto
  * de miles del artboard. El número guardado es el mismo.
@@ -25,24 +26,22 @@ const trip = {
   destination: 'Rancagua',
 } as const
 
-/** Los tres datos de un abono, tal como se escriben en el formulario. */
-type AdvanceFields = { date: string; concept: string; amount: string }
+/** Los datos editables de un abono en el editor del flete: concepto y monto. */
+type AdvanceFields = { concept: string; amount: string }
 
 /** El abono tal como lo escribe el chofer. */
 const advance: AdvanceFields = {
-  date: '2026-05-14',
   concept: 'Peaje y petróleo',
   amount: '150000',
 }
 
 /** El segundo abono del mismo viaje: otro depósito, para otro gasto. */
 const secondAdvance: AdvanceFields = {
-  date: '2026-05-15',
   concept: 'Alimentación',
   amount: '40000',
 }
 
-/** El bloque de un abono: el grupo `fieldset` que reúne sus tres datos. */
+/** El bloque de un abono: el grupo `fieldset` que reúne sus datos editables. */
 const advanceGroup = (page: Page, position: number) =>
   page.getByRole('group', { name: `Abono ${position}` })
 
@@ -56,7 +55,7 @@ async function expandSection(page: Page, action: string): Promise<void> {
   if ((await button.count()) > 0) await button.click()
 }
 
-/** Escribe los tres datos de un abono en el grupo que le corresponde. */
+/** Escribe concepto y monto de un abono en el grupo que le corresponde. */
 async function fillAdvance(page: Page, position: number, data: AdvanceFields): Promise<void> {
   await expandSection(page, '+ Abono')
   const group = advanceGroup(page, position)
@@ -270,7 +269,7 @@ test('corregir el monto de un abono sin duplicarlo', async ({ page }) => {
  * A5 (CA4, primera mitad): eliminar un abono pide confirmación, y cancelar lo deja tal como estaba.
  *
  * Cancelar tiene que dejar el abono **con sus datos**, no vacío ni a medio borrar; por eso no
-alcanza con mirar que el grupo siga a la vista: se guarda el flete, se vuelve a abrir y se afirma
+ * alcanza con mirar que el grupo siga a la vista: se guarda el flete, se vuelve a abrir y se afirma
  * lo mismo. Un «cancelar» que ya hubiera sacado el abono del estado pasaría la primera mirada y
  * fallaría aquí.
  */
@@ -304,7 +303,7 @@ test('cancelar la eliminación de un abono y conservarlo tal como estaba', async
   await confirmation.getByRole('button', { name: 'Cancelar' }).click()
   await expect(confirmation).toBeHidden()
 
-  // Cancelar no borra: el abono sigue a la vista con sus tres datos.
+  // Cancelar no borra: el abono sigue a la vista con su fecha, concepto y monto.
   const kept = advanceGroup(page, 1)
   await expect(kept.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-05-2026')
   await expect(kept.getByLabel('Concepto del abono', { exact: true })).toHaveValue(advance.concept)
@@ -328,7 +327,7 @@ test('cancelar la eliminación de un abono y conservarlo tal como estaba', async
  * vuelve al recargar.
  *
  * Se borra **el primero** de dos, no el último: así la prueba muestra que la lista se reacomoda y
- * que el que sobrevive conserva sus tres datos, en vez de que «eliminar» vacíe el flete o se lleve
+ * que el que sobrevive conserva sus datos, en vez de que «eliminar» vacíe el flete o se lleve
  * el abono equivocado. Después se guarda, se vuelve a abrir, se recarga y se afirma lo mismo: un
  * abono borrado que solo se hubiera sacado de la pantalla reaparecería aquí.
  */
@@ -359,7 +358,7 @@ test('eliminar un abono deja intactos los demás y no vuelve al recargar', async
   await confirmation.getByRole('button', { name: 'Sí, eliminar abono' }).click()
   await expect(confirmation).toBeHidden()
 
-  // Queda uno solo —el segundo, renumerado «Abono 1»— y con sus tres datos.
+  // Queda uno solo —el segundo, renumerado «Abono 1»— y con sus datos.
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
 
   const survivor = advanceGroup(page, 1)
@@ -562,8 +561,9 @@ test('descartar un abono guardado con datos rotos sin perder los buenos', async 
 /**
  * A10 (CA4, la mitad que faltaba): Escape en la confirmación tampoco elimina el abono.
  *
- * El diálogo nativo cancela con `onCancel`, un camino distinto del botón Cancelar. Probarlo aparte
- * es lo que impide que un cambio en uno de los dos borre un abono sin querer.
+ * El `ConfirmDialog` de PrimeReact cierra con Escape (`closeOnEscape`), un camino distinto del
+ * botón Cancelar. Probarlo aparte es lo que impide que un cambio en uno de los dos borre un abono
+ * sin querer.
  */
 test('Escape en la confirmación no elimina el abono', async ({ page }) => {
   await page.goto('/')
@@ -599,15 +599,15 @@ test('Escape en la confirmación no elimina el abono', async ({ page }) => {
 })
 
 /**
- * A11 (CA3 completo): corregir **fecha, concepto y monto** del abono, y no solo el monto.
+ * A11 (CA3 completo): corregir **concepto y monto** del abono, y no solo el monto.
  *
- * A4 cambiaba un dato de los tres, así que una corrección que perdiera la fecha o el concepto
- * pasaba igual. Acá se cambian los tres, se cambia uno solo de los dos abonos, y además se afirma
- * que los datos del flete siguen como estaban: guardar desde el editor no puede llevarse el viaje.
+ * A4 cambiaba solo el monto, así que una corrección que perdiera el concepto pasaba igual. Acá se
+ * cambian concepto y monto, se cambia uno solo de los dos abonos, y además se afirma que los datos
+ * del flete siguen como estaban: guardar desde el editor no puede llevarse el viaje.
  */
 test('corregir concepto y monto de un abono deja el flete como estaba', async ({ page }) => {
-  /** Los tres datos corregidos del segundo abono. */
-  const corrected: AdvanceFields = { date: '2026-05-20', concept: 'Peaje y pensión', amount: '99000' }
+  /** Concepto y monto corregidos del segundo abono. */
+  const corrected: AdvanceFields = { concept: 'Peaje y pensión', amount: '99000' }
 
   await page.goto('/')
 

@@ -355,3 +355,75 @@ test('las fechas readonly siguen la fecha del flete cuando están vacías y cons
   await expect(firstAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('20-12-2026')
   await expect(secondAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('13-12-2026')
 })
+
+test('en escritorio editar y eliminar un gasto condensado guarda y borra de verdad', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await seedStorage(
+    page,
+    [
+      seedTrip({
+        fuelLoads: [{ id: 'carga-1', odometer: 148410, liters: 95, amount: 102600 }],
+      }),
+    ],
+    [seedExpense({ id: 'gasto-1', date: '', concept: 'Peaje Angostura', amount: 18400 })],
+  )
+  await page.goto('/fletes/con-registros/editar')
+
+  const expensesCard = card(page, 'Gastos del flete')
+  const firstExpense = group(page, 'Gasto 1')
+  await expect(firstExpense.getByText('Gasto 1 · 15-12-2026', { exact: true })).toBeVisible()
+
+  // Escritura desde la fila condensada de escritorio: concepto y monto con sus aria-label.
+  await firstExpense.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje Ruta 5')
+  await firstExpense.getByLabel('Monto del gasto', { exact: true }).fill('20500')
+  await expect(expensesCard.getByText('$20.500', { exact: true })).toBeVisible()
+
+  await main(page).getByRole('button', { name: 'Guardar avance', exact: true }).click()
+  await expect(page).toHaveURL('/fletes')
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+
+  const reopened = group(page, 'Gasto 1')
+  await expect(reopened.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje Ruta 5')
+  await expect(reopened.getByLabel('Monto del gasto', { exact: true })).toHaveValue('20.500')
+
+  // Borrado desde la fila condensada: ConfirmDialog, confirmación y total actualizado.
+  await reopened.getByRole('button', { name: 'Eliminar gasto 1', exact: true }).click()
+  const confirmation = page.getByRole('dialog')
+  await expect(confirmation).toHaveAccessibleName('¿Eliminar Gasto 1?')
+  await confirmation.getByRole('button', { name: 'Sí, eliminar gasto', exact: true }).click()
+  await expect(confirmation).toBeHidden()
+  await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(0)
+  await expect(card(page, 'Gastos del flete').getByText('$0', { exact: true })).toBeVisible()
+
+  await main(page).getByRole('button', { name: 'Guardar avance', exact: true }).click()
+  await expect(page).toHaveURL('/fletes')
+  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+  await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(0)
+})
+
+test('sin window.matchMedia el formulario del flete cae al layout móvil sin romperse', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'matchMedia', { value: undefined, configurable: true })
+  })
+  await seedStorage(
+    page,
+    [seedTrip()],
+    [seedExpense({ id: 'gasto-1', date: '', concept: 'Peaje', amount: 18400 })],
+  )
+  await page.goto('/fletes/con-registros/editar')
+
+  // El snapshot seguro devuelve `false`: los gastos se dibujan con las etiquetas visibles de móvil.
+  await expect(main(page).getByRole('heading', { name: 'Registros del flete' })).toBeVisible()
+  const expense = group(page, 'Gasto 1')
+  await expect(expense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('15-12-2026')
+  await expect(expense.getByText('Concepto', { exact: true })).toBeVisible()
+  await expect(expense.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje')
+  await expect(main(page).getByRole('button', { name: 'Agregar otro gasto', exact: true })).toBeVisible()
+})

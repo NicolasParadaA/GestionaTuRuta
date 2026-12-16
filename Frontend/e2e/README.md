@@ -33,8 +33,29 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite covers Historias 1–5 with 72 tests, including the 12 fuel tests in
-`trip-fuel.spec.ts` (odometers, fuel loads, km/L summaries and deletion confirmation) and the
-shell/layout coverage in `navigation.spec.ts` and `desktop-layout.spec.ts` (desktop top bar and
-responsive editor columns). Product criteria and decisions live in the root `plan.md` and
-`backlog.md`.
+The E2E suite covers Historias 1–5 and the Penpot parity work with **112 tests across 25 spec
+files**. Product criteria and decisions live in the root `plan.md`, `backlog.md` and
+`odd/tasks/penpot-parity.md`.
+
+- **Shell, navigation and forms**: `navigation.spec.ts` and `desktop-layout.spec.ts` cover the
+  desktop top bar, skip link, mobile/desktop headers, responsive editor columns and 48 px mobile
+  actions; `new-trip.spec.ts`, `trip-edit.spec.ts`, `trip-open.spec.ts`, `trip-persist.spec.ts`,
+  `trip-order.spec.ts`, `trip-balance.spec.ts`, `trip-field-limits.spec.ts`, `trip-values.spec.ts`,
+  `trip-weight.spec.ts` and `trip-undated.spec.ts` preserve the original trip and list behaviour.
+- **Fuel, advances and expenses**: `trip-fuel.spec.ts` covers odometers, fuel loads, km/L
+  summaries and deletion confirmation; `trip-advances.spec.ts` and `trip-expenses.spec.ts` cover
+  adding, correcting, deleting and readonly dates in the trip editor.
+- **Penpot parity specs**:
+  - `home.spec.ts` — dynamic identity/period, counters, monthly spend, «Para retomar», desktop
+    layout and migrated legacy expenses not double-counted on Inicio.
+  - `trip-list-redesign.spec.ts` — derived trip status, status badges, filter chips and
+    `aria-pressed`, draft hints, saved-time labels, metrics, month-scoped desktop subtitle and
+    48 px mobile header/tabs/CTA.
+  - `expenses-redesign.spec.ts`, `expenses-screen.spec.ts`, `expenses-migration.spec.ts`,
+    `expenses-migration-recovery.spec.ts` and `expenses-storage-full.spec.ts` — category chips,
+    monthly summary card, unified movement list, expense dialog (create/edit/delete with
+    ConfirmDialog), legacy migration/idempotency/recovery and storage-failure handling.
+  - `trip-form-redesign.spec.ts` and `trip-records-redesign.spec.ts` — new/edit form shell,
+    accordion «Por completar cuando puedas», record cards with totals, mobile mockup fields,
+    desktop condensed rows (including edit/save/delete), readonly dates and the `matchMedia`
+    fallback to the mobile layout.

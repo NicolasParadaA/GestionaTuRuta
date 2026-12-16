@@ -1,29 +1,36 @@
-# Sistema de diseño · Mi cuaderno de ruta
+# Sistema de diseño · GestionaTuRuta
 
 La interfaz usa React 19, Tailwind CSS v4 y **PrimeReact 10** con el tema **Lara Light Blue** y **PrimeIcons**. No hay tokens MD3, variables de color propias ni `@theme`: las pantallas usan únicamente valores nativos de Tailwind y componentes/estilos nativos de PrimeReact. `Frontend/src/index.css` solo carga Tailwind, el tema de PrimeReact, PrimeIcons, Roboto (self-hosted) y reglas base mínimas de accesibilidad.
 
-La referencia visual son los tableros de Penpot derivados de los diseños de Stitch: fondo gris claro, tarjetas blancas con borde, azul primario, tipografía Roboto, y barra superior horizontal en escritorio con encabezados locales por pantalla en móvil.
+La referencia visual es la paridad con los diseños Penpot/Stitch: fondo gris claro, tarjetas blancas con borde, azul primario, tipografía Roboto, y barra superior horizontal en escritorio con encabezados locales por pantalla en móvil. Sin clases arbitrarias con corchetes (`[...]`), sin variables CSS crudas (`bg-(--...)`), sin tokens `--md-*` ni `@theme` personalizado, y sin dependencias nuevas.
+
+La identidad y el período son dinámicos: mientras no exista implementación de usuarios, la app muestra los placeholders `Conductor` y `Sin patente` (`Hola, Conductor`, `Camión Sin patente · Diciembre 2026`, `Conductor · Sin patente`) y calcula los nombres de mes/año con la fecha local.
 
 ## Color · clases nativas de Tailwind
 
 | Rol | Clases | Uso |
 | --- | --- | --- |
 | Fondo de la app | `bg-gray-50` | Fondo general |
-| Superficie | `bg-white` | Tarjetas, encabezados y campos |
+| Superficie | `bg-white` | Tarjetas, encabezados, listas y campos |
 | Texto principal | `text-gray-900` | Títulos, valores, etiquetas |
-| Texto secundario | `text-gray-600` | Ayudas, descripciones |
-| Texto de apoyo | `text-gray-500` | Metadatos, contadores, rótulos pequeños |
-| Borde de tarjeta | `border-gray-200` | Tarjetas y divisores |
+| Texto secundario | `text-gray-600` | Ayudas, descripciones, metadatos |
+| Texto de apoyo | `text-gray-500` | Contadores, rótulos pequeños, leyendas |
+| Borde de tarjeta | `border-gray-200` | Tarjetas, listas y divisores |
 | Borde de campo | `border-gray-300` | Inputs nativos y `<select>` |
-| Primario | `bg-blue-600`, `hover:bg-blue-700`, `text-white` | Tarjeta principal de Inicio, pestañas activas y acentos |
-| Primario suave | `bg-blue-50`, `text-blue-700` | Enlace activo de la barra superior |
+| Primario | `bg-blue-600`, `hover:bg-blue-700`, `text-white` | Acción principal, tarjeta de Inicio, pestañas y chips activos |
+| Primario suave | `bg-blue-50`, `text-blue-700` | Destino activo de la barra superior y badge «En ruta» |
 | Sobre primario | `text-blue-100` | Texto de ayuda sobre `bg-blue-600` |
 | Foco de campo nativo | `focus:border-blue-600`, `focus:ring-2`, `focus:ring-blue-100` | `<select>` nativo |
-| Peligro | `severity="danger"` de PrimeReact; `text-red-600` | Botones de eliminar y saldo negativo |
-| Fondo de bloque anidado | `bg-gray-50` | `Carga`, `Abono` y `Gasto` dentro de una tarjeta |
+| Badge «En borrador» | `bg-gray-200 text-gray-700` | Badge de estado en tarjetas y formulario |
+| Badge «Completado» | `bg-gray-100 text-gray-600` | Badge de estado en tarjetas y formulario |
+| «Por revisar» | `text-amber-700` | Metadato e icono de un movimiento marcado para revisión |
+| Peligro | `severity="danger"` de PrimeReact; `text-red-600` | Eliminar y saldo negativo |
+| Bloque anidado | `bg-gray-50` | `Carga`, `Abono` y `Gasto` dentro de una tarjeta |
 | Estado vacío | `border-dashed border-gray-300 bg-white` | Listas vacías |
 
-Los botones usan el estilo nativo de PrimeReact: primario por defecto, `outlined` para acciones de agregar, `text` para enlaces de acción y `severity="danger"` para eliminar. No se sobreescriben colores con variables crudas ni clases arbitrarias.
+Los botones usan el estilo nativo de PrimeReact: primario por defecto, `outlined` para acciones de agregar, `text` para enlaces de acción y `severity="danger"` para eliminar. Los enlaces con apariencia de botón usan clases nativas de Tailwind. No se sobreescriben colores con variables crudas ni clases arbitrarias.
+
+Las tarjetas y superficies no usan sombras; el único `focus:shadow-md` es el indicador de foco del enlace «Saltar al contenido».
 
 ## Tipografía
 
@@ -31,14 +38,15 @@ Roboto se sirve localmente en pesos 400, 500 y 700. Se usan las utilidades tipog
 
 | Uso | Clases |
 | --- | --- |
-| Título de página en escritorio | `text-3xl font-semibold text-gray-900` |
+| Título de página en escritorio | `text-2xl font-semibold text-gray-900` |
 | Título de página en móvil | `text-xl font-semibold text-gray-900` |
+| Saludo de Inicio | `text-2xl font-semibold text-gray-900` |
 | Título de tarjeta o sección | `text-base font-semibold text-gray-900` |
-| Título de acción | `text-xl font-semibold` o `text-base font-semibold` |
 | Texto de párrafo o ayuda | `text-sm text-gray-600` |
-| Etiqueta de campo | `text-sm font-medium text-gray-900` |
+| Etiqueta de campo | `text-sm font-medium text-gray-900` o `text-xs leading-none font-medium text-gray-900` en filas compactas |
 | Metadato o leyenda | `text-xs font-medium text-gray-500` |
-| Monto o valor destacado | `text-lg font-semibold` o `text-base font-semibold` |
+| Monto o valor destacado | `text-sm font-semibold tabular-nums`, `font-mono text-sm font-medium tabular-nums` o `text-3xl font-bold tracking-tight tabular-nums` en el resumen mensual |
+| Título de fila condensada | `text-xs font-medium text-gray-600` |
 
 ## Geometría, espaciado y objetivos táctiles
 
@@ -46,63 +54,111 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 - **Contenedor de escritorio**: `mx-auto max-w-6xl` con `px-6` y `py-8`.
 - **Barra superior**: `h-16` (64 px), borde inferior `border-gray-200`, fondo `bg-white`.
-- **Radios**: `rounded-md` (6 px) en controles, `rounded-lg` (8 px) en bloques anidados, `rounded-xl` (12 px) en tarjetas.
-- **Controles**: `h-12` (48 px) en campos y botones de acción; `h-14` en el envío principal del formulario.
-- **Área táctil**: `min-h-12` (48 px) mínimo en botones y enlaces de acción en móvil.
-- **Separación**: `gap-3`/`gap-4` en móvil y `gap-6` en escritorio; `p-4` en tarjetas móviles y `p-6` en escritorio.
-- **Grillas**: tarjetas de Mis fletes en `lg:grid-cols-2`; formulario de flete en `lg:grid-cols-2` con dos columnas y colocación explícita; campos internos en `sm:grid-cols-2`.
+- **Radios**: `rounded-md` (6 px) en controles, tarjetas de resumen, listas y bloques; `rounded-lg` (8 px) en bloques anidados; `rounded-xl` (12 px) en tarjetas de pantalla y secciones del formulario; `rounded-full` en badges y chips de filtro.
+- **Campos y botones móviles**: `h-12`/`min-h-12` (48 px) en campos, botones de acción, enlaces de volver, pestañas, chips y acciones de tarjeta.
+- **Área táctil de móvil**: la regla de **48 px** aplica a los controles táctiles de móvil y a las acciones de las pantallas móviles (`min-h-12`, enlaces de volver `min-w-12`, pestañas, chips, botones fijos y ConfirmDialog). Las pruebas E2E miden 48 px en esos controles.
+- **Controles compactos de escritorio**: las filas condensadas de Gasto/Abono, sus campos y botones de eliminar, las acciones del acordeón en escritorio y el botón «Nuevo flete» del encabezado de escritorio usan alturas nativas menores (`min-h-8`, `min-h-10`, `lg:min-h-10`, `min-h-11`). La barra superior usa `px-3 py-2` en sus enlaces. No son objetivos táctiles primarios y no se fuerzan a 48 px.
+- **Separación**: `gap-3`/`gap-4` en móvil y `gap-6` en escritorio; `p-4` en tarjetas móviles y `lg:p-6` en escritorio.
+- **Grillas**: Inicio en `lg:grid-cols-12` (accesos en 8 y «Para retomar» en 4); Mis fletes en `lg:grid-cols-2`; Mis gastos en `lg:grid-cols-12` (resumen en 4 y movimientos en 8); formulario de flete en `lg:grid-cols-12` (Datos a la izquierda y registros/acordeón a la derecha); campos internos en `sm:grid-cols-2`.
 
 ## Layout responsive
 
 ### Escritorio (`lg`, 1024 px y más)
 
-- `TopBar` visible: marca «Mi cuaderno de ruta», `<nav aria-label="Navegación principal">` con los cuatro destinos (`Inicio`, `Nuevo flete`, `Mis fletes`, `Gastos`) y una ayuda breve a la derecha.
+- `TopBar` visible: marca «GestionaTuRuta», `<nav aria-label="Navegación principal">` con los cuatro destinos (`Inicio`, `Nuevo flete`, `Mis fletes`, `Gastos`) y la meta dinámica `Conductor · Sin patente` a la derecha.
 - El destino activo usa `NavLink` con `aria-current="page"` y se pinta con `bg-blue-50 text-blue-700`.
 - No hay rail lateral ni barra inferior fija.
-- `Main` centra el contenido con ancho máximo nativo y padding horizontal/vertical de escritorio.
+- `Main` centra el contenido con `max-w-6xl` y padding de escritorio.
 - Las pantallas muestran su título de escritorio dentro del contenido; los encabezados móviles quedan ocultos con `lg:hidden`.
+- Los encabezados de Mis fletes y Mis gastos muestran subtítulos dinámicos con el período local; en Mis gastos el resumen mensual va a la izquierda y la lista de movimientos a la derecha.
 
 ### Móvil (menos de `lg`)
 
-- No hay navegación global fija; cada pantalla muestra su encabezado blanco con borde inferior.
-- Mis fletes y Gastos incluyen enlace de volver a Inicio, título y, si corresponde, cantidad de registros; Mis fletes y Nuevo flete muestran pestañas locales cuando aplican.
-- El contenido de cada pantalla usa `px-4` y `py-4`/`py-6`; el formulario del flete apila las tarjetas Datos → Combustible → Abonos → Gastos.
+- No hay navegación global fija; cada pantalla muestra su encabezado blanco con borde inferior y, cuando corresponde, enlace de volver de 48 px.
+- Mis fletes y Mis gastos muestran cabecera fija con volver, título, contador/período y chips de filtro; Mis fletes y Nuevo flete muestran pestañas locales `Nuevo flete`/`Ver mis fletes`.
+- Mis fletes y Mis gastos tienen una acción principal fija al pie (`Nuevo flete`, `Anotar gasto en flete`); Nuevo/Editar flete tiene `Guardar avance` fijo al pie.
+- El contenido de cada pantalla usa `px-4` y `py-4`/`py-6`; el formulario del flete apila Datos y luego las tarjetas de registros o el acordeón.
 
 ## Componentes
 
+### Shell, navegación y enlaces
+
+- `Link`/`NavLink` reales para todas las rutas; los enlaces con apariencia de botón usan clases nativas de Tailwind.
+- La tarjeta principal de Inicio usa `rounded-md bg-blue-600 p-4 text-white hover:bg-blue-700` con iconos `pi`; los accesos secundarios son tarjetas blancas con borde `border-gray-200`.
+- El enlace «Saltar al contenido» es el primer foco, oculto visualmente con `sr-only` y visible con `focus:not-sr-only` en la esquina superior izquierda.
+
 ### Campos y formularios
 
-- `InputText` y `InputTextarea` de PrimeReact con `className="h-12 w-full min-w-0"` (el textarea usa `field-sizing-content min-h-16 w-full`).
-- Controles nativos cuando corresponde: `<input type="date">`, `<input type="time">`, `<textarea>` y `<select>` en `ExpenseRow` con clases estándar de Tailwind.
+- `InputText` y `InputTextarea` de PrimeReact con `className="h-12 w-full min-w-0"`; los campos compactos de las filas condensadas usan `min-h-10 w-full min-w-0`. El textarea usa `field-sizing-content min-h-20 w-full`.
+- Controles nativos cuando corresponde: `<input type="date">`, `<input type="time">`, `<textarea>` y `<select>` con clases estándar de Tailwind y foco `focus:border-blue-600 focus:ring-2 focus:ring-blue-100`.
 - Cada campo conserva `<label htmlFor>`; los grupos dinámicos usan `<fieldset>` y `<legend>` con nombres `Carga N`, `Abono N` y `Gasto N`.
-- `Trips` y otros registros conservan `<ul>`/`<li>` y los encabezados de tramo `Fecha por completar`.
+- Las filas condensadas de escritorio llevan `aria-label` en sus campos (`Concepto del gasto`, `Monto del gasto`, `Concepto del abono`, `Monto recibido`) y en el botón de eliminar (`Eliminar gasto N`, `Eliminar abono N`).
+
+### Badges de estado
+
+- Badge redondeado `rounded-full px-2 py-0.5 text-xs font-medium` con el estado derivado del contenido: `En borrador` (`bg-gray-200 text-gray-700`), `En ruta` (`bg-blue-50 text-blue-700`) y `Completado` (`bg-gray-100 text-gray-600`).
+- Aparece en las tarjetas de Mis fletes y en el encabezado de Nuevo/Editar flete.
+
+### Chips de filtro
+
+- Grupo `role="group"` con `aria-label` (`Filtrar fletes` o `Filtrar gastos`), chips `rounded-full px-3 text-xs font-medium` con `aria-pressed`.
+- Chip activo: `bg-blue-600 text-white`. Chip inactivo: `border border-gray-300 bg-white text-gray-600 hover:bg-gray-50`. En móvil miden `min-h-12`.
+- Mis fletes filtra por estado (`Todos`, `En borrador`, `En ruta`, `Completados`); Mis gastos filtra la lista unificada por categoría (`Todos`, `Combustible`, `Peajes`, `Pensión y otros`).
 
 ### Tarjetas y secciones
 
-- Tarjeta principal: `rounded-xl border border-gray-200 bg-white p-4` (`lg:p-6` en escritorio).
-- Bloque anidado (carga, abono, gasto): `rounded-lg border border-gray-200 bg-gray-50 p-4` con leyenda `px-1 text-sm font-medium text-gray-600`.
-- Las acciones de agregar son `Button outlined` de PrimeReact a ancho completo (`min-h-12 w-full gap-2`) con icono `pi pi-plus-circle`.
+- Tarjeta de flete: `rounded-xl border border-gray-200 bg-white p-4`.
+- Tarjeta de sección del formulario (`TripFormSection`): `rounded-xl border border-gray-200 bg-white p-4 lg:p-6`, con encabezado `text-base font-semibold` e icono PrimeIcons opcional.
+- Bloque anidado (carga, abono, gasto): `rounded-lg border border-gray-200 bg-gray-50 p-3` (`lg:p-2` en escritorio) con leyenda `text-xs font-medium text-gray-600`.
+- Las acciones de agregar son `Button outlined` de PrimeReact (`min-h-12 w-full gap-2`, `lg:min-h-10` en escritorio) con icono `pi pi-plus-circle` y textos del mockup (`Agregar otra carga`, `Agregar otro gasto`, `Agregar otro abono` en móvil; `Agregar gasto`, `Agregar abono` en escritorio).
 - Las acciones de eliminar son `Button text severity="danger"` con icono `pi pi-trash`.
-- El resumen de combustible conserva los textos y el `<output>` etiquetado «Rendimiento».
+- El resumen de combustible conserva los textos y el `<output>` etiquetado «Rendimiento» en un nivel secundario.
 
-### Diálogo de confirmación
+### Acordeón «Por completar cuando puedas»
 
-`ConfirmDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `showCloseIcon={false}`, `draggable={false}` y `resizable={false}`. El pie usa `Button` secundario outlined para «Cancelar» y `Button severity="danger"` para confirmar; ambos `min-h-12`. El título y la descripción llegan por props.
+- En Nuevo/Editar flete sin registros, la columna derecha muestra filas plegadas con icono, título, subtítulo y acción (`+ Carga`, `+ Gasto`, `+ Abono`) dentro de un contenedor `divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white`.
+- Cada fila es `min-h-16`; la acción usa `min-h-12` en móvil y `lg:min-h-10` en escritorio. Al agregar una fila la sección se expande y las demás siguen disponibles.
+- El rótulo de avance de Datos del flete alterna entre `Paso 1 de 4` y `Completado` según el contenido de las tres secciones.
 
-### Navegación y enlaces
+### Filas condensadas de escritorio
 
-- `Link`/`NavLink` reales para todas las rutas; los enlaces con apariencia de botón usan las clases nativas `p-button p-component` y, cuando corresponde, `p-button-outlined`.
-- La tarjeta principal de Inicio usa `rounded-xl bg-blue-600 p-4 text-white hover:bg-blue-700` con iconos `pi`.
-- El enlace «Saltar al contenido» es el primer foco, oculto visualmente con `sr-only` y visible con `focus:not-sr-only` en la esquina superior izquierda.
+- En escritorio, Gasto y Abono se dibujan como filas compactas `fieldset` con título `Gasto N · DD-MM-YYYY` / `Abono N · DD-MM-YYYY` (la fecha efectiva; si no hay, `Gasto N`/`Abono N`), campos `min-h-10`, selector de categoría compacto y botón de eliminar `lg:min-h-8`.
+- El botón de eliminar conserva `aria-label` y el icono PrimeIcons; los textos de escritorio no muestran la etiqueta visible del botón.
+- Cada tarjeta de sección muestra su total monetario en el encabezado con `formatMoney` y la suma de montos nulos como cero.
+
+### Fechas de solo lectura
+
+- En el editor del flete, la fecha de un gasto o abono es de solo lectura y muestra la fecha efectiva `DD-MM-YYYY`: la propia guardada o, si está vacía, la fecha del flete.
+- La fecha propia guardada se conserva; la vacía sigue guardándose como `''` para que la fila siga acompañando al viaje si cambia su fecha.
+- La edición de fecha propia de un gasto queda en el modal general de Mis gastos, donde el campo sí es editable.
+
+### Tarjeta de resumen mensual
+
+- `MonthlySummaryCard` es un `<aside aria-label="Resumen mensual">` con `rounded-md border border-gray-200 bg-white p-4 lg:p-6`.
+- Muestra el total gastado del mes calendario actual (`text-3xl font-bold tracking-tight tabular-nums lg:text-4xl`), los abonos recibidos en `text-blue-700`, y las filas de combustible (litros y monto) y peajes/pensión con montos `font-mono`.
+- Los valores salen de `monthlySummaryOf`; la tarjeta solo formatea con es-CL y los rótulos aprobados.
+
+### Lista unificada «Movimientos registrados»
+
+- `MovementList` es un contenedor `rounded-md border border-gray-200 bg-white` con `<ul className="divide-y divide-gray-100">`; cada `MovementRow` es un `<li>` con un único control activo: enlace al flete para una carga de combustible y botón para editar un gasto.
+- La fila (`min-h-16`, `hover:bg-gray-50`) muestra icono PrimeIcons por categoría (`pi-bolt` combustible, `pi-ticket` peajes, `pi-receipt` pensión y otros), título, metadato con fecha (`DD-MM` móvil, `DD-MM-YYYY` escritorio), ruta, litros cuando corresponde y `Por revisar`, y el monto o `Por completar`.
+- Los colores de revisión usan `text-amber-700` nativo; el resto, `text-blue-600`/`text-gray-500`/`text-gray-900`.
+
+### Modal «Anotar gasto en flete» y ConfirmDialog
+
+- `ExpenseDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `draggable={false}`, `resizable={false}` y `className="w-11/12 max-w-lg"`. Se usa para alta y edición; incluye selector `Flete` con `Sin flete`, fecha, concepto, categoría, monto y `Por revisar`, y acciones `Cancelar`/`Guardar gasto`/`Guardar cambios` y `Eliminar gasto` al editar, con `min-h-12`.
+- `ConfirmDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `showCloseIcon={false}`, `draggable={false}` y `resizable={false}`. El pie usa `Button` secundario outlined para «Cancelar» y `Button severity="danger"` para confirmar; ambos `min-h-12`.
+- El título de confirmación de un gasto en Mis gastos nombra el movimiento visible por su concepto (o su fecha efectiva si no tiene concepto); en el editor de un flete usa la posición visible del grupo (`¿Eliminar Gasto N?`, `¿Eliminar Abono N?`, `¿Eliminar Carga N?`).
 
 ## Accesibilidad
 
 - Landmarks y nombres: `nav` «Navegación principal», encabezados `h1` por pantalla, listas etiquetadas y `fieldset`/`legend` por fila.
-- Los enlaces de abrir flete conservan el nombre accesible `Abrir flete <recorrido>`; los enlaces de Inicio usan `aria-labelledby`/`aria-describedby`.
+- Los enlaces de abrir flete conservan el nombre accesible `Abrir flete <recorrido>`; los accesos de Inicio usan `aria-labelledby`/`aria-describedby`.
+- `ConfirmDialog` cubre Cancelar, Escape y clic en el fondo sin borrar; solo la confirmación explícita elimina.
 - El saldo negativo conserva el signo antes de `$` y el color `text-red-600`; los positivos y el cero son neutros.
 - Se respeta `prefers-reduced-motion` con la regla base de `index.css`.
-- Los botones y acciones de móvil mantienen un objetivo táctil mínimo de 48 px (`min-h-12`).
+- En móvil los controles táctiles mantienen un objetivo mínimo de 48 px (`min-h-12`), incluidos los enlaces de volver, pestañas y chips; las pruebas E2E lo verifican.
 
 ## Historia
 
-La migración anterior a tokens MD3 personalizados, rail lateral y barra inferior fue reemplazada por esta base nativa de Tailwind CSS y PrimeReact en las fases T1–T6 de `odd/tasks/penpot-ui-redesign.md`. Los artboards históricos de `design/trucker-notebook/` quedan como referencia de las historias funcionales; la referencia visual vigente son los tableros de Penpot de Stitch adaptados a esta paleta.
+La migración anterior a tokens MD3 personalizados, rail lateral y barra inferior fue reemplazada por esta base nativa de Tailwind CSS y PrimeReact. La paridad con los diseños Penpot/Stitch se completó en las fases T1–T6 de `odd/tasks/penpot-parity.md`, y T7 actualizó esta documentación y cerró los avisos de revisión. Los artboards históricos de `design/trucker-notebook/` quedan como referencia de las historias funcionales; la referencia visual vigente son los tableros de Penpot de Stitch adaptados a esta paleta.

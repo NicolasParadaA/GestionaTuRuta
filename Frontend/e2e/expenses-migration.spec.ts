@@ -9,6 +9,10 @@ import { expect, test, type Page } from '@playwright/test'
  *
  * Se siembra el almacén directamente porque es una forma que la interfaz de hoy no produce; las
  * afirmaciones se hacen sobre lo que muestran las pantallas, nunca sobre `localStorage`.
+ *
+ * Y se siembra después de abrir la aplicación: así se prueba el caso real de un respaldo restaurado
+ * o una pestaña vieja, donde la migración ya pudo correr una vez y tiene que seguir siendo
+ * idempotente cuando aparece un flete con gastos heredados.
  */
 
 const fixedNow = new Date(2026, 11, 15, 12, 0, 0)

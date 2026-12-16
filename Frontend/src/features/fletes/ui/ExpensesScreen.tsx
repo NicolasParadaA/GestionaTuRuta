@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { formatMonthYear, formatMonthYearLower } from '../../../lib/date'
+import { formatMonthYear, formatMonthYearLower, formatShortDate } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
@@ -10,7 +10,8 @@ import {
   expenseCategoryFilters,
   type ExpenseCategoryFilter,
 } from '../domain/expenseCategories'
-import { sortExpensesNewestFirst } from '../domain/expenseOrder'
+import { expenseEffectiveDateOf } from '../domain/expenseOrder'
+import type { Trip } from '../domain/trip'
 import { filterMovementsByCategory, movementsOf } from '../domain/movements'
 import { monthlySummaryOf } from '../domain/monthlySummary'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -29,6 +30,19 @@ const primaryActionClass =
 const desktopSubtitleOf = (period: string): string => {
   const sentence = 'Resumen de combustible, peajes y pensión asociados a tus fletes'
   return period === '' ? `${sentence}.` : `${sentence} de ${period}.`
+}
+
+/**
+ * Título de la confirmación con el nombre visible del movimiento: su concepto o, si no tiene, su
+ * fecha efectiva. Nunca un ordinal que la lista unificada y filtrada no muestra.
+ */
+const deleteTitleOf = (expense: Expense | undefined, trips: readonly Trip[]): string => {
+  const concept = expense?.concept.trim() ?? ''
+  if (concept !== '') return `¿Eliminar gasto «${concept}»?`
+
+  const date =
+    expense === undefined ? '' : formatShortDate(expenseEffectiveDateOf(expense, trips))
+  return date === '' ? '¿Eliminar este gasto?' : `¿Eliminar gasto del ${date}?`
 }
 
 type DialogTarget = { mode: 'create' } | { mode: 'edit'; expenseId: string }
@@ -72,13 +86,9 @@ export function ExpensesScreen() {
     dialogTarget !== null &&
     (dialogTarget.mode === 'create' || editingExpense !== undefined)
 
-  /** La posición que el chofer ve en el rótulo de confirmación: la del orden de gastos. */
-  const deletingPosition =
-    deletingId === null
-      ? 0
-      : sortExpensesNewestFirst(expenses, trips).findIndex(
-          (expense) => expense.id === deletingId,
-        ) + 1
+  /** El gasto cuya eliminación espera confirmación, para nombrarlo como se ve en la lista. */
+  const deletingExpense =
+    deletingId === null ? undefined : expenses.find((expense) => expense.id === deletingId)
 
   /** Guarda un alta o edición del modal en la lista completa, por identidad. */
   const handleSave = (saved: Expense) => {
@@ -225,7 +235,7 @@ export function ExpensesScreen() {
 
       <ConfirmDialog
         open={deletingId !== null}
-        title={`¿Eliminar Gasto ${deletingPosition}?`}
+        title={deleteTitleOf(deletingExpense, trips)}
         description="Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están."
         confirmLabel="Sí, eliminar gasto"
         onConfirm={handleConfirmDelete}

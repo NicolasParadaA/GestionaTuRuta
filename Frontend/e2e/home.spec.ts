@@ -4,34 +4,37 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 const tripsKey = 'mi-cuaderno-de-ruta.fletes.v1'
 const expensesKey = 'mi-cuaderno-de-ruta.gastos.v1'
 
-/** «Diciembre» y «Diciembre 2026» para la fecha local de hoy, como los helper de `date.ts`. */
+/** Quince de diciembre de 2026 al mediodía local, fijo antes de navegar en todas las pruebas. */
+const fixedNow = new Date(2026, 11, 15, 12, 0, 0)
+
+/** «Diciembre» y «Diciembre 2026» para la fecha local fijada, como los helpers de `date.ts`. */
 const currentMonthName = (() => {
-  const month = new Intl.DateTimeFormat('es-CL', { month: 'long' }).format(new Date())
+  const month = new Intl.DateTimeFormat('es-CL', { month: 'long' }).format(fixedNow)
   return month.charAt(0).toUpperCase() + month.slice(1)
 })()
-const currentYear = new Date().getFullYear()
+const currentYear = fixedNow.getFullYear()
 const currentPeriod = `${currentMonthName} ${currentYear}`
 
-/** Una fecha del mes calendario actual en la forma `YYYY-MM-DD` que guarda la aplicación. */
-const currentMonthDate = (() => {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-15`
-})()
+/** Una fecha del mes calendario de `fixedNow` en la forma `YYYY-MM-DD` que guarda la aplicación. */
+const currentMonthDate = `${currentYear}-${String(fixedNow.getMonth() + 1).padStart(2, '0')}-15`
 
 /** Instante ISO de hoy a una hora local, para que la marca de guardado sea «Hoy HH:mm». */
 function todayAt(hours: number, minutes: number): string {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes).toISOString()
+  return new Date(
+    fixedNow.getFullYear(),
+    fixedNow.getMonth(),
+    fixedNow.getDate(),
+    hours,
+    minutes,
+  ).toISOString()
 }
 
 /** Instante ISO de ayer a una hora local, para que la marca de guardado sea «Ayer HH:mm». */
 function yesterdayAt(hours: number, minutes: number): string {
-  const now = new Date()
   return new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() - 1,
+    fixedNow.getFullYear(),
+    fixedNow.getMonth(),
+    fixedNow.getDate() - 1,
     hours,
     minutes,
   ).toISOString()
@@ -41,10 +44,60 @@ function yesterdayAt(hours: number, minutes: number): string {
 const money = (amount: number): string =>
   `${amount < 0 ? '-' : ''}$${new Intl.NumberFormat('es-CL').format(Math.abs(amount))}`
 
-type SeedTrip = ReturnType<typeof seedTrip>
+type SeedFuelLoad = {
+  id: string
+  odometer: number | null
+  liters: number | null
+  amount: number | null
+}
+
+type SeedAdvance = {
+  id: string
+  date: string
+  concept: string
+  amount: number | null
+}
+
+/** Un gasto heredado dentro del flete, con la forma que dejaba la Historia 3a. */
+type SeedLegacyExpense = {
+  id: string
+  date: string
+  concept: string
+  amount: number | null
+}
+
+/** Un gasto guardado en la lista propia con los campos nuevos de S8. */
+type SeedExpense = {
+  id: string
+  tripId: string | null
+  date: string
+  concept: string
+  amount: number | null
+  category?: 'fuel' | 'toll' | 'other'
+  needsReview?: boolean
+}
+
+type SeedTrip = {
+  id: string
+  updatedAt: string
+  date: string
+  guide: string
+  origin: string
+  destination: string
+  product: string
+  weight: number | null
+  startOdometer: number | null
+  endOdometer: number | null
+  fuelLoads: readonly SeedFuelLoad[]
+  departure: string
+  arrival: string
+  notes: string
+  advances: readonly SeedAdvance[]
+  expenses: readonly SeedLegacyExpense[]
+}
 
 /** Un flete completo con la forma que lee `localStorageTripRepository`, modificable por prueba. */
-function seedTrip(overrides: Partial<Record<string, unknown>> = {}) {
+function seedTrip(overrides: Partial<SeedTrip> = {}): SeedTrip {
   return {
     id: 'flete',
     updatedAt: '',
@@ -70,8 +123,9 @@ function seedTrip(overrides: Partial<Record<string, unknown>> = {}) {
 async function seedStorage(
   page: Page,
   trips: readonly SeedTrip[],
-  expenses: readonly Record<string, unknown>[] = [],
+  expenses: readonly SeedExpense[] = [],
 ): Promise<void> {
+  await page.clock.install({ time: fixedNow })
   await page.addInitScript(
     ({
       tripsKey: tripsStorageKey,
@@ -192,7 +246,7 @@ test('el inicio móvil cuenta fletes, borradores y gasto mensual y retoma el úl
     destination: 'Valparaíso',
     product: 'ca-24 Asfalto',
   })
-  const expenses = [
+  const expenses: readonly SeedExpense[] = [
     {
       id: 'gasto-peaje',
       tripId: null,
@@ -217,7 +271,11 @@ test('el inicio móvil cuenta fletes, borradores y gasto mensual y retoma el úl
   await seedStorage(page, [latestDraft, olderDraft, completedTrip, inRouteTrip], expenses)
   await page.goto('/')
 
-  const totalSpent = money(116000)
+  // 100.000 de la carga de combustible de `olderDraft` + 4.000 del peaje + 12.000 de la pensión.
+  const expectedTotalSpent =
+    olderDraft.fuelLoads.reduce((total, load) => total + (load.amount ?? 0), 0) +
+    expenses.reduce((total, expense) => total + (expense.amount ?? 0), 0)
+  const totalSpent = money(expectedTotalSpent)
   await expect(
     page
       .getByRole('main')
@@ -330,4 +388,31 @@ test('el inicio de escritorio muestra identidad, navegación y el borrador en do
 
   await expect(page.locator('body')).not.toContainText('Rodrigo')
   await expect(page.locator('body')).not.toContainText('PPU-KL84')
+})
+
+test('los gastos heredados migrados no se cuentan dos veces en Inicio', async ({ page }) => {
+  const legacyTrip = seedTrip({
+    id: 'legado-con-gastos',
+    date: currentMonthDate,
+    origin: 'Maipú',
+    destination: 'Rancagua',
+    product: 'ca-24 Asfalto',
+    fuelLoads: [{ id: 'carga-1', odometer: 120100, liters: 100, amount: 100000 }],
+    expenses: [
+      { id: 'gasto-legado-1', date: currentMonthDate, concept: 'Peaje', amount: 4000 },
+      { id: 'gasto-legado-2', date: currentMonthDate, concept: 'Pensión', amount: 12000 },
+    ],
+  })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedStorage(page, [legacyTrip])
+  await page.goto('/')
+
+  // La migración pasa los gastos viejos del flete a la lista propia una sola vez: 100.000 de la
+  // carga + 4.000 + 12.000 = 116.000, nunca el doble.
+  await expect(
+    page
+      .getByRole('main')
+      .getByText(`Combustible y peajes · ${money(116000)}`, { exact: true }),
+  ).toBeVisible()
 })

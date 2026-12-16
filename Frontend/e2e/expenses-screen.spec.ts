@@ -245,7 +245,7 @@ test('eliminar un gasto pregunta antes y solo confirma lo que corresponde', asyn
     await dialog.getByRole('button', { name: 'Eliminar gasto' }).click()
     await expect(dialog).toBeHidden()
     await expect(confirmation).toBeVisible()
-    await expect(confirmation).toHaveAccessibleName('¿Eliminar Gasto 2?')
+    await expect(confirmation).toHaveAccessibleName('¿Eliminar gasto «Pensión»?')
     await expect(confirmation).toHaveAccessibleDescription(
       'Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están.',
     )
@@ -381,7 +381,7 @@ test('borrar un gasto recién guardado en la misma sesión lo borra de verdad', 
   const edit = await openEdit(page, expense.concept)
   await edit.getByRole('button', { name: 'Eliminar gasto' }).click()
   await expect(edit).toBeHidden()
-  const confirmation = page.getByRole('dialog', { name: '¿Eliminar Gasto 1?' })
+  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Peaje»?' })
   await expect(confirmation).toBeVisible()
   await confirmation.getByRole('button', { name: 'Sí, eliminar gasto' }).click()
 

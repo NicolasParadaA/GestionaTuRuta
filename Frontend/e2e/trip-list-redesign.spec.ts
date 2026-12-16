@@ -12,18 +12,22 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 const tripsKey = 'mi-cuaderno-de-ruta.fletes.v1'
 const expensesKey = 'mi-cuaderno-de-ruta.gastos.v1'
 
-const currentMonthLower = new Intl.DateTimeFormat('es-CL', { month: 'long' }).format(new Date())
-const currentPeriodLower = `${currentMonthLower} de ${new Date().getFullYear()}`
-const currentMonthDate = (() => {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-15`
-})()
+/** Quince de diciembre de 2026 al mediodía local, fijo antes de navegar en todas las pruebas. */
+const fixedNow = new Date(2026, 11, 15, 12, 0, 0)
+
+const currentMonthLower = new Intl.DateTimeFormat('es-CL', { month: 'long' }).format(fixedNow)
+const currentPeriodLower = `${currentMonthLower} de ${fixedNow.getFullYear()}`
+const currentMonthDate = `${fixedNow.getFullYear()}-${String(fixedNow.getMonth() + 1).padStart(2, '0')}-15`
 
 /** Instante ISO de hoy a una hora local, para que la marca de guardado sea «Hoy HH:mm». */
 function todayAt(hours: number, minutes: number): string {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes).toISOString()
+  return new Date(
+    fixedNow.getFullYear(),
+    fixedNow.getMonth(),
+    fixedNow.getDate(),
+    hours,
+    minutes,
+  ).toISOString()
 }
 
 type SeedTrip = ReturnType<typeof seedTrip>
@@ -57,6 +61,7 @@ async function seedStorage(
   trips: readonly SeedTrip[],
   expenses: readonly Record<string, unknown>[] = [],
 ): Promise<void> {
+  await page.clock.install({ time: fixedNow })
   await page.addInitScript(
     ({
       tripsStorageKey,
@@ -429,6 +434,23 @@ test('el encabezado de escritorio muestra el período dinámico y la acción pri
   await expect(newTrip).toHaveAttribute('href', '/fletes/nuevo')
   await expect(newTrip.locator('i.pi-plus')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Volver al menú inicio' })).toBeHidden()
+})
+
+test('el subtítulo de escritorio cuenta solo los fletes del mes actual', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await seedStorage(page, [
+    seedTrip({ id: 'del-mes', date: currentMonthDate, origin: 'Maipú' }),
+    seedTrip({ id: 'de-noviembre', date: '2026-11-30', origin: 'Rengo' }),
+    seedTrip({ id: 'sin-fecha', date: '', origin: 'Quintero' }),
+  ])
+  await page.goto('/fletes')
+
+  // Solo el flete de diciembre cuenta para el período anunciado; el de noviembre y el sin fecha no.
+  await expect(
+    page.getByRole('main').getByText(`1 flete registrado en ${currentPeriodLower}.`, {
+      exact: true,
+    }),
+  ).toBeVisible()
 })
 
 test('en móvil la cabecera fija, el volver, las pestañas y «Nuevo flete» cumplen 48 px', async ({

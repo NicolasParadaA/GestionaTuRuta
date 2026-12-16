@@ -5,8 +5,8 @@ test.use({ viewport: { width: 390, height: 844 } })
 /**
  * Historia 3a — Gastos del flete (`plan.md`, «Historia 3a — Gastos del flete»).
  *
- * Un gasto tiene tres datos: fecha, concepto y monto. El monto puede quedar sin completar, igual
- * que el del abono. Vive dentro del editor del flete, con el mismo dibujo que los abonos.
+ * Un gasto tiene fecha, concepto y monto. En el editor del flete la fecha es de solo lectura y
+ * sigue la fecha del viaje; el monto puede quedar sin completar, igual que el del abono.
  *
  * Los montos se escriben y se afirman con la regla chilena —punto de miles, coma decimal— porque
  * así los muestra la aplicación; el valor esperado sale del criterio, nunca de calcularlo igual
@@ -17,23 +17,25 @@ test.use({ viewport: { width: 390, height: 844 } })
 const trip = { date: '2026-06-14', destination: 'Rancagua' } as const
 
 /** El gasto que se repite en casi todas las pruebas: un peaje. */
-const expense = { date: '2026-06-14', concept: 'Peaje', amount: '4000' } as const
+const expense = { concept: 'Peaje', amount: '4000' } as const
 
-/** El segundo gasto de un mismo flete, con otra fecha y otro concepto: una pensión. */
-const secondExpense = { date: '2026-06-15', concept: 'Pensión', amount: '12000' } as const
+/** El segundo gasto de un mismo flete: una pensión. */
+const secondExpense = { concept: 'Pensión', amount: '12000' } as const
 
-/** Los tres datos corregidos del segundo gasto. */
+/** Una fecha distinta de la del flete para probar que la fecha del gasto la sigue. */
+const movedTripDate = '2026-06-15'
+
+/** Concepto y monto corregidos del segundo gasto. */
 const correctedExpense = {
-  date: '2026-06-16',
   concept: 'Pensión y estacionamiento',
   amount: '13500',
 } as const
 
 /** Los datos de un abono, para probar que corregir un gasto no los toca. */
-const advance = { date: '2026-06-14', concept: 'Peaje y petróleo', amount: '150000' } as const
+const advance = { concept: 'Peaje y petróleo', amount: '150000' } as const
 
-/** Los datos de un gasto tal como se escriben en el formulario. */
-type ExpenseFields = { date: string; concept: string; amount: string }
+/** Los datos editables de un gasto en el editor del flete. */
+type ExpenseFields = { concept: string; amount: string }
 
 /** El bloque del gasto número `position`, que es el que rotula el `legend`. */
 function expenseGroup(page: Page, position: number) {
@@ -47,7 +49,7 @@ async function expandSection(page: Page, action: string): Promise<void> {
   if ((await button.count()) > 0) await button.click()
 }
 
-/** Escribe los tres datos de un gasto y deja el resto del formulario como está. */
+/** Escribe concepto y monto de un gasto y deja el resto del formulario como está. */
 async function fillExpense(page: Page, position: number, fields: ExpenseFields): Promise<void> {
   await expandSection(page, '+ Gasto')
   const group = expenseGroup(page, position)
@@ -55,7 +57,7 @@ async function fillExpense(page: Page, position: number, fields: ExpenseFields):
   await group.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(fields.amount)
 }
 
-/** Escribe los tres datos del primer abono del flete. */
+/** Escribe concepto y monto del primer abono del flete. */
 async function fillFirstAdvance(page: Page): Promise<void> {
   await expandSection(page, '+ Abono')
   const group = page.getByRole('group', { name: 'Abono 1', exact: true })
@@ -63,7 +65,8 @@ async function fillFirstAdvance(page: Page): Promise<void> {
   await group.getByLabel('Monto recibido (CLP)', { exact: true }).fill(advance.amount)
 }
 
-/** Abre el editor del flete nuevo desde el inicio y anota los datos del viaje. */async function openNewTrip(page: Page): Promise<void> {
+/** Abre el editor del flete nuevo desde el inicio y anota los datos del viaje. */
+async function openNewTrip(page: Page): Promise<void> {
   await page.goto('/')
   await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
   await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
@@ -120,7 +123,7 @@ test('anotar un gasto en un flete y verlo al volver a abrirlo', async ({ page })
  *
  * Un viaje tiene varios gastos —peaje, pensión, estacionamiento—, así que la lista tiene que
  * crecer sin que el segundo borre al primero ni se confundan: cada uno se distingue por su
- * `legend` y conserva sus propios tres datos.
+ * `legend` y conserva su concepto y su monto.
  */
 test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page }) => {
   await openNewTrip(page)
@@ -159,7 +162,7 @@ test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page }) =
  */
 test('guardar un gasto sin monto y mostrarlo por completar, no como cero', async ({ page }) => {
   await openNewTrip(page)
-  await fillExpense(page, 1, { date: expense.date, concept: expense.concept, amount: '' })
+  await fillExpense(page, 1, { concept: expense.concept, amount: '' })
 
   await saveAndReopen(page)
 
@@ -179,11 +182,10 @@ test('guardar un gasto sin monto y mostrarlo por completar, no como cero', async
 })
 
 /**
- * G7. El gasto nuevo propone la fecha del flete y se puede cambiar.
+ * G7. El gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura.
  *
- * La propuesta no es un valor inicial congelado: mientras nadie la toque, la fila sigue a la fecha
- * del viaje, porque lo normal es anotar el flete primero y los gastos después. En cuanto el chofer
- * escribe una fecha propia, esa fila deja de seguirlo; y si la vacía, vuelve a seguirlo.
+ * La fecha no es un valor inicial congelado: mientras el gasto no tenga una propia, la fila sigue a
+ * la fecha del viaje, porque lo normal es anotar el flete primero y los gastos después.
  *
  * La prueba mira también lo guardado, y ahí está lo fino: la fecha propuesta **no se guarda** en el
  * gasto. `''` significa «no la completé» y la pantalla la resuelve con la del flete, así que un
@@ -200,15 +202,18 @@ test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', 
   await expect(firstDate).toHaveValue('14-06-2026')
   await expect(firstDate).toHaveAttribute('readonly', '')
 
-  await tripDate.fill(secondExpense.date)
+  await tripDate.fill(movedTripDate)
   await expect(firstDate).toHaveValue('15-06-2026')
 
   // Al agregar otro gasto, la fecha del viaje también es la propuesta.
   await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
   await expect(secondDate).toHaveValue('15-06-2026')
 
-  await fillExpense(page, 2, { date: '', concept: correctedExpense.concept, amount: correctedExpense.amount })
-  await fillExpense(page, 1, { date: '', concept: expense.concept, amount: expense.amount })
+  await fillExpense(page, 2, {
+    concept: correctedExpense.concept,
+    amount: correctedExpense.amount,
+  })
+  await fillExpense(page, 1, { concept: expense.concept, amount: expense.amount })
   await tripDate.fill('2026-06-20')
   await expect(secondDate).toHaveValue('20-06-2026')
   await expect(firstDate).toHaveValue('20-06-2026')
@@ -292,10 +297,10 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
 })
 
 /**
- * G3 (CA3). Corregir fecha, concepto y monto de un gasto deja los demás y los abonos como estaban.
+ * G3 (CA3). Corregir concepto y monto de un gasto deja los demás y los abonos como estaban.
  *
  * Un gasto se corrige mal de dos maneras: no cambia nada, o se lleva puesto lo que estaba al lado.
- * Por eso se cambian los tres datos de un gasto y se afirma el otro gasto, el abono y el viaje.
+ * Por eso se cambian concepto y monto de un gasto y se afirma el otro gasto, el abono y el viaje.
  */
 test('corregir concepto y monto de un gasto deja los demás y los abonos como estaban', async ({
   page,
@@ -361,10 +366,9 @@ test('corregir concepto y monto de un gasto deja los demás y los abonos como es
 /**
  * G4 (CA4). Cancelar y Escape no borran nada; confirmar borra.
  *
- * Las tres ramas importan por separado: cancelar es un botón, Escape es otro camino —el
- * `onOpenChange` del diálogo de Radix, que reemplazó al `onCancel` del `<dialog>` nativo— y
- * confirmar es el único que borra. Un cambio que uniera dos de las tres borraría un gasto sin
- * querer, que es lo único de esta historia que no se puede deshacer.
+ * Las tres ramas importan por separado: cancelar es un botón, Escape lo resuelve `closeOnEscape`
+ * del `ConfirmDialog` de PrimeReact y confirmar es el único que borra. Un cambio que uniera dos de
+ * las tres borraría un gasto sin querer, que es lo único de esta historia que no se puede deshacer.
  */
 test('cancelar y Escape no eliminan el gasto, y confirmar lo elimina', async ({ page }) => {
   await openNewTrip(page)
