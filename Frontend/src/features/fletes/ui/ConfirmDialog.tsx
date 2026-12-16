@@ -57,13 +57,13 @@ export function ConfirmDialog({
             type="button"
             label={confirmLabel}
             severity="danger"
-            className="min-h-12 border-(--red-600) bg-(--red-600) hover:border-(--red-700) hover:bg-(--red-700)"
+            className="min-h-12"
             onClick={onConfirm}
           />
         </div>
       }
     >
-      <p className="m-0 text-sm">{description}</p>
+      <p className="m-0 text-sm text-gray-700">{description}</p>
     </Dialog>
   )
 }

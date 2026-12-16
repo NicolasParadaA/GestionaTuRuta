@@ -4,20 +4,19 @@
  * Desde la Historia 3b son cuatro: «Gastos» se suma como destino propio al lado de «Mis fletes»,
  * porque un gasto puede no ser de ningún viaje y necesita un lugar donde anotarse y mirarse.
  *
- * Se comparten entre la barra inferior de móvil (`BottomNav`) y el rail lateral de escritorio
- * (`NavRail`): mismas rutas, rótulos e iconos en los dos armazones, sin duplicar la lista.
+ * La barra superior de escritorio (`TopBar`) consume esta lista; las pantallas móviles enlazan
+ * a los mismos destinos desde sus encabezados, pestañas y acciones locales.
  */
 
-/** Un destino de la navegación: ruta, rótulo del artboard e icono PrimeIcons. */
+/** Un destino de la navegación: ruta y rótulo. */
 export type Destination = {
   to: string
   label: string
-  icon: string
 }
 
 export const destinations: readonly Destination[] = [
-  { to: '/', label: 'Inicio', icon: 'pi-home' },
-  { to: '/fletes/nuevo', label: 'Nuevo flete', icon: 'pi-plus-circle' },
-  { to: '/fletes', label: 'Mis fletes', icon: 'pi-truck' },
-  { to: '/gastos', label: 'Gastos', icon: 'pi-receipt' },
+  { to: '/', label: 'Inicio' },
+  { to: '/fletes/nuevo', label: 'Nuevo flete' },
+  { to: '/fletes', label: 'Mis fletes' },
+  { to: '/gastos', label: 'Gastos' },
 ]

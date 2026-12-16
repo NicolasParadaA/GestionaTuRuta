@@ -1,15 +1,9 @@
 import { expect, test, type Locator } from '@playwright/test'
 
 /**
- * S12 — Versión de escritorio desde el artboard `design/trucker-notebook/07-material-desktop.html`.
- *
- * A partir de `lg` (1024 px) la navegación deja de ser una barra inferior y pasa a un rail
- * lateral de 96 px con los cuatro destinos; el editor del flete reparte sus bloques en dos
- * columnas. En móvil todo conserva su disposición: barra inferior y editor de una sola columna.
- *
- * Las cajas se comparan en píxeles porque lo que se afirma es la disposición, no el texto: un
- * rail pegado al borde izquierdo, una barra fija al borde inferior y dos columnas alineadas en
- * la misma fila.
+ * Layout responsive del rediseño: en escritorio la navegación vive en la barra superior de 64 px
+ * con los cuatro destinos, y el editor mantiene sus bloques en dos columnas. En móvil no hay
+ * barra global fija: cada pantalla usa su encabezado y el editor conserva una sola columna.
  */
 
 const destinations = ['Inicio', 'Nuevo flete', 'Mis fletes', 'Gastos'] as const
@@ -22,11 +16,19 @@ async function boxOf(locator: Locator) {
   return box
 }
 
-test('en escritorio la navegación es un rail lateral y el editor se ve en dos columnas', async ({
+test('en escritorio la navegación vive en la barra superior y el editor se ve en dos columnas', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
+
+  const banner = page.getByRole('banner')
+  await expect(banner).toBeVisible()
+  const topBar = await boxOf(banner)
+  expect(topBar.x).toBeCloseTo(0, 0)
+  expect(topBar.y).toBeCloseTo(0, 0)
+  expect(topBar.width).toBeCloseTo(1440, 0)
+  expect(topBar.height).toBeCloseTo(64, 0)
 
   const nav = page.getByRole('navigation', { name: 'Navegación principal' })
   await expect(nav).toBeVisible()
@@ -36,10 +38,9 @@ test('en escritorio la navegación es un rail lateral y el editor se ve en dos c
     await expect(nav.getByRole('link', { name: label })).toBeVisible()
   }
 
-  const rail = await boxOf(nav)
-  expect(rail.x).toBeCloseTo(0, 0)
-  expect(rail.y).toBeCloseTo(0, 0)
-  expect(rail.width).toBeCloseTo(96, 0)
+  const navBox = await boxOf(nav)
+  expect(navBox.y).toBeGreaterThanOrEqual(0)
+  expect(navBox.y + navBox.height).toBeLessThanOrEqual(64)
 
   await nav.getByRole('link', { name: 'Gastos' }).click()
   await expect(page).toHaveURL('/gastos')
@@ -57,18 +58,12 @@ test('en escritorio la navegación es un rail lateral y el editor se ve en dos c
   expect(Math.abs(fuel.y - data.y)).toBeLessThan(2)
 })
 
-test('en móvil la navegación sigue abajo y el editor conserva una columna', async ({ page }) => {
+test('en móvil no hay navegación global fija y el editor conserva una columna', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/fletes/nuevo')
 
-  const nav = page.getByRole('navigation', { name: 'Navegación principal' })
-  await expect(nav).toBeVisible()
-
-  const bottomNav = await boxOf(nav)
-  expect(bottomNav.x).toBeGreaterThanOrEqual(0)
-  expect(bottomNav.width).toBeLessThanOrEqual(390)
-  expect(bottomNav.y).toBeGreaterThan(600)
-  expect(bottomNav.y + bottomNav.height).toBeCloseTo(844, 0)
+  await expect(page.getByRole('banner')).toBeHidden()
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeHidden()
 
   const data = await boxOf(page.getByRole('heading', { level: 2, name: 'Datos del flete' }))
   const fuel = await boxOf(page.getByRole('heading', { level: 2, name: 'Combustible' }))
