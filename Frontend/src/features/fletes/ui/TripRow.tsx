@@ -71,7 +71,7 @@ export function TripRow({
                 <Link
                   to={editPath}
                   aria-label={`Abrir flete ${linkNameOf(trip)}`}
-                  className="inline-flex min-h-12 items-center rounded-md break-words transition-colors hover:text-blue-700"
+                  className="inline-flex min-h-12 items-center rounded-md wrap-break-word transition-colors hover:text-blue-700"
                 >
                   {route}
                 </Link>
@@ -88,7 +88,7 @@ export function TripRow({
           </header>
 
           {descriptionParts.length > 0 && (
-            <p className="text-sm break-words text-gray-600 tabular-nums">
+            <p className="text-sm wrap-break-word text-gray-600 tabular-nums">
               {descriptionParts.map((part, index) => (
                 <Fragment key={`${part}-${index}`}>
                   {index > 0 && <span aria-hidden="true"> · </span>}
