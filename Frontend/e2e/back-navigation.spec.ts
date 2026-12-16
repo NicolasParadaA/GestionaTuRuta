@@ -86,6 +86,9 @@ test('abriendo /fletes/nuevo directo, la flecha va al respaldo de Mis fletes', a
 
   await backButton(page).click()
   await expect(page).toHaveURL('/fletes')
+
+  await backButton(page).click()
+  await expect(page).toHaveURL('/')
 })
 
 test('abriendo /fletes directo, la flecha va al respaldo de Inicio', async ({ page }) => {

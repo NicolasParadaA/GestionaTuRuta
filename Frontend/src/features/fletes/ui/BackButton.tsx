@@ -21,7 +21,8 @@ const historyIndex = (): number => {
  * Retrocede una entrada en el historial del router (`navigate(-1)`) para que la flecha vuelva a
  * la pantalla de la que se venía, no a una ruta fija. Si la pantalla actual es la primera entrada
  * del historial (se abrió la URL directo, en una pestaña nueva o tras un guardado que reemplazó la
- * entrada), no hay página anterior adentro de la app y se usa la ruta de respaldo de cada pantalla.
+ * entrada), no hay página anterior adentro de la app y se reemplaza la entrada actual con la ruta
+ * de respaldo de cada pantalla: así esa pantalla tampoco puede retroceder al formulario de origen.
  */
 export function BackButton({ label, fallback, className }: Props) {
   const navigate = useNavigate()
@@ -34,7 +35,7 @@ export function BackButton({ label, fallback, className }: Props) {
       text
       onClick={() => {
         if (historyIndex() > 0) navigate(-1)
-        else navigate(fallback)
+        else navigate(fallback, { replace: true })
       }}
       className={className}
     />
