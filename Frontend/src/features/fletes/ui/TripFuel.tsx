@@ -53,8 +53,6 @@ export function TripFuel({
 
   return (
     <div className="grid gap-3">
-      <h2 className="text-base font-semibold text-gray-900">Combustible</h2>
-
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-3">
         <div className="grid gap-2">
           <label

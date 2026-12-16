@@ -160,6 +160,9 @@ test('un flete guardado sin gastos no inventa ninguno', async ({ page }) => {
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
   await expect(page).toHaveURL(/\/fletes\/viejo-sin-gastos\/editar$/)
 
+  // El flete sin registros parte con el acordeón colapsado: + Gasto despliega su sección.
+  await expect(page.getByRole('heading', { name: 'Datos del flete' })).toBeVisible()
+  await page.getByRole('button', { name: '+ Gasto', exact: true }).click()
   const expensesShown = page.getByRole('group', { name: /^Gasto \d+$/ })
   await expect(expensesShown, 'el editor ofrece una sola fila vacía').toHaveCount(1)
   await expect(

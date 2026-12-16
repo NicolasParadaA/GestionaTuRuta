@@ -38,8 +38,16 @@ function expenseGroup(page: Page, position: number) {
   return page.getByRole('group', { name: `Gasto ${position}`, exact: true })
 }
 
+/** Expande la sección colapsada del acordeón antes de editar una fila nueva. */
+async function expandSection(page: Page, action: string): Promise<void> {
+  await page.getByRole('heading', { name: 'Datos del flete' }).waitFor()
+  const button = page.getByRole('button', { name: action, exact: true })
+  if ((await button.count()) > 0) await button.click()
+}
+
 /** Escribe los tres datos de un gasto y deja el resto del formulario como está. */
 async function fillExpense(page: Page, position: number, fields: ExpenseFields): Promise<void> {
+  await expandSection(page, '+ Gasto')
   const group = expenseGroup(page, position)
   await group.getByLabel('Fecha del gasto', { exact: true }).fill(fields.date)
   await group.getByLabel('Concepto del gasto', { exact: true }).fill(fields.concept)
@@ -48,6 +56,7 @@ async function fillExpense(page: Page, position: number, fields: ExpenseFields):
 
 /** Escribe los tres datos del primer abono del flete. */
 async function fillFirstAdvance(page: Page): Promise<void> {
+  await expandSection(page, '+ Abono')
   const group = page.getByRole('group', { name: 'Abono 1', exact: true })
   await group.getByLabel('Fecha del abono', { exact: true }).fill(advance.date)
   await group.getByLabel('Concepto del abono', { exact: true }).fill(advance.concept)
@@ -59,6 +68,7 @@ async function fillFirstAdvance(page: Page): Promise<void> {
   await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
   await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
   await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
+  await expandSection(page, '+ Gasto')
 }
 
 /** Guarda el flete desde el editor y vuelve a abrirlo desde la lista. */

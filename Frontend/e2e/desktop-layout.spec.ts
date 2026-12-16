@@ -2,8 +2,9 @@ import { expect, test, type Locator } from '@playwright/test'
 
 /**
  * Layout responsive del rediseño: en escritorio la navegación vive en la barra superior de 64 px
- * con los cuatro destinos, y el editor mantiene sus bloques en dos columnas. En móvil no hay
- * barra global fija: cada pantalla usa su encabezado y el editor conserva una sola columna.
+ * con los cuatro destinos, y el editor del flete usa la grilla de 12 columnas con Datos a la
+ * izquierda y el acordeón a la derecha. En móvil no hay barra global fija: cada pantalla usa su
+ * encabezado y el editor conserva una sola columna.
  */
 
 const destinations = ['Menú inicio', 'Nuevo flete', 'Ver mis fletes', 'Ver mis gastos'] as const
@@ -60,9 +61,11 @@ test('en escritorio la navegación vive en la barra superior y el editor se ve e
   await expect(page).toHaveURL('/fletes/nuevo')
 
   const data = await boxOf(page.getByRole('heading', { level: 2, name: 'Datos del flete' }))
-  const fuel = await boxOf(page.getByRole('heading', { level: 2, name: 'Combustible' }))
-  expect(fuel.x).toBeGreaterThan(data.x)
-  expect(Math.abs(fuel.y - data.y)).toBeLessThan(2)
+  const side = await boxOf(
+    page.getByRole('heading', { level: 2, name: 'Por completar cuando puedas' }),
+  )
+  expect(side.x).toBeGreaterThan(data.x)
+  expect(Math.abs(side.y - data.y)).toBeLessThan(40)
 })
 
 test('en móvil no hay navegación global fija y el editor conserva una columna', async ({ page }) => {
@@ -70,10 +73,15 @@ test('en móvil no hay navegación global fija y el editor conserva una columna'
   await page.goto('/fletes/nuevo')
 
   await expect(page.getByRole('banner')).toBeHidden()
-  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeHidden()
+
+  // Las pestañas locales del formulario reemplazan a la navegación global de escritorio.
+  const tabs = page.getByRole('navigation', { name: 'Navegación principal' })
+  await expect(tabs).toBeVisible()
+  await expect(tabs.getByRole('link')).toHaveCount(2)
 
   const data = await boxOf(page.getByRole('heading', { level: 2, name: 'Datos del flete' }))
-  const fuel = await boxOf(page.getByRole('heading', { level: 2, name: 'Combustible' }))
-  expect(fuel.y).toBeGreaterThan(data.y)
-  expect(fuel.x).toBeCloseTo(data.x, 0)
+  const side = await boxOf(
+    page.getByRole('heading', { level: 2, name: 'Por completar cuando puedas' }),
+  )
+  expect(side.y).toBeGreaterThan(data.y)
 })

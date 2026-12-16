@@ -47,8 +47,16 @@ const advanceGroup = (page: Page, position: number) =>
 /** El primer abono. */
 const firstAdvance = (page: Page) => advanceGroup(page, 1)
 
+/** Expande la sección colapsada del acordeón antes de editar una fila nueva. */
+async function expandSection(page: Page, action: string): Promise<void> {
+  await page.getByRole('heading', { name: 'Datos del flete' }).waitFor()
+  const button = page.getByRole('button', { name: action, exact: true })
+  if ((await button.count()) > 0) await button.click()
+}
+
 /** Escribe los tres datos de un abono en el grupo que le corresponde. */
 async function fillAdvance(page: Page, position: number, data: AdvanceFields): Promise<void> {
+  await expandSection(page, '+ Abono')
   const group = advanceGroup(page, position)
   await group.getByLabel('Fecha del abono', { exact: true }).fill(data.date)
   await group.getByLabel('Concepto del abono', { exact: true }).fill(data.concept)
@@ -64,7 +72,8 @@ test('anotar un abono en un flete y verlo al volver a abrirlo', async ({ page })
   await page.getByLabel('Fecha', { exact: true }).fill(trip.date)
   await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
 
-  // Un flete nuevo ofrece el bloque del abono desde el principio: no hay que agregarlo.
+  // El flete nuevo parte con el acordeón colapsado: + Abono despliega la sección.
+  await page.getByRole('button', { name: '+ Abono', exact: true }).click()
   const abono = firstAdvance(page)
   await expect(abono, 'el bloque del abono').toBeVisible()
 
@@ -397,6 +406,7 @@ test('guardar un abono sin monto y mostrarlo por completar, no como cero', async
   await page.getByLabel('Destino', { exact: true }).fill(trip.destination)
 
   // Fecha y concepto, sin tocar el monto.
+  await page.getByRole('button', { name: '+ Abono', exact: true }).click()
   const abono = firstAdvance(page)
   await abono.getByLabel('Fecha del abono', { exact: true }).fill(advance.date)
   await abono.getByLabel('Concepto del abono', { exact: true }).fill(advance.concept)
@@ -485,7 +495,8 @@ test('abrir un flete guardado antes de los abonos sin perder sus datos', async (
   await expect(page.getByLabel('Hora de llegada', { exact: true })).toHaveValue(legacy.arrival)
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
 
-  // Sin abonos guardados el editor ofrece la fila vacía de siempre, y vacía se queda.
+  // Sin abonos guardados el editor parte colapsado y, al expandir, ofrece la fila vacía de siempre.
+  await page.getByRole('button', { name: '+ Abono', exact: true }).click()
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
   await expect(firstAdvance(page).getByLabel('Concepto del abono', { exact: true })).toHaveValue('')
 
@@ -496,6 +507,7 @@ test('abrir un flete guardado antes de los abonos sin perder sus datos', async (
 
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
+  await page.getByRole('button', { name: '+ Abono', exact: true }).click()
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
 })
 

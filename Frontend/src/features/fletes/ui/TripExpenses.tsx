@@ -48,7 +48,6 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
 
   return (
     <div className="grid gap-3">
-      <h2 className="text-base font-semibold text-gray-900">Gastos del flete</h2>
       <p className="text-sm text-gray-600">
         Lo que gastaste en este viaje: peajes, pensión, lo que sea. Si todavía no sabes cuánto,
         déjalo por completar.

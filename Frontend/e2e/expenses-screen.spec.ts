@@ -120,6 +120,7 @@ async function openOnlyTrip(page: Page): Promise<void> {
   await page.goto('/fletes')
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
   await expect(page).toHaveURL(/\/fletes\/[^/]+\/editar$/)
+  await expect(page.getByRole('heading', { name: 'Datos del flete' })).toBeVisible()
 }
 
 test('anotar un gasto sin flete y verlo al reabrir Mis gastos', async ({ page }) => {
@@ -220,8 +221,9 @@ test('quitarle el flete lo saca del editor y lo deja en la lista de gastos', asy
   await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
   await expect(row.getByText(/Rancagua/), 'ya no muestra la ruta del flete').toHaveCount(0)
 
-  // El editor del flete vuelve a ofrecer solo la fila vacía de siempre.
+  // El editor del flete vuelve a ofrecer solo la fila vacía de siempre, tras expandir + Gasto.
   await openOnlyTrip(page)
+  await page.getByRole('button', { name: '+ Gasto', exact: true }).click()
   const tripExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
   await expect(tripExpenses, 'el gasto salió del flete').toHaveCount(1)
   await expect(tripExpenses.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('')

@@ -49,7 +49,6 @@ export function TripAdvances({ advances, onChange }: Props) {
 
   return (
     <div className="grid gap-3">
-      <h2 className="text-base font-semibold text-gray-900">Abonos</h2>
       <p className="text-sm text-gray-600">
         La plata que la empresa te dio para este viaje. Los depósitos se realizan fuera de la
         aplicación. Aquí solo se anotan.

@@ -5,7 +5,15 @@ type FuelLoadFields = { odometer: string; liters: string; amount: string }
 const fuelLoadGroup = (page: Page, position: number) =>
   page.getByRole('group', { name: `Carga ${position}` })
 
+/** Expande la sección colapsada del acordeón antes de editar una carga nueva. */
+async function expandFuel(page: Page): Promise<void> {
+  await page.getByRole('heading', { name: 'Datos del flete' }).waitFor()
+  const button = page.getByRole('button', { name: '+ Carga', exact: true })
+  if ((await button.count()) > 0) await button.click()
+}
+
 async function fillFuelLoad(page: Page, position: number, load: FuelLoadFields): Promise<void> {
+  await expandFuel(page)
   const group = fuelLoadGroup(page, position)
   await group.getByLabel('Odómetro de la carga (km)', { exact: true }).fill(load.odometer)
   await group.getByLabel('Litros', { exact: true }).fill(load.liters)
@@ -20,6 +28,7 @@ test('guardar el odómetro inicial y final y verlos al reabrir el flete', async 
 
   await page.getByLabel('Fecha', { exact: true }).fill('2026-05-14')
   await page.getByLabel('Destino', { exact: true }).fill('Rancagua')
+  await expandFuel(page)
   await page.getByLabel('Odómetro inicial (km)', { exact: true }).fill('120000')
   await page.getByLabel('Odómetro final (km)', { exact: true }).fill('120450')
 
@@ -31,6 +40,7 @@ test('guardar el odómetro inicial y final y verlos al reabrir el flete', async 
   await trips.first().getByRole('link', { name: /^Abrir flete/ }).click()
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
 
+  await expandFuel(page)
   await expect(page.getByLabel('Odómetro inicial (km)', { exact: true })).toHaveValue('120.000')
   await expect(page.getByLabel('Odómetro final (km)', { exact: true })).toHaveValue('120.450')
 })
@@ -80,6 +90,7 @@ test('guardar una carga incompleta y verla al reabrir el flete', async ({ page }
   await page.getByLabel('Fecha', { exact: true }).fill('2026-05-14')
   await page.getByLabel('Destino', { exact: true }).fill('Rancagua')
 
+  await expandFuel(page)
   const completed = fuelLoadGroup(page, 1)
   await completed.getByLabel('Odómetro de la carga (km)', { exact: true }).fill('120100')
   await completed.getByLabel('Litros', { exact: true }).fill('80')
@@ -347,6 +358,7 @@ test('avisar no hay registro de cargas o carga incompleta sin km/L cuando no hay
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
   const editor = page.getByRole('region', { name: 'Editar flete' })
   await expect(editor).toBeVisible()
+  await editor.getByRole('button', { name: '+ Carga', exact: true }).click()
   await expect(editor.getByRole('group', { name: 'Carga 1', exact: true })).toBeVisible()
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)
   await expect(editor.getByText('no hay registro de cargas', { exact: true })).toBeVisible()
@@ -605,6 +617,7 @@ test('eliminar una carga de combustible con confirmación', async ({ page }) => 
   await confirmation.getByRole('button', { name: 'Sí, eliminar carga' }).click()
   await expect(confirmation).toBeHidden()
   await expect(loads).toHaveCount(0)
+  await editor.getByRole('button', { name: '+ Carga', exact: true }).click()
   await expect(editor.getByText('no hay registro de cargas', { exact: true })).toBeVisible()
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)
 })
