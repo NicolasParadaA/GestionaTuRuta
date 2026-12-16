@@ -20,7 +20,7 @@ const tripLabel = (trip: Trip): string => {
  * control que dibuja el artboard— y no necesita JavaScript para funcionar.
  */
 const selectClass =
-  'h-12 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm'
+  'h-12 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 md:text-sm'
 
 type RowProps = {
   expense: Expense
@@ -38,9 +38,9 @@ type RowProps = {
 /**
  * Una fila de «Gastos»: el grupo «Gasto N» con la fecha, el concepto, el monto y el flete opcional.
  *
- * Los casilleros dicen lo que la fila tiene ahora, así que no hace falta una ficha que repita lo
- * mismo arriba. El monto escrito no se reformatea en la casilla: el chofer sigue viendo lo que
- * tecleó, y el punto de miles aparece cuando el gasto se vuelve a leer de lo guardado.
+ * La tarjeta usa superficie blanca, borde y radio nativos de Tailwind. Los casilleros dicen lo que
+ * la fila tiene ahora; el monto escrito no se reformatea en la casilla y el punto de miles aparece
+ * cuando el gasto se vuelve a leer de lo guardado.
  */
 export function ExpenseRow({ expense, tripDate, position, trips, onChange, onDelete }: RowProps) {
   /** Reemplaza un dato del gasto de esta fila y deja los demás como están. */
@@ -48,18 +48,16 @@ export function ExpenseRow({ expense, tripDate, position, trips, onChange, onDel
 
   return (
     <li>
-      <fieldset className="grid gap-md-4 rounded-md border border-outline-variant p-md-4 lg:gap-md-6 lg:p-md-6">
-        <legend className="px-md-1 text-label-large text-on-surface-variant">
-          Gasto {position}
-        </legend>
+      <fieldset className="grid gap-4 rounded-xl border border-gray-200 bg-white p-4 lg:gap-6 lg:p-6">
+        <legend className="px-1 text-sm font-medium text-gray-600">Gasto {position}</legend>
 
-        <div className="grid grid-cols-1 gap-md-4 sm:grid-cols-2 sm:gap-x-md-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-3 lg:grid-cols-4">
           <ExpenseFields expense={expense} tripDate={tripDate} onChange={onChange} />
 
           <div className="grid gap-2">
             <label
               htmlFor={`${expense.id}-trip`}
-              className="text-sm leading-none font-medium"
+              className="text-sm leading-none font-medium text-gray-900"
             >
               Flete del gasto
             </label>
@@ -91,7 +89,7 @@ export function ExpenseRow({ expense, tripDate, position, trips, onChange, onDel
           text
           severity="danger"
           onClick={() => onDelete(expense.id)}
-          className="min-h-12 justify-self-start gap-md-2 text-(--red-700) hover:text-(--red-700)"
+          className="min-h-12 justify-self-start gap-2"
         >
           <i aria-hidden="true" className="pi pi-trash text-base" />
           Eliminar gasto {position}

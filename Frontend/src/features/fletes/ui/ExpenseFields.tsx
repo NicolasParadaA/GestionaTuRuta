@@ -24,7 +24,7 @@ export function ExpenseFields({ expense, tripDate, onChange }: Props) {
       <div className="grid gap-2">
         <label
           htmlFor={`${expense.id}-date`}
-          className="text-sm leading-none font-medium"
+          className="text-sm leading-none font-medium text-gray-900"
         >
           Fecha del gasto
         </label>
@@ -49,7 +49,7 @@ export function ExpenseFields({ expense, tripDate, onChange }: Props) {
       <div className="grid gap-2">
         <label
           htmlFor={`${expense.id}-concept`}
-          className="text-sm leading-none font-medium"
+          className="text-sm leading-none font-medium text-gray-900"
         >
           Concepto del gasto
         </label>
@@ -68,7 +68,7 @@ export function ExpenseFields({ expense, tripDate, onChange }: Props) {
       <div className="grid gap-2">
         <label
           htmlFor={`${expense.id}-amount`}
-          className="text-sm leading-none font-medium"
+          className="text-sm leading-none font-medium text-gray-900"
         >
           Monto del gasto (CLP)
         </label>

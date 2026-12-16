@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { Button } from 'primereact/button'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
@@ -12,42 +13,14 @@ import { hasExpenseContent, newExpense } from './formDrafts'
  * Pantalla «Gastos» (Historia 3b): todos los gastos guardados, sean de un flete o de ninguno, y el
  * lugar donde se anotan, se corrigen y se les asigna un viaje.
  *
- * Desde la Historia 3b el gasto tiene una lista propia y el flete es opcional (`Expense.tripId`).
- * Esta pantalla es la que escribe esa lista: sus filas son todos los gastos guardados, así que
- * guardarla es guardar la lista (`replaceAll`). Los gastos que el chofer anota dentro de un flete
- * siguen apareciendo acá —el editor del viaje solo muestra los que lo apuntan—, y la migración de
- * lo guardado también los trajo a este mismo lugar.
+ * En móvil muestra encabezado con volver y cantidad, y las filas en tarjetas blancas apiladas; en
+ * escritorio el título se alinea con la página. El orden y los dos tramos son los de «Mis fletes»:
+ * fecha más reciente arriba y los gastos sin fecha al final bajo «Fecha por completar».
  *
- * La fila es la del editor del flete —sus tres casilleros— más el selector de flete que el editor no
- * necesita. No lleva una ficha con los mismos tres datos encima: la fila es lo que se corrige, y
- * repetir el concepto, el monto y la fecha arriba de los casilleros que ya los dicen no agregaba
- * nada a la lectura.
- *
- * Con la lista vacía no se dibuja ninguna fila: la pantalla no tiene nada que corregir, lo dice, y
- * la primera fila llega con «Agregar otro gasto». El editor de un flete, en cambio, siempre abre con
- * una fila vacía porque siempre hay un viaje al que anotarle gastos; acá las filas son la lista.
- *
- * El orden y los dos tramos son los de «Mis fletes» (`TripListScreen`), y por la misma razón: la
- * fecha más reciente arriba y los gastos sin fecha al final, bajo su propio encabezado, porque un
- * gasto sin fecha no tiene lugar en una línea de tiempo y no se le inventa uno. El orden se decide
- * acá, en una función pura, por el mismo motivo que allí: el repositorio entrega en el orden del
- * guardado y ordenar es una regla de la lectura.
- *
- * La fecha de un gasto es la suya o, si no la completó, la de su flete —la misma regla del editor
- * del flete—: un gasto con flete entra en la línea de tiempo del viaje, y solo queda «Fecha por
- * completar» el que no tiene fecha de ninguna de las dos formas.
- *
- * Eliminar pregunta antes, con el mismo `ConfirmDialog` del editor del flete: es el único botón de
- * la pantalla que quita algo, así que Cancelar y Escape tienen que dejar el gasto donde estaba. El
- * borrado confirmado saca la fila de la pantalla y no toca lo guardado: la lista se escribe entera
- * con «Guardar gastos», igual que una corrección.
+ * Un solo formulario guarda la lista completa. Eliminar pregunta antes con `ConfirmDialog`; el
+ * borrado confirmado saca la fila de la pantalla sin tocar lo guardado hasta «Guardar gastos».
  */
-
 export function ExpensesScreen() {
-  /**
-   * Los gastos que se están editando: los guardados, más las filas que se agregan. Es lo único que
-   * vive en estado, y es una lista porque crece y se corrige; se guarda entera con el submit.
-   */
   const [expenses, setExpenses] = useState<Expense[]>(() => [
     ...localStorageExpenseRepository.list(),
   ])
@@ -92,115 +65,134 @@ export function ExpensesScreen() {
 
   return (
     <section aria-labelledby="expense-list-title">
-      <h1
-        id="expense-list-title"
-        className="text-headline-medium text-balance text-on-surface lg:text-headline-large"
-      >
-        Gastos
-      </h1>
-      <p className="mt-md-2 text-body-large text-on-surface-variant">
-        Lo que gastaste, del viaje que sea. Si todavía no sabes cuánto, déjalo por completar.
-      </p>
+      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white px-4 py-3 lg:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Link
+              to="/"
+              aria-label="Volver al inicio"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-900 transition-colors hover:bg-gray-50"
+            >
+              <i aria-hidden="true" className="pi pi-arrow-left" />
+            </Link>
+            <h1 id="expense-list-title" className="text-xl font-semibold text-gray-900">
+              Gastos
+            </h1>
+          </div>
+          {expenses.length > 0 && (
+            <span className="text-xs font-medium text-gray-500">
+              {expenses.length} {expenses.length === 1 ? 'gasto' : 'gastos'}
+            </span>
+          )}
+        </div>
+      </header>
 
-      {expenses.length === 0 && (
-        <p className="mt-md-2 text-body-large text-on-surface-variant">
-          Todavía no hay gastos guardados. Los que anotes en un flete aparecerán aquí.
+      <div className="px-4 pb-8 pt-4 lg:px-0 lg:py-0">
+        <h1 className="hidden text-3xl font-semibold text-gray-900 lg:block">Gastos</h1>
+        <p className="text-sm text-gray-600 lg:mt-1">
+          Lo que gastaste, del viaje que sea. Si todavía no sabes cuánto, déjalo por completar.
         </p>
-      )}
 
-      {/*
-       * Un solo formulario para toda la lista: lo que se guarda es la lista, no una fila. El botón
-       * de agregar va con `type="button"` porque dentro del formulario, sin tipo, agregaría la fila
-       * y guardaría la lista en el mismo clic.
-       */}
-      <form
-        className="mt-md-4 grid gap-md-4 lg:mt-md-6 lg:gap-md-6"
-        onSubmit={(event) => {
-          event.preventDefault()
-
-          // La fila que quedó entera vacía se descarta acá, antes de tocar lo guardado. Lo que se
-          // borró del formulario se calcula contra lo que estaba al abrir, y es lo único que la
-          // escritura puede quitar del almacén.
-          const kept = expenses.filter(hasExpenseContent)
-          const keptIds = new Set(kept.map((expense) => expense.id))
-          localStorageExpenseRepository.replaceAll(
-            kept,
-            loadedIds.current.filter((id) => !keptIds.has(id)),
-          )
-
-          // Lo descartado sale de la pantalla, para que no quede una fila visible que no se guardó,
-          // y la referencia de «lo que había» avanza con lo que quedó guardado: lo que se agregue
-          // después y se borre en la misma sesión también tiene que poder borrarse del almacén.
-          setExpenses(kept)
-          loadedIds.current = kept.map((expense) => expense.id)
-        }}
-      >
-        {datedExpenses.length > 0 && (
-          <ul className="grid gap-md-2 lg:gap-md-3">
-            {datedExpenses.map((expense, index) => (
-              <ExpenseRow
-                key={expense.id}
-                expense={expense}
-                tripDate={tripDateOf(expense, trips)}
-                position={index + 1}
-                trips={trips}
-                onChange={replaceRow}
-                onDelete={setDeletingId}
-              />
-            ))}
-          </ul>
+        {expenses.length === 0 && (
+          <p className="mt-4 rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600">
+            Todavía no hay gastos guardados. Los que anotes en un flete aparecerán aquí.
+          </p>
         )}
 
-        {undatedExpenses.length > 0 && (
-          <>
-            <h2 id="expense-list-undated-title" className="text-title-medium text-on-surface">
-              Fecha por completar
-            </h2>
-            <ul aria-labelledby="expense-list-undated-title" className="grid gap-md-2 lg:gap-md-3">
-              {undatedExpenses.map((expense, index) => (
+        {/*
+         * Un solo formulario para toda la lista: lo que se guarda es la lista, no una fila. El botón
+         * de agregar va con `type="button"` porque dentro del formulario, sin tipo, agregaría la fila
+         * y guardaría la lista en el mismo clic.
+         */}
+        <form
+          className="mt-4 grid gap-4 lg:mt-6"
+          onSubmit={(event) => {
+            event.preventDefault()
+
+            // La fila que quedó entera vacía se descarta acá, antes de tocar lo guardado. Lo que se
+            // borró del formulario se calcula contra lo que estaba al abrir, y es lo único que la
+            // escritura puede quitar del almacén.
+            const kept = expenses.filter(hasExpenseContent)
+            const keptIds = new Set(kept.map((expense) => expense.id))
+            localStorageExpenseRepository.replaceAll(
+              kept,
+              loadedIds.current.filter((id) => !keptIds.has(id)),
+            )
+
+            // Lo descartado sale de la pantalla, para que no quede una fila visible que no se guardó,
+            // y la referencia de «lo que había» avanza con lo que quedó guardado: lo que se agregue
+            // después y se borre en la misma sesión también tiene que poder borrarse del almacén.
+            setExpenses(kept)
+            loadedIds.current = kept.map((expense) => expense.id)
+          }}
+        >
+          {datedExpenses.length > 0 && (
+            <ul className="grid gap-3 lg:gap-4">
+              {datedExpenses.map((expense, index) => (
                 <ExpenseRow
                   key={expense.id}
                   expense={expense}
                   tripDate={tripDateOf(expense, trips)}
-                  position={datedExpenses.length + index + 1}
+                  position={index + 1}
                   trips={trips}
                   onChange={replaceRow}
                   onDelete={setDeletingId}
                 />
               ))}
             </ul>
-          </>
-        )}
+          )}
 
-        <Button
-          type="button"
-          outlined
-          onClick={() => setExpenses((current) => [...current, newExpense()])}
-          className="min-h-12 w-full gap-md-2 text-(--blue-600) hover:text-(--blue-700) lg:w-auto lg:justify-self-start"
-        >
-          <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
-          Agregar otro gasto
-        </Button>
+          {undatedExpenses.length > 0 && (
+            <>
+              <h2 id="expense-list-undated-title" className="text-base font-semibold text-gray-900">
+                Fecha por completar
+              </h2>
+              <ul aria-labelledby="expense-list-undated-title" className="grid gap-3 lg:gap-4">
+                {undatedExpenses.map((expense, index) => (
+                  <ExpenseRow
+                    key={expense.id}
+                    expense={expense}
+                    tripDate={tripDateOf(expense, trips)}
+                    position={datedExpenses.length + index + 1}
+                    trips={trips}
+                    onChange={replaceRow}
+                    onDelete={setDeletingId}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
 
-        <Button
-          type="submit"
-          size="large"
-          className="h-14 w-full justify-center border-(--blue-600) bg-(--blue-600) hover:border-(--blue-700) hover:bg-(--blue-700) lg:w-auto lg:justify-self-end"
-        >
-          Guardar gastos
-        </Button>
-      </form>
+          <Button
+            type="button"
+            outlined
+            onClick={() => setExpenses((current) => [...current, newExpense()])}
+            className="min-h-12 w-full gap-2 lg:w-auto lg:justify-self-start"
+          >
+            <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
+            Agregar otro gasto
+          </Button>
 
-      {/* La misma confirmación que el editor del flete, con el texto de esta pantalla: el gasto sale
-          de la lista y del viaje que lo tenga asignado, y lo demás queda como está. */}
-      <ConfirmDialog
-        open={deletingId !== null}
-        title={`¿Eliminar Gasto ${deletingPosition}?`}
-        description="Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están."
-        confirmLabel="Sí, eliminar gasto"
-        onConfirm={confirmDelete}
-        onCancel={() => setDeletingId(null)}
-      />
+          <Button
+            type="submit"
+            size="large"
+            className="h-14 w-full justify-center lg:w-auto lg:justify-self-end"
+          >
+            Guardar gastos
+          </Button>
+        </form>
+
+        {/* La misma confirmación que el editor del flete, con el texto de esta pantalla: el gasto sale
+            de la lista y del viaje que lo tenga asignado, y lo demás queda como está. */}
+        <ConfirmDialog
+          open={deletingId !== null}
+          title={`¿Eliminar Gasto ${deletingPosition}?`}
+          description="Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están."
+          confirmLabel="Sí, eliminar gasto"
+          onConfirm={confirmDelete}
+          onCancel={() => setDeletingId(null)}
+        />
+      </div>
     </section>
   )
 }
