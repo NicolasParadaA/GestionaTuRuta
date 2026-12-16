@@ -1,5 +1,11 @@
-import type { Expense } from '../domain/expense'
-import { readFiniteNumber, readStoredArray, readText, writeStoredArray } from './storedRecords'
+import { normalizeExpenseCategory, type Expense } from '../domain/expense'
+import {
+  readBoolean,
+  readFiniteNumber,
+  readStoredArray,
+  readText,
+  writeStoredArray,
+} from './storedRecords'
 
 /**
  * Serialización de los gastos en su clave propia de `localStorage`.
@@ -43,6 +49,8 @@ const asExpense = (value: unknown): Expense | null => {
     date: readText(record, 'date'),
     concept: readText(record, 'concept'),
     amount: readFiniteNumber(record, 'amount'),
+    category: normalizeExpenseCategory(record['category']),
+    needsReview: readBoolean(record, 'needsReview'),
   }
 }
 

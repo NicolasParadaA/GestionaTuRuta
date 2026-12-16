@@ -1,4 +1,23 @@
 /**
+ * Categoría con la que se agrupa un gasto en «Mis gastos» y en el resumen mensual.
+ *
+ * `fuel` es combustible, `toll` peajes y `other` pensión y otros. Los gastos anteriores a esta
+ * clasificación se leen como `other`, que es el mismo default de un gasto nuevo.
+ */
+export type ExpenseCategory = 'fuel' | 'toll' | 'other'
+
+/** Las categorías en el orden en que se ofrecen y filtran. */
+export const expenseCategories: readonly ExpenseCategory[] = ['fuel', 'toll', 'other']
+
+/** Categoría de un gasto que no trae una válida: los legados y los nuevos arrancan en `other`. */
+export const defaultExpenseCategory: ExpenseCategory = 'other'
+
+/** Lee una categoría guardada o escrita a mano: solo los tres valores conocidos cuentan. */
+export function normalizeExpenseCategory(value: unknown): ExpenseCategory {
+  return value === 'fuel' || value === 'toll' || value === 'other' ? value : defaultExpenseCategory
+}
+
+/**
  * A expense («gasto»): money the driver spent on a run —tolls, food, a parking fee— with the
  * detail of what it was for.
  *
@@ -28,4 +47,18 @@ export type Expense = {
   concept: string
   /** Pesos gastados, or `null` while the amount has not been written down. */
   amount: number | null
+  /** Categoría del gasto; los legados sin una válida se leen como `other`. */
+  category: ExpenseCategory
+  /** Marcado para revisar después («Por revisar»); los legados se leen como `false`. */
+  needsReview: boolean
 }
+
+/**
+ * Si el gasto tiene algo escrito; una fila entera vacía se descarta al guardar.
+ *
+ * Se miran solo fecha, concepto y monto: elegir una categoría o marcar «Por revisar» no convierte
+ * una fila vacía en un gasto guardado.
+ */
+export const isContentfulExpense = (
+  expense: Pick<Expense, 'date' | 'concept' | 'amount'>,
+): boolean => expense.date !== '' || expense.concept !== '' || expense.amount !== null

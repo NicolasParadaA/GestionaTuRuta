@@ -13,6 +13,13 @@ import type { FuelLoad } from './fuelLoad'
 export type Trip = {
   /** Stable identity, generated once when the trip is saved for the first time. */
   id: string
+  /**
+   * Momento ISO del último guardado, o `''` en un flete guardado antes de que existiera el campo.
+   *
+   * El formulario lo regenera con la hora local actual en cada guardado; los repositorios lo leen
+   * y lo conservan tal como está, sin inventarle una marca a un flete legado.
+   */
+  updatedAt: string
   /** `YYYY-MM-DD`, exactly as the native date input reports it; `''` while unknown. */
   date: string
   guide: string

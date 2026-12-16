@@ -21,3 +21,8 @@ export type Advance = {
   /** Pesos recibidos, or `null` while the amount has not been written down. */
   amount: number | null
 }
+
+/** Si el abono tiene algo escrito; una fila entera vacía se descarta al guardar. */
+export const isContentfulAdvance = (
+  advance: Pick<Advance, 'date' | 'concept' | 'amount'>,
+): boolean => advance.date !== '' || advance.concept !== '' || advance.amount !== null

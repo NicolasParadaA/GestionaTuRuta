@@ -48,6 +48,7 @@ export function readTrip(
 
   return {
     id,
+    updatedAt: new Date().toISOString(),
     date: text('date'),
     guide: text('guide'),
     origin: text('origin'),

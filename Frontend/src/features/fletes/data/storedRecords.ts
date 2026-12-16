@@ -13,6 +13,10 @@ export const readFiniteNumber = (
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+/** Un booleano guardado: solo `true` de verdad cuenta; cualquier otra cosa se lee como `false`. */
+export const readBoolean = (record: Record<string, unknown>, field: string): boolean =>
+  record[field] === true
+
 /**
  * Las entradas de una lista guardada que tienen forma de registro.
  *

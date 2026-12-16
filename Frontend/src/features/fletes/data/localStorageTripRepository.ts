@@ -1,9 +1,10 @@
 import type { Advance } from '../domain/advance'
-import type { Expense } from '../domain/expense'
+import { normalizeExpenseCategory, type Expense } from '../domain/expense'
 import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
 import type { TripRepository } from './tripRepository'
 import {
+  readBoolean,
   readFiniteNumber,
   readList,
   readStoredArray,
@@ -71,6 +72,8 @@ const asExpense = (value: unknown): Expense | null => {
     date: readText(record, 'date'),
     concept: readText(record, 'concept'),
     amount: readFiniteNumber(record, 'amount'),
+    category: normalizeExpenseCategory(record['category']),
+    needsReview: readBoolean(record, 'needsReview'),
   }
 }
 
@@ -120,6 +123,7 @@ const asTrip = (value: unknown): Trip | null => {
 
   return {
     id,
+    updatedAt: readText(record, 'updatedAt'),
     date: readText(record, 'date'),
     guide: readText(record, 'guide'),
     origin: readText(record, 'origin'),

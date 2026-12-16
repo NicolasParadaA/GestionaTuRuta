@@ -1,6 +1,10 @@
 import { newId } from '../../../lib/id'
-import type { Advance } from '../domain/advance'
-import type { Expense } from '../domain/expense'
+import { isContentfulAdvance, type Advance } from '../domain/advance'
+import {
+  defaultExpenseCategory,
+  isContentfulExpense,
+  type Expense,
+} from '../domain/expense'
 import { isContentfulFuelLoad, type FuelLoad } from '../domain/fuelLoad'
 
 /** Un abono recién empezado: identidad nueva y los tres datos vacíos. */
@@ -15,14 +19,23 @@ export function newAdvance(): Advance {
  * `tripId` en `null` y la fecha vacía a propósito: un gasto general nace sin flete y sin fecha, y
  * las dos cosas las elige el chofer. El flete que se le asigne después lo hace seguir la fecha de
  * ese viaje, igual que en el editor del flete, mientras no le escriba una propia.
+ *
+ * La categoría arranca en `other` y `needsReview` en `false`, los mismos defaults de un gasto legado.
  */
 export function newExpense(): Expense {
-  return { id: newId(), tripId: null, date: '', concept: '', amount: null }
+  return {
+    id: newId(),
+    tripId: null,
+    date: '',
+    concept: '',
+    amount: null,
+    category: defaultExpenseCategory,
+    needsReview: false,
+  }
 }
 
 /** Si el abono tiene algo escrito; una fila entera vacía se descarta al guardar. */
-export const hasAdvanceContent = (advance: Advance): boolean =>
-  advance.date !== '' || advance.concept !== '' || advance.amount !== null
+export const hasAdvanceContent = (advance: Advance): boolean => isContentfulAdvance(advance)
 
 /**
  * Si el gasto tiene algo escrito.
@@ -34,8 +47,7 @@ export const hasAdvanceContent = (advance: Advance): boolean =>
  * Se mira la fecha escrita y no la que el gasto hereda de su flete: una fila a la que solo se le
  * eligió el flete sigue sin tener nada anotado, así que no se guarda.
  */
-export const hasExpenseContent = (expense: Expense): boolean =>
-  expense.date !== '' || expense.concept !== '' || expense.amount !== null
+export const hasExpenseContent = (expense: Expense): boolean => isContentfulExpense(expense)
 
 /** Una carga de combustible recién empezada: identidad nueva y los tres datos vacíos. */
 export function newFuelLoad(): FuelLoad {

@@ -1,0 +1,79 @@
+import { isInMonth } from '../../../lib/date'
+import type { Expense } from './expense'
+import { expenseEffectiveDateOf } from './expenseOrder'
+import type { Trip } from './trip'
+
+/**
+ * Resumen del mes calendario local (S8).
+ *
+ * Las cargas de combustible y los abonos se atribuyen a la fecha de su flete; los gastos, a su
+ * fecha efectiva (la propia o la de su flete). Un monto sin completar suma cero.
+ */
+export type MonthlySummary = {
+  /** Cargas de combustible de fletes del mes + todos los gastos con fecha efectiva del mes. */
+  totalSpent: number
+  /** Suma de abonos de fletes del mes. */
+  advancesReceived: number
+  /** Litros de las cargas de combustible de fletes del mes. */
+  fuelLiters: number
+  /** Monto de cargas de combustible + gastos de categoría `fuel` del mes. */
+  fuelAmount: number
+  /** Monto de gastos de categorías `toll` y `other` del mes. */
+  tollAndOtherAmount: number
+}
+
+/** Rótulos aprobados para las métricas del resumen mensual. */
+export const monthlySummaryLabels = {
+  totalSpent: 'Total gastado este mes',
+  advancesReceived: 'Abonos recibidos',
+  fuel: 'Combustible',
+  tollAndOther: 'Peajes y pensión',
+} as const
+
+/**
+ * Calcula el resumen del mes calendario local de `referenceDate` (hoy por defecto): total gastado,
+ * abonos recibidos, litros y monto de combustible, y monto de peajes y pensión.
+ */
+export function monthlySummaryOf(
+  trips: readonly Trip[],
+  expenses: readonly Expense[],
+  referenceDate: Date = new Date(),
+): MonthlySummary {
+  let fuelLoadsAmount = 0
+  let fuelLiters = 0
+  let advancesReceived = 0
+
+  for (const trip of trips) {
+    if (!isInMonth(trip.date, referenceDate)) continue
+
+    for (const load of trip.fuelLoads) {
+      fuelLoadsAmount += load.amount ?? 0
+      fuelLiters += load.liters ?? 0
+    }
+
+    for (const advance of trip.advances) {
+      advancesReceived += advance.amount ?? 0
+    }
+  }
+
+  let fuelExpensesAmount = 0
+  let tollAndOtherAmount = 0
+
+  for (const expense of expenses) {
+    if (!isInMonth(expenseEffectiveDateOf(expense, trips), referenceDate)) continue
+
+    const amount = expense.amount ?? 0
+    if (expense.category === 'fuel') fuelExpensesAmount += amount
+    else tollAndOtherAmount += amount
+  }
+
+  const fuelAmount = fuelLoadsAmount + fuelExpensesAmount
+
+  return {
+    totalSpent: fuelAmount + tollAndOtherAmount,
+    advancesReceived,
+    fuelLiters,
+    fuelAmount,
+    tollAndOtherAmount,
+  }
+}
