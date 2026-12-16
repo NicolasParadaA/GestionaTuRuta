@@ -80,7 +80,7 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
   await page.goto('/')
   await page
     .getByRole('navigation', { name: 'Navegación principal' })
-    .getByRole('link', { name: 'Gastos' })
+    .getByRole('link', { name: 'Ver mis gastos' })
     .click()
   await expect(page).toHaveURL('/gastos')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gastos')

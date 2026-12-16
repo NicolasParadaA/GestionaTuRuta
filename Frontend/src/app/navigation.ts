@@ -15,8 +15,8 @@ export type Destination = {
 }
 
 export const destinations: readonly Destination[] = [
-  { to: '/', label: 'Inicio' },
+  { to: '/', label: 'Menú inicio' },
   { to: '/fletes/nuevo', label: 'Nuevo flete' },
-  { to: '/fletes', label: 'Mis fletes' },
-  { to: '/gastos', label: 'Gastos' },
+  { to: '/fletes', label: 'Ver mis fletes' },
+  { to: '/gastos', label: 'Ver mis gastos' },
 ]

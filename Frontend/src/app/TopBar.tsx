@@ -1,8 +1,9 @@
 import { Link, NavLink } from 'react-router'
+import { topBarMetaOf } from '../lib/profile'
 import { destinations } from './navigation'
 
 /**
- * Barra superior de escritorio: marca, navegación principal y ayuda del cuaderno.
+ * Barra superior de escritorio: marca, navegación principal e identidad del conductor.
  * Visible desde `lg` (1024 px); en móvil cada pantalla muestra su propio encabezado.
  */
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -18,7 +19,7 @@ export function TopBar() {
       <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-6">
         <div className="flex items-center gap-8">
           <Link to="/" className="text-xl font-semibold text-gray-900">
-            Mi cuaderno de ruta
+            GestionaTuRuta
           </Link>
           <nav aria-label="Navegación principal" className="flex items-center gap-1">
             {destinations.map(({ to, label }) => (
@@ -28,9 +29,7 @@ export function TopBar() {
             ))}
           </nav>
         </div>
-        <span className="hidden text-xs font-medium text-gray-500 xl:inline">
-          Anota lo que sabes. Completa el resto en ruta.
-        </span>
+        <span className="text-xs font-medium text-gray-500">{topBarMetaOf()}</span>
       </div>
     </header>
   )

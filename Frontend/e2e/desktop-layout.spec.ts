@@ -6,7 +6,7 @@ import { expect, test, type Locator } from '@playwright/test'
  * barra global fija: cada pantalla usa su encabezado y el editor conserva una sola columna.
  */
 
-const destinations = ['Inicio', 'Nuevo flete', 'Mis fletes', 'Gastos'] as const
+const destinations = ['Menú inicio', 'Nuevo flete', 'Ver mis fletes', 'Ver mis gastos'] as const
 
 /** La caja visible de un elemento, con el fallo explícito si no se pudo medir. */
 async function boxOf(locator: Locator) {
@@ -30,6 +30,13 @@ test('en escritorio la navegación vive en la barra superior y el editor se ve e
   expect(topBar.width).toBeCloseTo(1440, 0)
   expect(topBar.height).toBeCloseTo(64, 0)
 
+  const brand = page.getByRole('banner').getByRole('link', { name: 'GestionaTuRuta' })
+  await expect(brand).toBeVisible()
+  await expect(
+    page.getByRole('banner').getByText('Conductor · Sin patente', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Para retomar' })).toHaveCount(0)
+
   const nav = page.getByRole('navigation', { name: 'Navegación principal' })
   await expect(nav).toBeVisible()
   await expect(nav.getByRole('link')).toHaveCount(destinations.length)
@@ -42,9 +49,9 @@ test('en escritorio la navegación vive en la barra superior y el editor se ve e
   expect(navBox.y).toBeGreaterThanOrEqual(0)
   expect(navBox.y + navBox.height).toBeLessThanOrEqual(64)
 
-  await nav.getByRole('link', { name: 'Gastos' }).click()
+  await nav.getByRole('link', { name: 'Ver mis gastos' }).click()
   await expect(page).toHaveURL('/gastos')
-  await expect(nav.getByRole('link', { name: 'Gastos' })).toHaveAttribute(
+  await expect(nav.getByRole('link', { name: 'Ver mis gastos' })).toHaveAttribute(
     'aria-current',
     'page',
   )
