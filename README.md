@@ -73,7 +73,14 @@ npm install
 npm run dev
 ```
 
-Otros comandos disponibles: `npm run typecheck`, `npm run build` y `npm start`.
+Otros comandos disponibles: `npm run typecheck`, `npm run build`, `npm run db:check` y `npm start`.
+
+La conexión a PostgreSQL (Supabase) se configura con `DATABASE_URL` en `Backend/.env`, que está ignorado por Git. Para comprobar la conexión antes de levantar la API:
+
+```bash
+cd Backend
+npm run db:check
+```
 
 ## Documentación
 

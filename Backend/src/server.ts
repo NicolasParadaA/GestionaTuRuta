@@ -1,5 +1,8 @@
 import { app } from './app.js';
 import { resolveHost, resolvePort } from './config.js';
+import { loadLocalEnv } from './loadEnv.js';
+
+loadLocalEnv();
 
 const port = resolvePort(process.env.PORT);
 const host = resolveHost(process.env.HOST);
