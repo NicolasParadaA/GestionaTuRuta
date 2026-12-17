@@ -1,10 +1,7 @@
+import { config } from 'dotenv'
 import { defineConfig } from 'drizzle-kit'
 
-try {
-  process.loadEnvFile()
-} catch (error) {
-  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-}
+config({ quiet: true })
 
 const databaseUrl = process.env.DATABASE_URL?.trim()
 if (databaseUrl === undefined || databaseUrl === '') {
