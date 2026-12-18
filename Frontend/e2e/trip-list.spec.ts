@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * P1b (CA1): guardar un flete sin completar ningún campo lo deja disponible en «Mis fletes».

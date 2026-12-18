@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test } from './fixtures'
+import { boxOf } from './support'
 
 /**
  * Layout responsive del rediseño: en escritorio la navegación vive en la barra superior de 64 px
@@ -9,13 +10,6 @@ import { expect, test, type Locator } from '@playwright/test'
 
 const destinations = ['Menú inicio', 'Nuevo flete', 'Ver mis fletes', 'Ver mis gastos'] as const
 
-/** La caja visible de un elemento, con el fallo explícito si no se pudo medir. */
-async function boxOf(locator: Locator) {
-  const box = await locator.boundingBox()
-  expect(box, 'el elemento tiene una caja visible').not.toBeNull()
-  if (box === null) throw new Error('sin caja visible')
-  return box
-}
 
 test('en escritorio la navegación vive en la barra superior y el editor se ve en dos columnas', async ({
   page,

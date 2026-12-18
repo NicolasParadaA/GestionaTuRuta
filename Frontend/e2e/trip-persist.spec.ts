@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * P3 (CA2): recargar la aplicación conserva los fletes guardados y sus datos.
@@ -15,7 +15,7 @@ import { expect, test } from '@playwright/test'
  * Los kilos se afirman como «28.000» y no como «28000»: la fila escribe el peso en es-CL, con el
  * punto de miles del artboard, antes y después de recargar. El número guardado es el mismo.
  */
-test('recargar la aplicación conserva el flete guardado y sus datos', async ({ page }) => {
+test('Crear un flete lo muestra en Mis fletes y sigue ahí tras recargar', async ({ page }) => {
   await page.goto('/')
 
   await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures'
 
 /**
  * P1a/P2 (CA1): los kilos se escriben como los escribe un chofer chileno y se muestran como
@@ -19,16 +19,15 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
  */
 
 /**
- * Recorre inicio → «Nuevo flete», teclea los kilos carácter a carácter, guarda y devuelve la
+ * Abre «Nuevo flete» por su ruta, teclea los kilos carácter a carácter, guarda y devuelve la
  * única fila de «Mis fletes».
  *
+ * La navegación desde Inicio está cubierta por `new-trip.spec.ts` y `trip-persist.spec.ts`.
  * Origen y destino se completan sólo para que la fila sea inconfundible; el peso es lo único
  * que se juzga.
  */
 async function saveTripWithTypedWeight(page: Page, typed: string) {
-  await page.goto('/')
-
-  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete' }).click()
+  await page.goto('/fletes/nuevo')
 
   await page.getByLabel('Origen', { exact: true }).fill('Quintero')
   await page.getByLabel('Destino', { exact: true }).fill('Santiago')

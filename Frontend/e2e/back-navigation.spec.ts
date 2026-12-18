@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
+import { seedStorage } from './support'
 
 /**
  * Flecha «Volver atrás» (Opción A): retrocede una entrada del historial del router, de modo que
@@ -6,25 +7,8 @@ import { expect, test, type Page } from '@playwright/test'
  * de cada pantalla.
  */
 
-const tripsKey = 'mi-cuaderno-de-ruta.fletes.v1'
-const expensesKey = 'mi-cuaderno-de-ruta.gastos.v1'
-const fixedNow = new Date(2026, 11, 15, 12, 0, 0)
-
 async function seedEmpty(page: Page): Promise<void> {
-  await page.clock.install({ time: fixedNow })
-  await page.addInitScript(
-    ({
-      tripsStorageKey,
-      expensesStorageKey,
-    }: {
-      tripsStorageKey: string
-      expensesStorageKey: string
-    }) => {
-      window.localStorage.setItem(tripsStorageKey, '[]')
-      window.localStorage.setItem(expensesStorageKey, '[]')
-    },
-    { tripsStorageKey: tripsKey, expensesStorageKey: expensesKey },
-  )
+  await seedStorage(page, { mode: 'always' })
 }
 
 const main = (page: Page) => page.getByRole('main')

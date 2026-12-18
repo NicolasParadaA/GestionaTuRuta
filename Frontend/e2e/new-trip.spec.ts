@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * P1a: el inicio lleva a la pantalla «Nuevo flete», y esa pantalla muestra sus nueve campos.

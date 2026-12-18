@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Shell: la barra superior de escritorio lleva a los destinos de la aplicación.
