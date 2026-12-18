@@ -4,20 +4,17 @@ Aplicación web mobile-first para que un camionero registre sus fletes, abonos, 
 
 ## Estado
 
-Las cinco historias del backlog están implementadas y verificadas:
+El frontend conserva implementadas las cinco historias funcionales del cuaderno de ruta (fletes, abonos, gastos, saldo, combustible y su rediseño Penpot/Stitch). La fase de backend está en curso: la **Historia 1** migra el alta y el listado de fletes a una API Express 5 con PostgreSQL (Supabase) y Drizzle, y retira la lectura de fletes desde `localStorage` mostrando «No hay fletes registrados» cuando la API está vacía. El resto de pantallas continúa usando `localStorage` hasta que migren sus historias (combustible, abonos, gastos, edición e Inicio).
 
-- **Historias 1–4:** fletes, abonos, gastos del flete, gastos generales y saldo por flete.
-- **Historia 5:** odómetros del flete, cargas de combustible, cálculo de km/L, resumen en el editor y en «Mis fletes», mensajes de estado y eliminación de cargas con confirmación.
-
-La suite completa tiene **70 pruebas E2E** en verde, junto con `typecheck`, `lint` y `build` del frontend. La persistencia es local en el navegador (`localStorage`); el prototipo no tiene autenticación, sincronización ni respaldo, y el frontend todavía no consume el backend. El backend expone únicamente `GET /health`.
+La suite E2E de Playwright corre contra la API Express y un esquema PostgreSQL de prueba aislado por worker (`gestion_rutas_e2e_w<N>`) que se crea, migra y borra por corrida; no toca los datos reales. El proyecto no tiene autenticación ni sincronización: es para un solo dueño/dispositivo.
 
 Los criterios, decisiones y pruebas de cada historia están en [plan.md](plan.md); el alcance general está en [backlog.md](backlog.md).
 
 ## Stack
 
 - **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS 4 y PrimeReact 10 (Lara Light Blue) con PrimeIcons 7.
-- **Backend:** Express 5 y TypeScript estricto; por ahora solo el contrato `GET /health`.
-- **Pruebas:** Playwright con Chromium.
+- **Backend:** Express 5, TypeScript estricto, PostgreSQL gestionado en Supabase, Drizzle ORM, Zod y `dotenv`.
+- **Pruebas:** Playwright con Chromium para E2E, `tsx --test` para dominio del frontend e integración backend contra PostgreSQL de prueba.
 
 ## Estructura
 
@@ -26,9 +23,13 @@ Frontend/
   src/app/                 entrada, router, layout y pantalla de inicio
   src/features/fletes/     dominio, datos y UI de fletes, abonos, gastos y combustible
   src/lib/                 utilidades compartidas de fechas, identidad y números
-  e2e/                     pruebas end-to-end por historia
+  e2e/                     pruebas end-to-end por funcionalidad + support/ compartido
+  tests/unit/              pruebas unitarias de dominio puro
 Backend/
-  src/                     configuración, app Express y arranque
+  src/                     configuración, app Express, arranque y scripts de base/API
+  src/features/fletes/     esquema Drizzle, validación Zod, repositorio y rutas HTTP de fletes
+  drizzle/                 migraciones y metadatos de Drizzle
+  tests/                   pruebas de integración contra PostgreSQL
 design/                    sistema visual y referencias de diseño
 plan.md                    historias, criterios, decisiones y pruebas
 backlog.md                 alcance y estado de las historias
@@ -54,6 +55,7 @@ cd Frontend
 npm run typecheck
 npm run lint
 npm run build
+npm run test:unit
 npm run test:e2e
 ```
 
@@ -73,14 +75,16 @@ npm install
 npm run dev
 ```
 
-Otros comandos disponibles: `npm run typecheck`, `npm run build`, `npm run db:check` y `npm start`.
+Otros comandos disponibles: `npm run typecheck`, `npm run build`, `npm run db:check`, `npm test`, `npm run e2e:server`, `npm run e2e:drop` y `npm start`.
 
-La conexión a PostgreSQL (Supabase) se configura con `DATABASE_URL` en `Backend/.env`, que está ignorado por Git. Para comprobar la conexión antes de levantar la API:
+La conexión a PostgreSQL (Supabase) se configura con `DATABASE_URL` en `Backend/.env`, que está ignorado por Git; `.env.example` muestra los nombres de variables sin secretos. Para comprobar la conexión antes de levantar la API:
 
 ```bash
 cd Backend
 npm run db:check
 ```
+
+La API expone `GET /health`, `GET /trips` y `POST /trips`. Las pruebas backend (`npm test`) usan esquemas temporales propios y no modifican los datos reales.
 
 ## Documentación
 
