@@ -1,4 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '../fixtures'
+import {
+  expenseGroup,
+  mainRows,
+  seedLegacyTripsAfterLoad,
+} from '../support'
 
 /**
  * Historia 3b / T4 — Migración de gastos heredados a la pantalla «Mis gastos» rediseñada.
@@ -13,28 +18,10 @@ import { expect, test, type Page } from '@playwright/test'
  * Y se siembra después de abrir la aplicación: así se prueba el caso real de un respaldo restaurado
  * o una pestaña vieja, donde la migración ya pudo correr una vez y tiene que seguir siendo
  * idempotente cuando aparece un flete con gastos heredados.
+ *
+ * El editor del flete todavía lee los fletes legados del almacén local, así que se abre por su ruta
+ * directa: «Mis fletes» solo lista los fletes guardados en la API.
  */
-
-const fixedNow = new Date(2026, 11, 15, 12, 0, 0)
-const tripsKey = 'mi-cuaderno-de-ruta.fletes.v1'
-
-/** Siembra el almacén con fletes ya guardados, sin escribir la clave nueva de gastos. */
-async function seedTrips(page: Page, trips: readonly unknown[]): Promise<void> {
-  await page.clock.install({ time: fixedNow })
-  await page.goto('/')
-  await page.evaluate(
-    ({ key, payload }: { key: string; payload: string }) =>
-      window.localStorage.setItem(key, payload),
-    { key: tripsKey, payload: JSON.stringify(trips) },
-  )
-}
-
-/** Los movimientos guardados que la pantalla «Mis gastos» está mostrando, en su orden. */
-const expenseRows = (page: Page) => page.getByRole('main').getByRole('listitem')
-
-/** El `fieldset` «Gasto N» del editor del flete. */
-const expenseGroup = (page: Page, position: number) =>
-  page.getByRole('group', { name: `Gasto ${position}`, exact: true })
 
 test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', async ({ page }) => {
   /** Un flete con la forma de la Historia 3a: sus gastos adentro y ninguna clave `tripId`. */
@@ -50,7 +37,7 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
     ],
   } as const
 
-  await seedTrips(page, [legacy])
+  await seedLegacyTripsAfterLoad(page, [legacy])
 
   // Se abre la aplicación de nuevo, que es cuando la migración corre, y se entra por la barra.
   await page.goto('/')
@@ -62,15 +49,21 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mis gastos')
 
   // Los dos gastos migrados aparecen como movimientos ordenados por fecha descendente.
-  await expect(expenseRows(page)).toHaveCount(2)
+  await expect(mainRows(page)).toHaveCount(2)
 
-  const estacionamiento = expenseRows(page).nth(0)
-  await expect(estacionamiento.getByText('Estacionamiento', { exact: true }), 'el estacionamiento migrado aparece en Mis gastos').toBeVisible()
+  const estacionamiento = mainRows(page).nth(0)
+  await expect(
+    estacionamiento.getByText('Estacionamiento', { exact: true }),
+    'el estacionamiento migrado aparece en Mis gastos',
+  ).toBeVisible()
   await expect(estacionamiento.getByText('$12.000', { exact: true })).toBeVisible()
   await expect(estacionamiento.getByText('15-06-2026 · Rancagua', { exact: true })).toBeVisible()
 
-  const peaje = expenseRows(page).nth(1)
-  await expect(peaje.getByText('Peaje', { exact: true }), 'el peaje migrado aparece en Mis gastos').toBeVisible()
+  const peaje = mainRows(page).nth(1)
+  await expect(
+    peaje.getByText('Peaje', { exact: true }),
+    'el peaje migrado aparece en Mis gastos',
+  ).toBeVisible()
   await expect(peaje.getByText('$4.000', { exact: true })).toBeVisible()
   await expect(peaje.getByText('14-06-2026 · Rancagua', { exact: true })).toBeVisible()
 
@@ -84,11 +77,10 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
 
   // Reintentar la migración no duplica nada: recargar deja los mismos dos movimientos.
   await page.reload()
-  await expect(expenseRows(page), 'la migración es idempotente').toHaveCount(2)
+  await expect(mainRows(page), 'la migración es idempotente').toHaveCount(2)
 
   // Y siguen en el editor del flete, que es donde el chofer los anotó.
-  await page.goto('/fletes')
-  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await page.goto('/fletes/viejo-con-gastos/editar')
   await expect(page).toHaveURL(/\/fletes\/viejo-con-gastos\/editar$/)
 
   await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(2)
@@ -115,7 +107,8 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
   // Guardar el flete desde el editor conserva los dos gastos migrados y el viaje.
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')
-  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await page.goto('/fletes/viejo-con-gastos/editar')
+  await expect(page).toHaveURL(/\/fletes\/viejo-con-gastos\/editar$/)
 
   await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(2)
   await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
@@ -127,8 +120,8 @@ test('los gastos que hoy viven dentro de los fletes siguen ahí, asociados', asy
 
   // Y en «Mis gastos» siguen los mismos dos, sin huérfanos ni repetidos.
   await page.goto('/gastos')
-  await expect(expenseRows(page)).toHaveCount(2)
-  const peajeAgain = expenseRows(page).filter({ hasText: 'Peaje' })
+  await expect(mainRows(page)).toHaveCount(2)
+  const peajeAgain = mainRows(page).filter({ hasText: 'Peaje' })
   await expect(peajeAgain.getByText('14-06-2026 · Rancagua', { exact: true })).toBeVisible()
   await peajeAgain.getByRole('button').click()
   await expect(
@@ -148,20 +141,19 @@ test('un flete guardado sin gastos no inventa ninguno', async ({ page }) => {
     weight: 31000,
   } as const
 
-  await seedTrips(page, [legacy])
+  await seedLegacyTripsAfterLoad(page, [legacy])
 
   // «Mis gastos» no muestra nada y lo dice en castellano.
   await page.goto('/gastos')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mis gastos')
-  await expect(expenseRows(page), 'sin gastos guardados no hay filas').toHaveCount(0)
+  await expect(mainRows(page), 'sin gastos guardados no hay filas').toHaveCount(0)
   await expect(
     page.getByRole('main').getByText(/Todavía no hay gastos guardados/),
     'la pantalla vacía lo explica',
   ).toBeVisible()
 
   // El editor del flete ofrece exactamente una fila vacía, con la fecha del viaje propuesta.
-  await page.goto('/fletes')
-  await page.getByRole('link', { name: /^Abrir flete/ }).click()
+  await page.goto('/fletes/viejo-sin-gastos/editar')
   await expect(page).toHaveURL(/\/fletes\/viejo-sin-gastos\/editar$/)
 
   // El flete sin registros parte con el acordeón colapsado: + Gasto despliega su sección.
@@ -184,6 +176,6 @@ test('un flete guardado sin gastos no inventa ninguno', async ({ page }) => {
   await expect(page).toHaveURL('/fletes')
 
   await page.goto('/gastos')
-  await expect(expenseRows(page), 'guardar el flete no inventó un gasto').toHaveCount(0)
+  await expect(mainRows(page), 'guardar el flete no inventó un gasto').toHaveCount(0)
   await expect(page.getByRole('main').getByText(/Todavía no hay gastos guardados/)).toBeVisible()
 })

@@ -1,0 +1,360 @@
+import { expect, test } from '../fixtures'
+import {
+  createExpense,
+  expenseGroup,
+  installClock,
+  mainRows,
+  openCreateExpense,
+  openEditExpense,
+  openTripEditor,
+  seedLegacyTripsAfterLoad,
+  seedStorage,
+  seedTrip,
+} from '../support'
+
+/**
+ * «Mis gastos» — alta, edición, eliminación y asignación a un flete.
+ *
+ * Cubre anotar un gasto general y verlo al reabrir, los defaults del modal de alta y las salidas
+ * que no guardan (vacío, Escape, Cancelar y fondo), asignar y quitar un flete con su reflejo en
+ * el editor del flete, corregir un gasto guardado conservando categoría/revisión, y eliminar con
+ * ConfirmDialog (Cancelar, Escape, fondo y confirmación) incluso en la misma sesión.
+ */
+
+/** El flete heredado de las pruebas que asignan un gasto: se reconoce por su fecha. */
+const tripDate = '2026-06-14'
+const legacyTripId = 'flete-local'
+
+/** Cómo se nombra ese flete en el selector del gasto: por su fecha, no por su identidad. */
+const tripOption = 'Flete del 14 de junio de 2026'
+
+/** El gasto general que se repite: un peaje, con su monto en pesos. */
+const expense = { date: '2026-06-14', concept: 'Peaje', amount: '4000' } as const
+
+/**
+ * El segundo gasto general: otra fecha y otro concepto, para tener dos filas que distinguir.
+ *
+ * Su fecha es anterior a la del peaje a propósito: la lista ordena de la más reciente a la más
+ * antigua, así que el peaje sigue siendo el primero y el que se elimina es el segundo.
+ */
+const secondExpense = { date: '2026-06-10', concept: 'Estacionamiento', amount: '12000' } as const
+
+/** Los tres datos corregidos del gasto guardado. */
+const correctedExpense = {
+  date: '2026-06-20',
+  concept: 'Peaje y estacionamiento',
+  amount: '13500',
+} as const
+
+test('anotar un gasto sin flete y verlo al reabrir Mis gastos', async ({ page }) => {
+  await installClock(page)
+  await page.goto('/gastos')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mis gastos')
+
+  await expect(mainRows(page), 'todavía no hay gastos guardados').toHaveCount(0)
+  await expect(page.getByRole('main').getByText(/Todavía no hay gastos guardados/)).toBeVisible()
+
+  await createExpense(page, expense)
+
+  // Sin lista de fletes, el selector solo ofrece «Sin flete».
+  const dialog = await openEditExpense(page, expense.concept)
+  await expect(dialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
+    'Sin flete',
+  ])
+  await expect(
+    dialog.getByLabel('Flete', { exact: true }),
+    'el gasto no es de ningún flete',
+  ).toHaveValue('')
+  await expect(dialog.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(expense.date)
+  await expect(dialog.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
+  await expect(dialog.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+
+  // Al volver, el gasto está en la lista unificada y persiste tras recargar.
+  await page.reload()
+  await expect(mainRows(page), 'el gasto quedó guardado').toHaveCount(1)
+  await expect(
+    page.getByRole('main').getByText(/Todavía no hay gastos guardados/),
+    'la pantalla ya no está vacía',
+  ).toHaveCount(0)
+  const row = mainRows(page).first()
+  await expect(row.getByText(expense.concept, { exact: true })).toBeVisible()
+  await expect(row.getByText('14-06-2026', { exact: true })).toBeVisible()
+  await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
+})
+
+test('crear un gasto con Sin flete conserva los defaults y no guarda filas vacías', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedStorage(page, {
+    trips: [seedTrip({ id: 'flete-a', date: '2026-12-10' })],
+    mode: 'first-load',
+  })
+  await page.goto('/gastos')
+
+  const action = page.getByRole('button', { name: 'Anotar gasto en flete' })
+  await expect(action).toBeVisible()
+
+  // Guardar un alta vacía no crea ninguna fila.
+  let dialog = await openCreateExpense(page)
+  await expect(dialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
+    'Sin flete',
+    'Flete del 10 de diciembre de 2026',
+  ])
+  await expect(dialog.getByLabel('Flete', { exact: true })).toHaveValue('')
+  await expect(
+    dialog.getByLabel('Categoría del gasto', { exact: true }).locator('option'),
+  ).toHaveText(['Combustible', 'Peajes', 'Otros'])
+  await expect(dialog.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
+  await expect(dialog.getByLabel('Por revisar', { exact: true })).not.toBeChecked()
+
+  await dialog.getByRole('button', { name: 'Guardar gasto' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(mainRows(page)).toHaveCount(0)
+
+  // Escape cierra sin guardar.
+  dialog = await openCreateExpense(page)
+  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('No guardar')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(mainRows(page)).toHaveCount(0)
+
+  // Cancelar tampoco guarda.
+  dialog = await openCreateExpense(page)
+  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('No guardar 2')
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(mainRows(page)).toHaveCount(0)
+
+  // Un clic en el fondo cancela el modal.
+  dialog = await openCreateExpense(page)
+  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('No guardar 3')
+  await page.mouse.click(5, 5)
+  await expect(dialog).toBeHidden()
+  await expect(mainRows(page)).toHaveCount(0)
+
+  // Alta válida sin flete: defaults `other` y `needsReview=false`.
+  await createExpense(page, { date: '2026-12-14', concept: 'Peaje', amount: '4000' })
+
+  const rows = mainRows(page)
+  await expect(rows).toHaveCount(1)
+  const row = rows.first()
+  await expect(row.getByText('Peaje', { exact: true })).toBeVisible()
+  await expect(row.getByText('14-12', { exact: true })).toBeVisible()
+  await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
+  await expect(row.locator('i.pi-receipt')).toBeVisible()
+
+  // Al reabrir persiste con categoría `other` y sin revisión, y sin flete.
+  await page.reload()
+  await expect(mainRows(page)).toHaveCount(1)
+  const edit = await openEditExpense(page, 'Peaje')
+  await expect(edit.getByLabel('Flete', { exact: true })).toHaveValue('')
+  await expect(edit.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
+  await expect(edit.getByLabel('Por revisar', { exact: true })).not.toBeChecked()
+  await expect(edit.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('2026-12-14')
+  await expect(edit.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje')
+  await expect(edit.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
+})
+
+test('asignarle un flete y verlo también en el editor de ese flete', async ({ page }) => {
+  await seedLegacyTripsAfterLoad(page, [
+    seedTrip({ id: legacyTripId, date: tripDate, destination: 'Rancagua' }),
+  ])
+
+  await page.goto('/gastos')
+  const dialog = await openCreateExpense(page)
+  await dialog.getByLabel('Fecha del gasto', { exact: true }).fill(expense.date)
+  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill(expense.concept)
+  await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(expense.amount)
+
+  // El selector arranca en «Sin flete» y nombra el flete sembrado por su fecha.
+  await expect(dialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
+    'Sin flete',
+    tripOption,
+  ])
+  await dialog.getByLabel('Flete', { exact: true }).selectOption({ label: tripOption })
+  await dialog.getByRole('button', { name: 'Guardar gasto' }).click()
+  await expect(dialog).toBeHidden()
+
+  // Sigue en la lista, ahora con la ruta de su flete.
+  await expect(mainRows(page)).toHaveCount(1)
+  const row = mainRows(page).first()
+  await expect(row.getByText(expense.concept, { exact: true })).toBeVisible()
+  await expect(row.getByText('14-06-2026 · Rancagua', { exact: true })).toBeVisible()
+  await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
+
+  const edit = await openEditExpense(page, expense.concept)
+  await expect(
+    edit.getByLabel('Flete', { exact: true }).locator('option:checked'),
+    'el gasto quedó asignado al flete',
+  ).toHaveText(tripOption)
+  await edit.getByRole('button', { name: 'Cancelar' }).click()
+
+  // Y aparece en el editor de ese flete, con sus datos.
+  await openTripEditor(page, legacyTripId)
+  await expect(page.getByRole('heading', { name: 'Datos del flete' })).toBeVisible()
+  const tripExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
+  await expect(tripExpenses, 'el flete tiene el gasto que se le asignó').toHaveCount(1)
+  const group = expenseGroup(page, 1)
+  await expect(group.getByText('Gasto 1 · 14-06-2026', { exact: true })).toBeVisible()
+  await expect(group.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
+  await expect(group.getByLabel('Monto del gasto', { exact: true })).toHaveValue('4.000')
+})
+
+test('quitarle el flete lo saca del editor y lo deja en la lista de gastos', async ({ page }) => {
+  await seedLegacyTripsAfterLoad(page, [
+    seedTrip({ id: legacyTripId, date: tripDate, destination: 'Rancagua' }),
+  ])
+
+  await page.goto('/gastos')
+  await createExpense(page, { ...expense, tripOption })
+  const edit = await openEditExpense(page, expense.concept)
+  await edit.getByLabel('Flete', { exact: true }).selectOption({ label: 'Sin flete' })
+  await edit.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(edit).toBeHidden()
+
+  await page.reload()
+  await expect(mainRows(page), 'el gasto no se borró').toHaveCount(1)
+  const row = mainRows(page).first()
+  await expect(row.getByText(expense.concept, { exact: true })).toBeVisible()
+  await expect(row.getByText('14-06-2026', { exact: true })).toBeVisible()
+  await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
+  await expect(row.getByText(/Rancagua/), 'ya no muestra la ruta del flete').toHaveCount(0)
+
+  // El editor del flete vuelve a ofrecer solo la fila vacía de siempre, tras expandir + Gasto.
+  await openTripEditor(page, legacyTripId)
+  await expect(page.getByRole('heading', { name: 'Datos del flete' })).toBeVisible()
+  await page.getByRole('button', { name: '+ Gasto', exact: true }).click()
+  const tripExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
+  await expect(tripExpenses, 'el gasto salió del flete').toHaveCount(1)
+  await expect(tripExpenses.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('')
+  await expect(tripExpenses.getByLabel('Monto del gasto', { exact: true })).toHaveValue('')
+  await expect(tripExpenses.getByText('Gasto 1 · 14-06-2026', { exact: true })).toBeVisible()
+})
+
+test('corregir un gasto guardado conserva sus datos nuevos y su categoría/revisión', async ({
+  page,
+}) => {
+  await installClock(page)
+  await page.goto('/gastos')
+  await createExpense(page, expense)
+
+  // Se abre por teclado, sin conflictos de controles anidados.
+  const rows = mainRows(page)
+  await expect(rows).toHaveCount(1)
+  const rowButton = rows.first().getByRole('button')
+  await rowButton.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Editar gasto' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
+  await expect(dialog.getByLabel('Por revisar', { exact: true })).not.toBeChecked()
+
+  await dialog.getByLabel('Fecha del gasto', { exact: true }).fill(correctedExpense.date)
+  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill(correctedExpense.concept)
+  await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(correctedExpense.amount)
+  await dialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Peajes' })
+  await dialog.getByLabel('Por revisar', { exact: true }).check()
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(dialog).toBeHidden()
+
+  await page.reload()
+  await expect(mainRows(page)).toHaveCount(1)
+  const row = mainRows(page).first()
+  await expect(row.getByText(correctedExpense.concept, { exact: true })).toBeVisible()
+  const meta = row.getByText('20-06-2026 · Por revisar', { exact: true })
+  await expect(meta).toBeVisible()
+  await expect(meta).toHaveClass(/text-amber-700/)
+  await expect(row.getByText('$13.500', { exact: true })).toBeVisible()
+  await expect(row.locator('i.pi-ticket')).toBeVisible()
+
+  const reopened = await openEditExpense(page, correctedExpense.concept)
+  await expect(reopened.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
+    correctedExpense.date,
+  )
+  await expect(reopened.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    correctedExpense.concept,
+  )
+  await expect(reopened.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('13.500')
+  await expect(reopened.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('toll')
+  await expect(reopened.getByLabel('Por revisar', { exact: true })).toBeChecked()
+})
+
+test('eliminar un gasto pregunta antes y solo confirma lo que corresponde', async ({ page }) => {
+  await installClock(page)
+  await page.goto('/gastos')
+  await createExpense(page, expense)
+  await createExpense(page, secondExpense)
+
+  await expect(mainRows(page), 'los dos gastos quedaron guardados').toHaveCount(2)
+
+  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Estacionamiento»?' })
+  const requestDeleteSecond = async () => {
+    const dialog = await openEditExpense(page, secondExpense.concept)
+    await dialog.getByRole('button', { name: 'Eliminar gasto' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(confirmation).toBeVisible()
+    await expect(confirmation).toHaveAccessibleName('¿Eliminar gasto «Estacionamiento»?')
+    await expect(confirmation).toHaveAccessibleDescription(
+      'Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están.',
+    )
+  }
+
+  // Cancelar: pregunta, y el gasto se queda tal como estaba.
+  await requestDeleteSecond()
+  await confirmation.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirmation).toBeHidden()
+  await expect(mainRows(page), 'Cancelar no borra nada').toHaveCount(2)
+
+  // Escape: tampoco.
+  await requestDeleteSecond()
+  await page.keyboard.press('Escape')
+  await expect(confirmation).toBeHidden()
+  await expect(mainRows(page), 'Escape no borra nada').toHaveCount(2)
+
+  // Clic en el fondo: tampoco.
+  await requestDeleteSecond()
+  await page.mouse.click(5, 5)
+  await expect(confirmation).toBeHidden()
+  await expect(mainRows(page), 'el clic en el fondo no borra nada').toHaveCount(2)
+
+  // Confirmar: sale de la pantalla ese gasto y solo ese.
+  await requestDeleteSecond()
+  await confirmation.getByRole('button', { name: 'Sí, eliminar gasto' }).click()
+  await expect(confirmation).toBeHidden()
+  await expect(mainRows(page), 'el gasto confirmado sale de la lista').toHaveCount(1)
+  await expect(
+    mainRows(page).first().getByText(expense.concept, { exact: true }),
+    'el otro gasto sigue en la lista',
+  ).toBeVisible()
+
+  // Y el borrado persiste al reabrir.
+  await page.reload()
+  await expect(mainRows(page), 'el gasto borrado no vuelve al reabrir').toHaveCount(1)
+  const row = mainRows(page).first()
+  await expect(row.getByText(expense.concept, { exact: true })).toBeVisible()
+  await expect(row.getByText('14-06-2026', { exact: true })).toBeVisible()
+  await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
+})
+
+test('borrar un gasto recién guardado en la misma sesión lo borra de verdad', async ({ page }) => {
+  await installClock(page)
+  await page.goto('/gastos')
+  await createExpense(page, expense)
+
+  const edit = await openEditExpense(page, expense.concept)
+  await edit.getByRole('button', { name: 'Eliminar gasto' }).click()
+  await expect(edit).toBeHidden()
+  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Peaje»?' })
+  await expect(confirmation).toBeVisible()
+  await confirmation.getByRole('button', { name: 'Sí, eliminar gasto' }).click()
+
+  await expect(mainRows(page)).toHaveCount(0)
+  await page.reload()
+  await expect(mainRows(page), 'no vuelve al recargar').toHaveCount(0)
+})

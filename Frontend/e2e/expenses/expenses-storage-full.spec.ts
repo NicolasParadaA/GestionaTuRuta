@@ -1,4 +1,10 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '../fixtures'
+import {
+  expensesStorageKey,
+  failNextWriteTo,
+  mainRows,
+  seedLegacyTripsAfterLoad,
+} from '../support'
 
 /**
  * El almacén que se llena, por sus bordes.
@@ -12,27 +18,6 @@ import { expect, test, type Page } from '@playwright/test'
  * elige: así el resto del almacén se comporta normal y la prueba no depende del orden interno.
  */
 
-const tripsKey = 'mi-cuaderno-de-ruta.fletes.v1'
-const expensesKey = 'mi-cuaderno-de-ruta.gastos.v1'
-
-/** Hace que la próxima escritura a `failingKey` lance, como un almacén lleno o en modo privado. */
-async function failNextWriteTo(page: Page, failingKey: string): Promise<void> {
-  await page.addInitScript((key: string) => {
-    // El navegador instala `localStorage` una vez; la trampa se pone sobre su prototipo para que
-    // valga también después de cada navegación.
-    const storage = Object.getPrototypeOf(window.localStorage) as Storage
-    const real = storage.setItem
-
-    window.localStorage.setItem = function (this: Storage, name: string, value: string) {
-      if (name === key && !(window as unknown as { trapUsed?: boolean }).trapUsed) {
-        ;(window as unknown as { trapUsed?: boolean }).trapUsed = true
-        throw new Error('QuotaExceededError')
-      }
-      real.call(this, name, value)
-    } as Storage['setItem']
-  }, failingKey)
-}
-
 /** Deja un flete con la forma de la Historia 3a: los gastos adentro y sin lista propia. */
 const legacyTrip = {
   id: 'viejo-con-gastos',
@@ -40,16 +25,6 @@ const legacyTrip = {
   destination: 'Rancagua',
   expenses: [{ id: 'gasto-1', date: '2026-06-14', concept: 'Peaje', amount: 4000 }],
 } as const
-
-/** Escribe el flete heredado en el almacén, sin pasar por la aplicación. */
-async function seedLegacyTrip(page: Page): Promise<void> {
-  await page.goto('/')
-  await page.evaluate(
-    ({ key, payload }: { key: string; payload: string }) =>
-      window.localStorage.setItem(key, payload),
-    { key: tripsKey, payload: JSON.stringify([legacyTrip]) },
-  )
-}
 
 /**
  * Editar un flete cuando la migración no pudo copiar sus gastos no puede borrarlos.
@@ -59,8 +34,8 @@ async function seedLegacyTrip(page: Page): Promise<void> {
  * migración los copia cuando el almacén vuelva a aceptar escrituras.
  */
 test('guardar un flete con el almacén lleno no borra los gastos heredados', async ({ page }) => {
-  await failNextWriteTo(page, expensesKey)
-  await seedLegacyTrip(page)
+  await failNextWriteTo(page, expensesStorageKey)
+  await seedLegacyTripsAfterLoad(page, [legacyTrip], { clock: false })
 
   // La lectura intenta migrar, el guardado de los gastos falla y el fallo se traga: la pantalla abre.
   await page.goto('/fletes/viejo-con-gastos/editar')
@@ -75,7 +50,7 @@ test('guardar un flete con el almacén lleno no borra los gastos heredados', asy
 
   // Y cuando el almacén vuelve a aceptar escrituras, la migración los copia y el flete se vacía.
   await page.goto('/gastos')
-  const rows = page.getByRole('main').getByRole('listitem')
+  const rows = mainRows(page)
   await expect(rows, 'la migración terminó cuando pudo').toHaveCount(1)
   await expect(rows.getByText('Peaje', { exact: true })).toBeVisible()
   await expect(rows.getByText('$4.000', { exact: true })).toBeVisible()
