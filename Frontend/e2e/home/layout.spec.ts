@@ -1,0 +1,158 @@
+import { expect, test, type Page } from '../fixtures'
+import {
+  boxOf,
+  currentMonthDate,
+  currentMonthName,
+  currentPeriod,
+  money,
+  seedStorage,
+  seedTrip,
+  todayAt,
+} from '../support'
+
+/**
+ * T6 — Inicio: layout móvil y de escritorio (S6, S7, S9, S10).
+ *
+ * Cubre la identidad, el período, los accesos de 48 px y el estado vacío en móvil, y el encabezado
+ * de escritorio con navegación, subtítulos de escritorio y «Para retomar» en dos columnas. Las
+ * pruebas siembran fletes y gastos en `localStorage` porque Inicio todavía los lee de allí hasta
+ * las Historias 2 y 8.
+ *
+ * El reloj se fija en diciembre de 2026 al mediodía local, antes de navegar en todas las pruebas.
+ */
+
+/** El enlace de una acción de Inicio, buscado dentro del contenido principal. */
+const mainLink = (page: Page, name: string) =>
+  page.getByRole('main').getByRole('link', { name, exact: true })
+
+test('el inicio móvil muestra identidad, período, acciones y estado vacío', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedStorage(page, { trips: [], mode: 'always' })
+  await page.goto('/')
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hola, Conductor')
+  await expect(page.getByRole('main').getByText('GestionaTuRuta', { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('main').getByText(`Camión Sin patente · ${currentPeriod}`, { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('¿Qué quieres hacer hoy?')
+
+  const newTrip = mainLink(page, 'Nuevo flete')
+  await expect(newTrip).toBeVisible()
+  await expect(newTrip).toHaveAttribute('href', '/fletes/nuevo')
+  await expect(
+    page.getByRole('main').getByText('Anota los datos que tengas a mano', { exact: true }),
+  ).toBeVisible()
+
+  const tripList = mainLink(page, 'Ver mis fletes')
+  await expect(tripList).toBeVisible()
+  await expect(tripList).toHaveAttribute('href', '/fletes')
+  await expect(
+    page.getByRole('main').getByText('0 fletes registrados · 0 en borrador', { exact: true }),
+  ).toBeVisible()
+
+  const expenses = mainLink(page, 'Ver mis gastos')
+  await expect(expenses).toBeVisible()
+  await expect(expenses).toHaveAttribute('href', '/gastos')
+  await expect(
+    page
+      .getByRole('main')
+      .getByText(`Combustible y peajes · ${money(0)}`, { exact: true }),
+  ).toBeVisible()
+
+  // Los tres accesos táctiles miden al menos 48 px y el borrador ausente no muestra «Para retomar».
+  for (const link of [newTrip, tripList, expenses]) {
+    const box = await boxOf(link)
+    expect(box.height).toBeGreaterThanOrEqual(48)
+  }
+  await expect(page.getByRole('heading', { name: 'Para retomar' })).toHaveCount(0)
+
+  // Los datos de ejemplo del diseño nunca se muestran: la identidad y el período son dinámicos.
+  await expect(page.locator('body')).not.toContainText('Rodrigo')
+  await expect(page.locator('body')).not.toContainText('PPU-KL84')
+})
+
+test('el inicio de escritorio muestra identidad, navegación y el borrador en dos columnas', async ({
+  page,
+}) => {
+  const draft = seedTrip({
+    id: 'borrador-escritorio',
+    updatedAt: todayAt(14, 20),
+    date: currentMonthDate,
+    origin: 'Maipú',
+    destination: '',
+    product: 'ca-24 Asfalto',
+  })
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await seedStorage(page, { trips: [draft], mode: 'always' })
+  await page.goto('/')
+
+  // Barra superior: marca, navegación con las etiquetas del diseño y meta dinámica del perfil.
+  await expect(page.getByRole('link', { name: 'GestionaTuRuta' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible()
+  await expect(
+    page.getByRole('banner').getByText('Conductor · Sin patente', { exact: true }),
+  ).toBeVisible()
+
+  // Encabezado de página de escritorio; la cabecera móvil queda oculta.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hola, Conductor')
+  await expect(
+    page.getByText(
+      'Gestiona tus fletes, cargas de combustible, gastos y abonos desde un solo lugar.',
+      { exact: true },
+    ),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('main').getByText('GestionaTuRuta', { exact: true }),
+  ).toBeHidden()
+  await expect(
+    page.getByRole('main').getByText(`Camión Sin patente · ${currentPeriod}`, { exact: true }),
+  ).toBeHidden()
+
+  // Subtítulos de escritorio visibles y los de móvil ocultos.
+  await expect(
+    page.getByRole('main').getByText('1 flete · 1 en borrador', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('main').getByText(`1 flete registrado · 1 en borrador`, { exact: true }),
+  ).toBeHidden()
+  await expect(
+    page.getByRole('main').getByText(`${currentMonthName} · ${money(0)}`, { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('main').getByText(`Combustible y peajes · ${money(0)}`, { exact: true }),
+  ).toBeHidden()
+  await expect(
+    page.getByRole('main').getByText(
+      'Escribe lo que tengas a mano. El resto puede esperar.',
+      { exact: true },
+    ),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('main').getByText('Anota los datos que tengas a mano', { exact: true }),
+  ).toBeHidden()
+
+  // «Para retomar» acompaña a los accesos principales a la derecha, en una columna más angosta.
+  const actions = page.getByRole('main').getByRole('region', { name: 'Gestión de fletes' })
+  const recent = page.getByRole('main').getByRole('region', { name: 'Flete reciente' })
+  await expect(actions).toBeVisible()
+  await expect(recent).toBeVisible()
+  const actionsBox = await boxOf(actions)
+  const recentBox = await boxOf(recent)
+  expect(recentBox.x).toBeGreaterThan(actionsBox.x)
+  expect(recentBox.width).toBeLessThan(actionsBox.width)
+
+  await expect(
+    page.getByRole('main').getByText('Maipú → Por completar', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('main').getByText('ca-24 Asfalto · Guardado Hoy 14:20', { exact: true }),
+  ).toBeVisible()
+  const continueLink = mainLink(page, 'Continuar flete')
+  await expect(continueLink).toHaveAttribute('href', '/fletes/borrador-escritorio/editar')
+  await expect(mainLink(page, 'Continuar')).toHaveCount(0)
+
+  await expect(page.locator('body')).not.toContainText('Rodrigo')
+  await expect(page.locator('body')).not.toContainText('PPU-KL84')
+})

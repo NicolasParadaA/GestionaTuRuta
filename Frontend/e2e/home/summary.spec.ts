@@ -1,0 +1,152 @@
+import { expect, test, type Page } from '../fixtures'
+import {
+  boxOf,
+  currentMonthDate,
+  money,
+  seedExpense,
+  seedStorage,
+  seedTrip,
+  todayAt,
+  yesterdayAt,
+} from '../support'
+
+/**
+ * T6 — Inicio: resumen y migración (S6, S9, S10).
+ *
+ * Cubre el conteo de fletes, borradores y gasto mensual con el último borrador retomado, y la
+ * migración de gastos heredados del flete que no deben contarse dos veces. Las pruebas siembran
+ * fletes y gastos en `localStorage` porque Inicio todavía los lee de allí hasta las Historias 2 y 8.
+ *
+ * El reloj se fija en diciembre de 2026 al mediodía local, antes de navegar en todas las pruebas.
+ */
+
+/** El enlace de una acción de Inicio, buscado dentro del contenido principal. */
+const mainLink = (page: Page, name: string) =>
+  page.getByRole('main').getByRole('link', { name, exact: true })
+
+test('el inicio móvil cuenta fletes, borradores y gasto mensual y retoma el último borrador', async ({
+  page,
+}) => {
+  const latestDraft = seedTrip({
+    id: 'borrador-reciente',
+    updatedAt: todayAt(14, 20),
+    date: currentMonthDate,
+    origin: 'Maipú',
+    destination: '',
+    product: 'ca-24 Asfalto',
+  })
+  const olderDraft = seedTrip({
+    id: 'borrador-viejo',
+    updatedAt: yesterdayAt(10, 0),
+    date: currentMonthDate,
+    origin: 'Otra',
+    destination: '',
+    product: 'Otro Producto',
+    fuelLoads: [{ id: 'carga-1', odometer: 1000, liters: 100, amount: 100000 }],
+  })
+  const completedTrip = seedTrip({
+    id: 'completado',
+    updatedAt: yesterdayAt(9, 0),
+    date: currentMonthDate,
+    origin: 'San Bernardo',
+    destination: 'Rancagua',
+    product: 'ca-24 Asfalto',
+    arrival: '10:00',
+  })
+  const inRouteTrip = seedTrip({
+    id: 'en-ruta',
+    updatedAt: yesterdayAt(8, 0),
+    date: currentMonthDate,
+    origin: 'Maipú',
+    destination: 'Valparaíso',
+    product: 'ca-24 Asfalto',
+  })
+  const expenses = [
+    seedExpense({
+      id: 'gasto-peaje',
+      tripId: null,
+      date: currentMonthDate,
+      concept: 'Peaje',
+      amount: 4000,
+      category: 'toll',
+      needsReview: false,
+    }),
+    seedExpense({
+      id: 'gasto-estacionamiento',
+      tripId: null,
+      date: currentMonthDate,
+      concept: 'Estacionamiento',
+      amount: 12000,
+      category: 'other',
+      needsReview: false,
+    }),
+  ]
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedStorage(page, {
+    trips: [latestDraft, olderDraft, completedTrip, inRouteTrip],
+    expenses,
+    mode: 'always',
+  })
+  await page.goto('/')
+
+  // 100.000 de la carga de combustible de `olderDraft` + 4.000 del peaje + 12.000 del estacionamiento.
+  const expectedTotalSpent =
+    olderDraft.fuelLoads.reduce((total, load) => total + (load.amount ?? 0), 0) +
+    expenses.reduce((total, expense) => total + (expense.amount ?? 0), 0)
+  const totalSpent = money(expectedTotalSpent)
+  await expect(
+    page
+      .getByRole('main')
+      .getByText('4 fletes registrados · 2 en borrador', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page
+      .getByRole('main')
+      .getByText(`Combustible y peajes · ${totalSpent}`, { exact: true }),
+  ).toBeVisible()
+
+  await expect(page.getByRole('heading', { name: 'Para retomar' })).toBeVisible()
+  await expect(
+    page.getByRole('main').getByText('Borrador sin cerrar', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('main').getByText('Maipú → Por completar', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('main').getByText('ca-24 Asfalto · Hoy 14:20', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByRole('main')).not.toContainText('Otro Producto')
+
+  const continueLink = mainLink(page, 'Continuar')
+  await expect(continueLink).toHaveAttribute('href', '/fletes/borrador-reciente/editar')
+  const continueBox = await boxOf(continueLink)
+  expect(continueBox.height).toBeGreaterThanOrEqual(48)
+})
+
+test('los gastos heredados migrados no se cuentan dos veces en Inicio', async ({ page }) => {
+  const legacyTrip = seedTrip({
+    id: 'legado-con-gastos',
+    date: currentMonthDate,
+    origin: 'Maipú',
+    destination: 'Rancagua',
+    product: 'ca-24 Asfalto',
+    fuelLoads: [{ id: 'carga-1', odometer: 120100, liters: 100, amount: 100000 }],
+    expenses: [
+      { id: 'gasto-legado-1', date: currentMonthDate, concept: 'Peaje', amount: 4000 },
+      { id: 'gasto-legado-2', date: currentMonthDate, concept: 'Estacionamiento', amount: 12000 },
+    ],
+  })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedStorage(page, { trips: [legacyTrip], mode: 'always' })
+  await page.goto('/')
+
+  // La migración pasa los gastos viejos del flete a la lista propia una sola vez: 100.000 de la
+  // carga + 4.000 + 12.000 = 116.000, nunca el doble.
+  await expect(
+    page
+      .getByRole('main')
+      .getByText(`Combustible y peajes · ${money(116000)}`, { exact: true }),
+  ).toBeVisible()
+})
