@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { newId } from '../../../lib/id'
 import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
+import { createTripInApi } from '../data/apiTripRepository'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
 import { localStorageTripRepository } from '../data/localStorageTripRepository'
 import type { Advance } from '../domain/advance'
@@ -91,10 +92,10 @@ function TripFormTabs({
  * `trip` es el flete abierto o `null` en un alta; `expenses` son los gastos guardados de ese
  * flete —la lista propia, ya filtrada por su `tripId`—, que no viven dentro del flete desde la
  * Historia 3b. Al guardar, un alta usa una identidad generada **una sola vez** por formulario
- * (`createdId`) y escribe los gastos **primero** y el flete al final: si la segunda escritura
- * falla, reintentar reusa la misma identidad en lugar de duplicar el flete. Un flete existente se
- * guarda con su identidad por `update`, que reemplaza ese flete en vez de agregar otro, y si el
- * `id` ya no está no navega para no perder lo escrito.
+ * (`createdId`), escribe los gastos **primero** y el flete al final en la API; si la API falla,
+ * el formulario sigue a la vista y reintentar reusa la misma identidad. Un flete existente se
+ * guarda con su identidad por `update` en el almacén local, que reemplaza ese flete en vez de
+ * agregar otro, y si el `id` ya no está no navega para no perder lo escrito.
  *
  * La fecha del viaje vive en estado de React porque los gastos la proponen y la siguen mientras no
  * tengan fecha propia; los otros ocho campos se leen al enviar junto con abonos y cargas, que
@@ -234,7 +235,7 @@ export function TripForm({
     <section aria-label={title}>
       <form
         className="flex flex-col gap-4 lg:gap-6"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
 
           // Los gastos se escriben por su propio repositorio, y solo los que tienen algo escrito: la
@@ -242,18 +243,21 @@ export function TripForm({
           const expensesToSave = expenses.filter(hasExpenseContent)
 
           // Un flete nuevo se anota con una identidad que se genera **una sola vez** por formulario.
-          // Si la segunda escritura falla —el almacén lleno, el modo privado—, el flete ya quedó
-          // guardado y el formulario sigue a la vista; reintentar con la misma identidad lo
-          // actualiza en lugar de dejar un flete duplicado.
+          // Si la API falla, el formulario sigue a la vista con los valores escritos.
           if (trip === null) {
             const id = (createdId.current ??= newId())
             const created = readTrip(event.currentTarget, id, advances, [], fuelLoads)
 
-            // Los gastos **primero** y el flete al final: si la segunda escritura no llega, quedan
-            // gastos que apuntan a un flete que no existe antes que un flete sin los gastos que el
-            // chofer acababa de anotar. Reintentar reusa la misma identidad y completa la faena.
+            // Los gastos se guardan en su almacén local antes de crear el flete en la API; si la
+            // creación falla, no se navega y los valores quedan a la vista. Cuando los gastos
+            // migren a la API, ambas escrituras se resolverán en el mismo lugar.
             localStorageExpenseRepository.replaceForTrip(id, expensesToSave)
-            localStorageTripRepository.save(created)
+            try {
+              await createTripInApi(created)
+            } catch (error) {
+              console.error('Failed to create trip in API', error)
+              return
+            }
             navigate('/fletes', { replace: true })
             return
           }

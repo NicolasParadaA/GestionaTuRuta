@@ -1,23 +1,17 @@
 import type { Trip } from '../domain/trip'
 
 /**
- * Port of the storage boundary: the only shape the UI is allowed to depend on.
+ * Puerto del almacenamiento local de fletes que aún usan las pantallas no migradas (Inicio,
+ * edición, gastos, migración de gastos y la rama de edición del formulario). El alta y el listado
+ * de la Historia 1 viven en `apiTripRepository` y no pasan por este puerto.
  *
- * Today the adapter is `localStorageTripRepository`; a future Express backend replaces that
- * file without touching a single screen. The port therefore stays synchronous and free of
- * browser details, and it carries only the operations this story needs: the list, adding a
- * trip to it, and replacing one already saved (P6b).
- *
- * `save` y `update` son dos operaciones y no una sola que haga las dos cosas: `save` inserta y
- * solo la llama la pantalla de un flete nuevo, con una identidad recién creada; `update`
- * reemplaza y nunca inserta. Escrito así, la regla de CA3 —una corrección no puede crear un
- * flete— vive dentro del puerto y de su adaptador, y no en la disciplina de quien llama.
+ * Se conserva sincrónico y libre de detalles del navegador mientras esas pantallas sigan leyendo
+ * `localStorageTripRepository` hasta sus historias (3 y 5–9). `update` reemplaza un flete existente
+ * y nunca inserta; el alta ya no se escribe en el navegador.
  */
 export interface TripRepository {
   /** Every saved trip, oldest first. Never throws: absent or unreadable storage is an empty list. */
   list(): readonly Trip[]
-  /** Appends one trip, keeping the ones already saved. */
-  save(trip: Trip): void
   /**
    * Replaces the saved trip that has the same `id`, keeping the other trips as they are, and
    * reports whether it found it.

@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { formatMonthYearLower, isInMonth } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
+import { listTripsFromApi } from '../data/apiTripRepository'
 import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
-import { localStorageTripRepository } from '../data/localStorageTripRepository'
 import { balanceOf } from '../domain/tripBalance'
 import type { Trip } from '../domain/trip'
 import { sortTripsNewestFirst } from '../domain/tripOrder'
@@ -49,13 +49,38 @@ const tripsInCurrentMonthOf = (trips: readonly Trip[]): number =>
   trips.filter((trip) => isInMonth(trip.date)).length
 
 export function TripListScreen() {
-  // Los gastos se leen después de los fletes, igual que antes: la lectura de gastos corre la
-  // migración de los gastos heredados y la lista ya puede calcular saldos y avisos con ellos.
-  const trips = sortTripsNewestFirst(localStorageTripRepository.list())
-  const expenses = localStorageExpenseRepository.list()
+  const [trips, setTrips] = useState<Trip[]>([])
+  const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<TripFilter>('all')
 
-  const filteredTrips = trips.filter((trip) => matchesTripFilter(trip, filter))
+  // Los fletes llegan de la API después del primer render; la bandera `active` descarta la
+  // respuesta que llegue cuando la pantalla ya se desmontó. Un fallo de red deja la lista vacía
+  // y termina la carga: la pantalla sigue usable.
+  useEffect(() => {
+    let active = true
+
+    listTripsFromApi()
+      .then((loaded) => {
+        if (active) setTrips(loaded)
+      })
+      .catch(() => {
+        // La lista queda como está; no hay pantalla de error en esta historia.
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // Los gastos siguen en localStorage (historias 3 y 5–9): la lectura corre la migración de los
+  // gastos heredados y la lista calcula saldos y avisos con ellos.
+  const expenses = localStorageExpenseRepository.list()
+  const sortedTrips = sortTripsNewestFirst(trips)
+
+  const filteredTrips = sortedTrips.filter((trip) => matchesTripFilter(trip, filter))
   const undatedStart = undatedStartOf(filteredTrips)
   const datedTrips = filteredTrips.slice(0, undatedStart)
   const undatedTrips = filteredTrips.slice(undatedStart)
@@ -64,7 +89,7 @@ export function TripListScreen() {
     <TripRow key={trip.id} trip={trip} expenses={expenses} balance={balanceOf(trip, expenses)} />
   )
 
-  const currentMonthCount = tripsInCurrentMonthOf(trips)
+  const currentMonthCount = tripsInCurrentMonthOf(sortedTrips)
 
   return (
     <section aria-labelledby="trip-list-title">
@@ -81,7 +106,7 @@ export function TripListScreen() {
             </h1>
           </div>
           <span className="shrink-0 text-xs font-medium text-gray-500 tabular-nums">
-            {countLabelOf(trips.length)}
+            {countLabelOf(sortedTrips.length)}
           </span>
         </div>
 
@@ -125,9 +150,9 @@ export function TripListScreen() {
       </header>
 
       <div className="px-4 pb-24 pt-4 lg:px-0 lg:pb-0 lg:pt-6">
-        {trips.length === 0 ? (
+        {loading ? null : sortedTrips.length === 0 ? (
           <p className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600">
-            Todavía no hay fletes guardados. Anota uno nuevo y aparecerá aquí.
+            No hay fletes registrados
           </p>
         ) : filteredTrips.length === 0 ? (
           <p

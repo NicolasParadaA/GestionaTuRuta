@@ -143,16 +143,6 @@ const asTrip = (value: unknown): Trip | null => {
 
 export const localStorageTripRepository: TripRepository = {
   list: () => readStoredArray(storageKey, asTrip),
-  save: (trip) => {
-    // Si esa identidad ya está guardada se reemplaza en su lugar: guardar dos veces el mismo flete
-    // —reintentar después de un fallo de escritura— no puede dejar dos entradas iguales.
-    const trips = readStoredArray(storageKey, asTrip)
-    const position = trips.findIndex((saved) => saved.id === trip.id)
-    if (position === -1) trips.push(trip)
-    else trips[position] = trip
-
-    writeStoredArray(storageKey, trips)
-  },
   update: (trip) => {
     // Se lee primero, igual que al guardar: los otros fletes se reescriben tal como estaban.
     const trips = readStoredArray(storageKey, asTrip)
@@ -165,4 +155,57 @@ export const localStorageTripRepository: TripRepository = {
     writeStoredArray(storageKey, trips)
     return true
   },
+}
+
+/**
+ * Almacén transitorio de las listas anidadas de los fletes creados en la API.
+ *
+ * Hasta que las historias de combustible y abonos migren sus tablas, la API solo guarda el
+ * núcleo del flete. Para no perder lo que el chofer anotó en el alta, estas listas se conservan
+ * en el navegador con la misma identidad del flete y se rehidratan al leerlo.
+ */
+const nestedListsStorageKey = 'mi-cuaderno-de-ruta.fletes-anidados.v1'
+
+export interface TripNestedLists {
+  id: string
+  advances: Advance[]
+  fuelLoads: FuelLoad[]
+}
+
+const asTripNestedLists = (value: unknown): TripNestedLists | null => {
+  if (typeof value !== 'object' || value === null) return null
+
+  const record = value as Record<string, unknown>
+  const id = record['id']
+  if (typeof id !== 'string') return null
+
+  return {
+    id,
+    advances: readAdvances(record['advances']),
+    fuelLoads: readFuelLoads(record['fuelLoads']),
+  }
+}
+
+/** Lee las listas anidadas guardadas localmente para los fletes que aún no las tienen en la API. */
+export const readTripNestedLists = (): readonly TripNestedLists[] =>
+  readStoredArray(nestedListsStorageKey, asTripNestedLists)
+
+/**
+ * Guarda las listas anidadas de un flete creado en la API. Si no trae abonos ni cargas, no
+ * ensucia el almacén; si ya existía una entrada para ese id, la reemplaza.
+ */
+export const saveTripNestedLists = (trip: Trip): void => {
+  if (trip.advances.length === 0 && trip.fuelLoads.length === 0) return
+
+  const lists = [...readTripNestedLists()]
+  const position = lists.findIndex((saved) => saved.id === trip.id)
+  const entry: TripNestedLists = {
+    id: trip.id,
+    advances: trip.advances.map((advance) => ({ ...advance })),
+    fuelLoads: trip.fuelLoads.map((fuelLoad) => ({ ...fuelLoad })),
+  }
+  if (position === -1) lists.push(entry)
+  else lists[position] = entry
+
+  writeStoredArray(nestedListsStorageKey, lists)
 }
