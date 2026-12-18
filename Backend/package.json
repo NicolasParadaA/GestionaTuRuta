@@ -13,7 +13,10 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "db:check": "tsx src/scripts/check-db.ts"
+    "test": "tsx --test tests/fletes/tripRepository.test.ts tests/fletes/tripApi.test.ts tests/fletes/tripInput.test.ts",
+    "db:check": "tsx src/scripts/check-db.ts",
+    "e2e:server": "tsx src/scripts/e2e-server.ts",
+    "e2e:drop": "tsx src/scripts/e2e-server.ts --drop"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

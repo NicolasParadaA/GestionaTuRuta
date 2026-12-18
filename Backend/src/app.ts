@@ -6,6 +6,8 @@ import express, {
   type RequestHandler,
   type Response,
 } from 'express';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { createTripRouter } from './features/fletes/tripRoutes.js';
 
 /** Body of `GET /health`. */
 interface HealthResponse {
@@ -28,6 +30,18 @@ const NOT_FOUND_BODY: ErrorResponse = {
 const INTERNAL_ERROR_BODY: ErrorResponse = {
   error: { message: 'Internal Server Error' },
 };
+
+const INVALID_JSON_BODY: ErrorResponse = {
+  error: { message: 'Invalid JSON' },
+};
+
+/** Recognises the SyntaxError thrown by `express.json()` on malformed bodies. */
+function isMalformedJsonError(error: unknown): boolean {
+  return (
+    error instanceof SyntaxError &&
+    (error as SyntaxError & { type?: unknown }).type === 'entity.parse.failed'
+  );
+}
 
 /**
  * Terminal 404 handler: anything that reaches the end of the stack gets a JSON
@@ -52,25 +66,30 @@ const errorHandler: ErrorRequestHandler = (
     return;
   }
 
+  if (isMalformedJsonError(err)) {
+    res.status(400).json(INVALID_JSON_BODY);
+    return;
+  }
+
   console.error('[api] unhandled request error:', err);
   res.status(500).json(INTERNAL_ERROR_BODY);
 };
 
 /** Builds the configured Express application without opening a socket. */
-function createApp(): Express {
+export function createApp(database: PostgresJsDatabase): Express {
   const app = express();
 
   app.disable('x-powered-by');
+  app.use(express.json());
 
   app.get('/health', (_req, res) => {
     res.status(200).json(HEALTH_BODY);
   });
+
+  app.use('/trips', createTripRouter(database));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;
 }
-
-/** Singleton instance consumed by `src/server.ts`. */
-export const app: Express = createApp();

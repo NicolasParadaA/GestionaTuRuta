@@ -1,6 +1,7 @@
 /**
  * Drizzle schema for Gestiona Tu Ruta.
  *
- * Tables will be added here alongside the initial data model.
+ * Tables live in their feature folder and are re-exported here so
+ * `drizzle.config.ts` keeps a single schema entry point.
  */
-export {}
+export { trips } from './features/fletes/tripSchema.js'
