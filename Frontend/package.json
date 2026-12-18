@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.e2e.json",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.e2e.json && tsc --noEmit -p tsconfig.unit.json",
+    "test:unit": "tsx --test \"tests/unit/*.test.ts\"",
     "test:e2e": "playwright test",
     "lint": "oxlint"
   },
@@ -29,6 +30,7 @@
     "@vitejs/plugin-react": "6.3.0",
     "oxlint": "1.96.0",
     "tailwindcss": "4.3.5",
+    "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vite": "8.4.0"
   }

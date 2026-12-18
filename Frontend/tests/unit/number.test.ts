@@ -1,0 +1,52 @@
+import { strictEqual } from 'node:assert'
+import { test } from 'node:test'
+import { formatDecimal, formatMoney, parseDecimal } from '../../src/lib/number'
+
+test('parseDecimal lee el punto decimal con uno o más dígitos detrás', () => {
+  strictEqual(parseDecimal('2.5'), 2.5)
+  strictEqual(parseDecimal('.5'), 0.5)
+  strictEqual(parseDecimal('12.75'), 12.75)
+})
+
+test('parseDecimal lee el punto como separador de miles en grupos de tres', () => {
+  strictEqual(parseDecimal('2.500'), 2500)
+  strictEqual(parseDecimal('28.000'), 28000)
+  strictEqual(parseDecimal('1.234.567'), 1234567)
+})
+
+test('parseDecimal con coma: la coma es decimal y los puntos a su izquierda agrupan miles', () => {
+  strictEqual(parseDecimal('2.500,5'), 2500.5)
+  strictEqual(parseDecimal('2,5'), 2.5)
+  strictEqual(parseDecimal(',5'), 0.5)
+  strictEqual(parseDecimal('1.234.567,89'), 1234567.89)
+})
+
+test('parseDecimal acepta enteros y signo', () => {
+  strictEqual(parseDecimal('28000'), 28000)
+  strictEqual(parseDecimal('0'), 0)
+  strictEqual(parseDecimal('-2.5'), -2.5)
+  strictEqual(parseDecimal('-2.500'), -2500)
+  strictEqual(parseDecimal('+3.5'), 3.5)
+})
+
+test('parseDecimal devuelve null con texto vacío o inválido', () => {
+  strictEqual(parseDecimal(''), null)
+  strictEqual(parseDecimal('   '), null)
+  strictEqual(parseDecimal('abc'), null)
+  strictEqual(parseDecimal('2,5,5'), null)
+  strictEqual(parseDecimal('1.234.56'), null)
+  strictEqual(parseDecimal('2.500.50'), null)
+  strictEqual(parseDecimal('2.'), null)
+})
+
+test('formatDecimal escribe los números en es-CL', () => {
+  strictEqual(formatDecimal(2.5), '2,5')
+  strictEqual(formatDecimal(28000), '28.000')
+  strictEqual(formatDecimal(2500.5), '2.500,5')
+})
+
+test('formatMoney agrupa los miles y antepone el signo antes del peso cuando es negativo', () => {
+  strictEqual(formatMoney(202000), '$202.000')
+  strictEqual(formatMoney(-60000), '-$60.000')
+  strictEqual(formatMoney(0), '$0')
+})

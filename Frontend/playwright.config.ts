@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
 
 /**
  * Puerto propio de la suite, distinto del 5173 que usa `npm run dev` en cualquier otro proyecto
@@ -19,20 +20,47 @@ import { defineConfig } from '@playwright/test'
  *
  * Con un servidor vivo en ese puerto la suite lo reutiliza; si no hay ninguno, lo levanta ahí con
  * `--strictPort`.
+ *
+ * La API E2E corre en su propio puerto (`PLAYWRIGHT_API_PORT`, 3210 por defecto) con un esquema
+ * temporal por worker (`gestion_rutas_e2e_w<N>`), y Vite proxea `/trips` hacia ella con
+ * `API_PROXY_TARGET`. `PLAYWRIGHT_WORKERS` permite fijar la cantidad de workers; sin variable se
+ * usa el valor por defecto de Playwright.
  */
 const port = Number(process.env['PLAYWRIGHT_PORT'] ?? 5199)
+const apiPort = Number(process.env['PLAYWRIGHT_API_PORT'] ?? 3210)
 
 const baseURL = `http://localhost:${port}`
+const apiBaseURL = `http://127.0.0.1:${apiPort}`
+const backendDir = fileURLToPath(new URL('../Backend', import.meta.url))
+
+const osEnv = Object.fromEntries(
+  Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
+)
 
 export default defineConfig({
   testDir: './e2e',
+  // Cada worker usa su propio esquema E2E; la prueba se reinicia contra ese esquema con un header.
+  ...(process.env['PLAYWRIGHT_WORKERS'] === undefined
+    ? {}
+    : { workers: Number(process.env['PLAYWRIGHT_WORKERS']) }),
+  globalTeardown: './e2e/global-teardown.ts',
   use: {
     baseURL,
     browserName: 'chromium',
   },
-  webServer: {
-    command: `npm run dev -- --port ${port} --strictPort`,
-    url: baseURL,
-    reuseExistingServer: true,
-  },
+  webServer: [
+    {
+      command: 'npm run e2e:server',
+      cwd: backendDir,
+      url: `${apiBaseURL}/health`,
+      reuseExistingServer: false,
+      env: { ...osEnv, E2E_API_PORT: String(apiPort) },
+    },
+    {
+      command: `npm run dev -- --port ${port} --strictPort --bypass-lock`,
+      url: baseURL,
+      reuseExistingServer: true,
+      env: { ...osEnv, API_PROXY_TARGET: apiBaseURL },
+    },
+  ],
 })
