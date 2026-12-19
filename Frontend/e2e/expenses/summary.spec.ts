@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures'
-import { seedExpense, seedStorage, seedTrip } from '../support'
+import { seedApiTripsWithExpenses, seedExpense, seedTrip } from '../support'
 
 /**
  * «Mis gastos» — resumen mensual.
@@ -13,6 +13,7 @@ import { seedExpense, seedStorage, seedTrip } from '../support'
 
 test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calendario actual', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
 
@@ -55,9 +56,11 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
     advances: [{ id: 'abono-5', date: '2027-01-01', concept: 'Abono', amount: 888888 }],
   })
 
-  await seedStorage(page, {
-    trips: [decTrip, decStartTrip, novTrip, janTrip],
-    expenses: [
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [decTrip, decStartTrip, novTrip, janTrip],
+    [
       // Gasto de combustible con fecha vacía: hereda la fecha del flete (10-12) y entra al mes.
       seedExpense({
         id: 'gasto-combustible-flete',
@@ -114,8 +117,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
         category: 'other',
       }),
     ],
-    mode: 'first-load',
-  })
+  )
 
   await page.goto('/gastos')
 

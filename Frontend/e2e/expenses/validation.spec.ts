@@ -7,8 +7,7 @@ import {
   openCreateExpense,
   openEditExpense,
   openTripEditor,
-  seedLegacyTripsAfterLoad,
-  seedStorage,
+  seedApiTripsWithExpenses,
   seedTrip,
 } from '../support'
 
@@ -61,7 +60,7 @@ test('los límites y validaciones conservan el texto tecleado y no crean montos 
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await seedStorage(page, { trips: [], expenses: [], mode: 'first-load' })
+  await installClock(page)
   await page.goto('/gastos')
 
   const dialog = await openCreateExpense(page)
@@ -100,8 +99,9 @@ test('los límites y validaciones conservan el texto tecleado y no crean montos 
 
 test('un gasto con flete hereda la fecha del viaje, la conserva y deja de seguirla con fecha propia', async ({
   page,
+  request,
 }) => {
-  await seedLegacyTripsAfterLoad(page, [
+  await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: legacyTripId, date: tripDate, destination: 'Rancagua' }),
   ])
 

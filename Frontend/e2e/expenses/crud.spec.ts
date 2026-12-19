@@ -7,8 +7,7 @@ import {
   openCreateExpense,
   openEditExpense,
   openTripEditor,
-  seedLegacyTripsAfterLoad,
-  seedStorage,
+  seedApiTripsWithExpenses,
   seedTrip,
 } from '../support'
 
@@ -21,7 +20,7 @@ import {
  * ConfirmDialog (Cancelar, Escape, fondo y confirmación) incluso en la misma sesión.
  */
 
-/** El flete heredado de las pruebas que asignan un gasto: se reconoce por su fecha. */
+/** El flete sembrado de las pruebas que asignan un gasto: se reconoce por su fecha. */
 const tripDate = '2026-06-14'
 const legacyTripId = 'flete-local'
 
@@ -87,12 +86,12 @@ test('anotar un gasto sin flete y verlo al reabrir Mis gastos', async ({ page })
 
 test('crear un gasto con Sin flete conserva los defaults y no guarda filas vacías', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, {
-    trips: [seedTrip({ id: 'flete-a', date: '2026-12-10' })],
-    mode: 'first-load',
-  })
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: 'flete-a', date: '2026-12-10' }),
+  ])
   await page.goto('/gastos')
 
   const action = page.getByRole('button', { name: 'Anotar gasto en flete' })
@@ -159,8 +158,8 @@ test('crear un gasto con Sin flete conserva los defaults y no guarda filas vací
   await expect(edit.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
 })
 
-test('asignarle un flete y verlo también en el editor de ese flete', async ({ page }) => {
-  await seedLegacyTripsAfterLoad(page, [
+test('asignarle un flete y verlo también en el editor de ese flete', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: legacyTripId, date: tripDate, destination: 'Rancagua' }),
   ])
 
@@ -206,8 +205,8 @@ test('asignarle un flete y verlo también en el editor de ese flete', async ({ p
   await expect(group.getByLabel('Monto del gasto', { exact: true })).toHaveValue('4.000')
 })
 
-test('quitarle el flete lo saca del editor y lo deja en la lista de gastos', async ({ page }) => {
-  await seedLegacyTripsAfterLoad(page, [
+test('quitarle el flete lo saca del editor y lo deja en la lista de gastos', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: legacyTripId, date: tripDate, destination: 'Rancagua' }),
   ])
 

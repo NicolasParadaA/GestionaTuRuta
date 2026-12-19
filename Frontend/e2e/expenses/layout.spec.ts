@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures'
-import { boxOf, seedExpense, seedStorage, seedTrip } from '../support'
+import { boxOf, seedApiTripsWithExpenses, seedExpense, seedTrip } from '../support'
 
 /**
  * «Mis gastos» — layout y cabeceras responsive.
@@ -10,6 +10,7 @@ import { boxOf, seedExpense, seedStorage, seedTrip } from '../support'
 
 test('en móvil la cabecera fija, volver, chips y acción fija cumplen 48 px y navegan', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const manyExpenses = Array.from({ length: 10 }, (_, index) =>
@@ -21,7 +22,7 @@ test('en móvil la cabecera fija, volver, chips y acción fija cumplen 48 px y n
       category: 'other',
     }),
   )
-  await seedStorage(page, { expenses: manyExpenses, mode: 'first-load' })
+  await seedApiTripsWithExpenses(page, request, [], manyExpenses)
   await page.goto('/gastos')
 
   await expect(page.getByRole('heading', { level: 1, name: 'Mis gastos' })).toBeVisible()
@@ -61,10 +62,13 @@ test('en móvil la cabecera fija, volver, chips y acción fija cumplen 48 px y n
 
 test('en escritorio la cabecera muestra el período dinámico y la acción principal', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await seedStorage(page, {
-    trips: [
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
       seedTrip({
         id: 'flete-a',
         date: '2026-12-10',
@@ -73,7 +77,7 @@ test('en escritorio la cabecera muestra el período dinámico y la acción princ
         fuelLoads: [{ id: 'carga-a', odometer: 120100, liters: 95, amount: 102600 }],
       }),
     ],
-    expenses: [
+    [
       seedExpense({
         id: 'gasto-colacion',
         date: '2026-12-12',
@@ -82,8 +86,7 @@ test('en escritorio la cabecera muestra el período dinámico y la acción princ
         category: 'other',
       }),
     ],
-    mode: 'first-load',
-  })
+  )
   await page.goto('/gastos')
 
   await expect(page.getByRole('heading', { level: 1, name: 'Mis gastos' })).toBeVisible()

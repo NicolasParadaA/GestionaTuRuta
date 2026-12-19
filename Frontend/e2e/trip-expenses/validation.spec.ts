@@ -1,14 +1,13 @@
-import { expect, test, type Page } from '../fixtures'
+import { expect, test, type APIRequestContext, type Page } from '../fixtures'
 import {
   advanceGroup,
   expandSection,
   expenseGroup,
   fillExpense,
-  minimalLegacyTrip,
   openTripEditor,
   saveTripAndReturnToList,
-  seedLegacyTrip,
-  seedLegacyTrips,
+  seedApiTripsWithExpenses,
+  seedTrip,
 } from '../support'
 
 test.use({ viewport: { width: 390, height: 844 } })
@@ -18,11 +17,11 @@ test.use({ viewport: { width: 390, height: 844 } })
  *
  * Historia 3a — Gastos del flete (`plan.md`, «Historia 3a — Gastos del flete»).
  *
- * Historia 1: el alta de un flete y «Mis fletes» ya viven en la API (solo el núcleo), mientras que
- * el editor de gastos sigue leyendo y escribiendo `localStorage` hasta las historias 5–9. Por eso
- * estas pruebas siembran un flete guardado en el almacén local y abren su editor por la dirección
- * `/fletes/:id/editar`: «Mis fletes» ya no lista los fletes guardados en el navegador. El almacén
- * local solo se escribe para sembrar ese flete; las afirmaciones se hacen sobre la pantalla.
+ * Historia 7: el flete, sus cargas, sus abonos y sus gastos viven en la API. Por eso estas
+ * pruebas siembran el flete por la API y abren su editor por la dirección `/fletes/:id/editar`.
+ *
+ * Las afirmaciones se hacen sobre lo que muestra la pantalla y, cuando se guarda el flete, sobre
+ * su núcleo y sus gastos persistidos en la API.
  *
  * Los montos se escriben y se afirman con la regla chilena —punto de miles, coma decimal— porque
  * así los muestra la aplicación; el valor esperado sale del criterio, nunca de calcularlo igual
@@ -44,15 +43,17 @@ const correctedExpense = {
   amount: '13500',
 } as const
 
-/** La identidad del flete sembrado en el almacén local que abre el editor. */
+/** La identidad del flete sembrado en la API que abre el editor. */
 const localTripId = 'flete-local-1'
 
-/** Abre el editor de un flete sembrado en el almacén local. */
+/** Abre el editor de un flete sembrado en la API. */
 const openSeededEditor = (page: Page): Promise<void> => openTripEditor(page, localTripId)
 
-/** Siembra un flete local sin registros y abre su editor, listo para anotar gastos. */
-async function openSavedTrip(page: Page): Promise<void> {
-  await seedLegacyTrip(page, minimalLegacyTrip(trip))
+/** Siembra un flete de la API sin registros y abre su editor, listo para anotar gastos. */
+async function openSavedTrip(page: Page, request: APIRequestContext): Promise<void> {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: localTripId, date: trip.date, destination: trip.destination }),
+  ])
   await openSeededEditor(page)
   await expandSection(page, '+ Gasto')
 }
@@ -70,8 +71,8 @@ async function saveAndReopen(page: Page): Promise<void> {
  * perdiera, el saldo de la Historia 4 restaría un gasto que nadie hizo, que es peor que no restar
  * nada. La prueba afirma el valor vacío y además que no sea `0`, en los dos sentidos.
  */
-test('guardar un gasto sin monto y mostrarlo por completar, no como cero', async ({ page }) => {
-  await openSavedTrip(page)
+test('guardar un gasto sin monto y mostrarlo por completar, no como cero', async ({ page, request }) => {
+  await openSavedTrip(page, request)
   await fillExpense(page, 1, { concept: expense.concept, amount: '' })
 
   await saveAndReopen(page)
@@ -101,8 +102,8 @@ test('guardar un gasto sin monto y mostrarlo por completar, no como cero', async
  * gasto. `''` significa «no la completé» y la pantalla la resuelve con la del flete, así que un
  * flete viejo con filas sin fecha propia sigue mostrando la fecha correcta después de recargar.
  */
-test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', async ({ page }) => {
-  await openSavedTrip(page)
+test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', async ({ page, request }) => {
+  await openSavedTrip(page, request)
 
   const tripDate = page.getByLabel('Fecha', { exact: true })
   const firstDate = expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })
@@ -130,6 +131,11 @@ test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', 
 
   await saveAndReopen(page)
 
+  const storedResponse = await request.get(`/trips/${localTripId}`)
+  expect(storedResponse.status()).toBe(200)
+  const stored = (await storedResponse.json()) as { date: string }
+  expect(stored.date).toBe('2026-06-20')
+
   await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
     '20-06-2026',
   )
@@ -142,15 +148,16 @@ test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', 
  * G8. Abrir un flete guardado antes de los gastos sin perder sus datos ni inventar gastos.
  *
  * Es el borde de dato guardado de esta historia: `expenses` es una clave nueva dentro del flete, y
- * una lectura que la exigiera dejaría ilegible el flete que el chofer ya tenía. Se siembra el almacén
- * con la forma exacta que dejaba la versión anterior —con abonos y sin gastos—, porque es un dato que
- * la interfaz de hoy no puede producir.
+ * una lectura que la exigiera dejaría ilegible el flete que el chofer ya tenía. Se siembra la API
+ * con la forma exacta que dejaba la versión anterior —con abonos y sin gastos—, porque es un dato
+ * que la interfaz de hoy no puede producir.
  *
  * Se afirma además que guardarlo no inventa un gasto: la fila vacía se descarta, igual que en los
  * abonos, así que un viaje sin gastos sigue sin gastos después de pasar por el editor.
  */
 test('abrir un flete guardado antes de los gastos sin perder sus datos ni inventar gastos', async ({
   page,
+  request,
 }) => {
   /** Un flete con la forma de la Historia 2: diez campos, abonos y ninguna clave `expenses`. */
   const legacy = {
@@ -167,7 +174,7 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
     advances: [{ id: 'abono-1', date: '2026-04-20', concept: 'Peaje y petróleo', amount: 160000 }],
   } as const
 
-  await seedLegacyTrips(page, [legacy])
+  await seedApiTripsWithExpenses(page, request, [seedTrip(legacy)])
   await openTripEditor(page, legacy.id)
 
   // Los datos del viaje y su abono, intactos.
@@ -198,10 +205,23 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
     expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true }),
   ).toHaveValue('')
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
+
+  const storedResponse = await request.get(`/trips/${legacy.id}`)
+  expect(storedResponse.status()).toBe(200)
+  const stored = (await storedResponse.json()) as {
+    date: string
+    destination: string
+    weight: number
+    notes: string
+  }
+  expect(stored.date).toBe(legacy.date)
+  expect(stored.destination).toBe(legacy.destination)
+  expect(stored.weight).toBe(legacy.weight)
+  expect(stored.notes).toBe(legacy.notes)
 })
 
-test('descartar la eliminación desde el fondo conserva el gasto guardado', async ({ page }) => {
-  await openSavedTrip(page)
+test('descartar la eliminación desde el fondo conserva el gasto guardado', async ({ page, request }) => {
+  await openSavedTrip(page, request)
   await fillExpense(page, 1, expense)
   await saveAndReopen(page)
 

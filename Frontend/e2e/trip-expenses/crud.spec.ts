@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '../fixtures'
+import { expect, test, type APIRequestContext, type Page } from '../fixtures'
 import {
   advanceGroup,
   expandSection,
@@ -6,10 +6,10 @@ import {
   fillAdvance,
   fillExpense,
   mainRows,
-  minimalLegacyTrip,
   openTripEditor,
   saveTripAndReturnToList,
-  seedLegacyTrip,
+  seedApiTripsWithExpenses,
+  seedTrip,
 } from '../support'
 
 test.use({ viewport: { width: 390, height: 844 } })
@@ -22,11 +22,11 @@ test.use({ viewport: { width: 390, height: 844 } })
  * Un gasto tiene fecha, concepto y monto. En el editor del flete la fecha es de solo lectura y
  * sigue la fecha del viaje; el monto puede quedar sin completar, igual que el del abono.
  *
- * Historia 1: el alta de un flete y «Mis fletes» ya viven en la API (solo el núcleo), mientras que
- * el editor de gastos sigue leyendo y escribiendo `localStorage` hasta las historias 5–9. Por eso
- * estas pruebas siembran un flete guardado en el almacén local y abren su editor por la dirección
- * `/fletes/:id/editar`: «Mis fletes» ya no lista los fletes guardados en el navegador. El almacén
- * local solo se escribe para sembrar ese flete; las afirmaciones se hacen sobre la pantalla.
+ * Historia 7: el flete, sus cargas, sus abonos y sus gastos viven en la API. Por eso estas
+ * pruebas siembran el flete por la API y abren su editor por la dirección `/fletes/:id/editar`.
+ *
+ * Las afirmaciones se hacen sobre lo que muestra la pantalla y, cuando se guarda el flete, sobre
+ * su núcleo y sus gastos persistidos en la API.
  *
  * Los montos se escriben y se afirman con la regla chilena —punto de miles, coma decimal— porque
  * así los muestra la aplicación; el valor esperado sale del criterio, nunca de calcularlo igual
@@ -51,15 +51,17 @@ const correctedExpense = {
 /** Los datos de un abono, para probar que corregir un gasto no los toca. */
 const advance = { concept: 'Peaje y petróleo', amount: '150000' } as const
 
-/** La identidad del flete sembrado en el almacén local que abre el editor. */
+/** La identidad del flete sembrado en la API que abre el editor. */
 const localTripId = 'flete-local-1'
 
-/** Abre el editor de un flete sembrado en el almacén local. */
+/** Abre el editor de un flete sembrado en la API. */
 const openSeededEditor = (page: Page): Promise<void> => openTripEditor(page, localTripId)
 
-/** Siembra un flete local sin registros y abre su editor, listo para anotar gastos. */
-async function openSavedTrip(page: Page): Promise<void> {
-  await seedLegacyTrip(page, minimalLegacyTrip(trip))
+/** Siembra un flete de la API sin registros y abre su editor, listo para anotar gastos. */
+async function openSavedTrip(page: Page, request: APIRequestContext): Promise<void> {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: localTripId, date: trip.date, destination: trip.destination }),
+  ])
   await openSeededEditor(page)
   await expandSection(page, '+ Gasto')
 }
@@ -75,8 +77,8 @@ async function saveAndReopen(page: Page): Promise<void> {
  *
  * Es la prueba base de la historia: si el gasto no sobrevive al guardado, nada de lo demás importa.
  */
-test('anotar un gasto en un flete y verlo al volver a abrirlo', async ({ page }) => {
-  await openSavedTrip(page)
+test('anotar un gasto en un flete y verlo al volver a abrirlo', async ({ page, request }) => {
+  await openSavedTrip(page, request)
   await fillExpense(page, 1, expense)
 
   await saveAndReopen(page)
@@ -100,8 +102,8 @@ test('anotar un gasto en un flete y verlo al volver a abrirlo', async ({ page })
  * crecer sin que el segundo borre al primero ni se confundan: cada uno se distingue por su
  * `legend` y conserva su concepto y su monto.
  */
-test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page }) => {
-  await openSavedTrip(page)
+test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page, request }) => {
+  await openSavedTrip(page, request)
   await fillExpense(page, 1, expense)
 
   await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
@@ -136,8 +138,9 @@ test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page }) =
  */
 test('corregir concepto y monto de un gasto deja los demás y los abonos como estaban', async ({
   page,
+  request,
 }) => {
-  await openSavedTrip(page)
+  await openSavedTrip(page, request)
   await fillAdvance(page, 1, advance)
   await fillExpense(page, 1, expense)
   await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
@@ -196,8 +199,8 @@ test('corregir concepto y monto de un gasto deja los demás y los abonos como es
  * del `ConfirmDialog` de PrimeReact y confirmar es el único que borra. Un cambio que uniera dos de
  * las tres borraría un gasto sin querer, que es lo único de esta historia que no se puede deshacer.
  */
-test('cancelar y Escape no eliminan el gasto, y confirmar lo elimina', async ({ page }) => {
-  await openSavedTrip(page)
+test('cancelar y Escape no eliminan el gasto, y confirmar lo elimina', async ({ page, request }) => {
+  await openSavedTrip(page, request)
   await fillExpense(page, 1, expense)
   await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
   await fillExpense(page, 2, secondExpense)
@@ -249,8 +252,8 @@ test('cancelar y Escape no eliminan el gasto, y confirmar lo elimina', async ({ 
  * cosa: una lista que solo se acorta en pantalla se ve bien hasta que se cierra el editor. Se guarda,
  * se recarga y se vuelve a abrir para que la afirmación sea sobre lo guardado y no sobre lo dibujado.
  */
-test('eliminar un gasto deja intactos los demás y no vuelve al recargar', async ({ page }) => {
-  await openSavedTrip(page)
+test('eliminar un gasto deja intactos los demás y no vuelve al recargar', async ({ page, request }) => {
+  await openSavedTrip(page, request)
   await fillExpense(page, 1, expense)
   await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
   await fillExpense(page, 2, secondExpense)
@@ -280,8 +283,9 @@ test('eliminar un gasto deja intactos los demás y no vuelve al recargar', async
 
 test('elegir categoría y Por revisar en un gasto del flete se guarda y se ve en Mis gastos', async ({
   page,
+  request,
 }) => {
-  await openSavedTrip(page)
+  await openSavedTrip(page, request)
   await fillExpense(page, 1, expense)
 
   const group = expenseGroup(page, 1)

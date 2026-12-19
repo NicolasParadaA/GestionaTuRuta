@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '../fixtures'
-import { boxOf, mainRows, seedExpense, seedStorage, seedTrip } from '../support'
+import { boxOf, mainRows, seedApiTripsWithExpenses, seedExpense, seedTrip } from '../support'
 
 /**
  * «Mis gastos» — lista unificada de movimientos.
@@ -10,10 +10,15 @@ import { boxOf, mainRows, seedExpense, seedStorage, seedTrip } from '../support'
  * flete desde una carga de combustible.
  */
 
-test('los chips filtran los movimientos por categoría y marcan aria-pressed', async ({ page }) => {
+test('los chips filtran los movimientos por categoría y marcan aria-pressed', async ({
+  page,
+  request,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, {
-    trips: [
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
       seedTrip({
         id: 'flete-a',
         date: '2026-12-10',
@@ -22,7 +27,7 @@ test('los chips filtran los movimientos por categoría y marcan aria-pressed', a
         fuelLoads: [{ id: 'carga-a', odometer: 120100, liters: 95, amount: 102600 }],
       }),
     ],
-    expenses: [
+    [
       seedExpense({
         id: 'gasto-combustible',
         date: '2026-12-11',
@@ -46,8 +51,7 @@ test('los chips filtran los movimientos por categoría y marcan aria-pressed', a
         category: 'other',
       }),
     ],
-    mode: 'first-load',
-  })
+  )
 
   await page.goto('/gastos')
   const rows = mainRows(page)
@@ -99,20 +103,20 @@ test('los chips filtran los movimientos por categoría y marcan aria-pressed', a
   await expect(rows).toHaveCount(4)
 })
 
-test('un filtro sin coincidencias muestra un estado vacío accesible', async ({ page }) => {
+test('un filtro sin coincidencias muestra un estado vacío accesible', async ({
+  page,
+  request,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, {
-    trips: [
-      seedTrip({
-        id: 'flete-a',
-        date: '2026-12-10',
-        origin: 'Santiago',
-        destination: 'Temuco',
-        fuelLoads: [{ id: 'carga-a', odometer: 120100, liters: 95, amount: 102600 }],
-      }),
-    ],
-    mode: 'first-load',
-  })
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: 'flete-a',
+      date: '2026-12-10',
+      origin: 'Santiago',
+      destination: 'Temuco',
+      fuelLoads: [{ id: 'carga-a', odometer: 120100, liters: 95, amount: 102600 }],
+    }),
+  ])
   await page.goto('/gastos')
 
   await expect(mainRows(page)).toHaveCount(1)
@@ -129,10 +133,13 @@ test('un filtro sin coincidencias muestra un estado vacío accesible', async ({ 
 
 test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos, Por revisar y fecha móvil/escritorio', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await seedStorage(page, {
-    trips: [
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
       seedTrip({
         id: 'flete-a',
         date: '2026-12-10',
@@ -148,7 +155,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
         fuelLoads: [{ id: 'carga-b', odometer: 120200, liters: 40, amount: 43000 }],
       }),
     ],
-    expenses: [
+    [
       seedExpense({
         id: 'gasto-peaje',
         tripId: 'flete-a',
@@ -167,8 +174,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
         category: 'other',
       }),
     ],
-    mode: 'first-load',
-  })
+  )
 
   await page.goto('/gastos')
   const rows = mainRows(page)
@@ -227,19 +233,16 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
   ).toBeVisible()
 })
 
-test('una fila de combustible abre el flete asociado con teclado', async ({ page }) => {
-  await seedStorage(page, {
-    trips: [
-      seedTrip({
-        id: 'flete-combustible',
-        date: '2026-12-10',
-        origin: 'Santiago',
-        destination: 'Temuco',
-        fuelLoads: [{ id: 'carga-a', odometer: 120100, liters: 95, amount: 102600 }],
-      }),
-    ],
-    mode: 'first-load',
-  })
+test('una fila de combustible abre el flete asociado con teclado', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: 'flete-combustible',
+      date: '2026-12-10',
+      origin: 'Santiago',
+      destination: 'Temuco',
+      fuelLoads: [{ id: 'carga-a', odometer: 120100, liters: 95, amount: 102600 }],
+    }),
+  ])
   await page.goto('/gastos')
 
   const fuelRow = mainRows(page).getByRole('link', { name: /Diésel/ })
