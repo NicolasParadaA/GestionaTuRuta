@@ -241,10 +241,12 @@ export function TripForm({
             const created = readTrip(event.currentTarget, id, advances, [], fuelLoads)
 
             // Primero se crea el flete en la API; después se guardan sus gastos. Si el alta del
-            // flete falla no se navega; si falla el guardado de gastos, el reintento conserva el
-            // flete ya creado y solo repite sus gastos.
+            // flete falla no se navega; si falla el guardado de gastos, el reintento actualiza el
+            // flete ya creado con los campos vigentes y repite solo sus gastos.
             try {
-              if (!createdTrip.current) {
+              if (createdTrip.current) {
+                await updateTripInApi(created)
+              } else {
                 await createTripInApi(created)
                 createdTrip.current = true
               }

@@ -114,13 +114,15 @@ export function ExpensesScreen() {
   /** Lista vigente de gastos; si la carga inicial sigue pendiente, la espera antes de editar. */
   const currentExpenses = async (): Promise<Expense[] | null> => {
     if (loadedRef.current) return expenses
-    const pending = loadExpensesRef.current
-    if (pending === null) return null
+    const pending = loadExpensesRef.current ?? listExpensesFromApi()
+    loadExpensesRef.current = pending
     try {
       const loaded = await pending
       loadedRef.current = true
+      setExpenses(loaded)
       return loaded
     } catch {
+      loadExpensesRef.current = null
       return null
     }
   }
