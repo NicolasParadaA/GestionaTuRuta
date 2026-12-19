@@ -137,6 +137,17 @@ test('abrir un flete guardado antes de los abonos sin perder sus datos', async (
   } as const
 
   await seedApiTripsWithExpenses(page, request, [seedTrip(legacy)])
+  // La API actual siempre devuelve `advances`; se quita en la respuesta para simular el payload viejo.
+  await page.route(`**/trips/${legacy.id}`, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue()
+      return
+    }
+    const response = await route.fetch()
+    const payload = (await response.json()) as Record<string, unknown>
+    delete payload['advances']
+    await route.fulfill({ response, json: payload })
+  })
   await openTripEditor(page, legacy.id)
 
   await expect(page.getByLabel('Fecha', { exact: true })).toHaveValue(legacy.date)
