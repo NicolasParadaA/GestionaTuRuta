@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  expenseInputSchema,
+  replaceAllExpensesInputSchema,
+  replaceTripExpensesInputSchema,
+} from '../../src/features/fletes/expenseInput.js'
+
+const VALID_EXPENSE = {
+  id: 'gasto-1',
+  tripId: 'flete-1',
+  date: '2026-03-14',
+  concept: 'Peaje',
+  amount: 1500.5,
+  category: 'toll',
+  needsReview: false,
+}
+
+function parseOk(payload: unknown) {
+  const parsed = expenseInputSchema.safeParse(payload)
+  if (!parsed.success) {
+    assert.fail(`expected accepted input: ${JSON.stringify(parsed.error.issues)}`)
+  }
+  return parsed.data
+}
+
+function assertRejected(payload: unknown): void {
+  const parsed = expenseInputSchema.safeParse(payload)
+  assert.equal(parsed.success, false, `expected rejected input: ${JSON.stringify(payload)}`)
+}
+
+test('acepta un gasto completo y un gasto general con tripId null', () => {
+  assert.deepStrictEqual(parseOk(VALID_EXPENSE), VALID_EXPENSE)
+  assert.deepStrictEqual(parseOk({ ...VALID_EXPENSE, tripId: null }), {
+    ...VALID_EXPENSE,
+    tripId: null,
+  })
+})
+
+test('needsReview por defecto es false y conserva true cuando llega', () => {
+  const { needsReview: _needsReview, ...withoutNeedsReview } = VALID_EXPENSE
+  assert.deepStrictEqual(parseOk(withoutNeedsReview), {
+    ...withoutNeedsReview,
+    needsReview: false,
+  })
+  assert.equal(parseOk({ ...VALID_EXPENSE, needsReview: true }).needsReview, true)
+  assertRejected({ ...VALID_EXPENSE, needsReview: 'true' })
+  assertRejected({ ...VALID_EXPENSE, needsReview: null })
+})
+
+test('acepta textos, fechas y montos vacíos del dominio', () => {
+  const parsed = parseOk({
+    ...VALID_EXPENSE,
+    date: '',
+    concept: '',
+    amount: null,
+    category: 'other',
+    needsReview: false,
+  })
+  assert.equal(parsed.date, '')
+  assert.equal(parsed.concept, '')
+  assert.equal(parsed.amount, null)
+})
+
+test('rechaza id vacío o no string', () => {
+  for (const id of ['', 123, null, undefined]) {
+    assertRejected({ ...VALID_EXPENSE, id })
+  }
+})
+
+test('tripId admite string no vacío o null y rechaza vacío o no string', () => {
+  assert.equal(parseOk({ ...VALID_EXPENSE, tripId: 'otro-flete' }).tripId, 'otro-flete')
+  assert.equal(parseOk({ ...VALID_EXPENSE, tripId: null }).tripId, null)
+
+  for (const tripId of ['', 123, true, undefined]) {
+    assertRejected({ ...VALID_EXPENSE, tripId })
+  }
+})
+
+test('date admite vacío o fecha real y rechaza fechas inválidas', () => {
+  for (const date of ['', '2026-03-14']) {
+    assert.equal(parseOk({ ...VALID_EXPENSE, date }).date, date)
+  }
+
+  for (const date of [
+    '2026-02-31',
+    '2026-13-01',
+    '14-03-2026',
+    '2026-3-14',
+    '2026-03-14T10:00:00.000Z',
+    null,
+    20260314,
+  ]) {
+    assertRejected({ ...VALID_EXPENSE, date })
+  }
+})
+
+test('concept admite hasta 120 caracteres y rechaza más o no string', () => {
+  const atLimit = 'a'.repeat(120)
+  assert.equal(parseOk({ ...VALID_EXPENSE, concept: atLimit }).concept, atLimit)
+  assertRejected({ ...VALID_EXPENSE, concept: 'a'.repeat(121) })
+  assertRejected({ ...VALID_EXPENSE, concept: 123 })
+  assertRejected({ ...VALID_EXPENSE, concept: null })
+})
+
+test('amount admite null, cero y positivos y rechaza negativos y no finitos', () => {
+  for (const amount of [null, 0, 1500.5]) {
+    assert.equal(parseOk({ ...VALID_EXPENSE, amount }).amount, amount)
+  }
+
+  for (const amount of [-1, -0.01, '1500', true, null]) {
+    if (amount === null) continue
+    assertRejected({ ...VALID_EXPENSE, amount })
+  }
+
+  for (const amount of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    assertRejected({ ...VALID_EXPENSE, amount })
+  }
+})
+
+test('category solo admite fuel, toll u other', () => {
+  for (const category of ['fuel', 'toll', 'other']) {
+    assert.equal(parseOk({ ...VALID_EXPENSE, category }).category, category)
+  }
+
+  for (const category of ['', 'Fuel', 'food', null, 1]) {
+    assertRejected({ ...VALID_EXPENSE, category })
+  }
+})
+
+test('rechaza campos obligatorios ausentes', () => {
+  for (const field of ['id', 'tripId', 'date', 'concept', 'amount', 'category']) {
+    const payload: Record<string, unknown> = { ...VALID_EXPENSE }
+    delete payload[field]
+    assertRejected(payload)
+  }
+})
+
+test('el schema de gasto de flete ignora el tripId del item', () => {
+  const parsed = replaceTripExpensesInputSchema.safeParse({
+    expenses: [{ ...VALID_EXPENSE, tripId: 'otro-flete' }],
+  })
+  if (!parsed.success) {
+    assert.fail(`expected accepted input: ${JSON.stringify(parsed.error.issues)}`)
+  }
+  assert.equal('tripId' in parsed.data.expenses[0]!, false)
+
+  const withoutTripId = replaceTripExpensesInputSchema.safeParse({
+    expenses: (() => {
+      const { tripId: _tripId, ...rest } = VALID_EXPENSE
+      return [rest]
+    })(),
+  })
+  assert.equal(withoutTripId.success, true)
+})
+
+test('el schema de lista completa valida expenses y removed', () => {
+  assert.equal(
+    replaceAllExpensesInputSchema.safeParse({ expenses: [VALID_EXPENSE] }).success,
+    true,
+  )
+  assert.equal(
+    replaceAllExpensesInputSchema.safeParse({
+      expenses: [VALID_EXPENSE],
+      removed: ['gasto-0'],
+    }).success,
+    true,
+  )
+  assert.equal(
+    replaceAllExpensesInputSchema.safeParse({
+      expenses: [VALID_EXPENSE],
+      removed: [123],
+    }).success,
+    false,
+  )
+  assert.equal(
+    replaceAllExpensesInputSchema.safeParse({ expenses: 'no-es-lista' }).success,
+    false,
+  )
+  assert.equal(replaceAllExpensesInputSchema.safeParse({}).success, false)
+})

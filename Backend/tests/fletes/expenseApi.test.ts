@@ -1,0 +1,295 @@
+import assert from 'node:assert/strict'
+import test, { type TestContext } from 'node:test'
+import { createApp } from '../../src/app.js'
+import type { ExpenseRecord } from '../../src/features/fletes/expenseRepository.js'
+import { createTestDatabase } from '../support/testDatabase.js'
+import { startTestServer } from '../support/testServer.js'
+
+const GENERAL: ExpenseRecord = {
+  id: 'gasto-general-1',
+  tripId: null,
+  date: '2026-03-14',
+  concept: 'Almuerzo',
+  amount: 1200,
+  category: 'other',
+  needsReview: false,
+}
+
+const TRIP_A_1: ExpenseRecord = {
+  id: 'gasto-a-1',
+  tripId: 'flete-a',
+  date: '2026-03-14',
+  concept: 'Peaje',
+  amount: 1500.5,
+  category: 'toll',
+  needsReview: false,
+}
+
+const TRIP_A_2: ExpenseRecord = {
+  id: 'gasto-a-2',
+  tripId: 'flete-a',
+  date: '',
+  concept: '',
+  amount: null,
+  category: 'fuel',
+  needsReview: true,
+}
+
+const TRIP_B_1: ExpenseRecord = {
+  id: 'gasto-b-1',
+  tripId: 'flete-b',
+  date: '2026-03-15',
+  concept: 'Estacionamiento',
+  amount: 0,
+  category: 'other',
+  needsReview: false,
+}
+
+const INVALID_EXPENSE_BODY = { error: { message: 'Invalid expense' } }
+
+async function setupApi(t: TestContext): Promise<string> {
+  const testDatabase = await createTestDatabase('test_gastos_api')
+  const server = await startTestServer(createApp(testDatabase.database))
+
+  t.after(async () => {
+    await server.close()
+    await testDatabase.drop()
+  })
+
+  return server.baseUrl
+}
+
+async function putJson(baseUrl: string, path: string, body: unknown): Promise<Response> {
+  return fetch(`${baseUrl}${path}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+test('GET /expenses lista vacío y PUT /expenses guarda y devuelve la lista ordenada sin position', async (t) => {
+  const baseUrl = await setupApi(t)
+
+  const emptyResponse = await fetch(`${baseUrl}/expenses`)
+  assert.equal(emptyResponse.status, 200)
+  assert.deepStrictEqual(await emptyResponse.json(), [])
+
+  const expenses = [TRIP_A_1, GENERAL, TRIP_B_1]
+  const putResponse = await putJson(baseUrl, '/expenses', { expenses })
+  assert.equal(putResponse.status, 200)
+  assert.deepStrictEqual(await putResponse.json(), expenses)
+
+  const listResponse = await fetch(`${baseUrl}/expenses`)
+  assert.equal(listResponse.status, 200)
+  assert.deepStrictEqual(await listResponse.json(), expenses)
+})
+
+test('PUT /expenses aplica merge por id y removed sin perder filas no tocadas', async (t) => {
+  const baseUrl = await setupApi(t)
+  await putJson(baseUrl, '/expenses', {
+    expenses: [GENERAL, TRIP_A_1, TRIP_A_2, TRIP_B_1],
+  })
+
+  const updatedTripA1: ExpenseRecord = {
+    ...TRIP_A_1,
+    concept: 'Peaje corregido',
+    amount: 1800,
+  }
+  const newGeneral: ExpenseRecord = {
+    id: 'gasto-general-2',
+    tripId: null,
+    date: '2026-03-16',
+    concept: 'Lavado',
+    amount: null,
+    category: 'other',
+    needsReview: true,
+  }
+
+  const putResponse = await putJson(baseUrl, '/expenses', {
+    expenses: [updatedTripA1, newGeneral],
+    removed: [TRIP_A_2.id],
+  })
+  assert.equal(putResponse.status, 200)
+
+  const expected = [GENERAL, updatedTripA1, TRIP_B_1, newGeneral]
+  assert.deepStrictEqual(await putResponse.json(), expected)
+
+  const listResponse = await fetch(`${baseUrl}/expenses`)
+  assert.equal(listResponse.status, 200)
+  assert.deepStrictEqual(await listResponse.json(), expected)
+})
+
+test('PUT /trips/:tripId/expenses reemplaza solo los gastos del flete y fuerza el tripId de la ruta', async (t) => {
+  const baseUrl = await setupApi(t)
+  await putJson(baseUrl, '/expenses', {
+    expenses: [GENERAL, TRIP_A_1, TRIP_B_1, TRIP_A_2],
+  })
+
+  const wrongTrip: ExpenseRecord = {
+    ...TRIP_A_1,
+    tripId: 'flete-b',
+    concept: 'Peaje actualizado',
+  }
+  const newTripA: ExpenseRecord = {
+    id: 'gasto-a-3',
+    tripId: null,
+    date: '2026-03-17',
+    concept: 'Combustible',
+    amount: 50000,
+    category: 'fuel',
+    needsReview: false,
+  }
+
+  const putResponse = await putJson(baseUrl, '/trips/flete-a/expenses', {
+    expenses: [wrongTrip, newTripA],
+  })
+  assert.equal(putResponse.status, 200)
+
+  const expected = [
+    GENERAL,
+    TRIP_B_1,
+    { ...wrongTrip, tripId: 'flete-a' },
+    { ...newTripA, tripId: 'flete-a' },
+  ]
+  assert.deepStrictEqual(await putResponse.json(), expected)
+
+  const listResponse = await fetch(`${baseUrl}/expenses`)
+  assert.equal(listResponse.status, 200)
+  assert.deepStrictEqual(await listResponse.json(), expected)
+})
+
+test('PUT /trips/:tripId/expenses acepta items sin tripId y lista vacía borra solo ese flete', async (t) => {
+  const baseUrl = await setupApi(t)
+  await putJson(baseUrl, '/expenses', {
+    expenses: [GENERAL, TRIP_A_1, TRIP_B_1],
+  })
+
+  const { tripId: _tripId, ...withoutTripId } = TRIP_A_1
+  const replacedResponse = await putJson(baseUrl, '/trips/flete-a/expenses', {
+    expenses: [{ ...withoutTripId, concept: 'Sin tripId' }],
+  })
+  assert.equal(replacedResponse.status, 200)
+  assert.deepStrictEqual(await replacedResponse.json(), [
+    GENERAL,
+    TRIP_B_1,
+    { ...withoutTripId, tripId: 'flete-a', concept: 'Sin tripId' },
+  ])
+
+  const clearedResponse = await putJson(baseUrl, '/trips/flete-a/expenses', { expenses: [] })
+  assert.equal(clearedResponse.status, 200)
+  assert.deepStrictEqual(await clearedResponse.json(), [GENERAL, TRIP_B_1])
+})
+
+test('PUT /trips/:tripId/expenses rechaza con 409 un id de otro flete sin modificar datos', async (t) => {
+  const baseUrl = await setupApi(t)
+  await putJson(baseUrl, '/expenses', {
+    expenses: [GENERAL, TRIP_A_1, TRIP_B_1],
+  })
+
+  const conflictResponse = await putJson(baseUrl, '/trips/flete-a/expenses', {
+    expenses: [{ ...TRIP_B_1, tripId: 'flete-a', concept: 'Intento de mover' }],
+  })
+  assert.equal(conflictResponse.status, 409)
+  assert.deepStrictEqual(await conflictResponse.json(), {
+    error: { message: 'Expense id belongs to another trip' },
+  })
+
+  const listResponse = await fetch(`${baseUrl}/expenses`)
+  assert.equal(listResponse.status, 200)
+  assert.deepStrictEqual(await listResponse.json(), [GENERAL, TRIP_A_1, TRIP_B_1])
+})
+
+test('PUT /expenses rechaza bodies inválidos con 400 sin modificar datos', async (t) => {
+  const baseUrl = await setupApi(t)
+  await putJson(baseUrl, '/expenses', { expenses: [TRIP_A_1] })
+
+  const invalidBodies: unknown[] = [
+    {},
+    { expenses: 'no-es-lista' },
+    { expenses: [{ ...TRIP_A_1, id: '' }] },
+    { expenses: [{ ...TRIP_A_1, tripId: '' }] },
+    { expenses: [{ ...TRIP_A_1, date: '2026-02-31' }] },
+    { expenses: [{ ...TRIP_A_1, concept: 'a'.repeat(121) }] },
+    { expenses: [{ ...TRIP_A_1, amount: -1 }] },
+    { expenses: [{ ...TRIP_A_1, category: 'food' }] },
+    { expenses: [{ ...TRIP_A_1, needsReview: 'si' }] },
+    { expenses: [TRIP_A_1], removed: 'gasto-a-1' },
+    { expenses: [TRIP_A_1], removed: [123] },
+  ]
+
+  for (const invalidBody of invalidBodies) {
+    const response = await putJson(baseUrl, '/expenses', invalidBody)
+    assert.equal(response.status, 400)
+    assert.deepStrictEqual(await response.json(), INVALID_EXPENSE_BODY)
+  }
+
+  const listResponse = await fetch(`${baseUrl}/expenses`)
+  assert.equal(listResponse.status, 200)
+  assert.deepStrictEqual(await listResponse.json(), [TRIP_A_1])
+})
+
+test('PUT /trips/:tripId/expenses rechaza bodies inválidos con 400 sin modificar datos', async (t) => {
+  const baseUrl = await setupApi(t)
+  await putJson(baseUrl, '/expenses', { expenses: [GENERAL, TRIP_A_1] })
+
+  const invalidBodies: unknown[] = [
+    {},
+    { expenses: 'no-es-lista' },
+    { expenses: [{ ...TRIP_A_1, id: '' }] },
+    { expenses: [{ ...TRIP_A_1, date: '2026-02-31' }] },
+    { expenses: [{ ...TRIP_A_1, concept: 'a'.repeat(121) }] },
+    { expenses: [{ ...TRIP_A_1, amount: -0.01 }] },
+    { expenses: [{ ...TRIP_A_1, category: 'peaje' }] },
+    { expenses: [{ ...TRIP_A_1, needsReview: 1 }] },
+  ]
+
+  for (const invalidBody of invalidBodies) {
+    const response = await putJson(baseUrl, '/trips/flete-a/expenses', invalidBody)
+    assert.equal(response.status, 400)
+    assert.deepStrictEqual(await response.json(), INVALID_EXPENSE_BODY)
+  }
+
+  const listResponse = await fetch(`${baseUrl}/expenses`)
+  assert.equal(listResponse.status, 200)
+  assert.deepStrictEqual(await listResponse.json(), [GENERAL, TRIP_A_1])
+})
+
+test('la API de gastos no rompe GET/PUT /trips/:id existentes', async (t) => {
+  const baseUrl = await setupApi(t)
+  const trip = {
+    id: 'flete-a',
+    updatedAt: '2026-03-14T10:00:00.000Z',
+    date: '2026-03-14',
+    guide: 'GR-4821',
+    origin: 'Rosario',
+    destination: 'Cordoba',
+    product: 'Soja',
+    weight: 1250.5,
+    startOdometer: 104200.25,
+    endOdometer: 104518.75,
+    fuelLoads: [],
+    advances: [],
+    departure: '08:15',
+    arrival: '13:40',
+    notes: 'Descarga en playa 3',
+  }
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(trip),
+  })
+  assert.equal(createdResponse.status, 201)
+
+  const foundResponse = await fetch(`${baseUrl}/trips/${trip.id}`)
+  assert.equal(foundResponse.status, 200)
+  assert.deepStrictEqual(await foundResponse.json(), trip)
+
+  const { id: _id, fuelLoads: _fuelLoads, advances: _advances, ...core } = trip
+  const updatedResponse = await putJson(baseUrl, `/trips/${trip.id}`, {
+    ...core,
+    notes: 'Actualizado',
+  })
+  assert.equal(updatedResponse.status, 200)
+  assert.deepStrictEqual(await updatedResponse.json(), { ...trip, notes: 'Actualizado' })
+})
