@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatMonthYear, formatMonthYearLower, formatShortDate } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
-import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
-import { localStorageTripRepository } from '../data/localStorageTripRepository'
+import { listExpensesFromApi, replaceAllExpensesInApi } from '../data/apiExpenseRepository'
+import { listTripsFromApi } from '../data/apiTripRepository'
 import type { Expense } from '../domain/expense'
 import {
   expenseCategoryFilterLabels,
@@ -55,17 +55,38 @@ type DialogTarget = { mode: 'create' } | { mode: 'edit'; expenseId: string }
  * En móvil la cabecera es fija con volver, la acción principal vive al pie y el listado toma el
  * formato de dos líneas; en escritorio el resumen va a la izquierda y la lista a la derecha. El
  * modal «Anotar gasto en flete» crea y edita gastos, y eliminarlos pregunta con `ConfirmDialog`.
- * Los datos se leen y escriben por los mismos repositorios y claves de siempre, preservando la
- * migración de legados y la fecha efectiva de los gastos.
+ * Los gastos y los fletes del selector se leen de la API, preservando las categorías, los filtros,
+ * la fecha efectiva de los gastos y los gastos generales con `tripId: null`.
  */
 export function ExpensesScreen() {
-  const [expenses, setExpenses] = useState<Expense[]>(() => [
-    ...localStorageExpenseRepository.list(),
-  ])
+  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [trips, setTrips] = useState<Trip[]>([])
+  const editedRef = useRef(false)
+  const loadedRef = useRef(false)
+  const loadExpensesRef = useRef<Promise<Expense[]> | null>(null)
 
-  // Los fletes se leen después de los gastos: la lectura de los gastos corre la migración, y es la
-  // que vacía los `expenses` viejos de cada flete.
-  const trips = localStorageTripRepository.list()
+  // Los gastos y los fletes llegan de la API después del primer render; la bandera `active`
+  // descarta la respuesta que llegue cuando la pantalla ya se desmontó y `editedRef` evita que
+  // una carga inicial tardía pise un alta, edición o borrado ya guardados.
+  useEffect(() => {
+    let active = true
+    const expensesPromise = listExpensesFromApi()
+    loadExpensesRef.current = expensesPromise
+
+    Promise.allSettled([expensesPromise, listTripsFromApi()])
+      .then(([expensesResult, tripsResult]) => {
+        if (!active) return
+        if (expensesResult.status === 'fulfilled') {
+          loadedRef.current = true
+          if (!editedRef.current) setExpenses(expensesResult.value)
+        }
+        if (tripsResult.status === 'fulfilled') setTrips(tripsResult.value)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const [filter, setFilter] = useState<ExpenseCategoryFilter>('all')
   const [dialogTarget, setDialogTarget] = useState<DialogTarget | null>(null)
@@ -90,24 +111,54 @@ export function ExpensesScreen() {
   const deletingExpense =
     deletingId === null ? undefined : expenses.find((expense) => expense.id === deletingId)
 
-  /** Guarda un alta o edición del modal en la lista completa, por identidad. */
-  const handleSave = (saved: Expense) => {
-    const next = expenses.some((expense) => expense.id === saved.id)
-      ? expenses.map((expense) => (expense.id === saved.id ? saved : expense))
-      : [...expenses, saved]
+  /** Lista vigente de gastos; si la carga inicial sigue pendiente, la espera antes de editar. */
+  const currentExpenses = async (): Promise<Expense[] | null> => {
+    if (loadedRef.current) return expenses
+    const pending = loadExpensesRef.current
+    if (pending === null) return null
+    try {
+      const loaded = await pending
+      loadedRef.current = true
+      return loaded
+    } catch {
+      return null
+    }
+  }
 
-    localStorageExpenseRepository.replaceAll(next, [])
-    setExpenses(next)
+  /** Guarda un alta o edición del modal en la API y refleja la lista completa que devuelve. */
+  const handleSave = async (saved: Expense) => {
+    editedRef.current = true
+    const current = await currentExpenses()
+    if (current === null) return
+    const next = current.some((expense) => expense.id === saved.id)
+      ? current.map((expense) => (expense.id === saved.id ? saved : expense))
+      : [...current, saved]
+
+    try {
+      const applied = await replaceAllExpensesInApi(next, [])
+      setExpenses(applied)
+    } catch (error) {
+      console.error('Failed to save expenses in API', error)
+      return
+    }
     setDialogTarget(null)
   }
 
-  /** Confirmación aceptada: borra ese gasto de la lista y del almacén. */
-  const handleConfirmDelete = () => {
+  /** Confirmación aceptada: borra ese gasto de la API y refleja la lista que devuelve. */
+  const handleConfirmDelete = async () => {
     if (deletingId === null) return
+    editedRef.current = true
+    const current = await currentExpenses()
+    if (current === null) return
+    const next = current.filter((expense) => expense.id !== deletingId)
 
-    const next = expenses.filter((expense) => expense.id !== deletingId)
-    localStorageExpenseRepository.replaceAll(next, [deletingId])
-    setExpenses(next)
+    try {
+      const applied = await replaceAllExpensesInApi(next, [deletingId])
+      setExpenses(applied)
+    } catch (error) {
+      console.error('Failed to delete expense in API', error)
+      return
+    }
     setDeletingId(null)
   }
 

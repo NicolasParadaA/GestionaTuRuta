@@ -1,25 +1,25 @@
+import type { Advance } from '../domain/advance'
+import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
-import { readTripNestedLists, saveTripNestedLists } from './localStorageTripRepository'
-import { readFiniteNumber, readText } from './storedRecords'
+import { readFiniteNumber, readList, readText } from './recordReaders'
 
 /**
- * Adapter de fletes contra la API HTTP (`GET /trips` y `POST /trips`, relativos al origen que
- * sirve la app y proxeados por Vite hacia Express).
+ * Adapter de fletes contra la API HTTP (`GET /trips`, `GET /trips/:id`, `POST /trips` y
+ * `PUT /trips/:id`, relativos al origen que sirve la app y proxeados por Vite hacia Express).
  *
- * La API devuelve el núcleo del flete tal como lo guarda PostgreSQL (`TripRecord`); el dominio del
- * frontend espera además las listas anidadas. Mientras esas listas viven en el navegador
- * (historias 5–7), se rehidratan desde el almacén transitorio de `localStorageTripRepository`,
- * y un registro sin identidad se descarta igual que en `localStorageTripRepository` para que un
- * payload inesperado no rompa el listado entero.
+ * La API devuelve el núcleo del flete tal como lo guarda PostgreSQL (`TripRecord`) junto con las
+ * listas del flete (`fuelLoads` y `advances`). Los gastos no viajan en el flete: se leen de la API
+ * con `listExpensesFromApi` (`GET /expenses`), así que el flete llega con `expenses: []`. Un
+ * registro sin identidad se descarta para que un payload inesperado no rompa el listado entero.
  */
 
 const tripsEndpoint = '/trips'
 
 /**
- * Los campos del núcleo que la API guarda. Las listas anidadas (`fuelLoads`, `advances`,
- * `expenses`) todavía no viven en la base, así que no se envían.
+ * Los campos que la API guarda: el núcleo, las cargas de combustible y los abonos. Los gastos
+ * todavía no viven en la base, así que no se envían.
  */
-const tripCorePayload = (trip: Trip) => ({
+const tripPayload = (trip: Trip) => ({
   id: trip.id,
   updatedAt: trip.updatedAt,
   date: trip.date,
@@ -30,10 +30,60 @@ const tripCorePayload = (trip: Trip) => ({
   weight: trip.weight,
   startOdometer: trip.startOdometer,
   endOdometer: trip.endOdometer,
+  fuelLoads: trip.fuelLoads.map((load) => ({
+    id: load.id,
+    odometer: load.odometer,
+    liters: load.liters,
+    amount: load.amount,
+  })),
+  advances: trip.advances.map((advance) => ({
+    id: advance.id,
+    date: advance.date,
+    concept: advance.concept,
+    amount: advance.amount,
+  })),
   departure: trip.departure,
   arrival: trip.arrival,
   notes: trip.notes,
 })
+
+/** Una carga de combustible de la API como `FuelLoad`, o `null` cuando no tiene la forma mínima. */
+const asFuelLoad = (value: unknown): FuelLoad | null => {
+  if (typeof value !== 'object' || value === null) return null
+
+  const record = value as Record<string, unknown>
+  const id = record['id']
+  if (typeof id !== 'string') return null
+
+  return {
+    id,
+    odometer: readFiniteNumber(record, 'odometer'),
+    liters: readFiniteNumber(record, 'liters'),
+    amount: readFiniteNumber(record, 'amount'),
+  }
+}
+
+/** Las cargas de la API en su orden guardado; ausentes o inválidas se leen como lista vacía. */
+const readFuelLoads = (value: unknown): FuelLoad[] => readList(value, asFuelLoad)
+
+/** Un abono de la API como `Advance`, o `null` cuando no tiene la forma mínima. */
+const asAdvance = (value: unknown): Advance | null => {
+  if (typeof value !== 'object' || value === null) return null
+
+  const record = value as Record<string, unknown>
+  const id = record['id']
+  if (typeof id !== 'string') return null
+
+  return {
+    id,
+    date: readText(record, 'date'),
+    concept: readText(record, 'concept'),
+    amount: readFiniteNumber(record, 'amount'),
+  }
+}
+
+/** Los abonos de la API en su orden guardado; ausentes o inválidos se leen como lista vacía. */
+const readAdvances = (value: unknown): Advance[] => readList(value, asAdvance)
 
 /** Un registro de la API como `Trip`, o `null` cuando no tiene la identidad mínima. */
 const asTrip = (value: unknown): Trip | null => {
@@ -54,11 +104,11 @@ const asTrip = (value: unknown): Trip | null => {
     weight: readFiniteNumber(record, 'weight'),
     startOdometer: readFiniteNumber(record, 'startOdometer'),
     endOdometer: readFiniteNumber(record, 'endOdometer'),
-    fuelLoads: [],
+    fuelLoads: readFuelLoads(record['fuelLoads']),
     departure: readText(record, 'departure'),
     arrival: readText(record, 'arrival'),
     notes: readText(record, 'notes'),
-    advances: [],
+    advances: readAdvances(record['advances']),
     expenses: [],
   }
 }
@@ -79,32 +129,48 @@ export async function listTripsFromApi(): Promise<Trip[]> {
     throw new Error(`Failed to list trips: GET ${tripsEndpoint} did not return an array`)
   }
 
-  const storedNestedLists = readTripNestedLists()
   const trips: Trip[] = []
   for (const entry of payload) {
     const trip = asTrip(entry)
     if (trip === null) continue
-    const nested = storedNestedLists.find((saved) => saved.id === trip.id)
-    trips.push(nested === undefined ? trip : { ...trip, advances: nested.advances, fuelLoads: nested.fuelLoads })
+    trips.push(trip)
   }
   return trips
 }
 
 /**
- * Crea un flete en la API con los campos de su núcleo y devuelve el registro guardado como
- * `Trip`. Falla con un mensaje técnico claro cuando la respuesta no es exitosa o no trae un
- * flete válido, para que el formulario decida cómo seguir.
+ * Obtiene un flete guardado en la API por su `id`. Devuelve `null` cuando la API responde 404,
+ * para que la pantalla muestre el aviso de flete inexistente; falla con un mensaje técnico claro
+ * ante cualquier otra respuesta no exitosa o un payload sin forma de flete.
+ */
+export async function getTripFromApi(id: string): Promise<Trip | null> {
+  const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}`
+  const response = await fetch(endpoint, { headers: { Accept: 'application/json' } })
+
+  if (response.status === 404) return null
+  if (!response.ok) {
+    throw new Error(`Failed to get trip: GET ${endpoint} responded ${response.status}`)
+  }
+
+  const payload: unknown = await response.json()
+  const trip = asTrip(payload)
+  if (trip === null) {
+    throw new Error(`Failed to get trip: GET ${endpoint} did not return a trip`)
+  }
+
+  return trip
+}
+
+/**
+ * Crea un flete en la API con su núcleo, sus cargas de combustible y sus abonos y devuelve el
+ * registro guardado como `Trip`. Falla con un mensaje técnico claro cuando la respuesta no es
+ * exitosa o no trae un flete válido, para que el formulario decida cómo seguir.
  */
 export async function createTripInApi(trip: Trip): Promise<Trip> {
-  // Las listas anidadas se guardan antes de crear el flete: si el almacén falla, el alta no llega
-  // a la API y el formulario conserva los valores a la vista; si la API falla, reintentar reusa
-  // la misma identidad y las listas siguen disponibles.
-  saveTripNestedLists(trip)
-
   const response = await fetch(tripsEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(tripCorePayload(trip)),
+    body: JSON.stringify(tripPayload(trip)),
   })
 
   if (!response.ok) {
@@ -117,5 +183,31 @@ export async function createTripInApi(trip: Trip): Promise<Trip> {
     throw new Error(`Failed to create trip: POST ${tripsEndpoint} did not return a trip`)
   }
 
-  return { ...created, advances: trip.advances, fuelLoads: trip.fuelLoads }
+  return created
+}
+
+/**
+ * Actualiza en la API el núcleo, las cargas de combustible y los abonos de un flete existente y
+ * devuelve el registro guardado como `Trip`. Falla con un mensaje técnico claro ante una respuesta
+ * no exitosa o un payload sin forma de flete.
+ */
+export async function updateTripInApi(trip: Trip): Promise<Trip> {
+  const endpoint = `${tripsEndpoint}/${encodeURIComponent(trip.id)}`
+  const response = await fetch(endpoint, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(tripPayload(trip)),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Failed to update trip: PUT ${endpoint} responded ${response.status}`)
+  }
+
+  const payload: unknown = await response.json()
+  const updated = asTrip(payload)
+  if (updated === null) {
+    throw new Error(`Failed to update trip: PUT ${endpoint} did not return a trip`)
+  }
+
+  return updated
 }

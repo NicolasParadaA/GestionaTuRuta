@@ -3,9 +3,8 @@ import { Link, useNavigate } from 'react-router'
 import { newId } from '../../../lib/id'
 import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
-import { createTripInApi } from '../data/apiTripRepository'
-import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
-import { localStorageTripRepository } from '../data/localStorageTripRepository'
+import { replaceForTripInApi } from '../data/apiExpenseRepository'
+import { createTripInApi, updateTripInApi } from '../data/apiTripRepository'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
 import type { FuelLoad } from '../domain/fuelLoad'
@@ -90,20 +89,19 @@ function TripFormTabs({
  * El estado derivado del flete y el rótulo de avance usan los helpers de dominio de T1.
  *
  * `trip` es el flete abierto o `null` en un alta; `expenses` son los gastos guardados de ese
- * flete —la lista propia, ya filtrada por su `tripId`—, que no viven dentro del flete desde la
- * Historia 3b. Al guardar, un alta usa una identidad generada **una sola vez** por formulario
- * (`createdId`), escribe los gastos **primero** y el flete al final en la API; si la API falla,
- * el formulario sigue a la vista y reintentar reusa la misma identidad. Un flete existente se
- * guarda con su identidad por `update` en el almacén local, que reemplaza ese flete en vez de
- * agregar otro, y si el `id` ya no está no navega para no perder lo escrito.
+ * flete, ya filtrados por su `tripId`. Al guardar, un alta usa una identidad generada **una sola
+ * vez** por formulario (`createdId`), crea el flete en la API y luego guarda sus gastos; si el
+ * segundo paso falla, el reintento no vuelve a crear el mismo flete. Un
+ * flete existente se guarda con su identidad por `PUT` en la API, que actualiza ese flete en vez
+ * de agregar otro, y si la API falla no navega para no perder lo escrito.
  *
  * La fecha del viaje vive en estado de React porque los gastos la proponen y la siguen mientras no
  * tengan fecha propia; los otros ocho campos se leen al enviar junto con abonos y cargas, que
  * también viven en estado para poder crecer y acortarse.
  *
- * Los gastos que se editan son los de la lista nueva y, si la migración no pudo copiarlos —almacén
- * lleno, modo privado—, los heredados que todavía viven dentro del flete: se muestran con sus
- * mismas identidades para que guardar los reescriba en la lista nueva en vez de borrarlos.
+ * Los gastos que se editan son los que la API devolvió para este flete, ya filtrados por su
+ * `tripId`; al guardar se reemplazan en la API los del flete sin tocar los generales ni los de
+ * otros viajes.
  */
 export function TripForm({
   trip,
@@ -127,6 +125,7 @@ export function TripForm({
    * después de un fallo de escritura no puede crear un segundo flete.
    */
   const createdId = useRef<string | null>(null)
+  const createdTrip = useRef(false)
 
   const [advances, setAdvances] = useState<Advance[]>(() =>
     trip === null || trip.advances.length === 0 ? [newAdvance()] : [...trip.advances],
@@ -137,19 +136,12 @@ export function TripForm({
   )
 
   /**
-   * Los gastos que se están editando: los del flete en la lista nueva y, si la migración no pudo
-   * copiarlos —almacén lleno, modo privado—, los heredados que todavía viven dentro del flete.
-   *
-   * Ese segundo caso evita la pérdida: el editor los muestra como filas propias con sus mismas
-   * identidades, así que guardar los vuelve a escribir en la lista nueva en vez de borrarlos.
+   * Los gastos que se están editando: los del flete que devolvió la API, con una fila vacía cuando
+   * todavía no tiene ninguno.
    */
-  const [expenses, setExpenses] = useState<Expense[]>(() => {
-    if (savedExpenses.length > 0) return [...savedExpenses]
-    if (trip !== null && trip.expenses.length > 0) {
-      return trip.expenses.map((expense) => ({ ...expense, tripId: trip.id }))
-    }
-    return [newExpense()]
-  })
+  const [expenses, setExpenses] = useState<Expense[]>(() =>
+    savedExpenses.length > 0 ? [...savedExpenses] : [newExpense()],
+  )
 
   const [expandedSections, setExpandedSections] = useState<TripFormSectionKey[]>([])
 
@@ -248,14 +240,22 @@ export function TripForm({
             const id = (createdId.current ??= newId())
             const created = readTrip(event.currentTarget, id, advances, [], fuelLoads)
 
-            // Los gastos se guardan en su almacén local antes de crear el flete en la API; si la
-            // creación falla, no se navega y los valores quedan a la vista. Cuando los gastos
-            // migren a la API, ambas escrituras se resolverán en el mismo lugar.
-            localStorageExpenseRepository.replaceForTrip(id, expensesToSave)
+            // Primero se crea el flete en la API; después se guardan sus gastos. Si el alta del
+            // flete falla no se navega; si falla el guardado de gastos, el reintento conserva el
+            // flete ya creado y solo repite sus gastos.
             try {
-              await createTripInApi(created)
+              if (!createdTrip.current) {
+                await createTripInApi(created)
+                createdTrip.current = true
+              }
             } catch (error) {
               console.error('Failed to create trip in API', error)
+              return
+            }
+            try {
+              await replaceForTripInApi(id, expensesToSave)
+            } catch (error) {
+              console.error('Failed to save trip expenses in API', error)
               return
             }
             navigate('/fletes', { replace: true })
@@ -263,15 +263,25 @@ export function TripForm({
           }
 
           // Una corrección se guarda con la identidad del flete abierto —nunca con una nueva— por
-          // `update`, que reemplaza ese flete en vez de agregar otro. Si el `id` ya no está
-          // guardado, `update` no escribe nada y esta pantalla no vuelve a la lista: los valores
-          // escritos siguen a la vista, en vez de perderse como si se hubieran guardado.
+          // `PUT` en la API, que actualiza ese flete en vez de agregar otro. Si la actualización
+          // falla, esta pantalla no vuelve a la lista: los valores escritos siguen a la vista, en
+          // vez de perderse como si se hubieran guardado.
           const edited = readTrip(event.currentTarget, trip.id, advances, trip.expenses, fuelLoads)
-          if (!localStorageTripRepository.update(edited)) return
+          try {
+            await updateTripInApi(edited)
+          } catch (error) {
+            console.error('Failed to update trip in API', error)
+            return
+          }
 
           // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los
           // demás fletes y los que no son de ningún viaje no se tocan.
-          localStorageExpenseRepository.replaceForTrip(edited.id, expensesToSave)
+          try {
+            await replaceForTripInApi(edited.id, expensesToSave)
+          } catch (error) {
+            console.error('Failed to save trip expenses in API', error)
+            return
+          }
           navigate('/fletes', { replace: true })
         }}
       >

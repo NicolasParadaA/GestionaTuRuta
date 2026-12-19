@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { localStorageExpenseRepository } from '../features/fletes/data/localStorageExpenseRepository'
-import { localStorageTripRepository } from '../features/fletes/data/localStorageTripRepository'
+import { listExpensesFromApi } from '../features/fletes/data/apiExpenseRepository'
+import { listTripsFromApi } from '../features/fletes/data/apiTripRepository'
+import type { Expense } from '../features/fletes/domain/expense'
 import { monthlySummaryOf } from '../features/fletes/domain/monthlySummary'
+import type { Trip } from '../features/fletes/domain/trip'
 import { latestDraftOf, tripCountsOf } from '../features/fletes/domain/tripStatus'
 import { formatMonthName, formatSavedTime } from '../lib/date'
 import { formatMoney } from '../lib/number'
@@ -25,15 +28,35 @@ const counted = (count: number, singular: string, plural: string): string =>
  * período local y tres accesos a las tareas del cuaderno. En móvil cada tarjeta es un enlace
  * local; en escritorio la grilla de 12 columnas deja los accesos en 8 y «Para retomar» en 4.
  *
- * Los contadores y el gasto del mes salen de los repositorios y de los helpers de dominio: la
- * pantalla no escribe ni inventa datos. «Para retomar» muestra el borrador guardado más
- * recientemente y desaparece si no hay ninguno.
+ * Los contadores y el gasto del mes salen de los fletes y los gastos de la API con los helpers de
+ * dominio: la pantalla no escribe ni inventa datos. «Para retomar» muestra el borrador guardado
+ * más recientemente y desaparece si no hay ninguno.
  */
 export function HomeScreen() {
-  // Los gastos se leen antes que los fletes: la lectura de gastos corre la migración de los
-  // gastos heredados, que es la que vacía el campo viejo dentro de cada flete.
-  const expenses = localStorageExpenseRepository.list()
-  const trips = localStorageTripRepository.list()
+  const [trips, setTrips] = useState<Trip[]>([])
+  const [expenses, setExpenses] = useState<Expense[]>([])
+
+  // Los fletes y los gastos llegan de la API después del primer render; la bandera `active`
+  // descarta la respuesta que llegue cuando la pantalla ya se desmontó. Un fallo de red deja los
+  // contadores en cero y la pantalla sigue usable.
+  useEffect(() => {
+    let active = true
+
+    Promise.all([listTripsFromApi(), listExpensesFromApi()])
+      .then(([loadedTrips, loadedExpenses]) => {
+        if (active) {
+          setTrips(loadedTrips)
+          setExpenses(loadedExpenses)
+        }
+      })
+      .catch(() => {
+        // Los contadores quedan como están; no hay pantalla de error en esta historia.
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const counts = tripCountsOf(trips)
   const latestDraft = latestDraftOf(trips)

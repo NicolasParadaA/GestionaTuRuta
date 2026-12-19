@@ -13,6 +13,10 @@ export default defineConfig({
         target: apiProxyTarget,
         changeOrigin: true,
       },
+      '/expenses': {
+        target: apiProxyTarget,
+        changeOrigin: true,
+      },
     },
   },
 })

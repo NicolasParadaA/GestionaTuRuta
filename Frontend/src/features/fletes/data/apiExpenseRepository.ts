@@ -1,0 +1,147 @@
+import { normalizeExpenseCategory, type Expense } from '../domain/expense'
+import { readBoolean, readFiniteNumber, readList, readText } from './recordReaders'
+
+/**
+ * Adapter de gastos contra la API HTTP (`GET /expenses`, `PUT /expenses` y
+ * `PUT /trips/:tripId/expenses`, relativos al origen que sirve la app y proxeados por Vite hacia
+ * Express).
+ *
+ * La API devuelve la lista completa ordenada; el parser mantiene la tolerancia de los otros
+ * almacenes: un registro sin identidad se descarta y los campos faltantes o inválidos se leen con
+ * el mismo valor por defecto que usa la app, para que un payload inesperado no rompa la pantalla.
+ */
+
+const expensesEndpoint = '/expenses'
+const tripsEndpoint = '/trips'
+
+/** El flete de un gasto de la API: texto no vacío o `null` para el gasto general. */
+const readTripId = (record: Record<string, unknown>): string | null => {
+  const value = record['tripId']
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+/** Un monto finito no negativo, o `null` cuando falta o no es válido. */
+const readAmount = (record: Record<string, unknown>): number | null => {
+  const amount = readFiniteNumber(record, 'amount')
+  return amount !== null && amount >= 0 ? amount : null
+}
+
+/** Un registro de la API como `Expense`, o `null` cuando no tiene una identidad válida. */
+const asExpense = (value: unknown): Expense | null => {
+  if (typeof value !== 'object' || value === null) return null
+
+  const record = value as Record<string, unknown>
+  const id = record['id']
+  if (typeof id !== 'string' || id === '') return null
+
+  return {
+    id,
+    tripId: readTripId(record),
+    date: readText(record, 'date'),
+    concept: readText(record, 'concept'),
+    amount: readAmount(record),
+    category: normalizeExpenseCategory(record['category']),
+    needsReview: readBoolean(record, 'needsReview'),
+  }
+}
+
+/** Los gastos de la API en su orden guardado; las entradas inválidas se descartan de a una. */
+const readExpenses = (value: unknown): Expense[] => readList(value, asExpense)
+
+/** El gasto completo tal como lo guarda `PUT /expenses`, incluido su `tripId`. */
+const fullExpensePayload = (expense: Expense) => ({
+  id: expense.id,
+  tripId: expense.tripId,
+  date: expense.date,
+  concept: expense.concept,
+  amount: expense.amount,
+  category: expense.category,
+  needsReview: expense.needsReview,
+})
+
+/** El gasto de un flete: la ruta manda y el `tripId` del item no se envía. */
+const tripExpensePayload = (expense: Expense) => ({
+  id: expense.id,
+  date: expense.date,
+  concept: expense.concept,
+  amount: expense.amount,
+  category: expense.category,
+  needsReview: expense.needsReview,
+})
+
+/**
+ * Lista los gastos guardados en la API, del flete que sean y en el orden guardado. Falla cuando la
+ * respuesta no es exitosa o no trae una lista, para que la pantalla decida cómo seguir.
+ */
+export async function listExpensesFromApi(): Promise<Expense[]> {
+  const response = await fetch(expensesEndpoint, { headers: { Accept: 'application/json' } })
+
+  if (!response.ok) {
+    throw new Error(
+      `Failed to list expenses: GET ${expensesEndpoint} responded ${response.status}`,
+    )
+  }
+
+  const payload: unknown = await response.json()
+  if (!Array.isArray(payload)) {
+    throw new Error(
+      `Failed to list expenses: GET ${expensesEndpoint} did not return an array`,
+    )
+  }
+
+  return readExpenses(payload)
+}
+
+/**
+ * Reemplaza en la API los gastos del flete `tripId` por `expenses`, sin tocar los de otros fletes
+ * ni los generales. Falla con un mensaje técnico claro ante una respuesta no exitosa.
+ */
+export async function replaceForTripInApi(
+  tripId: string,
+  expenses: readonly Expense[],
+): Promise<void> {
+  const endpoint = `${tripsEndpoint}/${encodeURIComponent(tripId)}/expenses`
+  const response = await fetch(endpoint, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ expenses: expenses.map(tripExpensePayload) }),
+  })
+
+  if (!response.ok) {
+    throw new Error(
+      `Failed to replace trip expenses: PUT ${endpoint} responded ${response.status}`,
+    )
+  }
+}
+
+/**
+ * Reemplaza en la API toda la lista de gastos por `expenses` y elimina los ids de `removed`, con
+ * el mismo merge por identidad que el resto de la app. Falla con un mensaje técnico claro ante una
+ * respuesta no exitosa.
+ */
+export async function replaceAllExpensesInApi(
+  expenses: readonly Expense[],
+  removed: readonly string[],
+): Promise<Expense[]> {
+  const response = await fetch(expensesEndpoint, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      expenses: expenses.map(fullExpensePayload),
+      removed: [...removed],
+    }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Failed to replace expenses: PUT ${expensesEndpoint} responded ${response.status}`)
+  }
+
+  const payload: unknown = await response.json()
+  if (!Array.isArray(payload)) {
+    throw new Error(
+      `Failed to replace expenses: PUT ${expensesEndpoint} did not return an array`,
+    )
+  }
+
+  return readExpenses(payload)
+}

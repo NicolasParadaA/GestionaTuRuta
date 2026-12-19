@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { formatMonthYearLower, isInMonth } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
+import { listExpensesFromApi } from '../data/apiExpenseRepository'
 import { listTripsFromApi } from '../data/apiTripRepository'
-import { localStorageExpenseRepository } from '../data/localStorageExpenseRepository'
+import type { Expense } from '../domain/expense'
 import { balanceOf } from '../domain/tripBalance'
 import type { Trip } from '../domain/trip'
 import { sortTripsNewestFirst } from '../domain/tripOrder'
@@ -50,21 +51,21 @@ const tripsInCurrentMonthOf = (trips: readonly Trip[]): number =>
 
 export function TripListScreen() {
   const [trips, setTrips] = useState<Trip[]>([])
+  const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<TripFilter>('all')
 
-  // Los fletes llegan de la API después del primer render; la bandera `active` descarta la
-  // respuesta que llegue cuando la pantalla ya se desmontó. Un fallo de red deja la lista vacía
-  // y termina la carga: la pantalla sigue usable.
+  // Los fletes y sus gastos llegan de la API después del primer render; la bandera `active`
+  // descarta la respuesta que llegue cuando la pantalla ya se desmontó. Un fallo de red deja la
+  // lista vacía y termina la carga: la pantalla sigue usable.
   useEffect(() => {
     let active = true
 
-    listTripsFromApi()
-      .then((loaded) => {
-        if (active) setTrips(loaded)
-      })
-      .catch(() => {
-        // La lista queda como está; no hay pantalla de error en esta historia.
+    Promise.allSettled([listTripsFromApi(), listExpensesFromApi()])
+      .then(([tripsResult, expensesResult]) => {
+        if (!active) return
+        if (tripsResult.status === 'fulfilled') setTrips(tripsResult.value)
+        if (expensesResult.status === 'fulfilled') setExpenses(expensesResult.value)
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -75,9 +76,6 @@ export function TripListScreen() {
     }
   }, [])
 
-  // Los gastos siguen en localStorage (historias 3 y 5–9): la lectura corre la migración de los
-  // gastos heredados y la lista calcula saldos y avisos con ellos.
-  const expenses = localStorageExpenseRepository.list()
   const sortedTrips = sortTripsNewestFirst(trips)
 
   const filteredTrips = sortedTrips.filter((trip) => matchesTripFilter(trip, filter))
