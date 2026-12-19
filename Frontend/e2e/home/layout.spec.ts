@@ -4,6 +4,7 @@ import {
   currentMonthDate,
   currentMonthName,
   currentPeriod,
+  installClock,
   money,
   seedApiTripsWithExpenses,
   seedTrip,
@@ -29,6 +30,7 @@ test('el inicio móvil con la API vacía muestra identidad, período, acciones c
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
+  await installClock(page)
   await page.goto('/')
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hola, Conductor')
