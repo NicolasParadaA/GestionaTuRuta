@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../fixtures'
-import { seedStorage, seedTrip } from '../support'
+import { installClock, seedApiTripsWithExpenses, seedTrip } from '../support'
 
 /**
  * T6 — shell del formulario Nuevo/Editar flete: comportamiento (S5, S6, S9, S10).
@@ -18,7 +18,7 @@ test('al escribir contenido en las tres secciones pasa de «Paso 1 de 4» a «Co
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, { trips: [], mode: 'always' })
+  await installClock(page)
   await page.goto('/fletes/nuevo')
 
   await main(page).getByRole('button', { name: '+ Carga', exact: true }).click()
@@ -48,7 +48,7 @@ test('al escribir contenido en las tres secciones pasa de «Paso 1 de 4» a «Co
 test('Datos del flete muestra las etiquetas y placeholders exactos y conserva el guardado', async ({
   page,
 }) => {
-  await seedStorage(page, { trips: [], mode: 'always' })
+  await installClock(page)
   await page.goto('/fletes/nuevo')
 
   const expectedPlaceholders = [
@@ -82,28 +82,28 @@ test('Datos del flete muestra las etiquetas y placeholders exactos y conserva el
   await expect(trip).toContainText('15-12-2026')
 })
 
-test('al editar el badge se deriva del flete y «Ver mis fletes» queda activa', async ({ page }) => {
+test('al editar el badge se deriva del flete y «Ver mis fletes» queda activa', async ({
+  page,
+  request,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, {
-    trips: [
-      seedTrip({
-        id: 'en-ruta',
-        date: '2026-12-15',
-        origin: 'Maipú',
-        destination: 'Rancagua',
-        product: 'ca-24 Asfalto',
-      }),
-      seedTrip({
-        id: 'completado',
-        date: '2026-12-14',
-        origin: 'Santiago',
-        destination: 'Temuco',
-        product: 'Áridos',
-        arrival: '12:00',
-      }),
-    ],
-    mode: 'always',
-  })
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: 'en-ruta',
+      date: '2026-12-15',
+      origin: 'Maipú',
+      destination: 'Rancagua',
+      product: 'ca-24 Asfalto',
+    }),
+    seedTrip({
+      id: 'completado',
+      date: '2026-12-14',
+      origin: 'Santiago',
+      destination: 'Temuco',
+      product: 'Áridos',
+      arrival: '12:00',
+    }),
+  ])
 
   await page.goto('/fletes/en-ruta/editar')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
@@ -130,7 +130,7 @@ test('al pasar a registros se conservan los odómetros escritos y el foco de la 
   request,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, { trips: [], mode: 'always' })
+  await installClock(page)
   await page.goto('/fletes/nuevo')
 
   await main(page).getByRole('button', { name: '+ Carga' }).click()
@@ -152,16 +152,24 @@ test('al pasar a registros se conservan los odómetros escritos y el foco de la 
   await main(page).getByRole('button', { name: 'Guardar avance' }).first().click()
   await expect(page).toHaveURL('/fletes')
 
-  // El alta se guarda en la API: la fila aparece en Mis fletes y los odómetros del núcleo
-  // persisten allí. Las cargas de combustible todavía no viajan a la API (Historia 5).
+  // El alta se guarda en la API: la fila aparece en Mis fletes y los odómetros del núcleo y la
+  // carga incompleta persisten allí (Historia 5).
   await expect(page.getByRole('listitem')).toHaveCount(1)
   const listed = await request.get('/trips')
   expect(listed.status()).toBe(200)
   const stored = (await listed.json()) as Array<{
     startOdometer: number | null
     endOdometer: number | null
+    fuelLoads: readonly {
+      odometer: number | null
+      liters: number | null
+      amount: number | null
+    }[]
   }>
   expect(stored).toHaveLength(1)
   expect(stored[0]?.startOdometer).toBe(120000)
   expect(stored[0]?.endOdometer).toBe(120500)
+  expect(stored[0]?.fuelLoads).toEqual([
+    { id: expect.any(String), odometer: 120100, liters: null, amount: null },
+  ])
 })

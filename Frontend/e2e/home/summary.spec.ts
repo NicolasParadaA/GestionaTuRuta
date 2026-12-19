@@ -3,19 +3,18 @@ import {
   boxOf,
   currentMonthDate,
   money,
+  seedApiTripsWithExpenses,
   seedExpense,
-  seedStorage,
   seedTrip,
   todayAt,
   yesterdayAt,
 } from '../support'
 
 /**
- * T6 — Inicio: resumen y migración (S6, S9, S10).
+ * T6 — Inicio: resumen (S6, S9, S10).
  *
- * Cubre el conteo de fletes, borradores y gasto mensual con el último borrador retomado, y la
- * migración de gastos heredados del flete que no deben contarse dos veces. Las pruebas siembran
- * fletes y gastos en `localStorage` porque Inicio todavía los lee de allí hasta las Historias 2 y 8.
+ * Cubre el conteo de fletes, borradores y gasto mensual con el último borrador retomado, y que
+ * Inicio lea fletes, cargas y gastos de la API.
  *
  * El reloj se fija en diciembre de 2026 al mediodía local, antes de navegar en todas las pruebas.
  */
@@ -24,8 +23,9 @@ import {
 const mainLink = (page: Page, name: string) =>
   page.getByRole('main').getByRole('link', { name, exact: true })
 
-test('el inicio móvil cuenta fletes, borradores y gasto mensual y retoma el último borrador', async ({
+test('el inicio móvil cuenta fletes, borradores y gasto mensual de la API y retoma el último borrador', async ({
   page,
+  request,
 }) => {
   const latestDraft = seedTrip({
     id: 'borrador-reciente',
@@ -83,11 +83,19 @@ test('el inicio móvil cuenta fletes, borradores y gasto mensual y retoma el úl
   ]
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, {
-    trips: [latestDraft, olderDraft, completedTrip, inRouteTrip],
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [latestDraft, olderDraft, completedTrip, inRouteTrip],
     expenses,
-    mode: 'always',
-  })
+  )
+  const olderStoredResponse = await request.get(`/trips/${olderDraft.id}`)
+  expect(olderStoredResponse.status()).toBe(200)
+  const olderStored = (await olderStoredResponse.json()) as {
+    fuelLoads: readonly { id: string; amount: number | null }[]
+  }
+  expect(olderStored.fuelLoads).toHaveLength(1)
+  expect(olderStored.fuelLoads[0]?.amount).toBe(100000)
   await page.goto('/')
 
   // 100.000 de la carga de combustible de `olderDraft` + 4.000 del peaje + 12.000 del estacionamiento.
@@ -124,29 +132,38 @@ test('el inicio móvil cuenta fletes, borradores y gasto mensual y retoma el úl
   expect(continueBox.height).toBeGreaterThanOrEqual(48)
 })
 
-test('los gastos heredados migrados no se cuentan dos veces en Inicio', async ({ page }) => {
-  const legacyTrip = seedTrip({
-    id: 'legado-con-gastos',
+test('sin borradores en la API, el inicio no muestra «Para retomar»', async ({
+  page,
+  request,
+}) => {
+  const completedMorning = seedTrip({
+    id: 'completado-manana',
+    updatedAt: todayAt(10, 0),
     date: currentMonthDate,
-    origin: 'Maipú',
+    origin: 'San Bernardo',
     destination: 'Rancagua',
     product: 'ca-24 Asfalto',
-    fuelLoads: [{ id: 'carga-1', odometer: 120100, liters: 100, amount: 100000 }],
-    expenses: [
-      { id: 'gasto-legado-1', date: currentMonthDate, concept: 'Peaje', amount: 4000 },
-      { id: 'gasto-legado-2', date: currentMonthDate, concept: 'Estacionamiento', amount: 12000 },
-    ],
+    arrival: '10:00',
+  })
+  const completedAfternoon = seedTrip({
+    id: 'completado-tarde',
+    updatedAt: yesterdayAt(18, 30),
+    date: currentMonthDate,
+    origin: 'Maipú',
+    destination: 'Valparaíso',
+    product: 'ca-24 Asfalto',
+    arrival: '19:00',
   })
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, { trips: [legacyTrip], mode: 'always' })
+  await seedApiTripsWithExpenses(page, request, [completedMorning, completedAfternoon])
   await page.goto('/')
 
-  // La migración pasa los gastos viejos del flete a la lista propia una sola vez: 100.000 de la
-  // carga + 4.000 + 12.000 = 116.000, nunca el doble.
   await expect(
-    page
-      .getByRole('main')
-      .getByText(`Combustible y peajes · ${money(116000)}`, { exact: true }),
+    page.getByRole('main').getByText('2 fletes registrados · 0 en borrador', { exact: true }),
   ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Para retomar' })).toHaveCount(0)
+  await expect(
+    page.getByRole('main').getByRole('region', { name: 'Flete reciente' }),
+  ).toHaveCount(0)
 })

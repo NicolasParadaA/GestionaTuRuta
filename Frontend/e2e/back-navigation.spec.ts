@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures'
-import { seedStorage } from './support'
+import { installClock } from './support'
 
 /**
  * Flecha «Volver atrás» (Opción A): retrocede una entrada del historial del router, de modo que
@@ -8,7 +8,7 @@ import { seedStorage } from './support'
  */
 
 async function seedEmpty(page: Page): Promise<void> {
-  await seedStorage(page, { mode: 'always' })
+  await installClock(page)
 }
 
 const main = (page: Page) => page.getByRole('main')

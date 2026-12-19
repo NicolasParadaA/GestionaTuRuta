@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { seedLegacyTrip } from './support'
+import { seedApiTripsWithExpenses, seedTrip } from './support'
 
 /**
  * Límites de los casilleros: topes de largo generosos, y nada más.
@@ -16,11 +16,8 @@ import { seedLegacyTrip } from './support'
  * Si alguien baja el tope a algo «razonable» como 30, la primera mitad falla; si alguien lo quita,
  * falla la segunda. Las dos juntas fijan el número.
  *
- * La Historia 1 guarda las altas en la API y el listado las muestra desde allí; el editor, en
- * cambio, sigue leyendo el almacén local hasta la Historia 3. Por eso la primera prueba afirma el
- * alta en la fila de «Mis fletes» y la segunda comprueba la persistencia de los límites en el
- * editor con un flete heredado precargado y su ruta directa, sin fingir que un alta nueva se haya
- * guardado en el navegador.
+ * La Historia 1 guarda las altas en la API y la Historia 3 mueve el editor a la misma API, así
+ * que las dos pruebas guardan y releen el flete por la API, sin depender del almacén legado.
  *
  * No se afirma nada sobre letras ni números: los campos de texto libre siguen aceptando lo que
  * sea (`ca-24 Asfalto` es un producto real y lleva guion y dígitos). Tampoco hay campos
@@ -68,31 +65,15 @@ test('los casilleros aceptan direcciones reales completas y cortan un párrafo e
   await expect(trip).toContainText(longAddress)
 })
 
-test('el editor local conserva los valores largos dentro del tope al guardar y reabrir', async ({
+test('el editor conserva los valores largos dentro del tope al guardar y reabrir', async ({
   page,
+  request,
 }) => {
-  const legacyTripId = '33333333-3333-4333-8333-333333333333'
-  await seedLegacyTrip(page, {
-    id: legacyTripId,
-    updatedAt: '',
-    date: '',
-    guide: '',
-    origin: '',
-    destination: '',
-    product: '',
-    weight: null,
-    startOdometer: null,
-    endOdometer: null,
-    fuelLoads: [],
-    departure: '',
-    arrival: '',
-    notes: '',
-    advances: [],
-    expenses: [],
-  })
+  const tripId = '33333333-3333-4333-8333-333333333333'
+  await seedApiTripsWithExpenses(page, request, [seedTrip({ id: tripId })])
 
-  await page.goto(`/fletes/${legacyTripId}/editar`)
-  await expect(page).toHaveURL(`/fletes/${legacyTripId}/editar`)
+  await page.goto(`/fletes/${tripId}/editar`)
+  await expect(page).toHaveURL(`/fletes/${tripId}/editar`)
 
   const origin = page.getByLabel('Origen', { exact: true })
   const destination = page.getByLabel('Destino', { exact: true })
@@ -110,10 +91,15 @@ test('el editor local conserva los valores largos dentro del tope al guardar y r
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')
 
-  // Mis fletes lee la API y no muestra este flete heredado; el editor se reabre por su ruta.
-  await page.goto(`/fletes/${legacyTripId}/editar`)
-  await expect(page).toHaveURL(`/fletes/${legacyTripId}/editar`)
+  // Mis fletes lee el flete de la API y muestra el valor completo que se guardó.
+  await expect(page.getByRole('listitem').first()).toContainText(longAddress)
+
+  await page.goto(`/fletes/${tripId}/editar`)
+  await expect(page).toHaveURL(`/fletes/${tripId}/editar`)
   await expect(page.getByLabel('Origen', { exact: true })).toHaveValue(longAddress)
+  await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(
+    paragraph.slice(0, TEXT_LIMIT),
+  )
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(
     'y'.repeat(NOTES_LIMIT),
   )

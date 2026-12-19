@@ -5,7 +5,7 @@ import {
   currentMonthName,
   currentPeriod,
   money,
-  seedStorage,
+  seedApiTripsWithExpenses,
   seedTrip,
   todayAt,
 } from '../support'
@@ -13,10 +13,10 @@ import {
 /**
  * T6 — Inicio: layout móvil y de escritorio (S6, S7, S9, S10).
  *
- * Cubre la identidad, el período, los accesos de 48 px y el estado vacío en móvil, y el encabezado
- * de escritorio con navegación, subtítulos de escritorio y «Para retomar» en dos columnas. Las
- * pruebas siembran fletes y gastos en `localStorage` porque Inicio todavía los lee de allí hasta
- * las Historias 2 y 8.
+ * Cubre la identidad, el período, los accesos con tamaños nativos de Tailwind y el estado vacío
+ * en móvil, y el encabezado de escritorio con navegación, subtítulos de escritorio y «Para
+ * retomar» en dos columnas. La prueba móvil parte de la API vacía; la de escritorio siembra su
+ * borrador por la API.
  *
  * El reloj se fija en diciembre de 2026 al mediodía local, antes de navegar en todas las pruebas.
  */
@@ -25,9 +25,10 @@ import {
 const mainLink = (page: Page, name: string) =>
   page.getByRole('main').getByRole('link', { name, exact: true })
 
-test('el inicio móvil muestra identidad, período, acciones y estado vacío', async ({ page }) => {
+test('el inicio móvil con la API vacía muestra identidad, período, acciones con los tamaños nativos de Tailwind, contadores en cero y sin «Para retomar»', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, { trips: [], mode: 'always' })
   await page.goto('/')
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hola, Conductor')
@@ -60,7 +61,7 @@ test('el inicio móvil muestra identidad, período, acciones y estado vacío', a
       .getByText(`Combustible y peajes · ${money(0)}`, { exact: true }),
   ).toBeVisible()
 
-  // Los tres accesos táctiles miden al menos 48 px y el borrador ausente no muestra «Para retomar».
+  // Los tres accesos usan los tamaños táctiles nativos de Tailwind y no muestran «Para retomar».
   for (const link of [newTrip, tripList, expenses]) {
     const box = await boxOf(link)
     expect(box.height).toBeGreaterThanOrEqual(48)
@@ -72,8 +73,9 @@ test('el inicio móvil muestra identidad, período, acciones y estado vacío', a
   await expect(page.locator('body')).not.toContainText('PPU-KL84')
 })
 
-test('el inicio de escritorio muestra identidad, navegación y el borrador en dos columnas', async ({
+test('el inicio de escritorio con fletes de la API muestra contadores, el borrador más reciente en dos columnas y su enlace «Continuar»', async ({
   page,
+  request,
 }) => {
   const draft = seedTrip({
     id: 'borrador-escritorio',
@@ -85,7 +87,7 @@ test('el inicio de escritorio muestra identidad, navegación y el borrador en do
   })
 
   await page.setViewportSize({ width: 1440, height: 900 })
-  await seedStorage(page, { trips: [draft], mode: 'always' })
+  await seedApiTripsWithExpenses(page, request, [draft])
   await page.goto('/')
 
   // Barra superior: marca, navegación con las etiquetas del diseño y meta dinámica del perfil.

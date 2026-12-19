@@ -4,7 +4,7 @@ import {
   currentMonthDate,
   currentPeriodLower,
   expectMinTouchTarget,
-  seedApiTripsWithLocalExpenses,
+  seedApiTripsWithExpenses,
   seedTrip,
 } from '../support'
 
@@ -20,7 +20,7 @@ test('el encabezado de escritorio muestra el período dinámico y la acción pri
   request,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await seedApiTripsWithLocalExpenses(page, request, [
+  await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: 't1', date: currentMonthDate, origin: 'Maipú' }),
     seedTrip({ id: 't2', date: currentMonthDate, origin: 'Rengo' }),
   ])
@@ -45,7 +45,7 @@ test('en móvil la cabecera fija, el volver, las pestañas y «Nuevo flete» cum
   request,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedApiTripsWithLocalExpenses(page, request, [
+  await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: 't1', date: '2026-06-14', origin: 'Maipú' }),
     seedTrip({ id: 't2', date: '2026-06-13', origin: 'Rengo' }),
   ])

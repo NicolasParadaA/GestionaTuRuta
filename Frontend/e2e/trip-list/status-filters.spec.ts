@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '../fixtures'
-import { boxOf, mainRows, seedApiTripsWithLocalExpenses, seedTrip } from '../support'
+import { boxOf, mainRows, seedApiTripsWithExpenses, seedTrip } from '../support'
 
 /**
  * T3 — «Mis fletes» del rediseño Penpot/Stitch: estado derivado y filtros.
@@ -15,7 +15,7 @@ test('el estado del flete se deriva del contenido: En borrador, En ruta y Comple
   page,
   request,
 }) => {
-  await seedApiTripsWithLocalExpenses(page, request, [
+  await seedApiTripsWithExpenses(page, request, [
     seedTrip({
       id: 'borrador-sin-destino',
       origin: 'Maipú',
@@ -64,7 +64,7 @@ test('el estado del flete se deriva del contenido: En borrador, En ruta y Comple
 })
 
 test('los cuatro chips filtran los fletes y marcan aria-pressed', async ({ page, request }) => {
-  await seedApiTripsWithLocalExpenses(page, request, [
+  await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: 'borrador', origin: 'SoloBorrador' }),
     seedTrip({
       id: 'en-ruta',
@@ -134,7 +134,7 @@ test('los cuatro chips filtran los fletes y marcan aria-pressed', async ({ page,
 })
 
 test('un filtro sin coincidencias muestra un estado vacío accesible', async ({ page, request }) => {
-  await seedApiTripsWithLocalExpenses(page, request, [seedTrip({ id: 'borrador', origin: 'SoloBorrador' })])
+  await seedApiTripsWithExpenses(page, request, [seedTrip({ id: 'borrador', origin: 'SoloBorrador' })])
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/fletes')
 

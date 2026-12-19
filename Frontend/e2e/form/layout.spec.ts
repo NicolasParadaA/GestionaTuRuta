@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '../fixtures'
-import { boxOf, expectMinTouchTarget, seedExpense, seedStorage, seedTrip } from '../support'
+import {
+  boxOf,
+  expectMinTouchTarget,
+  installClock,
+  seedApiTripsWithExpenses,
+  seedExpense,
+  seedTrip,
+} from '../support'
 
 /**
  * T6 — shell del formulario Nuevo/Editar flete: layout y responsive (S5, S6, S7, S9, S10).
@@ -18,7 +25,7 @@ test('en móvil la cabecera fija, el volver, las pestañas, el badge y Guardar a
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, { trips: [], mode: 'always' })
+  await installClock(page)
   await page.goto('/fletes/nuevo')
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nuevo flete')
@@ -68,7 +75,7 @@ test('en escritorio el estado vacío muestra Datos a la izquierda, el acordeón 
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await seedStorage(page, { trips: [], mode: 'always' })
+  await installClock(page)
   await page.goto('/fletes/nuevo')
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nuevo flete')
@@ -110,7 +117,7 @@ test('el acordeón «Por completar cuando puedas» muestra los textos exactos y 
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, { trips: [], mode: 'always' })
+  await installClock(page)
   await page.goto('/fletes/nuevo')
 
   const rows = [
@@ -155,10 +162,13 @@ test('el acordeón «Por completar cuando puedas» muestra los textos exactos y 
 
 test('en escritorio con registros Guardar avance va arriba a la derecha y Combustible queda sobre Gastos y Abonos', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, {
-    trips: [
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
       seedTrip({
         id: 'con-registros',
         date: '2026-12-15',
@@ -170,7 +180,7 @@ test('en escritorio con registros Guardar avance va arriba a la derecha y Combus
         advances: [{ id: 'abono-1', date: '2026-12-15', concept: 'Abono', amount: 150000 }],
       }),
     ],
-    expenses: [
+    [
       seedExpense({
         id: 'gasto-1',
         tripId: 'con-registros',
@@ -181,8 +191,7 @@ test('en escritorio con registros Guardar avance va arriba a la derecha y Combus
         needsReview: false,
       }),
     ],
-    mode: 'always',
-  })
+  )
 
   await page.goto('/fletes/con-registros/editar')
   await expect(main(page).getByRole('heading', { name: 'Registros del flete' })).toBeVisible()

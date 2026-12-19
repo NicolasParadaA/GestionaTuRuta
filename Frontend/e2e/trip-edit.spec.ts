@@ -1,15 +1,12 @@
-import { expect, test } from './fixtures'
-import { openTripEditor, saveTripAndReturnToList, seedLegacyTrip } from './support'
+import { expect, test, type Page } from './fixtures'
+import { openTripEditor, saveTripAndReturnToList, seedApiTripsWithExpenses } from './support'
 
 /**
  * P6b (CA3, segunda mitad): completar o corregir un flete guardado conserva sus otros datos
- * y los cambios siguen ahí después de recargar.
+ * y los cambios siguen ahí después de recargar y se ven en «Mis fletes».
  *
- * Mientras la edición de fletes migra en la Historia 3, el editor sigue leyendo y actualizando el
- * almacén local: la lista «Mis fletes» ya lee solo la API (Historia 1) y un flete heredado no
- * aparece allí. Por eso la prueba parte de un flete heredado precargado en `localStorage`, entra
- * por la ruta directa del editor y comprueba la corrección reabriendo esa misma ruta tras guardar
- * y tras recargar, sin afirmar que la lista de la API refleje el cambio.
+ * El flete se siembra por la API y se edita con el mismo formulario: guardar actualiza ese flete
+ * por `PUT`, sin duplicarlo, y tanto la lista como el editor vuelven a leerlo desde la API.
  *
  * Se guardan varios datos —fecha, guía, origen, destino, producto, kilos y observaciones— y se
  * cambia uno solo, porque CA3 tiene dos mitades: el dato corregido se ve, y **los datos que no se
@@ -37,7 +34,7 @@ const correctedDestination = 'San Bernardo'
 /**
  * El formulario del flete editado muestra el destino corregido y todo lo demás tal como se guardó.
  */
-async function expectCorrectedTripForm(page: import('./fixtures').Page): Promise<void> {
+async function expectCorrectedTripForm(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
   await expect(page.getByLabel('Fecha', { exact: true })).toHaveValue(saved.date)
   await expect(page.getByLabel('N.º de guía', { exact: true })).toHaveValue(saved.guide)
@@ -48,34 +45,68 @@ async function expectCorrectedTripForm(page: import('./fixtures').Page): Promise
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(saved.notes)
 }
 
-test('corregir un flete guardado conserva sus otros datos, sin duplicarlo y tras recargar', async ({ page }) => {
-  const legacyTripId = '22222222-2222-4222-8222-222222222222'
-  await seedLegacyTrip(page, {
-    id: legacyTripId,
-    updatedAt: '',
-    date: saved.date,
-    guide: saved.guide,
-    origin: saved.origin,
-    destination: saved.destination,
-    product: saved.product,
-    weight: 28000,
-    startOdometer: null,
-    endOdometer: null,
-    fuelLoads: [],
-    departure: '',
-    arrival: '',
-    notes: saved.notes,
-    advances: [],
-    expenses: [],
-  })
+test('corregir un flete guardado conserva sus otros datos, sin duplicarlo y tras recargar', async ({
+  page,
+  request,
+}) => {
+  const tripId = '22222222-2222-4222-8222-222222222222'
+  await seedApiTripsWithExpenses(page, request, [
+    {
+      id: tripId,
+      updatedAt: '',
+      date: saved.date,
+      guide: saved.guide,
+      origin: saved.origin,
+      destination: saved.destination,
+      product: saved.product,
+      weight: 28000,
+      startOdometer: null,
+      endOdometer: null,
+      fuelLoads: [],
+      departure: '',
+      arrival: '',
+      notes: saved.notes,
+      advances: [],
+    },
+  ])
 
-  await openTripEditor(page, legacyTripId)
+  await openTripEditor(page, tripId)
 
   // Se corrige un solo campo; el resto queda tal como llegó al formulario.
   await page.getByLabel('Destino', { exact: true }).fill(correctedDestination)
   await saveTripAndReturnToList(page)
 
-  await openTripEditor(page, legacyTripId)
+  // «Mis fletes» lee la API y muestra el flete corregido, una sola vez.
+  const rows = page.getByRole('listitem')
+  await expect(rows).toHaveCount(1)
+  const row = rows.first()
+  await expect(row).toContainText(`Maipú → ${correctedDestination}`)
+  await expect(row).toContainText(saved.product)
+
+  // La API guardó el cambio en el mismo flete.
+  const storedResponse = await request.get(`/trips/${tripId}`)
+  expect(storedResponse.status()).toBe(200)
+  const stored = (await storedResponse.json()) as {
+    destination: string
+    origin: string
+    product: string
+    weight: number
+    notes: string
+  }
+  expect(stored.destination).toBe(correctedDestination)
+  expect(stored.origin).toBe(saved.origin)
+  expect(stored.product).toBe(saved.product)
+  expect(stored.weight).toBe(28000)
+  expect(stored.notes).toBe(saved.notes)
+
+  // Recargar la lista conserva el flete corregido y reabrir el editor muestra todo.
+  await page.reload()
+  await expect(page.getByRole('listitem')).toHaveCount(1)
+  await expect(page.getByRole('listitem').first()).toContainText(
+    `Maipú → ${correctedDestination}`,
+  )
+
+  await openTripEditor(page, tripId)
   await expectCorrectedTripForm(page)
 
   await page.reload()

@@ -4,7 +4,7 @@ import {
   currentMonthDate,
   currentPeriodLower,
   mainRows,
-  seedApiTripsWithLocalExpenses,
+  seedApiTripsWithExpenses,
   seedTrip,
   todayAt,
 } from '../support'
@@ -21,7 +21,7 @@ import {
 const rowWith = (page: Page, text: string) => mainRows(page).filter({ hasText: text })
 
 test('un borrador muestra faltantes, tiempo guardado y «Seguir editando»', async ({ page, request }) => {
-  await seedApiTripsWithLocalExpenses(page, request, [
+  await seedApiTripsWithExpenses(page, request, [
     seedTrip({
       id: 'borrador-1',
       updatedAt: todayAt(14, 20),
@@ -52,7 +52,7 @@ test('el aviso del borrador marca la falta de combustible cuando hay gasto', asy
   page,
   request,
 }) => {
-  await seedApiTripsWithLocalExpenses(
+  await seedApiTripsWithExpenses(
     page,
     request,
     [
@@ -90,7 +90,7 @@ test('un borrador legado sin updatedAt conserva «Seguir editando» sin inventar
   page,
   request,
 }) => {
-  await seedApiTripsWithLocalExpenses(page, request, [
+  await seedApiTripsWithExpenses(page, request, [
     seedTrip({
       id: 'borrador-legado',
       updatedAt: '',
@@ -150,7 +150,7 @@ test('un flete en curso muestra Diésel, Gastos, Abonos, km y saldo con los gast
     },
   ]
 
-  await seedApiTripsWithLocalExpenses(page, request, [trip], expenses)
+  await seedApiTripsWithExpenses(page, request, [trip], expenses)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/fletes')
 
@@ -171,7 +171,7 @@ test('un flete en curso muestra Diésel, Gastos, Abonos, km y saldo con los gast
 
 test('el subtítulo de escritorio cuenta solo los fletes del mes actual', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await seedApiTripsWithLocalExpenses(page, request, [
+  await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: 'del-mes', date: currentMonthDate, origin: 'Maipú' }),
     seedTrip({ id: 'de-noviembre', date: '2026-11-30', origin: 'Rengo' }),
     seedTrip({ id: 'sin-fecha', date: '', origin: 'Quintero' }),

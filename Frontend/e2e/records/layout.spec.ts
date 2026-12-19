@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../fixtures'
-import { card, group, seedExpense, seedStorage, seedTrip } from '../support'
+import { card, group, seedApiTripsWithExpenses, seedExpense, seedTrip } from '../support'
 
 /**
  * T6 — Editor de flete con registros: layout y responsive (S2, S6, S7, S9, S10).
@@ -10,15 +10,13 @@ import { card, group, seedExpense, seedStorage, seedTrip } from '../support'
  * `window.matchMedia`. El reloj se fija en diciembre de 2026 para que cualquier fecha visible sea
  * estable.
  *
- * Mientras la edición migra en la Historia 3, el editor sigue leyendo el almacén local mientras
- * «Mis fletes» lee solo la API (Historia 1). Por eso las pruebas siembran el almacén una sola vez
- * por clave (`per-key`) y reabren la ruta directa del editor sin afirmar que la lista de la API
- * muestre ese flete.
+ * El flete, sus cargas, sus abonos y sus gastos se siembran por la API. Las pruebas reabren la ruta
+ * directa del editor sobre ese flete de la API.
  */
 
 const main = (page: Page) => page.getByRole('main')
 
-/** Valores base del flete heredado que lee el editor en estas pruebas. */
+/** Valores base del flete que lee el editor en estas pruebas. */
 const tripBase = {
   id: 'con-registros',
   date: '2026-12-15',
@@ -33,10 +31,13 @@ const tripBase = {
 
 test('en móvil las tarjetas con registros muestran totales, etiquetas del mockup y fechas readonly', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, {
-    trips: [
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
       seedTrip({
         ...tripBase,
         fuelLoads: [
@@ -49,7 +50,7 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
         ],
       }),
     ],
-    expenses: [
+    [
       seedExpense({
         id: 'gasto-1',
         tripId: 'con-registros',
@@ -69,8 +70,7 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
         needsReview: false,
       }),
     ],
-    mode: 'per-key',
-  })
+  )
 
   await page.goto('/fletes/con-registros/editar')
 
@@ -136,10 +136,13 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
 
 test('en escritorio las filas de Gasto y Abono son condensadas con título, aria-label y fecha cómoda', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await seedStorage(page, {
-    trips: [
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
       seedTrip({
         ...tripBase,
         fuelLoads: [{ id: 'carga-1', odometer: 148410, liters: 95, amount: 102600 }],
@@ -149,7 +152,7 @@ test('en escritorio las filas de Gasto y Abono son condensadas con título, aria
         ],
       }),
     ],
-    expenses: [
+    [
       seedExpense({
         id: 'gasto-1',
         tripId: 'con-registros',
@@ -169,8 +172,7 @@ test('en escritorio las filas de Gasto y Abono son condensadas con título, aria
         needsReview: false,
       }),
     ],
-    mode: 'per-key',
-  })
+  )
 
   await page.goto('/fletes/con-registros/editar')
 
@@ -226,14 +228,17 @@ test('en escritorio las filas de Gasto y Abono son condensadas con título, aria
 
 test('sin window.matchMedia el formulario del flete cae al layout móvil sin romperse', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(() => {
     Object.defineProperty(window, 'matchMedia', { value: undefined, configurable: true })
   })
-  await seedStorage(page, {
-    trips: [seedTrip(tripBase)],
-    expenses: [
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [seedTrip(tripBase)],
+    [
       seedExpense({
         id: 'gasto-1',
         tripId: 'con-registros',
@@ -244,8 +249,7 @@ test('sin window.matchMedia el formulario del flete cae al layout móvil sin rom
         needsReview: false,
       }),
     ],
-    mode: 'per-key',
-  })
+  )
   await page.goto('/fletes/con-registros/editar')
 
   // El snapshot seguro devuelve `false`: los gastos se dibujan con las etiquetas visibles de móvil.

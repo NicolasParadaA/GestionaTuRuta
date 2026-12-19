@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../fixtures'
-import { card, group, seedExpense, seedStorage, seedTrip } from '../support'
+import { card, group, installClock, seedApiTripsWithExpenses, seedExpense, seedTrip } from '../support'
 
 /**
  * T6 — Editor de flete con registros: comportamiento (S2, S4, S5, S6, S9, S10).
@@ -9,15 +9,13 @@ import { card, group, seedExpense, seedStorage, seedTrip } from '../support'
  * borrado real de un gasto condensado de escritorio. El reloj se fija en diciembre de 2026 para
  * que cualquier fecha visible sea estable.
  *
- * Mientras la edición migra en la Historia 3, el editor sigue leyendo el almacén local mientras
- * «Mis fletes» lee solo la API (Historia 1). Las pruebas que guardan y reabren parten de un flete
- * heredado precargado y reabren la ruta directa del editor; no afirman que la lista de la API
- * muestre ese flete.
+ * El flete, sus cargas, sus abonos y sus gastos se siembran y persisten por la API. Las pruebas
+ * que guardan y reabren parten de ese flete de la API y conservan sus datos entre recargas.
  */
 
 const main = (page: Page) => page.getByRole('main')
 
-/** Valores base del flete heredado que lee el editor en estas pruebas. */
+/** Valores base del flete que lee el editor en estas pruebas. */
 const tripBase = {
   id: 'con-registros',
   date: '2026-12-15',
@@ -32,7 +30,7 @@ const tripBase = {
 
 test('el total de cada sección se actualiza al agregar y quitar filas', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, { trips: [], mode: 'per-key' })
+  await installClock(page)
   await page.goto('/fletes/nuevo')
 
   await main(page).getByRole('button', { name: '+ Gasto', exact: true }).click()
@@ -76,10 +74,13 @@ test('el total de cada sección se actualiza al agregar y quitar filas', async (
 
 test('las fechas readonly siguen la fecha del flete cuando están vacías y conservan la guardada', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await seedStorage(page, {
-    trips: [
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
       seedTrip({
         ...tripBase,
         advances: [
@@ -88,7 +89,7 @@ test('las fechas readonly siguen la fecha del flete cuando están vacías y cons
         ],
       }),
     ],
-    expenses: [
+    [
       seedExpense({
         id: 'gasto-1',
         tripId: 'con-registros',
@@ -108,8 +109,7 @@ test('las fechas readonly siguen la fecha del flete cuando están vacías y cons
         needsReview: false,
       }),
     ],
-    mode: 'per-key',
-  })
+  )
 
   await page.goto('/fletes/con-registros/editar')
 
@@ -130,12 +130,11 @@ test('las fechas readonly siguen la fecha del flete cuando están vacías y cons
   await expect(firstAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('20-12-2026')
   await expect(secondAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('13-12-2026')
 
-  // Guardar y reabrir conserva la fecha efectiva nueva y la fecha propia que ya existía.
+  // Guardar actualiza el flete y sus gastos en la API; reabrir conserva la fecha efectiva nueva y
+  // la fecha propia que ya existía.
   await main(page).getByRole('button', { name: 'Guardar avance', exact: true }).click()
   await expect(page).toHaveURL('/fletes')
 
-  // Mis fletes lee solo la API y este flete heredado no está allí; se reabre por la ruta del
-  // editor, que sigue usando el almacén local hasta la Historia 3.
   await page.goto('/fletes/con-registros/editar')
   await expect(page).toHaveURL(/\/fletes\/con-registros\/editar$/)
 
@@ -147,16 +146,19 @@ test('las fechas readonly siguen la fecha del flete cuando están vacías y cons
 
 test('en escritorio editar y eliminar un gasto condensado guarda y borra de verdad', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await seedStorage(page, {
-    trips: [
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
       seedTrip({
         ...tripBase,
         fuelLoads: [{ id: 'carga-1', odometer: 148410, liters: 95, amount: 102600 }],
       }),
     ],
-    expenses: [
+    [
       seedExpense({
         id: 'gasto-1',
         tripId: 'con-registros',
@@ -167,8 +169,7 @@ test('en escritorio editar y eliminar un gasto condensado guarda y borra de verd
         needsReview: false,
       }),
     ],
-    mode: 'per-key',
-  })
+  )
   await page.goto('/fletes/con-registros/editar')
 
   const expensesCard = card(page, 'Gastos del flete')
