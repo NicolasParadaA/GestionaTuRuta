@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures'
-import { fuelLoadGroup, seedLegacyTrip, seedLegacyTrips, seedTrip } from '../support'
+import { fuelLoadGroup, seedApiTripsWithExpenses, seedTrip } from '../support'
 
 /** Un viaje de 600 km con una sola carga completa de 300 L: 2 km/L. */
 const tripWithOneCompleteFuel = seedTrip({
@@ -21,8 +21,16 @@ const tripWithZeroLiters = seedTrip({
   fuelLoads: [{ id: 'carga-cero-litros', odometer: 120100, liters: 0, amount: 95000 }],
 })
 
-test('mostrar «carga incompleta» cuando las cargas completas suman cero litros', async ({ page }) => {
-  await seedLegacyTrip(page, tripWithZeroLiters)
+test('mostrar «carga incompleta» cuando las cargas completas suman cero litros', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [tripWithZeroLiters])
+  const storedResponse = await request.get(`/trips/${tripWithZeroLiters.id}`)
+  expect(storedResponse.status()).toBe(200)
+  const stored = (await storedResponse.json()) as {
+    fuelLoads: readonly { id: string; liters: number | null }[]
+  }
+  expect(stored.fuelLoads).toEqual([
+    { id: 'carga-cero-litros', odometer: 120100, liters: 0, amount: 95000 },
+  ])
 
   await page.goto(`/fletes/${tripWithZeroLiters.id}/editar`)
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
@@ -56,10 +64,10 @@ const tripsWithNonPositiveDistance = [
   },
 ]
 
-test('mostrar «carga incompleta» cuando la distancia no es positiva', async ({ page }) => {
-  await seedLegacyTrips(page, tripsWithNonPositiveDistance)
+test('mostrar «carga incompleta» cuando la distancia no es positiva', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, tripsWithNonPositiveDistance)
 
-  // «Mis fletes» ya no lista estos fletes heredados; cada editor local se abre por su ruta.
+  // Cada editor de la API se abre por su ruta.
   await page.goto('/fletes/flete-distancia-cero/editar')
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
   const editor = page.getByRole('region', { name: 'Editar flete' })

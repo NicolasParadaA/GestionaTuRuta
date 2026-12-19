@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures'
-import { fuelLoadGroup, seedLegacyTrip, seedLegacyTrips, seedTrip } from '../support'
+import { fuelLoadGroup, seedApiTripsWithExpenses, seedTrip } from '../support'
 
 /** Un flete con sus dos odómetros y dos cargas completas: 600 km entre 300 L dan 2 km/L. */
 const tripWithEfficiency = seedTrip({
@@ -14,8 +14,17 @@ const tripWithEfficiency = seedTrip({
   ],
 })
 
-test('calcular km/L con la distancia y los litros de las cargas completas', async ({ page }) => {
-  await seedLegacyTrip(page, tripWithEfficiency)
+test('calcular km/L con la distancia y los litros de las cargas completas', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [tripWithEfficiency])
+  const storedResponse = await request.get(`/trips/${tripWithEfficiency.id}`)
+  expect(storedResponse.status()).toBe(200)
+  const stored = (await storedResponse.json()) as {
+    fuelLoads: readonly { id: string; liters: number | null }[]
+  }
+  expect(stored.fuelLoads.map((load) => load.id)).toEqual([
+    'carga-rendimiento-1',
+    'carga-rendimiento-2',
+  ])
 
   await page.goto(`/fletes/${tripWithEfficiency.id}/editar`)
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
@@ -40,8 +49,15 @@ const tripWithIncompleteFuel = {
   ],
 }
 
-test('calcular km/L aunque haya una carga incompleta y avisarla', async ({ page }) => {
-  await seedLegacyTrip(page, tripWithIncompleteFuel)
+test('calcular km/L aunque haya una carga incompleta y avisarla', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [tripWithIncompleteFuel])
+  const storedResponse = await request.get(`/trips/${tripWithIncompleteFuel.id}`)
+  expect(storedResponse.status()).toBe(200)
+  const stored = (await storedResponse.json()) as {
+    fuelLoads: readonly { id: string; amount: number | null }[]
+  }
+  expect(stored.fuelLoads).toHaveLength(3)
+  expect(stored.fuelLoads[2]?.amount).toBeNull()
 
   await page.goto(`/fletes/${tripWithIncompleteFuel.id}/editar`)
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
@@ -75,10 +91,10 @@ const tripsWithoutOdometer = [
   },
 ]
 
-test('avisar carga incompleta sin km/L cuando falta el odómetro inicial o el final', async ({ page }) => {
-  await seedLegacyTrips(page, tripsWithoutOdometer)
+test('avisar carga incompleta sin km/L cuando falta el odómetro inicial o el final', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, tripsWithoutOdometer)
 
-  // «Mis fletes» ya no lista estos fletes heredados; cada editor local se abre por su ruta.
+  // Cada editor de la API se abre por su ruta.
   await page.goto('/fletes/flete-sin-inicial/editar')
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
   const editor = page.getByRole('region', { name: 'Editar flete' })
@@ -111,10 +127,10 @@ const tripsWithoutCompleteFuel = [
   },
 ]
 
-test('avisar no hay registro de cargas o carga incompleta sin km/L cuando no hay cargas completas', async ({ page }) => {
-  await seedLegacyTrips(page, tripsWithoutCompleteFuel)
+test('avisar no hay registro de cargas o carga incompleta sin km/L cuando no hay cargas completas', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, tripsWithoutCompleteFuel)
 
-  // «Mis fletes» ya no lista estos fletes heredados; cada editor local se abre por su ruta.
+  // Cada editor de la API se abre por su ruta.
   await page.goto('/fletes/flete-sin-cargas/editar')
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
   const editor = page.getByRole('region', { name: 'Editar flete' })

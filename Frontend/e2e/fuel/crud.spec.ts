@@ -1,16 +1,41 @@
-import { expect, test } from '../fixtures'
+import { expect, test, type APIRequestContext } from '../fixtures'
+import { seedTripsViaApi } from '../apiTrips'
 import {
   expandFuel,
   fillFuelLoad,
   fuelLoadGroup,
-  seedLegacyTrip,
-  seedLegacyTrips,
+  seedApiTripsWithExpenses,
   seedTrip,
 } from '../support'
 
-test('guardar el odómetro inicial y final y verlos al reabrir el flete', async ({ page }) => {
+type StoredFuelLoad = {
+  id: string
+  odometer: number | null
+  liters: number | null
+  amount: number | null
+}
+
+type StoredTrip = {
+  date: string
+  destination: string
+  startOdometer: number | null
+  endOdometer: number | null
+  fuelLoads: StoredFuelLoad[]
+}
+
+/** Lee el flete guardado en la API para comprobar que las cargas persisten allí. */
+async function storedTrip(
+  request: APIRequestContext,
+  tripId: string,
+): Promise<StoredTrip> {
+  const response = await request.get(`/trips/${tripId}`)
+  expect(response.status()).toBe(200)
+  return (await response.json()) as StoredTrip
+}
+
+test('guardar el odómetro inicial y final y verlos al reabrir el flete', async ({ page, request }) => {
   const trip = seedTrip({ id: 'flete-odometro-1' })
-  await seedLegacyTrip(page, trip)
+  await seedApiTripsWithExpenses(page, request, [trip])
 
   await page.goto(`/fletes/${trip.id}/editar`)
   await expect(page).toHaveURL(`/fletes/${trip.id}/editar`)
@@ -24,16 +49,21 @@ test('guardar el odómetro inicial y final y verlos al reabrir el flete', async 
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')
 
-  // «Mis fletes» lee la API y no lista este flete heredado; el editor local se reabre por su ruta.
+  const stored = await storedTrip(request, trip.id)
+  expect(stored.date).toBe('2026-05-14')
+  expect(stored.destination).toBe('Rancagua')
+  expect(stored.startOdometer).toBe(120000)
+  expect(stored.endOdometer).toBe(120450)
+
   await page.goto(`/fletes/${trip.id}/editar`)
   await expandFuel(page)
   await expect(page.getByLabel('Odómetro inicial (km)', { exact: true })).toHaveValue('120.000')
   await expect(page.getByLabel('Odómetro final (km)', { exact: true })).toHaveValue('120.450')
 })
 
-test('agregar dos cargas de combustible y conservar ambas al reabrir el flete', async ({ page }) => {
+test('agregar dos cargas de combustible y conservar ambas al reabrir el flete', async ({ page, request }) => {
   const trip = seedTrip({ id: 'flete-cargas-1' })
-  await seedLegacyTrip(page, trip)
+  await seedApiTripsWithExpenses(page, request, [trip])
 
   await page.goto(`/fletes/${trip.id}/editar`)
   await expect(page).toHaveURL(`/fletes/${trip.id}/editar`)
@@ -48,7 +78,14 @@ test('agregar dos cargas de combustible y conservar ambas al reabrir el flete', 
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')
 
-  // «Mis fletes» lee la API y no lista este flete heredado; el editor local se reabre por su ruta.
+  const stored = await storedTrip(request, trip.id)
+  expect(stored.date).toBe('2026-05-14')
+  expect(stored.destination).toBe('Rancagua')
+  expect(stored.fuelLoads).toEqual([
+    { id: expect.any(String), odometer: 120100, liters: 80, amount: 95000 },
+    { id: expect.any(String), odometer: 120500, liters: 120, amount: 140000 },
+  ])
+
   await page.goto(`/fletes/${trip.id}/editar`)
   await expect(page).toHaveURL(`/fletes/${trip.id}/editar`)
 
@@ -67,9 +104,9 @@ test('agregar dos cargas de combustible y conservar ambas al reabrir el flete', 
   await expect(second.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('140.000')
 })
 
-test('guardar una carga incompleta y verla al reabrir el flete', async ({ page }) => {
+test('guardar una carga incompleta y verla al reabrir el flete', async ({ page, request }) => {
   const trip = seedTrip({ id: 'flete-carga-incompleta-1' })
-  await seedLegacyTrip(page, trip)
+  await seedApiTripsWithExpenses(page, request, [trip])
 
   await page.goto(`/fletes/${trip.id}/editar`)
   await expect(page).toHaveURL(`/fletes/${trip.id}/editar`)
@@ -85,7 +122,13 @@ test('guardar una carga incompleta y verla al reabrir el flete', async ({ page }
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')
 
-  // «Mis fletes» lee la API y no lista este flete heredado; el editor local se reabre por su ruta.
+  const stored = await storedTrip(request, trip.id)
+  expect(stored.date).toBe('2026-05-14')
+  expect(stored.destination).toBe('Rancagua')
+  expect(stored.fuelLoads).toEqual([
+    { id: expect.any(String), odometer: 120100, liters: 80, amount: null },
+  ])
+
   await page.goto(`/fletes/${trip.id}/editar`)
   await expect(page).toHaveURL(`/fletes/${trip.id}/editar`)
 
@@ -98,7 +141,7 @@ test('guardar una carga incompleta y verla al reabrir el flete', async ({ page }
   await expect(reopened.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('')
 })
 
-/** Un flete heredado con un abono y dos cargas de combustible, para mirar su editor local. */
+/** Un flete de la API con dos cargas de combustible, para mirar su editor. */
 const tripWithFuel = seedTrip({
   id: 'flete-fuel-1',
   date: '2026-05-14',
@@ -110,10 +153,10 @@ const tripWithFuel = seedTrip({
   ],
 })
 
-test('mostrar el monto de las cargas en «Combustible» del editor local', async ({ page }) => {
-  // Historia 1: «Mis fletes» ya no lee este flete heredado y el editor sigue en el almacén local
-  // hasta las Historias 3 y 5–6, así que se abre por su ruta directa.
-  await seedLegacyTrips(page, [tripWithFuel])
+test('mostrar en el editor las cargas persistidas en la API y en su orden', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [tripWithFuel])
+  const stored = await storedTrip(request, tripWithFuel.id)
+  expect(stored.fuelLoads.map((load) => load.id)).toEqual(['carga-1', 'carga-2'])
 
   await page.goto(`/fletes/${tripWithFuel.id}/editar`)
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
@@ -124,6 +167,38 @@ test('mostrar el monto de las cargas en «Combustible» del editor local', async
 
   const second = fuelLoadGroup(page, 2)
   await expect(second.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('140.000')
+})
+
+test('mostrar en el editor las cargas de combustible de la API y su rendimiento', async ({
+  page,
+  request,
+}) => {
+  const trip = seedTrip({
+    id: 'flete-fuel-api',
+    date: '2026-05-14',
+    destination: 'Rancagua',
+    startOdometer: 120000,
+    endOdometer: 120600,
+    fuelLoads: [{ id: 'carga-api', odometer: 120100, liters: 300, amount: 280000 }],
+  })
+  await seedTripsViaApi(request, [trip])
+
+  await page.goto(`/fletes/${trip.id}/editar`)
+  await expect(page).toHaveURL(`/fletes/${trip.id}/editar`)
+  const editor = page.getByRole('region', { name: 'Editar flete' })
+  await expect(editor).toBeVisible()
+  await expect(page.getByRole('group', { name: /^Carga \d+$/ })).toHaveCount(1)
+
+  const only = fuelLoadGroup(page, 1)
+  await expect(only.getByLabel('Odómetro carga', { exact: true })).toHaveValue('120.100')
+  await expect(only.getByLabel('Litros', { exact: true })).toHaveValue('300')
+  await expect(only.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('280.000')
+  await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('2 km/L')
+
+  const stored = await storedTrip(request, trip.id)
+  expect(stored.fuelLoads).toEqual([
+    { id: 'carga-api', odometer: 120100, liters: 300, amount: 280000 },
+  ])
 })
 
 /** Un viaje de 600 km con dos cargas completas: 100 L + 200 L = 300 L dan 2 km/L. */
@@ -139,8 +214,8 @@ const tripToDeleteFuel = seedTrip({
   ],
 })
 
-test('eliminar una carga de combustible con confirmación', async ({ page }) => {
-  await seedLegacyTrips(page, [tripToDeleteFuel])
+test('eliminar una carga de combustible con confirmación', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [tripToDeleteFuel])
 
   await page.goto(`/fletes/${tripToDeleteFuel.id}/editar`)
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
@@ -194,8 +269,14 @@ test('eliminar una carga de combustible con confirmación', async ({ page }) => 
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')
 
-  // «Mis fletes» lee la API y no lista este flete heredado; la carga eliminada se comprueba
-  // reabriendo el editor local por su ruta.
+  const stored = await storedTrip(request, tripToDeleteFuel.id)
+  expect(stored.startOdometer).toBe(120000)
+  expect(stored.endOdometer).toBe(120600)
+  expect(stored.fuelLoads).toEqual([
+    { id: 'carga-eliminar-2', odometer: 120400, liters: 200, amount: 190000 },
+  ])
+
+  // La carga eliminada dejó de persistirse en la API y no vuelve al reabrir el editor.
   await page.goto(`/fletes/${tripToDeleteFuel.id}/editar`)
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
   await expect(editor).toBeVisible()

@@ -1,13 +1,12 @@
-import { expect, test, type Page } from '../fixtures'
+import { expect, test, type APIRequestContext, type Page } from '../fixtures'
 import {
   advanceGroup,
   fillAdvance,
   mainRows,
-  minimalLegacyTrip,
   openTripEditor,
   saveTripAndReturnToList,
-  seedLegacyTrip,
-  seedLegacyTrips,
+  seedApiTripsWithExpenses,
+  seedTrip,
   type AdvanceFields,
 } from '../support'
 
@@ -16,22 +15,18 @@ test.use({ viewport: { width: 390, height: 844 } })
 /**
  * Abonos del flete — bordes y casos legados/transitorios (A7–A10, A13).
  *
- * Historia 1: el alta de un flete y «Mis fletes» ya viven en la API (solo el núcleo), mientras que
- * el editor de abonos sigue leyendo y escribiendo `localStorage` hasta las historias 5–9. Por eso
- * estas pruebas siembran un flete guardado en el almacén local y abren su editor por la dirección
- * `/fletes/:id/editar`: «Mis fletes» ya no lista los fletes guardados en el navegador.
+ * Historia 6: los abonos del flete viajan y persisten en la API. Por eso estas pruebas siembran
+ * el flete con sus abonos por la API y abren su editor por la dirección `/fletes/:id/editar`.
  *
- * El almacén local solo se **escribe** para sembrar el flete heredado que el editor todavía espera;
- * las afirmaciones se hacen sobre lo que muestra la pantalla.
+ * Las afirmaciones se hacen sobre lo que muestra la pantalla y, cuando se guarda el flete, sobre
+ * sus abonos persistidos en la API.
  *
  * Las pruebas que siguen salieron de una revisión independiente del bloque de abonos, que encontró
  * tres huecos en las siete primeras. No cambian el código: fijan conductas que ya funcionaban y
  * que nadie habría notado si se rompían.
  *
- * A8 y A9 siembran el almacén con formas que la interfaz de hoy no produce —un flete guardado por
- * una versión anterior, un abono roto a mano— y abren el editor por su dirección, porque «Mis
- * fletes» ya no lista los fletes guardados en el navegador. Las afirmaciones se hacen sobre lo que
- * muestra la pantalla.
+ * A8 siembra un flete guardado por una versión anterior sin abonos; A9 comprueba que los abonos de
+ * un flete se leen y guardan por la API.
  */
 
 /** El flete de prueba: la fecha y el destino que se siembran en el editor y que A13 verifica en la lista. */
@@ -52,18 +47,30 @@ const secondAdvance: AdvanceFields = {
   amount: '40000',
 }
 
-/** La identidad del flete sembrado en el almacén local que abre el editor. */
+/** La identidad del flete sembrado en la API que abre el editor. */
 const localTripId = 'flete-local-1'
 
 /** El primer abono. */
 const firstAdvance = (page: Page) => advanceGroup(page, 1)
 
-/** Abre el editor de un flete sembrado en el almacén local. */
+/** Abre el editor de un flete sembrado en la API. */
 const openSeededEditor = (page: Page): Promise<void> => openTripEditor(page, localTripId)
 
-/** Siembra un flete local sin registros y abre su editor: el camino de estas pruebas. */
-async function openLocalTrip(page: Page): Promise<void> {
-  await seedLegacyTrip(page, minimalLegacyTrip(trip))
+type StoredAdvance = { id: string; date: string; concept: string; amount: number | null }
+type StoredTrip = { date: string; destination: string; notes: string; advances: StoredAdvance[] }
+
+/** Lee el flete guardado en la API para comprobar que sus abonos persisten allí y en su orden. */
+async function storedTrip(request: APIRequestContext, tripId: string): Promise<StoredTrip> {
+  const response = await request.get(`/trips/${tripId}`)
+  expect(response.status()).toBe(200)
+  return (await response.json()) as StoredTrip
+}
+
+/** Siembra un flete de la API sin registros y abre su editor: el camino de estas pruebas. */
+async function openLocalTrip(page: Page, request: APIRequestContext): Promise<void> {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: localTripId, date: trip.date, destination: trip.destination }),
+  ])
   await openSeededEditor(page)
 }
 
@@ -74,11 +81,11 @@ async function openLocalTrip(page: Page): Promise<void> {
  * La diferencia importa: `0` es un dato —un depósito de cero pesos, que suma cero al saldo y
  * parece escrito a propósito— y el vacío es «todavía no lo sé». El abono existe igual, porque
  * tiene fecha y concepto; lo que falta es la plata. Se afirma después de guardar, de reabrir y de
- * recargar: un monto que se rellenara con cero al leer del almacenamiento pasaría la primera
- * mirada y fallaría en la última.
+ * recargar: un monto que se rellenara con cero al leer de la API pasaría la primera mirada y
+ * fallaría en la última.
  */
-test('guardar un abono sin monto y mostrarlo por completar, no como cero', async ({ page }) => {
-  await openLocalTrip(page)
+test('guardar un abono sin monto y mostrarlo por completar, no como cero', async ({ page, request }) => {
+  await openLocalTrip(page, request)
 
   // Fecha y concepto, sin tocar el monto.
   await page.getByRole('button', { name: '+ Abono', exact: true }).click()
@@ -87,6 +94,10 @@ test('guardar un abono sin monto y mostrarlo por completar, no como cero', async
   await expect(abono.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('')
 
   await saveTripAndReturnToList(page)
+  const saved = await storedTrip(request, localTripId)
+  expect(saved.advances).toEqual([
+    { id: expect.any(String), date: '', concept: advance.concept, amount: null },
+  ])
 
   await openSeededEditor(page)
 
@@ -110,7 +121,7 @@ test('guardar un abono sin monto y mostrarlo por completar, no como cero', async
  * Es la prueba del riesgo de dato guardado: la lista de abonos es una clave nueva dentro del flete,
  * y una lectura que la exigiera dejaría ilegibles los fletes que el chofer ya tenía.
  */
-test('abrir un flete guardado antes de los abonos sin perder sus datos', async ({ page }) => {
+test('abrir un flete guardado antes de los abonos sin perder sus datos', async ({ page, request }) => {
   /** Un flete tal como lo dejaba la versión anterior: diez campos, sin `advances`. */
   const legacy = {
     id: 'viejo-1',
@@ -125,7 +136,7 @@ test('abrir un flete guardado antes de los abonos sin perder sus datos', async (
     notes: 'Descarga en patio',
   } as const
 
-  await seedLegacyTrips(page, [legacy])
+  await seedApiTripsWithExpenses(page, request, [seedTrip(legacy)])
   await openTripEditor(page, legacy.id)
 
   await expect(page.getByLabel('Fecha', { exact: true })).toHaveValue(legacy.date)
@@ -150,48 +161,50 @@ test('abrir un flete guardado antes de los abonos sin perder sus datos', async (
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
   await page.getByRole('button', { name: '+ Abono', exact: true }).click()
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
+
+  const stored = await storedTrip(request, legacy.id)
+  expect(stored.notes).toBe(legacy.notes)
+  expect(stored.date).toBe(legacy.date)
+  expect(stored.advances).toEqual([])
 })
 
 /**
- * A9 (compatibilidad): un abono guardado con datos rotos se descarta sin llevarse a los buenos, ni
- * al leer ni al volver a guardar.
- *
- * Un almacén de navegador no es un esquema: alguien puede editarlo a mano. La promesa del adaptador
- * es que una entrada mala no rompe la lista buena, y esta prueba la fija en la única clave nueva.
+ * A9: los abonos de un flete se leen y guardan por la API y se conservan al guardar y reabrir.
  */
-test('descartar un abono guardado con datos rotos sin perder los buenos', async ({ page }) => {
-  await seedLegacyTrips(page, [
-    minimalLegacyTrip(
-      { id: 'roto-1', date: '2026-05-02', destination: 'Santiago' },
-      {
-        origin: 'Quintero',
-        advances: [
-          { date: '2026-05-02' }, // sin identidad: no es un abono
-          { id: 'bueno-1', date: '2026-05-02', concept: 'Peaje y petróleo', amount: 150000 },
-          null,
-          { id: 'roto-2', amount: 'no es un número' },
-        ],
-      },
-    ),
+test('mostrar y conservar los abonos de la API en un flete', async ({ page, request }) => {
+  const tripId = 'flete-con-abono-api'
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: tripId,
+      date: trip.date,
+      destination: trip.destination,
+      advances: [
+        { id: 'abono-api', date: trip.date, concept: 'Abono de la API', amount: 50000 },
+      ],
+    }),
   ])
 
-  await openTripEditor(page, 'roto-1')
-
-  const survived = advanceGroup(page, 1)
-  await expect(survived.getByLabel('Fecha del abono', { exact: true })).toHaveValue('02-05-2026')
-  await expect(survived.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
-    'Peaje y petróleo',
-  )
-  await expect(survived.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
-
-  // Guardar y reabrir tampoco se lleva el bueno ni convierte la basura en dato.
-  await saveTripAndReturnToList(page)
-  await openTripEditor(page, 'roto-1')
+  await openTripEditor(page, tripId)
 
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
+  const shown = firstAdvance(page)
+  await expect(shown.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
+    'Abono de la API',
+  )
+  await expect(shown.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('50.000')
+
+  // Guardar conserva el abono de la API y reabrir lo sigue mostrando.
+  await saveTripAndReturnToList(page)
+  const saved = await storedTrip(request, tripId)
+  expect(saved.advances).toEqual([
+    { id: 'abono-api', date: trip.date, concept: 'Abono de la API', amount: 50000 },
+  ])
+
+  await openTripEditor(page, tripId)
+  await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
   await expect(
-    advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true }),
-  ).toHaveValue('150.000')
+    firstAdvance(page).getByLabel('Monto recibido (CLP)', { exact: true }),
+  ).toHaveValue('50.000')
 })
 
 /**
@@ -201,8 +214,8 @@ test('descartar un abono guardado con datos rotos sin perder los buenos', async 
  * botón Cancelar. Probarlo aparte es lo que impide que un cambio en uno de los dos borre un abono
  * sin querer.
  */
-test('Escape en la confirmación no elimina el abono', async ({ page }) => {
-  await openLocalTrip(page)
+test('Escape en la confirmación no elimina el abono', async ({ page, request }) => {
+  await openLocalTrip(page, request)
 
   await fillAdvance(page, 1, advance)
   await page.getByRole('button', { name: 'Agregar otro abono' }).click()
@@ -225,6 +238,11 @@ test('Escape en la confirmación no elimina el abono', async ({ page }) => {
 
   // Y sigue guardado: se guarda, se reabre y están los dos.
   await saveTripAndReturnToList(page)
+  const saved = await storedTrip(request, localTripId)
+  expect(saved.advances).toEqual([
+    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
+    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 40000 },
+  ])
   await openSeededEditor(page)
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(2)
 })
@@ -239,12 +257,11 @@ test('Escape en la confirmación no elimina el abono', async ({ page }) => {
  * escriba nada, y la identidad del flete también se pide ahí.
  *
  * La prueba borra `randomUUID` antes de cargar la aplicación y recorre el alta completa: abrir el
- * formulario, anotar el flete y un abono, guardarlo y verlo en «Mis fletes». En la Historia 1 el
- * alta guarda solo el núcleo del flete en la API, así que se afirman la fecha y el destino en la
- * lista; el abono queda a la vista en el formulario hasta que las historias 5–9 lo migren. Es la
- * única prueba que simula el navegador en vez de usarlo como viene.
+ * formulario, anotar el flete y un abono, guardarlo, verlo en «Mis fletes» y comprobar que el
+ * abono quedó persistido en la API. Es la única prueba que simula el navegador en vez de usarlo
+ * como viene.
  */
-test('anotar y guardar un flete en un origen sin crypto.randomUUID', async ({ page }) => {
+test('anotar y guardar un flete en un origen sin crypto.randomUUID', async ({ page, request }) => {
   await page.addInitScript(() => {
     Object.defineProperty(Crypto.prototype, 'randomUUID', { value: undefined, configurable: true })
   })
@@ -267,4 +284,15 @@ test('anotar y guardar un flete en un origen sin crypto.randomUUID', async ({ pa
   await expect(trips).toHaveCount(1)
   await expect(trips.first()).toContainText('14-05-2026')
   await expect(trips.first()).toContainText(trip.destination)
+
+  // Y el abono anotado en el mismo origen también persiste en la API.
+  const listed = await request.get('/trips')
+  expect(listed.status()).toBe(200)
+  const stored = (await listed.json()) as readonly StoredTrip[]
+  expect(stored).toHaveLength(1)
+  expect(stored[0]?.date).toBe(trip.date)
+  expect(stored[0]?.destination).toBe(trip.destination)
+  expect(stored[0]?.advances).toEqual([
+    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
+  ])
 })

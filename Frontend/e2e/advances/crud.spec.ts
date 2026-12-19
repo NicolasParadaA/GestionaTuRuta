@@ -1,11 +1,11 @@
-import { expect, test, type Page } from '../fixtures'
+import { expect, test, type APIRequestContext, type Page } from '../fixtures'
 import {
   advanceGroup,
   fillAdvance,
-  minimalLegacyTrip,
   openTripEditor,
   saveTripAndReturnToList,
-  seedLegacyTrip,
+  seedApiTripsWithExpenses,
+  seedTrip,
   type AdvanceFields,
 } from '../support'
 
@@ -17,14 +17,12 @@ test.use({ viewport: { width: 390, height: 844 } })
  * A1 y A2 (CA1): los abonos anotados dentro del flete vuelven a verse, con sus datos, al volver a
  * abrir ese flete, y un viaje puede llevar más de uno.
  *
- * Historia 1: el alta de un flete y «Mis fletes» ya viven en la API (solo el núcleo), mientras que
- * el editor de abonos sigue leyendo y escribiendo `localStorage` hasta las historias 5–9. Por eso
- * estas pruebas siembran un flete guardado en el almacén local y abren su editor por la dirección
- * `/fletes/:id/editar`: «Mis fletes» ya no lista los fletes guardados en el navegador. El recorrido
- * de los abonos es el de siempre: se anotan en el editor, se guarda y se vuelve a abrir el flete.
+ * Historia 6: los abonos viajan y persisten en la API junto con el flete. Por eso estas pruebas
+ * siembran el flete con sus abonos por la API y abren su editor por la dirección
+ * `/fletes/:id/editar`.
  *
- * El almacén local solo se **escribe** para sembrar el flete heredado que el editor todavía espera;
- * las afirmaciones se hacen sobre lo que muestra la pantalla.
+ * Las afirmaciones se hacen sobre lo que muestra la pantalla y, cuando se guarda el flete, sobre
+ * sus abonos persistidos en la API.
  *
  * Los campos del abono llevan en su rótulo la palabra «abono» a propósito: el flete ya tiene una
  * «Fecha», y dos controles con el mismo nombre accesible dejan ambiguas las búsquedas por nombre
@@ -54,23 +52,40 @@ const secondAdvance: AdvanceFields = {
   amount: '40000',
 }
 
-/** La identidad del flete sembrado en el almacén local que abre el editor. */
+/** La identidad del flete sembrado en la API que abre el editor. */
 const localTripId = 'flete-local-1'
 
 /** El primer abono. */
 const firstAdvance = (page: Page) => advanceGroup(page, 1)
 
-/** Abre el editor de un flete sembrado en el almacén local. */
+/** Abre el editor de un flete sembrado en la API. */
 const openSeededEditor = (page: Page): Promise<void> => openTripEditor(page, localTripId)
 
-/** Siembra un flete local sin registros y abre su editor: el camino de estas pruebas. */
-async function openLocalTrip(page: Page): Promise<void> {
-  await seedLegacyTrip(page, minimalLegacyTrip(trip))
+type StoredAdvance = { id: string; date: string; concept: string; amount: number | null }
+type StoredTrip = {
+  date: string
+  destination: string
+  notes: string
+  advances: StoredAdvance[]
+}
+
+/** Lee el flete guardado en la API para comprobar que sus abonos persisten allí y en su orden. */
+async function storedTrip(request: APIRequestContext, tripId: string): Promise<StoredTrip> {
+  const response = await request.get(`/trips/${tripId}`)
+  expect(response.status()).toBe(200)
+  return (await response.json()) as StoredTrip
+}
+
+/** Siembra un flete de la API sin registros y abre su editor: el camino de estas pruebas. */
+async function openLocalTrip(page: Page, request: APIRequestContext): Promise<void> {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: localTripId, date: trip.date, destination: trip.destination }),
+  ])
   await openSeededEditor(page)
 }
 
-test('anotar un abono en un flete y verlo al volver a abrirlo', async ({ page }) => {
-  await openLocalTrip(page)
+test('anotar un abono en un flete y verlo al volver a abrirlo', async ({ page, request }) => {
+  await openLocalTrip(page, request)
 
   // El flete sembrado no trae abonos y parte con el acordeón colapsado: + Abono despliega la sección.
   await page.getByRole('button', { name: '+ Abono', exact: true }).click()
@@ -81,6 +96,11 @@ test('anotar un abono en un flete y verlo al volver a abrirlo', async ({ page })
   await abono.getByLabel('Monto recibido (CLP)', { exact: true }).fill(advance.amount)
 
   await saveTripAndReturnToList(page)
+
+  const saved = await storedTrip(request, localTripId)
+  expect(saved.advances).toEqual([
+    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
+  ])
 
   // Se vuelve a abrir el flete sembrado: «Mis fletes» solo lista los fletes de la API.
   await openSeededEditor(page)
@@ -100,8 +120,8 @@ test('anotar un abono en un flete y verlo al volver a abrirlo', async ({ page })
  * se afirman **exactamente dos** grupos, porque una fila vacía de más —la que el formulario ofrece
  * al empezar— sería un abono fantasma que nadie anotó y rompería la lista al sumar plata.
  */
-test('anotar dos abonos en el mismo flete y conservar ambos', async ({ page }) => {
-  await openLocalTrip(page)
+test('anotar dos abonos en el mismo flete y conservar ambos', async ({ page, request }) => {
+  await openLocalTrip(page, request)
 
   await fillAdvance(page, 1, advance)
 
@@ -109,6 +129,12 @@ test('anotar dos abonos en el mismo flete y conservar ambos', async ({ page }) =
   await fillAdvance(page, 2, secondAdvance)
 
   await saveTripAndReturnToList(page)
+
+  const saved = await storedTrip(request, localTripId)
+  expect(saved.advances).toEqual([
+    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
+    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 40000 },
+  ])
 
   await openSeededEditor(page)
 
@@ -139,13 +165,13 @@ test('anotar dos abonos en el mismo flete y conservar ambos', async ({ page }) =
 /**
  * A3 (CA2): después de recargar, los abonos siguen ahí con sus datos.
  *
- * A1 ya los lee del almacenamiento al reabrir el flete dentro de la misma visita. Lo que agrega
- * esta prueba es volver a abrir la aplicación: la página se recarga **dos veces**, una sobre el
- * listado y otra sobre la dirección del flete abierto. Un guardado que viviera en memoria pasaría
- * A1 y fallaría aquí; un guardado que solo conservara el primer abono también.
+ * A1 ya los lee de la API al reabrir el flete dentro de la misma visita. Lo que agrega esta
+ * prueba es volver a abrir la aplicación: la página se recarga **dos veces**, una sobre el listado
+ * y otra sobre la dirección del flete abierto. Un guardado que viviera en memoria pasaría A1 y
+ * fallaría aquí; un guardado que solo conservara el primer abono también.
  */
-test('recuperar los abonos y sus datos después de recargar', async ({ page }) => {
-  await openLocalTrip(page)
+test('recuperar los abonos y sus datos después de recargar', async ({ page, request }) => {
+  await openLocalTrip(page, request)
 
   await fillAdvance(page, 1, advance)
   await page.getByRole('button', { name: 'Agregar otro abono' }).click()
@@ -153,10 +179,16 @@ test('recuperar los abonos y sus datos después de recargar', async ({ page }) =
 
   await saveTripAndReturnToList(page)
 
+  const saved = await storedTrip(request, localTripId)
+  expect(saved.advances).toEqual([
+    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
+    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 40000 },
+  ])
+
   // Primera recarga: sobre el listado, como volver a abrir la aplicación.
   await page.reload()
 
-  // El editor del flete sembrado se abre por su dirección: la lista no muestra fletes locales.
+  // El editor del flete sembrado se abre por su dirección.
   await openSeededEditor(page)
 
   // Segunda recarga: sobre la dirección del flete abierto.
@@ -190,11 +222,11 @@ test('recuperar los abonos y sus datos después de recargar', async ({ page }) =
  * «No duplicar» se afirma sobre los abonos: no aparece un tercer abono en el flete. El viaje se
  * reabre por su propia identidad, así que corregir tampoco anota un flete nuevo.
  */
-test('corregir el monto de un abono sin duplicarlo', async ({ page }) => {
+test('corregir el monto de un abono sin duplicarlo', async ({ page, request }) => {
   /** El monto corregido del segundo abono. */
   const correctedAmount = '180000'
 
-  await openLocalTrip(page)
+  await openLocalTrip(page, request)
 
   await fillAdvance(page, 1, advance)
   await page.getByRole('button', { name: 'Agregar otro abono' }).click()
@@ -210,6 +242,12 @@ test('corregir el monto de un abono sin duplicarlo', async ({ page }) => {
     .fill(correctedAmount)
 
   await saveTripAndReturnToList(page)
+
+  const saved = await storedTrip(request, localTripId)
+  expect(saved.advances).toEqual([
+    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
+    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 180000 },
+  ])
 
   // El flete sigue siendo el mismo: se reabre su editor y es el único flete guardado ahí.
   await openSeededEditor(page)
@@ -239,8 +277,8 @@ test('corregir el monto de un abono sin duplicarlo', async ({ page }) => {
  * lo mismo. Un «cancelar» que ya hubiera sacado el abono del estado pasaría la primera mirada y
  * fallaría aquí.
  */
-test('cancelar la eliminación de un abono y conservarlo tal como estaba', async ({ page }) => {
-  await openLocalTrip(page)
+test('cancelar la eliminación de un abono y conservarlo tal como estaba', async ({ page, request }) => {
+  await openLocalTrip(page, request)
 
   await fillAdvance(page, 1, advance)
   await page.getByRole('button', { name: 'Agregar otro abono' }).click()
@@ -268,6 +306,11 @@ test('cancelar la eliminación de un abono y conservarlo tal como estaba', async
 
   // Y sigue guardado: se guarda el flete, se vuelve a abrir y está igual.
   await saveTripAndReturnToList(page)
+  const saved = await storedTrip(request, localTripId)
+  expect(saved.advances).toEqual([
+    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
+    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 40000 },
+  ])
   await openSeededEditor(page)
 
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(2)
@@ -286,8 +329,8 @@ test('cancelar la eliminación de un abono y conservarlo tal como estaba', async
  * el abono equivocado. Después se guarda, se vuelve a abrir, se recarga y se afirma lo mismo: un
  * abono borrado que solo se hubiera sacado de la pantalla reaparecería aquí.
  */
-test('eliminar un abono deja intactos los demás y no vuelve al recargar', async ({ page }) => {
-  await openLocalTrip(page)
+test('eliminar un abono deja intactos los demás y no vuelve al recargar', async ({ page, request }) => {
+  await openLocalTrip(page, request)
 
   await fillAdvance(page, 1, advance)
   await page.getByRole('button', { name: 'Agregar otro abono' }).click()
@@ -318,6 +361,10 @@ test('eliminar un abono deja intactos los demás y no vuelve al recargar', async
 
   // Guardado y vuelto a abrir: un folio menos, y el que queda es el mismo.
   await saveTripAndReturnToList(page)
+  const saved = await storedTrip(request, localTripId)
+  expect(saved.advances).toEqual([
+    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 40000 },
+  ])
   await openSeededEditor(page)
 
   // Y después de recargar sigue habiendo uno: el borrado no vuelve.
@@ -336,11 +383,11 @@ test('eliminar un abono deja intactos los demás y no vuelve al recargar', async
  * cambian concepto y monto, se cambia uno solo de los dos abonos, y además se afirma que los datos
  * del flete siguen como estaban: guardar desde el editor no puede llevarse el viaje.
  */
-test('corregir concepto y monto de un abono deja el flete como estaba', async ({ page }) => {
+test('corregir concepto y monto de un abono deja el flete como estaba', async ({ page, request }) => {
   /** Concepto y monto corregidos del segundo abono. */
   const corrected: AdvanceFields = { concept: 'Peaje y estacionamiento', amount: '99000' }
 
-  await openLocalTrip(page)
+  await openLocalTrip(page, request)
 
   await fillAdvance(page, 1, advance)
   await page.getByRole('button', { name: 'Agregar otro abono' }).click()
@@ -355,6 +402,13 @@ test('corregir concepto y monto de un abono deja el flete como estaba', async ({
     .fill(corrected.amount)
 
   await saveTripAndReturnToList(page)
+  const saved = await storedTrip(request, localTripId)
+  expect(saved.advances).toEqual([
+    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
+    { id: expect.any(String), date: '', concept: corrected.concept, amount: 99000 },
+  ])
+  expect(saved.date).toBe(trip.date)
+  expect(saved.destination).toBe(trip.destination)
   await openSeededEditor(page)
 
   // El segundo abono conserva la fecha del viaje y muestra concepto y monto corregidos.
@@ -392,13 +446,15 @@ test('corregir concepto y monto de un abono deja el flete como estaba', async ({
  * editor», que es el otro camino: el que llega después, cuando el viaje ya empezó y aparece un
  * depósito más. El flete sembrado ya trae su primer abono, como el viaje que ya estaba guardado.
  */
-test('anotar un abono en un flete ya guardado lo conserva al volver a abrirlo', async ({ page }) => {
-  await seedLegacyTrip(
-    page,
-    minimalLegacyTrip(trip, {
+test('anotar un abono en un flete ya guardado lo conserva al volver a abrirlo', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: localTripId,
+      date: trip.date,
+      destination: trip.destination,
       advances: [{ id: 'abono-1', date: trip.date, concept: advance.concept, amount: 150000 }],
     }),
-  )
+  ])
   await openSeededEditor(page)
 
   // El abono que llega después, con el viaje ya guardado.
@@ -406,6 +462,11 @@ test('anotar un abono en un flete ya guardado lo conserva al volver a abrirlo', 
   await fillAdvance(page, 2, secondAdvance)
 
   await saveTripAndReturnToList(page)
+  const saved = await storedTrip(request, localTripId)
+  expect(saved.advances).toEqual([
+    { id: 'abono-1', date: trip.date, concept: advance.concept, amount: 150000 },
+    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 40000 },
+  ])
   await openSeededEditor(page)
 
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(2)
