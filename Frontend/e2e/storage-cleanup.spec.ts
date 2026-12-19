@@ -93,3 +93,33 @@ test('al iniciar se eliminan las claves viejas de localStorage, se conservan las
   }
   expect(stored.unrelated, 'la clave ajena al legado se conserva').toBe(unrelatedValue)
 })
+
+test('si localStorage no está disponible al iniciar, la app monta igual y muestra los datos de la API', async ({
+  page,
+  request,
+}) => {
+  const trip = seedTrip({
+    id: 'flete-sin-storage',
+    date: '2026-06-15',
+    origin: 'Maipú',
+    destination: 'Rancagua',
+    product: 'Asfalto',
+  })
+  await seedApiTripsWithExpenses(page, request, [trip])
+
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('localStorage bloqueado')
+      },
+    })
+  })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/fletes')
+
+  const rows = mainRows(page)
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Maipú → Rancagua')
+})
