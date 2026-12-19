@@ -7,7 +7,7 @@ import type { FuelLoad } from './fuelLoad'
  *
  * Every field tolerates emptiness, because CA1 accepts a trip saved with nothing typed in.
  * Text fields hold `''` rather than `undefined`: the empty value survives the JSON round trip
- * through `localStorage` unchanged and the list can read every field without narrowing.
+ * through the API unchanged and the list can read every field without narrowing.
  */
 
 export type Trip = {
@@ -65,13 +65,11 @@ export type Trip = {
    */
   advances: Advance[]
   /**
-   * **Campo heredado.** Los gastos de este flete tal como los dejaba la Historia 3a.
+   * **Campo heredado.** Los gastos que la Historia 3a guardaba dentro del flete.
    *
-   * Desde la Historia 3b los gastos son una lista propia (`mi-cuaderno-de-ruta.gastos.v1`) y cada
-   * gasto lleva el `tripId` del viaje al que pertenece. Esta lista sobrevive solo para leer lo que
-   * ya estaba guardado: la migración la copia a la lista nueva y la vacía, y nadie más la escribe
-   * —un flete guardado hoy lleva `[]`—. Un flete anterior a la Historia 3a no trae la clave y se lee
-   * como `[]`, igual que los abonos.
+   * Desde la Historia 3b los gastos son una lista propia y cada gasto lleva el `tripId` del viaje
+   * al que pertenece; las pantallas los leen de la API (`GET /expenses`). La API no devuelve gastos
+   * dentro del flete y esta lista llega siempre `[]`; se conserva solo con la forma del dominio.
    */
   expenses: Expense[]
 }

@@ -7,7 +7,7 @@
  * expenses— is the global balance of a later story, not something this record knows about.
  *
  * Los tres datos toleran el vacío igual que los del flete: `date` y `concept` guardan `''` y no
- * `undefined`, para que el JSON de `localStorage` no pierda la clave, y `amount` es
+ * `undefined`, para que el JSON de la API no pierda la clave, y `amount` es
  * `number | null` por la misma razón que los kilos —`''` es «no lo completé» y `0` sería un
  * depósito de cero pesos—.
  */

@@ -27,11 +27,9 @@ export type TextField =
  * Los abonos llegan en estado y no del `FormData`: son una lista, y una fila que quedó entera vacía
  * se descarta aquí, para que un flete sin abonos no guarde filas en blanco.
  *
- * Los gastos **no** entran acá: desde la Historia 3b no viven en el flete. Llegan como parámetro
- * porque el campo `expenses` del flete sigue existiendo como heredado, y guardar el flete **no
- * puede vaciarlo**: es el único lugar donde están los gastos de quien todavía no migró —o de quien
- * no pudo, porque el almacén estaba lleno—, y borrarlos acá los perdería para siempre. La migración
- * es la única que lo vacía, y solo después de haber copiado.
+ * Los gastos **no** entran acá: desde la Historia 3b viven en su propia lista y se guardan con
+ * `replaceForTripInApi`. El campo heredado `expenses` del flete se conserva tal como llegó —la API
+ * lo entrega vacío— para no alterar la forma del dominio.
  */
 export function readTrip(
   form: HTMLFormElement,

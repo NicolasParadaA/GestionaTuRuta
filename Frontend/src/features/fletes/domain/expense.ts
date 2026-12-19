@@ -27,7 +27,7 @@ export function normalizeExpenseCategory(value: unknown): ExpenseCategory {
  * flete se corrige: su fecha u origen cambiarían en un lado y no en el otro.
  *
  * Los tres datos toleran el vacío como los del flete y los del abono: `date` y `concept` guardan
- * `''` y no `undefined`, para que el JSON de `localStorage` no pierda la clave, y `amount` es
+ * `''` y no `undefined`, para que el JSON de la API no pierda la clave, y `amount` es
  * `number | null` —`''` es «no lo completé» y `0` sería un gasto de cero pesos—.
  */
 export type Expense = {
@@ -37,8 +37,7 @@ export type Expense = {
    * La identidad del flete al que pertenece el gasto, o `null` cuando no pertenece a ninguno.
    *
    * Es la única referencia entre las dos listas: el editor del flete filtra por este campo y la
-   * pantalla «Gastos» los muestra todos. Un gasto migrado desde el flete que lo tenía adentro
-   * llega con la identidad de ese flete (Historia 3b, «Migración de lo guardado»).
+   * pantalla «Gastos» los muestra todos. Un gasto general —creado sin flete— guarda `null`.
    */
   tripId: string | null
   /** `YYYY-MM-DD`, exactly as the native date input reports it; `''` while unknown. */

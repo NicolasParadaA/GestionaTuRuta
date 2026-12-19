@@ -5,10 +5,10 @@ import type { Trip } from './trip'
  * antiguo.
  *
  * Vive en el dominio y no en la pantalla porque es una regla del cuaderno, no un detalle de
- * esta lista: el chofer anota fletes y espera ver arriba el último que hizo. Por eso el puerto
- * sigue entregando los fletes en el orden en que se guardaron —el orden del guardado es un
- * asunto del guardado— y el orden de lectura se decide aquí, en una función pura que no muta
- * su entrada ni conoce `localStorage`.
+ * esta lista: el chofer anota fletes y espera ver arriba el último que hizo. Por eso la API
+ * entrega los fletes en el orden en que se guardaron —el orden del guardado es un asunto del
+ * guardado— y el orden de lectura se decide aquí, en una función pura que no muta su entrada ni
+ * conoce el almacenamiento.
  *
  * Los fletes sin fecha (`date === ''`) van **al final**, después de todos los fechados, y
  * conservan entre ellos el orden en que se guardaron. Es la posición que fija `plan.md`: un
