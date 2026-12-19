@@ -4,7 +4,7 @@ Aplicación web mobile-first para que un camionero registre sus fletes, abonos, 
 
 ## Estado
 
-El frontend conserva implementadas las cinco historias funcionales del cuaderno de ruta (fletes, abonos, gastos, saldo, combustible y su rediseño Penpot/Stitch). La fase de backend está en curso: la **Historia 1** migra el alta y el listado de fletes a una API Express 5 con PostgreSQL (Supabase) y Drizzle, y retira la lectura de fletes desde `localStorage` mostrando «No hay fletes registrados» cuando la API está vacía. El resto de pantallas continúa usando `localStorage` hasta que migren sus historias (combustible, abonos, gastos, edición e Inicio).
+El frontend conserva implementadas las cinco historias funcionales del cuaderno de ruta (fletes, abonos, gastos, saldo, combustible y su rediseño Penpot/Stitch). La capa de datos es solo API: fletes, combustible, abonos y gastos se leen y guardan en una API Express 5 con PostgreSQL (Supabase) y Drizzle, e Inicio, edición, «Mis fletes» y «Mis gastos» ya no leen ni escriben datos de negocio en `localStorage`. Los datos viejos que queden en el navegador (`fletes.v1`, `gastos.v1`, `migracion.json` y `fletes-anidados.v1`) se eliminan al iniciar la aplicación: la API es la única fuente.
 
 La suite E2E de Playwright corre contra la API Express y un esquema PostgreSQL de prueba aislado por worker (`gestion_rutas_e2e_w<N>`) que se crea, migra y borra por corrida; no toca los datos reales. El proyecto no tiene autenticación ni sincronización: es para un solo dueño/dispositivo.
 
@@ -22,12 +22,12 @@ Los criterios, decisiones y pruebas de cada historia están en [plan.md](plan.md
 Frontend/
   src/app/                 entrada, router, layout y pantalla de inicio
   src/features/fletes/     dominio, datos y UI de fletes, abonos, gastos y combustible
-  src/lib/                 utilidades compartidas de fechas, identidad y números
+  src/lib/                 utilidades compartidas de fechas, identidad, números y limpieza de datos viejos del navegador
   e2e/                     pruebas end-to-end por funcionalidad + support/ compartido
   tests/unit/              pruebas unitarias de dominio puro
 Backend/
   src/                     configuración, app Express, arranque y scripts de base/API
-  src/features/fletes/     esquema Drizzle, validación Zod, repositorio y rutas HTTP de fletes
+  src/features/fletes/     esquema Drizzle, validación Zod, repositorios y rutas HTTP de fletes y gastos
   drizzle/                 migraciones y metadatos de Drizzle
   tests/                   pruebas de integración contra PostgreSQL
 design/                    sistema visual y referencias de diseño
@@ -84,7 +84,7 @@ cd Backend
 npm run db:check
 ```
 
-La API expone `GET /health`, `GET /trips` y `POST /trips`. Las pruebas backend (`npm test`) usan esquemas temporales propios y no modifican los datos reales.
+La API expone `GET /health`, `GET /trips`, `GET /trips/:id`, `POST /trips`, `PUT /trips/:id`, `PUT /trips/:tripId/expenses`, `GET /expenses` y `PUT /expenses`. Las pruebas backend (`npm test`) usan esquemas temporales propios y no modifican los datos reales.
 
 ## Documentación
 

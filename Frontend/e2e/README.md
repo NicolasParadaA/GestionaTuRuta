@@ -10,15 +10,16 @@ npm run test:e2e
 The runner starts the Vite dev server on `http://localhost:5199` automatically and reuses an
 already running server, so `npm run dev -- --port 5199 --strictPort` may stay open in another
 terminal. Playwright also starts the Express API on port 3210 (`PLAYWRIGHT_API_PORT` to change it)
-against an isolated PostgreSQL schema per Playwright worker; Vite proxies `/trips` to it.
+against an isolated PostgreSQL schema per Playwright worker; Vite proxies `/trips` to it and the
+API also serves `/expenses` for the expense screens.
 
 Each worker gets a schema named `gestion_rutas_e2e_w<workerIndex>`. The fixtures
 (`e2e/fixtures.ts`) send the schema name in the `x-e2e-schema` header for browser and API requests,
-and an automatic fixture calls `POST /__e2e/reset` before every test so that worker's `trips` table
-starts empty. Workers are isolated from each other and run in parallel using Playwright's default
-worker count; set `PLAYWRIGHT_WORKERS=1` (or another number) to override it. `global-teardown.ts`
-runs `npm run e2e:drop` when the suite ends, which drops every schema whose name starts with
-`gestion_rutas_e2e`.
+and an automatic fixture calls `POST /__e2e/reset` before every test so that worker's trips, fuel
+loads, advances and expenses start empty. Workers are isolated from each other and run in parallel
+using Playwright's default worker count; set `PLAYWRIGHT_WORKERS=1` (or another number) to override
+it. `global-teardown.ts` runs `npm run e2e:drop` when the suite ends, which drops every schema whose
+name starts with `gestion_rutas_e2e`.
 
 The Playwright web server passes `--bypass-lock` to Vite because Vite 8 keeps a per-project lock;
 that lets the suite use its own port even if a developer dev server is open on 5173.
@@ -46,12 +47,18 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **119 tests across 40 spec files**. Pure domain rules live separately
+The E2E suite currently has **115 tests across 38 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
   `GET /trips`; `fixtures.ts` resets the worker E2E API per test (`POST /__e2e/reset`) and
-  `apiTrips.ts` seeds core trips through the API.
+  seeds API requests with the worker schema header. `apiTrips.ts` seeds trips with their fuel loads
+  and advances through the API, and `apiExpenses.ts` seeds expenses through `PUT /expenses`. The
+  shared `seedApiTripsWithExpenses` helper seeds trips first and then expenses before installing
+  the fixed clock.
+- **Browser startup cleanup**: `storage-cleanup.spec.ts` seeds the four old `localStorage` keys and
+  an unrelated key before load, verifies the four are removed while the unrelated key stays, and
+  that the API-backed «Mis fletes» keeps working.
 - **Shell, navigation and original trip flows**: `navigation.spec.ts` and `desktop-layout.spec.ts`
   cover the desktop top bar, skip link, mobile/desktop headers, responsive editor columns and
   48 px mobile actions; `back-navigation.spec.ts` covers the PrimeReact «Volver atrás» button;
@@ -60,27 +67,27 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   `trip-order.spec.ts`, `trip-undated.spec.ts`, `trip-values.spec.ts`, `trip-weight.spec.ts`,
   `trip-field-limits.spec.ts` and `trip-balance.spec.ts` preserve trip/list/edit rules.
 - **Trip list (`trip-list/`)**: `status-filters.spec.ts` (derived states, chips and `aria-pressed`,
-  filter empty state), `api-legacy.spec.ts` (API trips shown, legacy localStorage trips ignored,
-  explicit Historia 1 AC3 legacy assertion), `drafts-metrics.spec.ts` (draft hints/saved time,
-  metrics and monthly desktop subtitle), `layout.spec.ts` (desktop header and 48 px mobile
-  header/tabs/CTA).
-- **Fuel, advances and trip expenses**: `fuel/` splits CRUD, efficiency UI and validation;
-  `advances/` splits CRUD and validation/legacy edge cases; `trip-expenses/` splits CRUD and
-  validation. They still seed legacy `localStorage` for the editor until Historias 3 and 5–9.
+  filter empty state), `drafts-metrics.spec.ts` (draft hints/saved time, metrics and monthly
+  desktop subtitle), `layout.spec.ts` (desktop header and 48 px mobile header/tabs/CTA).
+- **Fuel, advances and trip expenses**: `fuel/` splits CRUD, efficiency UI and validation and
+  seeds fuel loads through the API; `advances/` splits CRUD and validation/edge cases and
+  seeds advances through the API; `trip-expenses/` splits CRUD and validation, seeds the trip
+  through the API and verifies expenses persisted by `PUT /trips/:id/expenses`.
 - **Expenses (`expenses/`)**: `summary.spec.ts` (monthly summary and calendar boundaries),
   `movements.spec.ts` (chips, ordering, metadata, keyboard), `crud.spec.ts` (create/edit/delete
-  and assigning trips), `validation.spec.ts` (completeness, limits, effective dates),
-  `layout.spec.ts` (mobile/desktop headers and 48 px), and the moved migration/storage specs
-  `expenses-migration.spec.ts`, `expenses-migration-recovery.spec.ts` and
-  `expenses-storage-full.spec.ts`.
-- **Home, form and records**: `home/summary.spec.ts` (counters, latest draft, legacy migration
-  dedupe) and `home/layout.spec.ts`; `form/behavior.spec.ts` (step transition, labels/placeholders,
+  and assigning trips), `general.spec.ts` (Historia 8 S1: a general expense created through the UI
+  persists via the API, counts in the monthly summary and movements, and does not affect any trip
+  balance), `validation.spec.ts` (completeness, limits, effective dates) and `layout.spec.ts`
+  (mobile/desktop headers and 48 px).
+- **Home, form and records**: `home/summary.spec.ts` (counters, latest draft) and
+  `home/layout.spec.ts`; `form/behavior.spec.ts` (step transition, labels/placeholders,
   derived badge, odometers/focus) and `form/layout.spec.ts` (mobile/desktop shell, 48 px, accordion
   and desktop layout); `records/behavior.spec.ts` (totals, readonly dates, edit/delete condensed
-  rows) and `records/layout.spec.ts` (mobile cards, desktop rows, `matchMedia` fallback).
-- **Support (`support/`)**: shared clock/date/format helpers, seed factories and storage seeds,
-  trip editor section/row fillers, expense dialog drivers, layout box/touch-target helpers and
-  storage-failure trap. See `support/index.ts`.
+  rows) and `records/layout.spec.ts` (mobile cards, desktop rows, `matchMedia` fallback). Expense
+  fixtures in these specs are seeded through the API.
+- **Support (`support/`)**: shared clock/date/format helpers, seed factories, API trip/expense
+  seeds and trip editor section/row fillers, expense dialog drivers, and layout box/touch-target
+  helpers. See `support/index.ts`.
 
 Product criteria and decisions live in the root `plan.md`, `backlog.md` and
 `odd/tasks/penpot-parity.md`.
@@ -116,14 +123,15 @@ npm test
 - **One or two critical full flows stay full flows** (Inicio → Nuevo flete → Mis fletes → reload,
   navigation/back, empty state). Edge cases seed data through the API or open a direct route
   (`/fletes/nuevo`, `/fletes/:id/editar`) instead of repeating the same navigation.
-- **Seed with API/builders first.** Use `seedTripsViaApi`, `seedTrip`, `seedExpense`,
-  `seedStorage` and `installClock` from `support/`. Keep genuinely test-specific data local.
-- **Legacy `localStorage` seeding stays honest while Historias 2–9 migrate.** Tests of screens
-  that still read `localStorage` seed legacy records and say so in their comments; they assert
-  visible behavior, never internal repository state. The only explicit legacy `localStorage`
-  storage assertion required by an AC is the Historia 1 AC3 test in `trip-list/api-legacy.spec.ts`.
-  When a screen migrates, replace its transitional legacy seeds with API builders and remove
-  obsolete migration helpers.
+- **Seed with the API and builders first.** Use `seedTripsViaApi`, `seedExpensesViaApi`,
+  `seedApiTripsWithExpenses`, `seedTrip`, `seedExpense` and `installClock` from `support/`.
+  Expenses are persisted through `PUT /expenses` or `PUT /trips/:id/expenses`, never seeded as the
+  source of truth in `localStorage`. Keep genuinely test-specific data local.
+- **Old browser data is deleted on startup.** `storage-cleanup.spec.ts` is the only test that
+  seeds the four old `localStorage` keys; it seeds them directly before load, verifies they are
+  `null` afterward, that an unrelated key survives, and that the API-backed UI still works. No
+  screen reads `gastos.v1`, `migracion.json`, `fletes-anidados.v1` or `fletes.v1`, and no legacy
+  `localStorage` seed helper remains.
 - **Every test is independent and deterministic.** The automatic reset clears the worker schema
   before each test, and the clock is fixed (`fixedNow`, 15 Dec 2026 noon local) before navigating
   whenever a screen shows a date, period or saved-time label.
