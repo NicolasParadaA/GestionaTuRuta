@@ -3,8 +3,10 @@
  * Cancelar, Escape y el fondo cierran por `onCancel`, y solo el botón explícito confirma.
  */
 
+import { useRef, useState } from 'react'
 import { Button } from 'primereact/button'
 import { Dialog } from 'primereact/dialog'
+import { Spinner } from '../../../components/ui/LoadingSpinner'
 
 type Props = {
   /** `true` mientras hay algo a la espera de confirmación. */
@@ -15,8 +17,8 @@ type Props = {
   description: string
   /** El texto del botón que sí borra. */
   confirmLabel: string
-  /** Confirmación aceptada: el padre borra y cierra. */
-  onConfirm: () => void
+  /** Confirmación aceptada: el padre borra y cierra; si devuelve promesa, el diálogo espera. */
+  onConfirm: () => void | Promise<void>
   /** Cancelación, por el botón, Escape o el fondo: el padre no borra nada y cierra. */
   onCancel: () => void
 }
@@ -29,11 +31,31 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: Props) {
+  const [pending, setPending] = useState(false)
+  const pendingRef = useRef(false)
+
+  const handleConfirm = async () => {
+    if (pendingRef.current) return
+    pendingRef.current = true
+    setPending(true)
+    try {
+      await onConfirm()
+    } finally {
+      pendingRef.current = false
+      setPending(false)
+    }
+  }
+
+  const handleCancel = () => {
+    if (pendingRef.current) return
+    onCancel()
+  }
+
   // PrimeReact desactiva Escape con `closable={false}`: ocultamos la X por separado.
   return (
     <Dialog
       visible={open}
-      onHide={onCancel}
+      onHide={handleCancel}
       modal
       dismissableMask
       closeOnEscape
@@ -50,16 +72,21 @@ export function ConfirmDialog({
             label="Cancelar"
             severity="secondary"
             outlined
+            disabled={pending}
             className="min-h-12"
-            onClick={onCancel}
+            onClick={handleCancel}
           />
           <Button
             type="button"
-            label={confirmLabel}
+            disabled={pending}
+            aria-busy={pending || undefined}
             severity="danger"
-            className="min-h-12"
-            onClick={onConfirm}
-          />
+            className="inline-flex min-h-12 items-center justify-center gap-2"
+            onClick={handleConfirm}
+          >
+            {pending && <Spinner className="text-base" />}
+            <span>{confirmLabel}</span>
+          </Button>
         </div>
       }
     >

@@ -6,6 +6,7 @@ import type { Expense } from '../features/fletes/domain/expense'
 import { monthlySummaryOf } from '../features/fletes/domain/monthlySummary'
 import type { Trip } from '../features/fletes/domain/trip'
 import { latestDraftOf, tripCountsOf } from '../features/fletes/domain/tripStatus'
+import { LoadingState } from '../components/ui/LoadingSpinner'
 import { formatMonthName, formatSavedTime } from '../lib/date'
 import { formatMoney } from '../lib/number'
 import { greetingOf, truckPeriodLineOf } from '../lib/profile'
@@ -35,6 +36,7 @@ const counted = (count: number, singular: string, plural: string): string =>
 export function HomeScreen() {
   const [trips, setTrips] = useState<Trip[]>([])
   const [expenses, setExpenses] = useState<Expense[]>([])
+  const [loading, setLoading] = useState(true)
 
   // Los fletes y los gastos llegan de la API después del primer render; la bandera `active`
   // descarta la respuesta que llegue cuando la pantalla ya se desmontó. Un fallo de red deja los
@@ -51,6 +53,9 @@ export function HomeScreen() {
       })
       .catch(() => {
         // Los contadores quedan como están; no hay pantalla de error en esta historia.
+      })
+      .finally(() => {
+        if (active) setLoading(false)
       })
 
     return () => {
@@ -111,6 +116,8 @@ export function HomeScreen() {
           >
             <h2 className="text-base font-semibold text-gray-900">¿Qué quieres hacer hoy?</h2>
 
+            {loading && <LoadingState label="Cargando inicio" />}
+
             <Link
               to="/fletes/nuevo"
               aria-labelledby="inicio-accion-nuevo"
@@ -151,12 +158,16 @@ export function HomeScreen() {
                     >
                       Ver mis fletes
                     </span>
-                    <span className="text-sm text-gray-600 tabular-nums lg:hidden">
-                      {fleetMobileSubtitle}
-                    </span>
-                    <span className="hidden text-sm text-gray-600 tabular-nums lg:inline">
-                      {fleetDesktopSubtitle}
-                    </span>
+                    {!loading && (
+                      <>
+                        <span className="text-sm text-gray-600 tabular-nums lg:hidden">
+                          {fleetMobileSubtitle}
+                        </span>
+                        <span className="hidden text-sm text-gray-600 tabular-nums lg:inline">
+                          {fleetDesktopSubtitle}
+                        </span>
+                      </>
+                    )}
                   </span>
                 </span>
                 <i
@@ -182,12 +193,16 @@ export function HomeScreen() {
                     >
                       Ver mis gastos
                     </span>
-                    <span className="text-sm text-gray-600 tabular-nums lg:hidden">
-                      {expensesMobileSubtitle}
-                    </span>
-                    <span className="hidden text-sm text-gray-600 tabular-nums lg:inline">
-                      {expensesDesktopSubtitle}
-                    </span>
+                    {!loading && (
+                      <>
+                        <span className="text-sm text-gray-600 tabular-nums lg:hidden">
+                          {expensesMobileSubtitle}
+                        </span>
+                        <span className="hidden text-sm text-gray-600 tabular-nums lg:inline">
+                          {expensesDesktopSubtitle}
+                        </span>
+                      </>
+                    )}
                   </span>
                 </span>
                 <i

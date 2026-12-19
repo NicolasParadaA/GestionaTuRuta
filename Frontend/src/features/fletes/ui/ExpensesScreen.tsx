@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { formatMonthYear, formatMonthYearLower, formatShortDate } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
 import { listExpensesFromApi, replaceAllExpensesInApi } from '../data/apiExpenseRepository'
@@ -61,6 +62,7 @@ type DialogTarget = { mode: 'create' } | { mode: 'edit'; expenseId: string }
 export function ExpensesScreen() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [trips, setTrips] = useState<Trip[]>([])
+  const [loading, setLoading] = useState(true)
   const editedRef = useRef(false)
   const loadedRef = useRef(false)
   const loadExpensesRef = useRef<Promise<Expense[]> | null>(null)
@@ -81,6 +83,9 @@ export function ExpensesScreen() {
           if (!editedRef.current) setExpenses(expensesResult.value)
         }
         if (tripsResult.status === 'fulfilled') setTrips(tripsResult.value)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
       })
 
     return () => {
@@ -179,7 +184,9 @@ export function ExpensesScreen() {
             <h1 className="truncate text-xl font-semibold text-gray-900">Mis gastos</h1>
           </div>
           <div className="flex shrink-0 flex-col items-end">
-            <span className="text-xs font-medium text-gray-500 tabular-nums">{countLabel}</span>
+            {!loading && (
+              <span className="text-xs font-medium text-gray-500 tabular-nums">{countLabel}</span>
+            )}
             <span className="text-xs font-medium text-gray-500">{currentPeriod}</span>
           </div>
         </div>
@@ -223,44 +230,50 @@ export function ExpensesScreen() {
       </header>
 
       <div className="px-4 pb-24 pt-4 lg:px-0 lg:pb-0 lg:pt-6">
-        <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
-          <div className="lg:col-span-4">
-            <MonthlySummaryCard summary={summary} />
-          </div>
-
-          <section
-            aria-label="Detalle de gastos"
-            className="flex flex-col gap-2 lg:col-span-8"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-gray-900">Movimientos registrados</h2>
-              <span className="text-xs font-medium text-gray-500 tabular-nums">{countLabel}</span>
+        {loading ? (
+          <LoadingState label="Cargando gastos" />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
+            <div className="lg:col-span-4">
+              <MonthlySummaryCard summary={summary} />
             </div>
 
-            {movements.length === 0 ? (
-              <p
-                role="status"
-                className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600"
-              >
-                Todavía no hay gastos guardados. Los que anotes en un flete aparecerán aquí.
-              </p>
-            ) : visibleMovements.length === 0 ? (
-              <p
-                role="status"
-                className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600"
-              >
-                No hay movimientos que coincidan con este filtro.
-              </p>
-            ) : (
-              <MovementList
-                movements={visibleMovements}
-                onOpenExpense={(expenseId) =>
-                  setDialogTarget({ mode: 'edit', expenseId })
-                }
-              />
-            )}
-          </section>
-        </div>
+            <section
+              aria-label="Detalle de gastos"
+              className="flex flex-col gap-2 lg:col-span-8"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-gray-900">Movimientos registrados</h2>
+                <span className="text-xs font-medium text-gray-500 tabular-nums">
+                  {countLabel}
+                </span>
+              </div>
+
+              {movements.length === 0 ? (
+                <p
+                  role="status"
+                  className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600"
+                >
+                  Todavía no hay gastos guardados. Los que anotes en un flete aparecerán aquí.
+                </p>
+              ) : visibleMovements.length === 0 ? (
+                <p
+                  role="status"
+                  className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600"
+                >
+                  No hay movimientos que coincidan con este filtro.
+                </p>
+              ) : (
+                <MovementList
+                  movements={visibleMovements}
+                  onOpenExpense={(expenseId) =>
+                    setDialogTarget({ mode: 'edit', expenseId })
+                  }
+                />
+              )}
+            </section>
+          </div>
+        )}
       </div>
 
       <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { listExpensesFromApi } from '../data/apiExpenseRepository'
 import { getTripFromApi } from '../data/apiTripRepository'
 import type { Expense } from '../domain/expense'
@@ -48,7 +49,13 @@ export function EditTripScreen() {
     }
   }, [tripId])
 
-  if (loaded === null || loaded.tripId !== tripId) return null
+  if (loaded === null || loaded.tripId !== tripId) {
+    return (
+      <div className="px-4 py-6 lg:px-0 lg:py-0">
+        <LoadingState label="Cargando flete" />
+      </div>
+    )
+  }
 
   const { trip } = loaded
   if (trip === null) {

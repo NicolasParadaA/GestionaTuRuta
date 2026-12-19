@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Button } from 'primereact/button'
 import { Dialog } from 'primereact/dialog'
+import { Spinner } from '../../../components/ui/LoadingSpinner'
 import { formatDate } from '../../../lib/date'
 import type { Expense } from '../domain/expense'
 import { tripDateOf } from '../domain/expenseOrder'
@@ -24,7 +25,7 @@ type Props = {
   /** Los fletes guardados, que son las opciones del selector. */
   trips: readonly Trip[]
   onCancel: () => void
-  onSave: (expense: Expense) => void
+  onSave: (expense: Expense) => Promise<void>
   onDelete?: (id: string) => void
 }
 
@@ -41,13 +42,21 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
   const [draft, setDraft] = useState<Expense>(() =>
     expense === null ? newExpense() : { ...expense },
   )
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
 
   const update = (patch: Partial<Expense>) => setDraft((current) => ({ ...current, ...patch }))
 
   const tripDate = tripDateOf(draft, trips)
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleCancel = () => {
+    if (savingRef.current) return
+    onCancel()
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (savingRef.current) return
 
     // Una fila entera vacía no se guarda, igual que en el editor del flete. En edición se cancela
     // sin destruir el gasto que ya estaba guardado.
@@ -56,13 +65,20 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
       return
     }
 
-    onSave(draft)
+    savingRef.current = true
+    setSaving(true)
+    try {
+      await onSave(draft)
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
   }
 
   return (
     <Dialog
       visible
-      onHide={onCancel}
+      onHide={handleCancel}
       modal
       dismissableMask
       closeOnEscape
@@ -72,7 +88,7 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
       header={editing ? 'Editar gasto' : 'Anotar gasto en flete'}
       className="w-11/12 max-w-lg"
     >
-      <form className="grid gap-4" onSubmit={handleSubmit} noValidate>
+      <form className="grid gap-4" onSubmit={handleSubmit} noValidate aria-busy={saving || undefined}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="grid gap-2">
             <label
@@ -110,6 +126,7 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
               type="button"
               text
               severity="danger"
+              disabled={saving}
               onClick={() => onDelete(draft.id)}
               className="min-h-12 justify-center gap-2 sm:justify-start"
             >
@@ -126,14 +143,19 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
               label="Cancelar"
               severity="secondary"
               outlined
+              disabled={saving}
               className="min-h-12"
-              onClick={onCancel}
+              onClick={handleCancel}
             />
             <Button
               type="submit"
-              label={editing ? 'Guardar cambios' : 'Guardar gasto'}
-              className="min-h-12"
-            />
+              disabled={saving}
+              aria-busy={saving || undefined}
+              className="inline-flex min-h-12 items-center justify-center gap-2"
+            >
+              {saving && <Spinner className="text-base" />}
+              <span>{editing ? 'Guardar cambios' : 'Guardar gasto'}</span>
+            </Button>
           </div>
         </div>
       </form>

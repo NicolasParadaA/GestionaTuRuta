@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { formatMonthYearLower, isInMonth } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
 import { listExpensesFromApi } from '../data/apiExpenseRepository'
@@ -103,9 +104,11 @@ export function TripListScreen() {
               Mis fletes
             </h1>
           </div>
-          <span className="shrink-0 text-xs font-medium text-gray-500 tabular-nums">
-            {countLabelOf(sortedTrips.length)}
-          </span>
+          {!loading && (
+            <span className="shrink-0 text-xs font-medium text-gray-500 tabular-nums">
+              {countLabelOf(sortedTrips.length)}
+            </span>
+          )}
         </div>
 
         <FletesSectionTabs className="lg:hidden" />
@@ -113,7 +116,9 @@ export function TripListScreen() {
         <div className="hidden items-end justify-between gap-4 lg:flex">
           <div className="flex flex-col gap-1">
             <h1 className="text-2xl font-semibold text-gray-900">Mis fletes</h1>
-            <p className="text-sm text-gray-600">{desktopSubtitleOf(currentMonthCount)}</p>
+            {!loading && (
+              <p className="text-sm text-gray-600">{desktopSubtitleOf(currentMonthCount)}</p>
+            )}
           </div>
           <Link
             to="/fletes/nuevo"
@@ -148,7 +153,9 @@ export function TripListScreen() {
       </header>
 
       <div className="px-4 pb-24 pt-4 lg:px-0 lg:pb-0 lg:pt-6">
-        {loading ? null : sortedTrips.length === 0 ? (
+        {loading ? (
+          <LoadingState label="Cargando fletes" />
+        ) : sortedTrips.length === 0 ? (
           <p className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600">
             No hay fletes registrados
           </p>

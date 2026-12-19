@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { Spinner } from '../../../components/ui/LoadingSpinner'
 import { newId } from '../../../lib/id'
 import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
@@ -29,7 +30,7 @@ import {
 } from './tripFormLayout'
 
 const primaryButtonClass =
-  'inline-flex min-h-12 items-center justify-center rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700'
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60'
 
 const statusBadgeClass: Record<TripStatus, string> = {
   draft: 'bg-gray-200 text-gray-700',
@@ -126,6 +127,8 @@ export function TripForm({
    */
   const createdId = useRef<string | null>(null)
   const createdTrip = useRef(false)
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
 
   const [advances, setAdvances] = useState<Advance[]>(() =>
     trip === null || trip.advances.length === 0 ? [newAdvance()] : [...trip.advances],
@@ -227,64 +230,73 @@ export function TripForm({
     <section aria-label={title}>
       <form
         className="flex flex-col gap-4 lg:gap-6"
+        aria-busy={saving || undefined}
         onSubmit={async (event) => {
           event.preventDefault()
+          if (savingRef.current) return
+          savingRef.current = true
+          setSaving(true)
 
-          // Los gastos se escriben por su propio repositorio, y solo los que tienen algo escrito: la
-          // fila vacía del formulario se descarta acá, antes de tocar lo guardado.
-          const expensesToSave = expenses.filter(hasExpenseContent)
+          try {
+            // Los gastos se escriben por su propio repositorio, y solo los que tienen algo escrito: la
+            // fila vacía del formulario se descarta acá, antes de tocar lo guardado.
+            const expensesToSave = expenses.filter(hasExpenseContent)
 
-          // Un flete nuevo se anota con una identidad que se genera **una sola vez** por formulario.
-          // Si la API falla, el formulario sigue a la vista con los valores escritos.
-          if (trip === null) {
-            const id = (createdId.current ??= newId())
-            const created = readTrip(event.currentTarget, id, advances, [], fuelLoads)
+            // Un flete nuevo se anota con una identidad que se genera **una sola vez** por formulario.
+            // Si la API falla, el formulario sigue a la vista con los valores escritos.
+            if (trip === null) {
+              const id = (createdId.current ??= newId())
+              const created = readTrip(event.currentTarget, id, advances, [], fuelLoads)
 
-            // Primero se crea el flete en la API; después se guardan sus gastos. Si el alta del
-            // flete falla no se navega; si falla el guardado de gastos, el reintento actualiza el
-            // flete ya creado con los campos vigentes y repite solo sus gastos.
-            try {
-              if (createdTrip.current) {
-                await updateTripInApi(created)
-              } else {
-                await createTripInApi(created)
-                createdTrip.current = true
+              // Primero se crea el flete en la API; después se guardan sus gastos. Si el alta del
+              // flete falla no se navega; si falla el guardado de gastos, el reintento actualiza el
+              // flete ya creado con los campos vigentes y repite solo sus gastos.
+              try {
+                if (createdTrip.current) {
+                  await updateTripInApi(created)
+                } else {
+                  await createTripInApi(created)
+                  createdTrip.current = true
+                }
+              } catch (error) {
+                console.error('Failed to create trip in API', error)
+                return
               }
-            } catch (error) {
-              console.error('Failed to create trip in API', error)
+              try {
+                await replaceForTripInApi(id, expensesToSave)
+              } catch (error) {
+                console.error('Failed to save trip expenses in API', error)
+                return
+              }
+              navigate('/fletes', { replace: true })
               return
             }
+
+            // Una corrección se guarda con la identidad del flete abierto —nunca con una nueva— por
+            // `PUT` en la API, que actualiza ese flete en vez de agregar otro. Si la actualización
+            // falla, esta pantalla no vuelve a la lista: los valores escritos siguen a la vista, en
+            // vez de perderse como si se hubieran guardado.
+            const edited = readTrip(event.currentTarget, trip.id, advances, trip.expenses, fuelLoads)
             try {
-              await replaceForTripInApi(id, expensesToSave)
+              await updateTripInApi(edited)
+            } catch (error) {
+              console.error('Failed to update trip in API', error)
+              return
+            }
+
+            // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los
+            // demás fletes y los que no son de ningún viaje no se tocan.
+            try {
+              await replaceForTripInApi(edited.id, expensesToSave)
             } catch (error) {
               console.error('Failed to save trip expenses in API', error)
               return
             }
             navigate('/fletes', { replace: true })
-            return
+          } finally {
+            savingRef.current = false
+            setSaving(false)
           }
-
-          // Una corrección se guarda con la identidad del flete abierto —nunca con una nueva— por
-          // `PUT` en la API, que actualiza ese flete en vez de agregar otro. Si la actualización
-          // falla, esta pantalla no vuelve a la lista: los valores escritos siguen a la vista, en
-          // vez de perderse como si se hubieran guardado.
-          const edited = readTrip(event.currentTarget, trip.id, advances, trip.expenses, fuelLoads)
-          try {
-            await updateTripInApi(edited)
-          } catch (error) {
-            console.error('Failed to update trip in API', error)
-            return
-          }
-
-          // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los
-          // demás fletes y los que no son de ningún viaje no se tocan.
-          try {
-            await replaceForTripInApi(edited.id, expensesToSave)
-          } catch (error) {
-            console.error('Failed to save trip expenses in API', error)
-            return
-          }
-          navigate('/fletes', { replace: true })
         }}
       >
         <header className="sticky top-0 z-20 flex flex-col gap-2 border-b border-gray-200 bg-white px-4 py-3 lg:static lg:flex-row lg:items-end lg:justify-between lg:gap-4 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
@@ -318,7 +330,13 @@ export function TripForm({
 
           <div className="hidden items-center lg:flex">
             {hasRecords ? (
-              <button type="submit" className={primaryButtonClass}>
+              <button
+                type="submit"
+                className={primaryButtonClass}
+                disabled={saving}
+                aria-busy={saving || undefined}
+              >
+                {saving && <Spinner className="text-base" />}
                 Guardar avance
               </button>
             ) : (
@@ -414,7 +432,13 @@ export function TripForm({
               )}
 
               {!hasRecords && (
-                <button type="submit" className={cn(primaryButtonClass, 'hidden w-full lg:inline-flex')}>
+                <button
+                  type="submit"
+                  className={cn(primaryButtonClass, 'hidden w-full lg:inline-flex')}
+                  disabled={saving}
+                  aria-busy={saving || undefined}
+                >
+                  {saving && <Spinner className="text-base" />}
                   Guardar avance
                 </button>
               )}
@@ -423,7 +447,13 @@ export function TripForm({
         </div>
 
         <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">
-          <button type="submit" className={cn(primaryButtonClass, 'w-full')}>
+          <button
+            type="submit"
+            className={cn(primaryButtonClass, 'w-full')}
+            disabled={saving}
+            aria-busy={saving || undefined}
+          >
+            {saving && <Spinner className="text-base" />}
             Guardar avance
           </button>
         </footer>
