@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { Spinner } from '../../../components/ui/LoadingSpinner'
 import { newId } from '../../../lib/id'
@@ -6,6 +7,7 @@ import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
 import { replaceForTripInApi } from '../data/apiExpenseRepository'
 import { createTripInApi, updateTripInApi } from '../data/apiTripRepository'
+import { storeTripExpensesInCache, storeTripInCache } from '../data/queries'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
 import type { FuelLoad } from '../domain/fuelLoad'
@@ -129,6 +131,22 @@ export function TripForm({
   const createdTrip = useRef(false)
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
+  const queryClient = useQueryClient()
+
+  const createTrip = useMutation({
+    mutationFn: createTripInApi,
+    onSuccess: (created) => storeTripInCache(queryClient, created),
+  })
+  const updateTrip = useMutation({
+    mutationFn: updateTripInApi,
+    onSuccess: (updated) => storeTripInCache(queryClient, updated),
+  })
+  const replaceTripExpenses = useMutation({
+    mutationFn: ({ tripId, expenses }: { tripId: string; expenses: readonly Expense[] }) =>
+      replaceForTripInApi(tripId, expenses),
+    onSuccess: (_data, variables) =>
+      storeTripExpensesInCache(queryClient, variables.tripId, variables.expenses),
+  })
 
   const [advances, setAdvances] = useState<Advance[]>(() =>
     trip === null || trip.advances.length === 0 ? [newAdvance()] : [...trip.advances],
@@ -253,9 +271,9 @@ export function TripForm({
               // flete ya creado con los campos vigentes y repite solo sus gastos.
               try {
                 if (createdTrip.current) {
-                  await updateTripInApi(created)
+                  await updateTrip.mutateAsync(created)
                 } else {
-                  await createTripInApi(created)
+                  await createTrip.mutateAsync(created)
                   createdTrip.current = true
                 }
               } catch (error) {
@@ -263,7 +281,10 @@ export function TripForm({
                 return
               }
               try {
-                await replaceForTripInApi(id, expensesToSave)
+                await replaceTripExpenses.mutateAsync({
+                  tripId: id,
+                  expenses: expensesToSave,
+                })
               } catch (error) {
                 console.error('Failed to save trip expenses in API', error)
                 return
@@ -278,7 +299,7 @@ export function TripForm({
             // vez de perderse como si se hubieran guardado.
             const edited = readTrip(event.currentTarget, trip.id, advances, trip.expenses, fuelLoads)
             try {
-              await updateTripInApi(edited)
+              await updateTrip.mutateAsync(edited)
             } catch (error) {
               console.error('Failed to update trip in API', error)
               return
@@ -287,7 +308,10 @@ export function TripForm({
             // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los
             // demás fletes y los que no son de ningún viaje no se tocan.
             try {
-              await replaceForTripInApi(edited.id, expensesToSave)
+              await replaceTripExpenses.mutateAsync({
+                tripId: edited.id,
+                expenses: expensesToSave,
+              })
             } catch (error) {
               console.error('Failed to save trip expenses in API', error)
               return

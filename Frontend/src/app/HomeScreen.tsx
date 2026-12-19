@@ -1,10 +1,6 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { listExpensesFromApi } from '../features/fletes/data/apiExpenseRepository'
-import { listTripsFromApi } from '../features/fletes/data/apiTripRepository'
-import type { Expense } from '../features/fletes/domain/expense'
+import { useExpensesQuery, useTripsQuery } from '../features/fletes/data/queries'
 import { monthlySummaryOf } from '../features/fletes/domain/monthlySummary'
-import type { Trip } from '../features/fletes/domain/trip'
 import { latestDraftOf, tripCountsOf } from '../features/fletes/domain/tripStatus'
 import { LoadingState } from '../components/ui/LoadingSpinner'
 import { formatMonthName, formatSavedTime } from '../lib/date'
@@ -34,34 +30,14 @@ const counted = (count: number, singular: string, plural: string): string =>
  * más recientemente y desaparece si no hay ninguno.
  */
 export function HomeScreen() {
-  const [trips, setTrips] = useState<Trip[]>([])
-  const [expenses, setExpenses] = useState<Expense[]>([])
-  const [loading, setLoading] = useState(true)
+  const tripsQuery = useTripsQuery()
+  const expensesQuery = useExpensesQuery()
+  const trips = tripsQuery.data ?? []
+  const expenses = expensesQuery.data ?? []
 
-  // Los fletes y los gastos llegan de la API después del primer render; la bandera `active`
-  // descarta la respuesta que llegue cuando la pantalla ya se desmontó. Un fallo de red deja los
-  // contadores en cero y la pantalla sigue usable.
-  useEffect(() => {
-    let active = true
-
-    Promise.all([listTripsFromApi(), listExpensesFromApi()])
-      .then(([loadedTrips, loadedExpenses]) => {
-        if (active) {
-          setTrips(loadedTrips)
-          setExpenses(loadedExpenses)
-        }
-      })
-      .catch(() => {
-        // Los contadores quedan como están; no hay pantalla de error en esta historia.
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [])
+  // Los fletes y los gastos llegan de la API después del primer render; la caché compartida los
+  // reutiliza al volver. Un fallo de red deja los contadores en cero y la pantalla sigue usable.
+  const loading = tripsQuery.isPending || expensesQuery.isPending
 
   const counts = tripCountsOf(trips)
   const latestDraft = latestDraftOf(trips)

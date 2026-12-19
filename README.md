@@ -8,11 +8,17 @@ El frontend conserva implementadas las cinco historias funcionales del cuaderno 
 
 La suite E2E de Playwright corre contra la API Express y un esquema PostgreSQL de prueba aislado por worker (`gestion_rutas_e2e_w<N>`) que se crea, migra y borra por corrida; no toca los datos reales. El proyecto no tiene autenticación ni sincronización: es para un solo dueño/dispositivo.
 
+### Caché y estados de carga
+
+Las lecturas de la API (fletes, gastos y el detalle de un flete) usan TanStack Query con una caché compartida (`Frontend/src/lib/queryClient.ts` y claves en `Frontend/src/features/fletes/data/queries.ts`). Los datos se consideran frescos durante 60 segundos, se conservan en caché 5 minutos sin observadores, no se reintentan automáticamente ni se releen solo al recuperar el foco (`staleTime: 60 s`, `gcTime: 5 min`, `retry: false`, `refetchOnWindowFocus: false`). Volver a Inicio, Mis fletes, Mis gastos o a un flete ya abierto con datos frescos en caché renderiza de inmediato, sin repetir el `GET` ni mostrar un estado de carga; la primera lectura sin caché mantiene los indicadores «Cargando inicio», «Cargando fletes», «Cargando gastos» y «Cargando flete», y un flete inexistente sigue mostrando el aviso «No encontramos ese flete».
+
+Las mutaciones (crear o editar un flete, reemplazar los gastos de un flete y crear, editar o eliminar un gasto) usan `useMutation` y actualizan la caché compartida con la respuesta de la API, así las demás pantallas ven el dato nuevo al navegar sin filas viejas ni parpadeos. Se conservan los estados ocupados/deshabilitados con spinner, el bloqueo de envíos duplicados, el cierre de diálogos solo tras el éxito y los reintentos tras un fallo parcial (un alta de flete que ya se creó no se duplica al reintentar sus gastos).
+
 Los criterios, decisiones y pruebas de cada historia están en [plan.md](plan.md); el alcance general está en [backlog.md](backlog.md).
 
 ## Stack
 
-- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS 4 y PrimeReact 10 (Lara Light Blue) con PrimeIcons 7.
+- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS 4, PrimeReact 10 (Lara Light Blue) con PrimeIcons 7 y TanStack Query 5 para la caché de datos de la API.
 - **Backend:** Express 5, TypeScript estricto, PostgreSQL gestionado en Supabase, Drizzle ORM, Zod y `dotenv`.
 - **Pruebas:** Playwright con Chromium para E2E, `tsx --test` para dominio del frontend e integración backend contra PostgreSQL de prueba.
 

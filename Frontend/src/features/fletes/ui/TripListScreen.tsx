@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { formatMonthYearLower, isInMonth } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
-import { listExpensesFromApi } from '../data/apiExpenseRepository'
-import { listTripsFromApi } from '../data/apiTripRepository'
-import type { Expense } from '../domain/expense'
+import { useExpensesQuery, useTripsQuery } from '../data/queries'
 import { balanceOf } from '../domain/tripBalance'
 import type { Trip } from '../domain/trip'
 import { sortTripsNewestFirst } from '../domain/tripOrder'
@@ -51,31 +49,16 @@ const tripsInCurrentMonthOf = (trips: readonly Trip[]): number =>
   trips.filter((trip) => isInMonth(trip.date)).length
 
 export function TripListScreen() {
-  const [trips, setTrips] = useState<Trip[]>([])
-  const [expenses, setExpenses] = useState<Expense[]>([])
-  const [loading, setLoading] = useState(true)
+  const tripsQuery = useTripsQuery()
+  const expensesQuery = useExpensesQuery()
+  const trips = tripsQuery.data ?? []
+  const expenses = expensesQuery.data ?? []
   const [filter, setFilter] = useState<TripFilter>('all')
 
-  // Los fletes y sus gastos llegan de la API después del primer render; la bandera `active`
-  // descarta la respuesta que llegue cuando la pantalla ya se desmontó. Un fallo de red deja la
-  // lista vacía y termina la carga: la pantalla sigue usable.
-  useEffect(() => {
-    let active = true
-
-    Promise.allSettled([listTripsFromApi(), listExpensesFromApi()])
-      .then(([tripsResult, expensesResult]) => {
-        if (!active) return
-        if (tripsResult.status === 'fulfilled') setTrips(tripsResult.value)
-        if (expensesResult.status === 'fulfilled') setExpenses(expensesResult.value)
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [])
+  // Los fletes y sus gastos llegan de la API después del primer render; la caché compartida los
+  // reutiliza al volver. Un fallo de red deja la lista vacía y termina la carga: la pantalla sigue
+  // usable.
+  const loading = tripsQuery.isPending || expensesQuery.isPending
 
   const sortedTrips = sortTripsNewestFirst(trips)
 

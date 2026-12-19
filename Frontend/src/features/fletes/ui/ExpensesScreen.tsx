@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { formatMonthYear, formatMonthYearLower, formatShortDate } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
 import { listExpensesFromApi, replaceAllExpensesInApi } from '../data/apiExpenseRepository'
-import { listTripsFromApi } from '../data/apiTripRepository'
+import {
+  queryKeys,
+  storeAllExpensesInCache,
+  useExpensesQuery,
+  useTripsQuery,
+} from '../data/queries'
 import type { Expense } from '../domain/expense'
 import {
   expenseCategoryFilterLabels,
@@ -60,39 +66,15 @@ type DialogTarget = { mode: 'create' } | { mode: 'edit'; expenseId: string }
  * la fecha efectiva de los gastos y los gastos generales con `tripId: null`.
  */
 export function ExpensesScreen() {
-  const [expenses, setExpenses] = useState<Expense[]>([])
-  const [trips, setTrips] = useState<Trip[]>([])
-  const [loading, setLoading] = useState(true)
-  const editedRef = useRef(false)
-  const loadedRef = useRef(false)
-  const loadExpensesRef = useRef<Promise<Expense[]> | null>(null)
+  const queryClient = useQueryClient()
+  const tripsQuery = useTripsQuery()
+  const expensesQuery = useExpensesQuery()
+  const trips = tripsQuery.data ?? []
+  const expenses = expensesQuery.data ?? []
 
-  // Los gastos y los fletes llegan de la API después del primer render; la bandera `active`
-  // descarta la respuesta que llegue cuando la pantalla ya se desmontó y `editedRef` evita que
-  // una carga inicial tardía pise un alta, edición o borrado ya guardados.
-  useEffect(() => {
-    let active = true
-    const expensesPromise = listExpensesFromApi()
-    loadExpensesRef.current = expensesPromise
-
-    Promise.allSettled([expensesPromise, listTripsFromApi()])
-      .then(([expensesResult, tripsResult]) => {
-        if (!active) return
-        if (expensesResult.status === 'fulfilled') {
-          loadedRef.current = true
-          if (!editedRef.current) setExpenses(expensesResult.value)
-        }
-        if (tripsResult.status === 'fulfilled') setTrips(tripsResult.value)
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [])
-
+  // Los gastos y los fletes llegan de la API después del primer render; la caché compartida los
+  // reutiliza al volver. Una mutación actualiza la lista cacheada antes de cerrar el diálogo.
+  const loading = tripsQuery.isPending || expensesQuery.isPending
   const [filter, setFilter] = useState<ExpenseCategoryFilter>('all')
   const [dialogTarget, setDialogTarget] = useState<DialogTarget | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -118,23 +100,27 @@ export function ExpensesScreen() {
 
   /** Lista vigente de gastos; si la carga inicial sigue pendiente, la espera antes de editar. */
   const currentExpenses = async (): Promise<Expense[] | null> => {
-    if (loadedRef.current) return expenses
-    const pending = loadExpensesRef.current ?? listExpensesFromApi()
-    loadExpensesRef.current = pending
+    const cached = queryClient.getQueryData<Expense[]>(queryKeys.expenses)
+    if (cached !== undefined) return cached
     try {
-      const loaded = await pending
-      loadedRef.current = true
-      setExpenses(loaded)
-      return loaded
+      return await queryClient.query({
+        queryKey: queryKeys.expenses,
+        queryFn: listExpensesFromApi,
+      })
     } catch {
-      loadExpensesRef.current = null
       return null
     }
   }
 
+  /** Guarda la lista completa resultante de un alta, edición o borrado y actualiza la caché. */
+  const replaceExpenses = useMutation({
+    mutationFn: ({ next, removed }: { next: Expense[]; removed: string[] }) =>
+      replaceAllExpensesInApi(next, removed),
+    onSuccess: (applied) => storeAllExpensesInCache(queryClient, applied),
+  })
+
   /** Guarda un alta o edición del modal en la API y refleja la lista completa que devuelve. */
   const handleSave = async (saved: Expense) => {
-    editedRef.current = true
     const current = await currentExpenses()
     if (current === null) return
     const next = current.some((expense) => expense.id === saved.id)
@@ -142,8 +128,7 @@ export function ExpensesScreen() {
       : [...current, saved]
 
     try {
-      const applied = await replaceAllExpensesInApi(next, [])
-      setExpenses(applied)
+      await replaceExpenses.mutateAsync({ next, removed: [] })
     } catch (error) {
       console.error('Failed to save expenses in API', error)
       return
@@ -154,14 +139,12 @@ export function ExpensesScreen() {
   /** Confirmación aceptada: borra ese gasto de la API y refleja la lista que devuelve. */
   const handleConfirmDelete = async () => {
     if (deletingId === null) return
-    editedRef.current = true
     const current = await currentExpenses()
     if (current === null) return
     const next = current.filter((expense) => expense.id !== deletingId)
 
     try {
-      const applied = await replaceAllExpensesInApi(next, [deletingId])
-      setExpenses(applied)
+      await replaceExpenses.mutateAsync({ next, removed: [deletingId] })
     } catch (error) {
       console.error('Failed to delete expense in API', error)
       return

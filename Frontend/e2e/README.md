@@ -47,7 +47,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **128 tests across 40 spec files**. Pure domain rules live separately
+The E2E suite currently has **133 tests across 41 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -64,6 +64,11 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   verify visible loading states, no zero/empty flashes, and trip opening/missing-trip behavior;
   `mutations.spec.ts` checks trip and expense save/delete busy states, disabled duplicate submits,
   and failure retry behavior.
+- **Caché TanStack Query (`cache/`)**: `caching.spec.ts` verifies that navigating Inicio → Mis
+  fletes → Mis gastos → Inicio reuses fresh cached data without additional GET requests or loading
+  states, that revisiting a previously opened trip renders from cache, and that trip and expense
+  mutations update the shared caches so Inicio, Mis fletes, Mis gastos and the editor show new,
+  edited and deleted data on navigation.
 - **Shell, navigation and original trip flows**: `navigation.spec.ts` and `desktop-layout.spec.ts`
   cover the desktop top bar, skip link, mobile/desktop headers, responsive editor columns and
   48 px mobile actions; `back-navigation.spec.ts` covers the PrimeReact «Volver atrás» button;

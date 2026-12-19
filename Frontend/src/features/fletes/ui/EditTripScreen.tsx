@@ -1,10 +1,6 @@
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { LoadingState } from '../../../components/ui/LoadingSpinner'
-import { listExpensesFromApi } from '../data/apiExpenseRepository'
-import { getTripFromApi } from '../data/apiTripRepository'
-import type { Expense } from '../domain/expense'
-import type { Trip } from '../domain/trip'
+import { useExpensesQuery, useTripQuery } from '../data/queries'
 import { TripForm } from './TripForm'
 
 /**
@@ -19,37 +15,14 @@ import { TripForm } from './TripForm'
  */
 export function EditTripScreen() {
   const { tripId = '' } = useParams()
-  const [loaded, setLoaded] = useState<{
-    tripId: string
-    trip: Trip | null
-    expenses: Expense[]
-  } | null>(null)
+  const tripQuery = useTripQuery(tripId)
+  const expensesQuery = useExpensesQuery()
 
-  // El flete y sus gastos llegan de la API después del primer render; la bandera `active` descarta
-  // la respuesta que llegue cuando la pantalla ya se desmontó o cambió el `id`. Un fallo deja el
-  // aviso de flete inexistente, igual que un 404, y termina la carga.
-  useEffect(() => {
-    let active = true
+  // El flete y sus gastos llegan de la API después del primer render y quedan en la caché
+  // compartida. Un fallo deja el aviso de flete inexistente, igual que un 404, y termina la carga.
+  const loading = tripQuery.isPending || expensesQuery.isPending
 
-    Promise.all([getTripFromApi(tripId), listExpensesFromApi()])
-      .then(([trip, expenses]) => {
-        if (!active) return
-        setLoaded({
-          tripId,
-          trip,
-          expenses: trip === null ? [] : expenses.filter((expense) => expense.tripId === trip.id),
-        })
-      })
-      .catch(() => {
-        if (active) setLoaded({ tripId, trip: null, expenses: [] })
-      })
-
-    return () => {
-      active = false
-    }
-  }, [tripId])
-
-  if (loaded === null || loaded.tripId !== tripId) {
+  if (loading) {
     return (
       <div className="px-4 py-6 lg:px-0 lg:py-0">
         <LoadingState label="Cargando flete" />
@@ -57,7 +30,7 @@ export function EditTripScreen() {
     )
   }
 
-  const { trip } = loaded
+  const trip = tripQuery.isError || expensesQuery.isError ? null : (tripQuery.data ?? null)
   if (trip === null) {
     return (
       <section aria-labelledby="edit-trip-missing-title">
@@ -84,5 +57,6 @@ export function EditTripScreen() {
     )
   }
 
-  return <TripForm trip={trip} expenses={loaded.expenses} />
+  const expenses = (expensesQuery.data ?? []).filter((expense) => expense.tripId === trip.id)
+  return <TripForm key={trip.id} trip={trip} expenses={expenses} />
 }

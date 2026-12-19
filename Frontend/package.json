@@ -13,6 +13,7 @@
     "lint": "oxlint"
   },
   "dependencies": {
+    "@tanstack/react-query": "5.108.9",
     "clsx": "2.1.1",
     "primeicons": "7.0.0",
     "primereact": "10.9.9",
