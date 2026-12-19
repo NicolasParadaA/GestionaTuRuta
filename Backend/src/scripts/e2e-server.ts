@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import type { Server } from 'node:http'
 import express, { type Express, type Request } from 'express'
 import { drizzle } from 'drizzle-orm/postgres-js'
@@ -12,11 +12,26 @@ const E2E_SCHEMA_PREFIX = 'gestion_rutas_e2e'
 const DEFAULT_E2E_SCHEMA = E2E_SCHEMA_PREFIX
 const E2E_SCHEMA_HEADER = 'x-e2e-schema'
 const DEFAULT_E2E_API_PORT = 3210
-const MIGRATION_URL = new URL('../../drizzle/0000_create_trips.sql', import.meta.url)
+const MIGRATIONS_DIR = new URL('../../drizzle/', import.meta.url)
 
 type WorkerContext = {
   client: postgres.Sql
   app: Express
+}
+
+async function readMigrationStatements(): Promise<string[]> {
+  const fileNames = (await readdir(MIGRATIONS_DIR)).filter((name) => name.endsWith('.sql')).sort()
+  const statements: string[] = []
+
+  for (const fileName of fileNames) {
+    const sql = await readFile(new URL(fileName, MIGRATIONS_DIR), 'utf8')
+    for (const chunk of sql.split('--> statement-breakpoint')) {
+      const statement = chunk.trim()
+      if (statement !== '') statements.push(statement)
+    }
+  }
+
+  return statements
 }
 
 function isValidSchemaName(value: string): boolean {
@@ -57,7 +72,7 @@ async function runDropMode(client: postgres.Sql): Promise<void> {
 
 async function runServer(client: postgres.Sql, databaseUrl: string): Promise<void> {
   await dropAllE2eSchemas(client)
-  const migrationSql = await readFile(MIGRATION_URL, 'utf8')
+  const migrationStatements = await readMigrationStatements()
   const contexts = new Map<string, WorkerContext>()
 
   const contextFor = async (schema: string): Promise<WorkerContext> => {
@@ -72,7 +87,9 @@ async function runServer(client: postgres.Sql, databaseUrl: string): Promise<voi
     try {
       await workerClient.unsafe(`CREATE SCHEMA "${schema}"`)
       await workerClient.unsafe(`SET search_path TO "${schema}"`)
-      await workerClient.unsafe(migrationSql)
+      for (const statement of migrationStatements) {
+        await workerClient.unsafe(statement)
+      }
     } catch (error) {
       await workerClient.end({ timeout: 5 }).catch(() => {})
       throw error
@@ -93,6 +110,9 @@ async function runServer(client: postgres.Sql, databaseUrl: string): Promise<voi
     void (async () => {
       const schema = schemaFromRequest(request)
       const context = await contextFor(schema)
+      await context.client.unsafe(`DELETE FROM "${schema}".expenses`)
+      await context.client.unsafe(`DELETE FROM "${schema}".advances`)
+      await context.client.unsafe(`DELETE FROM "${schema}".fuel_loads`)
       await context.client.unsafe(`DELETE FROM "${schema}".trips`)
       response.status(204).end()
     })().catch(next)

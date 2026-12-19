@@ -7,6 +7,7 @@ import express, {
   type Response,
 } from 'express';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { createExpenseRouter, createTripExpenseRouter } from './features/fletes/expenseRoutes.js';
 import { createTripRouter } from './features/fletes/tripRoutes.js';
 
 /** Body of `GET /health`. */
@@ -86,6 +87,8 @@ export function createApp(database: PostgresJsDatabase): Express {
     res.status(200).json(HEALTH_BODY);
   });
 
+  app.use('/expenses', createExpenseRouter(database));
+  app.use('/trips', createTripExpenseRouter(database));
   app.use('/trips', createTripRouter(database));
 
   app.use(notFoundHandler);
