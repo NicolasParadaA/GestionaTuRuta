@@ -1,5 +1,4 @@
 import { expect, test, type APIRequestContext } from '../fixtures'
-import { seedTripsViaApi } from '../apiTrips'
 import {
   expandFuel,
   fillFuelLoad,
@@ -181,7 +180,7 @@ test('mostrar en el editor las cargas de combustible de la API y su rendimiento'
     endOdometer: 120600,
     fuelLoads: [{ id: 'carga-api', odometer: 120100, liters: 300, amount: 280000 }],
   })
-  await seedTripsViaApi(request, [trip])
+  await seedApiTripsWithExpenses(page, request, [trip])
 
   await page.goto(`/fletes/${trip.id}/editar`)
   await expect(page).toHaveURL(`/fletes/${trip.id}/editar`)
