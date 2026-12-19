@@ -4,4 +4,5 @@
  * Tables live in their feature folder and are re-exported here so
  * `drizzle.config.ts` keeps a single schema entry point.
  */
-export { trips } from './features/fletes/tripSchema.js'
+export { advances, fuelLoads, trips } from './features/fletes/tripSchema.js'
+export { expenses } from './features/fletes/expenseSchema.js'

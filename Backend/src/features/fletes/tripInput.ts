@@ -9,7 +9,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** `''` o una fecha de calendario real en formato `YYYY-MM-DD`. */
-function isDateOrEmpty(value: string): boolean {
+export function isDateOrEmpty(value: string): boolean {
   if (value === '') return true
   if (!DATE_PATTERN.test(value)) return false
 
@@ -25,16 +25,32 @@ function isTimeOrEmpty(value: string): boolean {
 
 const nullableAmount = z.number().finite().nonnegative().nullable()
 
+/** Una carga de combustible del flete; sus tres números admiten `null`. */
+const fuelLoadInputSchema = z.object({
+  id: z.string().min(1),
+  odometer: nullableAmount,
+  liters: nullableAmount,
+  amount: nullableAmount,
+})
+
+/** Un abono del flete; fecha, concepto y monto toleran el vacío. */
+const advanceInputSchema = z.object({
+  id: z.string().min(1),
+  date: z.string().refine(isDateOrEmpty, { message: 'Invalid date' }),
+  concept: z.string().max(TEXT_LIMIT),
+  amount: nullableAmount,
+})
+
 /**
- * Entrada del alta de fletes: solo los campos del núcleo de `TripRecord`.
+ * Entrada del alta de fletes: los campos del núcleo de `TripRecord`, sus
+ * cargas de combustible y sus abonos opcionales.
  *
  * Un flete se puede guardar casi vacío: los textos admiten `''`, las fechas y horas
- * admiten `''` o su formato válido y los números admiten `null`. Las claves anidadas
- * que todavía no viven en la base (`fuelLoads`, `advances`, `expenses`) se descartan
- * sin rechazar el payload del frontend.
+ * admiten `''` o su formato válido y los números admiten `null`. La clave anidada
+ * que todavía no vive en la base (`expenses`) se descarta sin rechazar el payload
+ * del frontend.
  */
-export const tripInputSchema = z.object({
-  id: z.string().min(1),
+const tripCoreFields = {
   updatedAt: z.string(),
   date: z.string().refine(isDateOrEmpty, { message: 'Invalid date' }),
   guide: z.string().max(GUIDE_LIMIT),
@@ -44,7 +60,23 @@ export const tripInputSchema = z.object({
   weight: nullableAmount,
   startOdometer: nullableAmount,
   endOdometer: nullableAmount,
+  fuelLoads: z.array(fuelLoadInputSchema).optional(),
+  advances: z.array(advanceInputSchema).optional(),
   departure: z.string().refine(isTimeOrEmpty, { message: 'Invalid time' }),
   arrival: z.string().refine(isTimeOrEmpty, { message: 'Invalid time' }),
   notes: z.string().max(NOTES_LIMIT),
+}
+
+export const tripInputSchema = z.object({
+  id: z.string().min(1),
+  ...tripCoreFields,
 })
+
+/**
+ * Entrada de la actualización de fletes: el núcleo tiene las mismas reglas que
+ * el alta, pero el id llega por la ruta. Si el body trae un id, se descarta
+ * para que nunca reemplace al de la URL.
+ */
+export const tripUpdateInputSchema = z.object(tripCoreFields)
+
+export type TripUpdateInput = z.infer<typeof tripUpdateInputSchema>

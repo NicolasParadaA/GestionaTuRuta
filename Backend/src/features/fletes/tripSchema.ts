@@ -1,4 +1,4 @@
-import { doublePrecision, pgTable, text } from 'drizzle-orm/pg-core'
+import { doublePrecision, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
 
 /**
  * Fletes guardados por el conductor.
@@ -22,3 +22,49 @@ export const trips = pgTable('trips', {
   arrival: text('arrival').notNull(),
   notes: text('notes').notNull(),
 })
+
+/**
+ * Cargas de combustible de un flete, ordenadas por `position`.
+ *
+ * Cada fila pertenece a un único flete (se borra en cascada con él) y su `id`
+ * es el identificador del cliente, único dentro del viaje: por eso la clave
+ * primaria es la pareja (`trip_id`, `id`). Los tres valores admiten `null`
+ * mientras la carga esté incompleta.
+ */
+export const fuelLoads = pgTable(
+  'fuel_loads',
+  {
+    tripId: text('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    position: integer('position').notNull(),
+    odometer: doublePrecision('odometer'),
+    liters: doublePrecision('liters'),
+    amount: doublePrecision('amount'),
+  },
+  (table) => [primaryKey({ columns: [table.tripId, table.id] })],
+)
+
+/**
+ * Abonos de un flete, ordenados por `position`.
+ *
+ * Cada fila pertenece a un único flete (se borra en cascada con él) y su `id`
+ * es el identificador del cliente, único dentro del viaje: por eso la clave
+ * primaria es la pareja (`trip_id`, `id`). El monto admite `null` mientras
+ * falte.
+ */
+export const advances = pgTable(
+  'advances',
+  {
+    tripId: text('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    position: integer('position').notNull(),
+    date: text('date').notNull(),
+    concept: text('concept').notNull(),
+    amount: doublePrecision('amount'),
+  },
+  (table) => [primaryKey({ columns: [table.tripId, table.id] })],
+)
