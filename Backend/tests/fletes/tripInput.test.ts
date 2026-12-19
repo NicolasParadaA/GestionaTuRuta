@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { tripInputSchema } from '../../src/features/fletes/tripInput.js'
+import {
+  tripInputSchema,
+  tripUpdateInputSchema,
+} from '../../src/features/fletes/tripInput.js'
 
 const EMPTY_TRIP = {
   id: 'flete-vacio-1',
@@ -152,15 +155,224 @@ test('rechaza updatedAt ausente o no string', () => {
 test('descarta claves desconocidas anidadas y de nivel superior', () => {
   const parsed = parseOk({
     ...EMPTY_TRIP,
-    fuelLoads: [{ id: 'carga-1' }],
-    advances: [{ id: 'abono-1' }],
     expenses: [{ id: 'gasto-1' }],
     unknownTopLevel: 'ignorar',
   })
 
   assert.deepStrictEqual(parsed, EMPTY_TRIP)
-  assert.equal('fuelLoads' in parsed, false)
   assert.equal('advances' in parsed, false)
   assert.equal('expenses' in parsed, false)
   assert.equal('unknownTopLevel' in parsed, false)
+})
+
+test('fuelLoads es opcional y conserva el orden de las cargas con datos completos e incompletos', () => {
+  const parsedWithoutFuelLoads = parseOk(EMPTY_TRIP)
+  assert.equal('fuelLoads' in parsedWithoutFuelLoads, false)
+
+  const fuelLoads = [
+    { id: 'carga-1', odometer: 104300.5, liters: 35.5, amount: 48000 },
+    { id: 'carga-2', odometer: null, liters: 10, amount: null },
+    { id: 'carga-3', odometer: null, liters: null, amount: null },
+  ]
+  const parsed = parseOk({
+    ...EMPTY_TRIP,
+    fuelLoads: [
+      { ...fuelLoads[0], unknownNestedKey: 'ignorar' },
+      ...fuelLoads.slice(1),
+    ],
+  })
+
+  assert.deepStrictEqual(parsed.fuelLoads, fuelLoads)
+  assert.equal(parsed.fuelLoads[0] !== undefined && 'unknownNestedKey' in parsed.fuelLoads[0], false)
+})
+
+test('acepta fuelLoads vacío', () => {
+  const parsed = parseOk({ ...EMPTY_TRIP, fuelLoads: [] })
+  assert.deepStrictEqual(parsed.fuelLoads, [])
+})
+
+test('rechaza una carga de combustible inválida', () => {
+  const validLoad = { id: 'carga-1', odometer: 100, liters: 10, amount: 1000 }
+
+  for (const load of [
+    { ...validLoad, id: '' },
+    { ...validLoad, id: 123 },
+    { ...validLoad, id: null },
+    { ...validLoad, odometer: -1 },
+    { ...validLoad, liters: -0.01 },
+    { ...validLoad, amount: '1000' },
+    { ...validLoad, odometer: true },
+    { ...validLoad, liters: null, amount: null, odometer: null, id: '' },
+    { id: 'carga-1', liters: 10, amount: 1000 },
+    { id: 'carga-1', odometer: 100, amount: 1000 },
+    { id: 'carga-1', odometer: 100, liters: 10 },
+  ]) {
+    assertRejected({ ...EMPTY_TRIP, fuelLoads: [load] })
+  }
+
+  for (const value of [Number.NaN, Number.POSITIVE_INFINITY]) {
+    assertRejected({ ...EMPTY_TRIP, fuelLoads: [{ ...validLoad, odometer: value }] })
+    assertRejected({ ...EMPTY_TRIP, fuelLoads: [{ ...validLoad, liters: value }] })
+    assertRejected({ ...EMPTY_TRIP, fuelLoads: [{ ...validLoad, amount: value }] })
+  }
+
+  assertRejected({ ...EMPTY_TRIP, fuelLoads: 'no-es-lista' })
+  assertRejected({ ...EMPTY_TRIP, fuelLoads: [null] })
+})
+
+test('advances es opcional y conserva el orden de los abonos con fechas y montos incompletos', () => {
+  const parsedWithoutAdvances = parseOk(EMPTY_TRIP)
+  assert.equal('advances' in parsedWithoutAdvances, false)
+
+  const advances = [
+    { id: 'abono-2', date: '2026-03-14', concept: 'Peaje y petróleo', amount: 45000 },
+    { id: 'abono-1', date: '', concept: '', amount: null },
+    { id: 'abono-3', date: '', concept: 'Almuerzo', amount: 0 },
+  ]
+  const parsed = parseOk({
+    ...EMPTY_TRIP,
+    advances: [
+      { ...advances[0], unknownNestedKey: 'ignorar' },
+      ...advances.slice(1),
+    ],
+  })
+
+  assert.deepStrictEqual(parsed.advances, advances)
+  assert.equal(
+    parsed.advances[0] !== undefined && 'unknownNestedKey' in parsed.advances[0],
+    false,
+  )
+})
+
+test('acepta advances vacío', () => {
+  const parsed = parseOk({ ...EMPTY_TRIP, advances: [] })
+  assert.deepStrictEqual(parsed.advances, [])
+})
+
+test('acepta un abono con concepto de 120 caracteres', () => {
+  const concept = 'a'.repeat(120)
+  const parsed = parseOk({
+    ...EMPTY_TRIP,
+    advances: [{ id: 'abono-1', date: '2026-03-14', concept, amount: 45000 }],
+  })
+  assert.equal(parsed.advances[0]?.concept, concept)
+})
+
+test('rechaza un abono inválido', () => {
+  const validAdvance = {
+    id: 'abono-1',
+    date: '2026-03-14',
+    concept: 'Peaje',
+    amount: 45000,
+  }
+
+  for (const advance of [
+    { ...validAdvance, id: '' },
+    { ...validAdvance, id: 123 },
+    { ...validAdvance, id: null },
+    { ...validAdvance, date: '2026-02-31' },
+    { ...validAdvance, date: '14-03-2026' },
+    { ...validAdvance, date: null },
+    { ...validAdvance, concept: 123 },
+    { ...validAdvance, concept: 'a'.repeat(121) },
+    { ...validAdvance, amount: -1 },
+    { ...validAdvance, amount: -0.01 },
+    { ...validAdvance, amount: '45000' },
+    { ...validAdvance, amount: true },
+    { id: 'abono-1', date: '2026-03-14', concept: 'Peaje' },
+    { id: 'abono-1', date: '2026-03-14', amount: 100 },
+    { id: 'abono-1', concept: 'Peaje', amount: 100 },
+    { date: '2026-03-14', concept: 'Peaje', amount: 100 },
+  ]) {
+    assertRejected({ ...EMPTY_TRIP, advances: [advance] })
+  }
+
+  for (const amount of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    assertRejected({ ...EMPTY_TRIP, advances: [{ ...validAdvance, amount }] })
+  }
+
+  assertRejected({ ...EMPTY_TRIP, advances: 'no-es-lista' })
+  assertRejected({ ...EMPTY_TRIP, advances: null })
+  assertRejected({ ...EMPTY_TRIP, advances: [null] })
+})
+
+test('la entrada de actualización acepta el núcleo sin id y descarta el id del body', () => {
+  const { id: _id, ...withoutId } = EMPTY_TRIP
+
+  const parsedWithoutId = tripUpdateInputSchema.safeParse(withoutId)
+  if (!parsedWithoutId.success) {
+    assert.fail(`expected accepted update: ${JSON.stringify(parsedWithoutId.error.issues)}`)
+  }
+  assert.deepStrictEqual(parsedWithoutId.data, withoutId)
+
+  const parsedWithBodyId = tripUpdateInputSchema.safeParse({ ...withoutId, id: 'otro-id' })
+  if (!parsedWithBodyId.success) {
+    assert.fail(`expected accepted update: ${JSON.stringify(parsedWithBodyId.error.issues)}`)
+  }
+  assert.deepStrictEqual(parsedWithBodyId.data, withoutId)
+  assert.equal('id' in parsedWithBodyId.data, false)
+})
+
+test('la entrada de actualización aplica las mismas reglas del núcleo que el alta', () => {
+  const { id: _id, ...withoutId } = EMPTY_TRIP
+
+  for (const invalid of [
+    { ...withoutId, date: '2026-02-31' },
+    { ...withoutId, guide: 'a'.repeat(41) },
+    { ...withoutId, origin: 'a'.repeat(121) },
+    { ...withoutId, destination: 'a'.repeat(121) },
+    { ...withoutId, product: 'a'.repeat(121) },
+    { ...withoutId, notes: 'a'.repeat(501) },
+    { ...withoutId, weight: -1 },
+    { ...withoutId, departure: '24:00' },
+    { ...withoutId, arrival: '8:15' },
+  ]) {
+    assert.equal(tripUpdateInputSchema.safeParse(invalid).success, false)
+  }
+
+  const missingUpdatedAt: Record<string, unknown> = { ...withoutId }
+  delete missingUpdatedAt.updatedAt
+  assert.equal(tripUpdateInputSchema.safeParse(missingUpdatedAt).success, false)
+})
+
+test('la entrada de actualización acepta fuelLoads opcional y lo valida', () => {
+  const { id: _id, ...withoutId } = EMPTY_TRIP
+  const fuelLoads = [{ id: 'carga-1', odometer: null, liters: 12.5, amount: null }]
+
+  const parsed = tripUpdateInputSchema.safeParse({ ...withoutId, fuelLoads })
+  if (!parsed.success) {
+    assert.fail(`expected accepted update: ${JSON.stringify(parsed.error.issues)}`)
+  }
+  assert.deepStrictEqual(parsed.data, { ...withoutId, fuelLoads })
+
+  assert.equal(
+    tripUpdateInputSchema.safeParse({ ...withoutId, fuelLoads: [{ id: '', odometer: null, liters: null, amount: null }] }).success,
+    false,
+  )
+})
+
+test('la entrada de actualización acepta advances opcional y lo valida', () => {
+  const { id: _id, ...withoutId } = EMPTY_TRIP
+  const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: null }]
+
+  const parsed = tripUpdateInputSchema.safeParse({ ...withoutId, advances })
+  if (!parsed.success) {
+    assert.fail(`expected accepted update: ${JSON.stringify(parsed.error.issues)}`)
+  }
+  assert.deepStrictEqual(parsed.data, { ...withoutId, advances })
+
+  assert.equal(
+    tripUpdateInputSchema.safeParse({
+      ...withoutId,
+      advances: [{ id: '', date: '2026-03-14', concept: 'Peaje', amount: null }],
+    }).success,
+    false,
+  )
+  assert.equal(
+    tripUpdateInputSchema.safeParse({
+      ...withoutId,
+      advances: [{ id: 'abono-1', date: '2026-02-31', concept: 'Peaje', amount: null }],
+    }).success,
+    false,
+  )
 })

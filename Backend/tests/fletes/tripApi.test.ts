@@ -16,6 +16,8 @@ const FIXTURE: TripRecord = {
   weight: 1250.5,
   startOdometer: 104200.25,
   endOdometer: 104518.75,
+  fuelLoads: [],
+  advances: [],
   departure: '08:15',
   arrival: '13:40',
   notes: 'Descarga en playa 3',
@@ -32,6 +34,8 @@ const EMPTY_TRIP: TripRecord = {
   weight: null,
   startOdometer: null,
   endOdometer: null,
+  fuelLoads: [],
+  advances: [],
   departure: '',
   arrival: '',
   notes: '',
@@ -98,8 +102,6 @@ test('la API acepta un payload vacío y descarta las claves desconocidas', async
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       ...EMPTY_TRIP,
-      fuelLoads: [{ id: 'carga-1' }],
-      advances: [{ id: 'abono-1' }],
       expenses: [{ id: 'gasto-1' }],
       unknownTopLevel: 'ignorar',
     }),
@@ -214,6 +216,424 @@ test('la API lista múltiples fletes sin depender del orden SQL', async (t) => {
   assert.equal(listed.length, 2)
   const byId = (a: TripRecord, b: TripRecord) => a.id.localeCompare(b.id)
   assert.deepStrictEqual([...listed].sort(byId), [...fixtures].sort(byId))
+})
+
+test('la API devuelve un flete por id y responde 404 si no existe', async (t) => {
+  const baseUrl = await setupApi(t)
+
+  const missingBeforeCreate = await fetch(`${baseUrl}/trips/${FIXTURE.id}`)
+  assert.equal(missingBeforeCreate.status, 404)
+  assert.deepStrictEqual(await missingBeforeCreate.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(FIXTURE),
+  })
+  assert.equal(createdResponse.status, 201)
+
+  const foundResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`)
+  assert.equal(foundResponse.status, 200)
+  assert.deepStrictEqual(await foundResponse.json(), FIXTURE)
+
+  const missingResponse = await fetch(`${baseUrl}/trips/flete-inexistente`)
+  assert.equal(missingResponse.status, 404)
+  assert.deepStrictEqual(await missingResponse.json(), {
+    error: { message: 'Trip not found' },
+  })
+})
+
+test('la API actualiza un flete existente y rechaza inválidos o inexistentes sin guardar', async (t) => {
+  const baseUrl = await setupApi(t)
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(FIXTURE),
+  })
+  assert.equal(createdResponse.status, 201)
+
+  const updatedFields = {
+    updatedAt: '2026-03-15T12:00:00.000Z',
+    date: '2026-03-15',
+    guide: 'GR-9999',
+    origin: 'Cordoba',
+    destination: 'Mendoza',
+    product: 'Maiz',
+    weight: 980,
+    startOdometer: 104518.75,
+    endOdometer: 104900.5,
+    departure: '09:00',
+    arrival: '15:30',
+    notes: 'Actualizado',
+  }
+  const expectedUpdated: TripRecord = {
+    ...updatedFields,
+    id: FIXTURE.id,
+    fuelLoads: [],
+    advances: [],
+  }
+
+  const updatedResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...updatedFields, id: 'otro-id' }),
+  })
+  assert.equal(updatedResponse.status, 200)
+  assert.deepStrictEqual(await updatedResponse.json(), expectedUpdated)
+
+  const fetchedResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`)
+  assert.equal(fetchedResponse.status, 200)
+  assert.deepStrictEqual(await fetchedResponse.json(), expectedUpdated)
+
+  const otherIdResponse = await fetch(`${baseUrl}/trips/otro-id`)
+  assert.equal(otherIdResponse.status, 404)
+
+  const invalidResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...updatedFields, date: '2026-02-31' }),
+  })
+  assert.equal(invalidResponse.status, 400)
+  assert.deepStrictEqual(await invalidResponse.json(), {
+    error: { message: 'Invalid trip' },
+  })
+
+  const afterInvalidResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`)
+  assert.equal(afterInvalidResponse.status, 200)
+  assert.deepStrictEqual(await afterInvalidResponse.json(), expectedUpdated)
+
+  const missingResponse = await fetch(`${baseUrl}/trips/flete-inexistente`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(updatedFields),
+  })
+  assert.equal(missingResponse.status, 404)
+  assert.deepStrictEqual(await missingResponse.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  const missingAfterUpdate = await fetch(`${baseUrl}/trips/flete-inexistente`)
+  assert.equal(missingAfterUpdate.status, 404)
+
+  const listedResponse = await fetch(`${baseUrl}/trips`)
+  assert.equal(listedResponse.status, 200)
+  assert.deepStrictEqual(await listedResponse.json(), [expectedUpdated])
+})
+
+test('la API crea, lista y obtiene un flete con cargas de combustible en orden', async (t) => {
+  const baseUrl = await setupApi(t)
+  const fuelLoads = [
+    { id: 'carga-3', odometer: 104300.5, liters: 35.5, amount: 48000 },
+    { id: 'carga-1', odometer: null, liters: 10, amount: null },
+    { id: 'carga-2', odometer: 104400, liters: null, amount: null },
+  ]
+  const trip: TripRecord = { ...FIXTURE, id: 'flete-con-cargas', fuelLoads }
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(trip),
+  })
+  assert.equal(createdResponse.status, 201)
+  assert.deepStrictEqual(await createdResponse.json(), trip)
+
+  const foundResponse = await fetch(`${baseUrl}/trips/${trip.id}`)
+  assert.equal(foundResponse.status, 200)
+  assert.deepStrictEqual(await foundResponse.json(), trip)
+
+  const listedResponse = await fetch(`${baseUrl}/trips`)
+  assert.equal(listedResponse.status, 200)
+  assert.deepStrictEqual(await listedResponse.json(), [trip])
+
+  const withoutLoadsResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...FIXTURE, id: 'flete-sin-cargas', fuelLoads: undefined }),
+  })
+  assert.equal(withoutLoadsResponse.status, 201)
+  const withoutLoads = (await withoutLoadsResponse.json()) as TripRecord
+  assert.deepStrictEqual(withoutLoads.fuelLoads, [])
+})
+
+test('la API reemplaza cargas al actualizar, preserva las existentes sin fuelLoads y las vacía con []', async (t) => {
+  const baseUrl = await setupApi(t)
+  const initialLoads = [
+    { id: 'carga-a', odometer: 104300, liters: 35, amount: 48000 },
+    { id: 'carga-b', odometer: null, liters: 10, amount: null },
+  ]
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...FIXTURE, fuelLoads: initialLoads }),
+  })
+  assert.equal(createdResponse.status, 201)
+
+  const { id: _id, fuelLoads: _fuelLoads, advances: _advances, ...core } = FIXTURE
+  const replacement = [
+    { id: 'carga-c', odometer: 104500, liters: 20, amount: 30000 },
+    { id: 'carga-a', odometer: 104600, liters: null, amount: null },
+  ]
+
+  const replacedResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...core, fuelLoads: replacement }),
+  })
+  assert.equal(replacedResponse.status, 200)
+  assert.deepStrictEqual(await replacedResponse.json(), {
+    ...FIXTURE,
+    fuelLoads: replacement,
+  })
+
+  const preservedResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...core, notes: 'Actualizado sin cargas' }),
+  })
+  assert.equal(preservedResponse.status, 200)
+  assert.deepStrictEqual(await preservedResponse.json(), {
+    ...FIXTURE,
+    notes: 'Actualizado sin cargas',
+    fuelLoads: replacement,
+  })
+
+  const foundResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`)
+  assert.equal(foundResponse.status, 200)
+  assert.deepStrictEqual(await foundResponse.json(), {
+    ...FIXTURE,
+    notes: 'Actualizado sin cargas',
+    fuelLoads: replacement,
+  })
+
+  const clearedResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...core, fuelLoads: [] }),
+  })
+  assert.equal(clearedResponse.status, 200)
+  assert.deepStrictEqual(await clearedResponse.json(), { ...FIXTURE, fuelLoads: [] })
+})
+
+test('la API rechaza cargas inválidas y fletes inexistentes sin modificar datos', async (t) => {
+  const baseUrl = await setupApi(t)
+  const validLoads = [{ id: 'carga-1', odometer: 104300, liters: 35, amount: 48000 }]
+  const trip: TripRecord = { ...FIXTURE, id: 'flete-cargas-validas', fuelLoads: validLoads }
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(trip),
+  })
+  assert.equal(createdResponse.status, 201)
+
+  for (const invalidLoad of [
+    { id: '', odometer: 100, liters: 10, amount: 1000 },
+    { id: 'carga-2', odometer: -1, liters: 10, amount: 1000 },
+    { id: 'carga-2', odometer: 100, liters: '10', amount: 1000 },
+  ]) {
+    const invalidPostResponse = await fetch(`${baseUrl}/trips`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...FIXTURE, id: 'flete-invalido', fuelLoads: [invalidLoad] }),
+    })
+    assert.equal(invalidPostResponse.status, 400)
+    assert.deepStrictEqual(await invalidPostResponse.json(), {
+      error: { message: 'Invalid trip' },
+    })
+
+    const invalidPutResponse = await fetch(`${baseUrl}/trips/${trip.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...FIXTURE, fuelLoads: [invalidLoad] }),
+    })
+    assert.equal(invalidPutResponse.status, 400)
+    assert.deepStrictEqual(await invalidPutResponse.json(), {
+      error: { message: 'Invalid trip' },
+    })
+  }
+
+  const listedResponse = await fetch(`${baseUrl}/trips`)
+  assert.equal(listedResponse.status, 200)
+  assert.deepStrictEqual(await listedResponse.json(), [trip])
+
+  const missingResponse = await fetch(`${baseUrl}/trips/flete-inexistente`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...FIXTURE, id: 'flete-inexistente', fuelLoads: validLoads }),
+  })
+  assert.equal(missingResponse.status, 404)
+  assert.deepStrictEqual(await missingResponse.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  const listedAfterMissing = await fetch(`${baseUrl}/trips`)
+  assert.equal(listedAfterMissing.status, 200)
+  assert.deepStrictEqual(await listedAfterMissing.json(), [trip])
+})
+
+test('la API crea, lista y obtiene un flete con abonos en orden', async (t) => {
+  const baseUrl = await setupApi(t)
+  const advances = [
+    { id: 'abono-3', date: '2026-03-14', concept: 'Peaje', amount: 45000 },
+    { id: 'abono-1', date: '', concept: '', amount: null },
+    { id: 'abono-2', date: '', concept: 'Petróleo', amount: 120000.5 },
+  ]
+  const trip: TripRecord = { ...FIXTURE, id: 'flete-con-abonos', advances }
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(trip),
+  })
+  assert.equal(createdResponse.status, 201)
+  assert.deepStrictEqual(await createdResponse.json(), trip)
+
+  const foundResponse = await fetch(`${baseUrl}/trips/${trip.id}`)
+  assert.equal(foundResponse.status, 200)
+  assert.deepStrictEqual(await foundResponse.json(), trip)
+
+  const listedResponse = await fetch(`${baseUrl}/trips`)
+  assert.equal(listedResponse.status, 200)
+  assert.deepStrictEqual(await listedResponse.json(), [trip])
+
+  const withoutAdvancesResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...FIXTURE, id: 'flete-sin-abonos', advances: undefined }),
+  })
+  assert.equal(withoutAdvancesResponse.status, 201)
+  const withoutAdvances = (await withoutAdvancesResponse.json()) as TripRecord
+  assert.deepStrictEqual(withoutAdvances.advances, [])
+})
+
+test('la API reemplaza abonos al actualizar, preserva los existentes sin advances y los vacía con []', async (t) => {
+  const baseUrl = await setupApi(t)
+  const initialAdvances = [
+    { id: 'abono-a', date: '2026-03-14', concept: 'Peaje', amount: 45000 },
+    { id: 'abono-b', date: '', concept: 'Petróleo', amount: null },
+  ]
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...FIXTURE, advances: initialAdvances }),
+  })
+  assert.equal(createdResponse.status, 201)
+
+  const { id: _id, fuelLoads: _fuelLoads, advances: _advances, ...core } = FIXTURE
+  const replacement = [
+    { id: 'abono-b', date: '2026-03-15', concept: 'Petróleo corregido', amount: 130000 },
+    { id: 'abono-c', date: '', concept: 'Estacionamiento', amount: null },
+  ]
+
+  const replacedResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...core, advances: replacement }),
+  })
+  assert.equal(replacedResponse.status, 200)
+  assert.deepStrictEqual(await replacedResponse.json(), {
+    ...FIXTURE,
+    advances: replacement,
+  })
+
+  const preservedResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...core, notes: 'Actualizado sin abonos' }),
+  })
+  assert.equal(preservedResponse.status, 200)
+  assert.deepStrictEqual(await preservedResponse.json(), {
+    ...FIXTURE,
+    notes: 'Actualizado sin abonos',
+    advances: replacement,
+  })
+
+  const foundResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`)
+  assert.equal(foundResponse.status, 200)
+  assert.deepStrictEqual(await foundResponse.json(), {
+    ...FIXTURE,
+    notes: 'Actualizado sin abonos',
+    advances: replacement,
+  })
+
+  const clearedResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...core, advances: [] }),
+  })
+  assert.equal(clearedResponse.status, 200)
+  assert.deepStrictEqual(await clearedResponse.json(), { ...FIXTURE, advances: [] })
+})
+
+test('la API rechaza abonos inválidos y fletes inexistentes sin modificar datos', async (t) => {
+  const baseUrl = await setupApi(t)
+  const validAdvances = [
+    { id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 },
+  ]
+  const trip: TripRecord = { ...FIXTURE, id: 'flete-abonos-validos', advances: validAdvances }
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(trip),
+  })
+  assert.equal(createdResponse.status, 201)
+
+  for (const invalidAdvance of [
+    { id: '', date: '', concept: '', amount: null },
+    { id: 'abono-2', date: '2026-02-31', concept: 'Peaje', amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', concept: 'a'.repeat(121), amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', concept: 'Peaje', amount: -1 },
+    { id: 'abono-2', date: '2026-03-14', concept: 'Peaje', amount: '100' },
+    { id: 'abono-2', date: '2026-03-14', concept: 123, amount: 100 },
+  ]) {
+    const invalidPostResponse = await fetch(`${baseUrl}/trips`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...FIXTURE, id: 'flete-abonos-invalido', advances: [invalidAdvance] }),
+    })
+    assert.equal(invalidPostResponse.status, 400)
+    assert.deepStrictEqual(await invalidPostResponse.json(), {
+      error: { message: 'Invalid trip' },
+    })
+
+    const invalidPutResponse = await fetch(`${baseUrl}/trips/${trip.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...FIXTURE,
+        notes: 'No debe guardarse',
+        advances: [invalidAdvance],
+      }),
+    })
+    assert.equal(invalidPutResponse.status, 400)
+    assert.deepStrictEqual(await invalidPutResponse.json(), {
+      error: { message: 'Invalid trip' },
+    })
+  }
+
+  const listedResponse = await fetch(`${baseUrl}/trips`)
+  assert.equal(listedResponse.status, 200)
+  assert.deepStrictEqual(await listedResponse.json(), [trip])
+
+  const missingResponse = await fetch(`${baseUrl}/trips/flete-inexistente`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...FIXTURE, id: 'flete-inexistente', advances: validAdvances }),
+  })
+  assert.equal(missingResponse.status, 404)
+  assert.deepStrictEqual(await missingResponse.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  const listedAfterMissing = await fetch(`${baseUrl}/trips`)
+  assert.equal(listedAfterMissing.status, 200)
+  assert.deepStrictEqual(await listedAfterMissing.json(), [trip])
 })
 
 test('la API mantiene 500 para errores no JSON y no toca la base ante JSON malformado', async (t) => {

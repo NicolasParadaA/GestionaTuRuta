@@ -1,18 +1,33 @@
 import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { parseDatabaseEnv } from '../../src/env.js'
 import { loadLocalEnv } from '../../src/loadEnv.js'
 
-const MIGRATION_URL = new URL('../../drizzle/0000_create_trips.sql', import.meta.url)
+const MIGRATIONS_DIR = new URL('../../drizzle/', import.meta.url)
+
+async function readMigrationStatements(): Promise<string[]> {
+  const fileNames = (await readdir(MIGRATIONS_DIR)).filter((name) => name.endsWith('.sql')).sort()
+  const statements: string[] = []
+
+  for (const fileName of fileNames) {
+    const sql = await readFile(new URL(fileName, MIGRATIONS_DIR), 'utf8')
+    for (const chunk of sql.split('--> statement-breakpoint')) {
+      const statement = chunk.trim()
+      if (statement !== '') statements.push(statement)
+    }
+  }
+
+  return statements
+}
 
 export interface TestDatabase {
   readonly database: PostgresJsDatabase
   drop(): Promise<void>
 }
 
-/** Creates an isolated PostgreSQL schema with the trips migration applied. */
+/** Creates an isolated PostgreSQL schema with all SQL migrations applied. */
 export async function createTestDatabase(prefix: string): Promise<TestDatabase> {
   loadLocalEnv()
   const { DATABASE_URL } = parseDatabaseEnv(process.env)
@@ -24,8 +39,9 @@ export async function createTestDatabase(prefix: string): Promise<TestDatabase> 
     await client.unsafe(`CREATE SCHEMA "${schema}"`)
     await client.unsafe(`SET search_path TO "${schema}"`)
 
-    const migrationSql = await readFile(MIGRATION_URL, 'utf8')
-    await client.unsafe(migrationSql)
+    for (const statement of await readMigrationStatements()) {
+      await client.unsafe(statement)
+    }
   } catch (error) {
     try {
       await client.unsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`)
