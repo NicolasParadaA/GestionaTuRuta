@@ -4,6 +4,8 @@ import {
   getTripById,
   listTrips,
   saveTrip,
+  setTripFinished,
+  TripFinishedError,
   updateTrip,
   type TripRecord,
 } from '../../src/features/fletes/tripRepository.js'
@@ -20,6 +22,7 @@ const FIXTURE: TripRecord = {
   weight: 1250.5,
   startOdometer: 104200.25,
   endOdometer: 104518.75,
+  finished: false,
   fuelLoads: [],
   advances: [],
   departure: '08:15',
@@ -71,6 +74,7 @@ test('el repositorio obtiene y actualiza un flete y devuelve null si no existe',
   const expectedUpdated: TripRecord = {
     ...updatedFields,
     id: FIXTURE.id,
+    finished: false,
     fuelLoads: [],
     advances: [],
   }
@@ -125,6 +129,7 @@ test('el repositorio guarda, lista y reemplaza cargas de combustible en orden', 
   const expectedReplaced: TripRecord = {
     ...updatedFields,
     id: FIXTURE.id,
+    finished: false,
     fuelLoads: replacement,
     advances: [],
   }
@@ -203,6 +208,7 @@ test('el repositorio guarda, lista y reemplaza abonos en orden', async (t) => {
   const expectedReplaced: TripRecord = {
     ...updatedFields,
     id: FIXTURE.id,
+    finished: false,
     fuelLoads: [],
     advances: replacement,
   }
@@ -287,4 +293,68 @@ test('el repositorio no crea cargas ni abonos al actualizar un flete inexistente
 
   assert.equal(missing, null)
   assert.deepStrictEqual(await listTrips(testDatabase.database), [])
+})
+
+test('el repositorio crea fletes con finished false por defecto y termina o reabre de forma idempotente', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const { finished: _finished, ...withoutFinished } = FIXTURE
+  const saved = await saveTrip(testDatabase.database, withoutFinished)
+  assert.equal(saved.finished, false)
+  assert.deepStrictEqual(saved, FIXTURE)
+
+  const finishedTrip: TripRecord = { ...FIXTURE, finished: true }
+  assert.deepStrictEqual(await setTripFinished(testDatabase.database, FIXTURE.id, true), finishedTrip)
+  assert.deepStrictEqual(await setTripFinished(testDatabase.database, FIXTURE.id, true), finishedTrip)
+  assert.deepStrictEqual(await getTripById(testDatabase.database, FIXTURE.id), finishedTrip)
+  assert.deepStrictEqual(await listTrips(testDatabase.database), [finishedTrip])
+
+  assert.deepStrictEqual(await setTripFinished(testDatabase.database, FIXTURE.id, false), FIXTURE)
+  assert.deepStrictEqual(await setTripFinished(testDatabase.database, FIXTURE.id, false), FIXTURE)
+  assert.deepStrictEqual(await getTripById(testDatabase.database, FIXTURE.id), FIXTURE)
+  assert.equal(await setTripFinished(testDatabase.database, 'flete-inexistente', true), null)
+})
+
+test('updateTrip rechaza un flete terminado, no cambia finished y conserva los datos', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const { id: _id, finished: _finished, fuelLoads: _loads, advances: _advances, ...core } = FIXTURE
+  const saved = await saveTrip(testDatabase.database, FIXTURE)
+  assert.equal(saved.finished, false)
+
+  const attemptedChange = await updateTrip(testDatabase.database, FIXTURE.id, {
+    ...core,
+    finished: true,
+  } as unknown as Parameters<typeof updateTrip>[2])
+  assert.deepStrictEqual(attemptedChange, FIXTURE)
+
+  await setTripFinished(testDatabase.database, FIXTURE.id, true)
+  const finishedTrip: TripRecord = { ...FIXTURE, finished: true }
+
+  await assert.rejects(
+    updateTrip(testDatabase.database, FIXTURE.id, {
+      ...core,
+      notes: 'No debe guardarse',
+    }),
+    (error: unknown) =>
+      error instanceof TripFinishedError && error.message === 'Trip is finished',
+  )
+
+  assert.deepStrictEqual(await getTripById(testDatabase.database, FIXTURE.id), finishedTrip)
+  assert.deepStrictEqual(await listTrips(testDatabase.database), [finishedTrip])
+
+  await setTripFinished(testDatabase.database, FIXTURE.id, false)
+  const reopened = await updateTrip(testDatabase.database, FIXTURE.id, {
+    ...core,
+    notes: 'Reabierto y editado',
+  })
+  assert.deepStrictEqual(reopened, { ...FIXTURE, notes: 'Reabierto y editado' })
 })

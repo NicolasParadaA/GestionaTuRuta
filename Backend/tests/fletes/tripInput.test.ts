@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  tripFinishedInputSchema,
   tripInputSchema,
   tripUpdateInputSchema,
 } from '../../src/features/fletes/tripInput.js'
@@ -349,6 +350,39 @@ test('la entrada de actualización acepta fuelLoads opcional y lo valida', () =>
     tripUpdateInputSchema.safeParse({ ...withoutId, fuelLoads: [{ id: '', odometer: null, liters: null, amount: null }] }).success,
     false,
   )
+})
+
+test('el alta y la actualización descartan finished para que solo el endpoint lo cambie', () => {
+  const parsedPost = parseOk({ ...EMPTY_TRIP, finished: true })
+  assert.equal('finished' in parsedPost, false)
+
+  const { id: _id, ...withoutId } = EMPTY_TRIP
+  const parsedUpdate = tripUpdateInputSchema.safeParse({ ...withoutId, finished: true })
+  if (!parsedUpdate.success) {
+    assert.fail(`expected accepted update: ${JSON.stringify(parsedUpdate.error.issues)}`)
+  }
+  assert.equal('finished' in parsedUpdate.data, false)
+})
+
+test('el schema de terminar/reabrir solo acepta finished booleano', () => {
+  for (const finished of [true, false]) {
+    const parsed = tripFinishedInputSchema.safeParse({ finished })
+    if (!parsed.success) {
+      assert.fail(`expected accepted finished: ${JSON.stringify(parsed.error.issues)}`)
+    }
+    assert.deepStrictEqual(parsed.data, { finished })
+  }
+
+  for (const payload of [
+    {},
+    { finished: 'true' },
+    { finished: null },
+    { finished: 1 },
+    { finished: undefined },
+    null,
+  ]) {
+    assert.equal(tripFinishedInputSchema.safeParse(payload).success, false)
+  }
 })
 
 test('la entrada de actualización acepta advances opcional y lo valida', () => {

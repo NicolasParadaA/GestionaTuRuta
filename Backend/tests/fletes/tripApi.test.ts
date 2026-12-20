@@ -16,6 +16,7 @@ const FIXTURE: TripRecord = {
   weight: 1250.5,
   startOdometer: 104200.25,
   endOdometer: 104518.75,
+  finished: false,
   fuelLoads: [],
   advances: [],
   departure: '08:15',
@@ -34,6 +35,7 @@ const EMPTY_TRIP: TripRecord = {
   weight: null,
   startOdometer: null,
   endOdometer: null,
+  finished: false,
   fuelLoads: [],
   advances: [],
   departure: '',
@@ -102,6 +104,7 @@ test('la API acepta un payload vacío y descarta las claves desconocidas', async
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       ...EMPTY_TRIP,
+      finished: true,
       expenses: [{ id: 'gasto-1' }],
       unknownTopLevel: 'ignorar',
     }),
@@ -272,6 +275,7 @@ test('la API actualiza un flete existente y rechaza inválidos o inexistentes si
   const expectedUpdated: TripRecord = {
     ...updatedFields,
     id: FIXTURE.id,
+    finished: false,
     fuelLoads: [],
     advances: [],
   }
@@ -673,5 +677,159 @@ test('la API mantiene 500 para errores no JSON y no toca la base ante JSON malfo
   assert.equal(plainSyntax.status, 500)
   assert.deepStrictEqual(await plainSyntax.json(), {
     error: { message: 'Internal Server Error' },
+  })
+})
+
+test('la API termina y reabre un flete de forma idempotente y valida body e inexistente', async (t) => {
+  const baseUrl = await setupApi(t)
+  const fuelLoads = [{ id: 'carga-fin', odometer: 100, liters: 10, amount: 1000 }]
+  const advances = [{ id: 'abono-fin', date: '2026-03-14', concept: 'Peaje', amount: 500 }]
+  const trip: TripRecord = { ...FIXTURE, id: 'flete-finish', fuelLoads, advances }
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(trip),
+  })
+  assert.equal(createdResponse.status, 201)
+  assert.deepStrictEqual(await createdResponse.json(), trip)
+
+  const finishedTrip: TripRecord = { ...trip, finished: true }
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const finishResponse = await fetch(`${baseUrl}/trips/${trip.id}/finished`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ finished: true }),
+    })
+    assert.equal(finishResponse.status, 200)
+    assert.deepStrictEqual(await finishResponse.json(), finishedTrip)
+  }
+
+  const fetchedFinished = await fetch(`${baseUrl}/trips/${trip.id}`)
+  assert.equal(fetchedFinished.status, 200)
+  assert.deepStrictEqual(await fetchedFinished.json(), finishedTrip)
+
+  const listedFinished = await fetch(`${baseUrl}/trips`)
+  assert.equal(listedFinished.status, 200)
+  assert.deepStrictEqual(await listedFinished.json(), [finishedTrip])
+
+  for (const invalidBody of [{}, { finished: 'true' }, { finished: null }, { finished: 1 }]) {
+    const invalidResponse = await fetch(`${baseUrl}/trips/${trip.id}/finished`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(invalidBody),
+    })
+    assert.equal(invalidResponse.status, 400)
+    assert.deepStrictEqual(await invalidResponse.json(), {
+      error: { message: 'Invalid trip' },
+    })
+  }
+
+  const stillFinished = await fetch(`${baseUrl}/trips/${trip.id}`)
+  assert.equal(stillFinished.status, 200)
+  assert.deepStrictEqual(await stillFinished.json(), finishedTrip)
+
+  const missingResponse = await fetch(`${baseUrl}/trips/flete-inexistente/finished`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finished: true }),
+  })
+  assert.equal(missingResponse.status, 404)
+  assert.deepStrictEqual(await missingResponse.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const reopenResponse = await fetch(`${baseUrl}/trips/${trip.id}/finished`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ finished: false }),
+    })
+    assert.equal(reopenResponse.status, 200)
+    assert.deepStrictEqual(await reopenResponse.json(), trip)
+  }
+
+  const fetchedReopened = await fetch(`${baseUrl}/trips/${trip.id}`)
+  assert.equal(fetchedReopened.status, 200)
+  assert.deepStrictEqual(await fetchedReopened.json(), trip)
+
+  const listedReopened = await fetch(`${baseUrl}/trips`)
+  assert.equal(listedReopened.status, 200)
+  assert.deepStrictEqual(await listedReopened.json(), [trip])
+})
+
+test('la API bloquea PUT /trips/:id con 409 mientras el flete está terminado y reabrir restaura edits', async (t) => {
+  const baseUrl = await setupApi(t)
+  const { id: _id, finished: _finished, fuelLoads: _loads, advances: _advances, ...core } = FIXTURE
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(FIXTURE),
+  })
+  assert.equal(createdResponse.status, 201)
+
+  const regularUpdate = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...core, notes: 'Antes de terminar', finished: true }),
+  })
+  assert.equal(regularUpdate.status, 200)
+  const updatedBeforeFinish: TripRecord = {
+    ...FIXTURE,
+    notes: 'Antes de terminar',
+  }
+  assert.deepStrictEqual(await regularUpdate.json(), updatedBeforeFinish)
+
+  const finishResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}/finished`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finished: true }),
+  })
+  assert.equal(finishResponse.status, 200)
+  const finishedTrip: TripRecord = { ...updatedBeforeFinish, finished: true }
+  assert.deepStrictEqual(await finishResponse.json(), finishedTrip)
+
+  const blockedUpdate = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...core, notes: 'No debe guardarse' }),
+  })
+  assert.equal(blockedUpdate.status, 409)
+  assert.deepStrictEqual(await blockedUpdate.json(), {
+    error: { message: 'Trip is finished' },
+  })
+
+  const invalidWhileFinished = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...core, date: '2026-02-31' }),
+  })
+  assert.equal(invalidWhileFinished.status, 400)
+  assert.deepStrictEqual(await invalidWhileFinished.json(), {
+    error: { message: 'Invalid trip' },
+  })
+
+  const fetchedFinished = await fetch(`${baseUrl}/trips/${FIXTURE.id}`)
+  assert.equal(fetchedFinished.status, 200)
+  assert.deepStrictEqual(await fetchedFinished.json(), finishedTrip)
+
+  const reopenResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}/finished`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finished: false }),
+  })
+  assert.equal(reopenResponse.status, 200)
+  assert.deepStrictEqual(await reopenResponse.json(), updatedBeforeFinish)
+
+  const reopenedUpdate = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...core, notes: 'Reabierto y editado' }),
+  })
+  assert.equal(reopenedUpdate.status, 200)
+  assert.deepStrictEqual(await reopenedUpdate.json(), {
+    ...FIXTURE,
+    notes: 'Reabierto y editado',
   })
 })

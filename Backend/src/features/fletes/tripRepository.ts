@@ -3,6 +3,13 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import type { TripUpdateInput } from './tripInput.js'
 import { advances, fuelLoads, trips } from './tripSchema.js'
 
+export class TripFinishedError extends Error {
+  constructor() {
+    super('Trip is finished')
+    this.name = 'TripFinishedError'
+  }
+}
+
 /** Una carga de combustible tal como la expone la API, sin `tripId` ni `position`. */
 export type FuelLoadRecord = {
   id: string
@@ -161,7 +168,12 @@ export async function saveTrip(
   database: PostgresJsDatabase,
   trip: SaveTripInput,
 ): Promise<TripRecord> {
-  const { fuelLoads: loads = [], advances: advanceRows = [], ...core } = trip
+  const {
+    fuelLoads: loads = [],
+    advances: advanceRows = [],
+    finished: _finished,
+    ...core
+  } = trip
 
   return database.transaction(async (transaction) => {
     const [stored] = await transaction.insert(trips).values(core).returning()
@@ -218,19 +230,32 @@ export async function updateTrip(
   id: string,
   input: TripUpdateInput,
 ): Promise<TripRecord | null> {
-  const {
-    fuelLoads: loads,
-    advances: advanceRows,
-    ...core
-  } = input
+  const { fuelLoads: loads, advances: advanceRows, ...rest } = input
+  const { finished: _ignoredFinished, ...core } = rest as typeof rest & {
+    finished?: boolean
+  }
 
   return database.transaction(async (transaction) => {
-    const [updated] =
-      Object.keys(core).length > 0
-        ? await transaction.update(trips).set(core).where(eq(trips.id, id)).returning()
-        : await transaction.select().from(trips).where(eq(trips.id, id))
+    const [existing] = await transaction
+      .select()
+      .from(trips)
+      .where(eq(trips.id, id))
+      .for('update')
 
-    if (updated === undefined) return null
+    if (existing === undefined) return null
+    if (existing.finished) throw new TripFinishedError()
+
+    let updated = existing
+    if (Object.keys(core).length > 0) {
+      const [stored] = await transaction
+        .update(trips)
+        .set(core)
+        .where(eq(trips.id, id))
+        .returning()
+
+      if (stored === undefined) return null
+      updated = stored
+    }
 
     let storedLoads: FuelLoadRecord[]
     if (loads === undefined) {
@@ -252,6 +277,29 @@ export async function updateTrip(
       ...updated,
       fuelLoads: storedLoads,
       advances: storedAdvances,
+    }
+  })
+}
+
+/** Marca o desmarca un flete como terminado y devuelve el flete con sus listas. */
+export async function setTripFinished(
+  database: PostgresJsDatabase,
+  id: string,
+  finished: boolean,
+): Promise<TripRecord | null> {
+  return database.transaction(async (transaction) => {
+    const [updated] = await transaction
+      .update(trips)
+      .set({ finished })
+      .where(eq(trips.id, id))
+      .returning()
+
+    if (updated === undefined) return null
+
+    return {
+      ...updated,
+      fuelLoads: await readTripFuelLoads(transaction, id),
+      advances: await readTripAdvances(transaction, id),
     }
   })
 }

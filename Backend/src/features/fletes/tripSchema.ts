@@ -1,4 +1,4 @@
-import { doublePrecision, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { boolean, doublePrecision, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
 
 /**
  * Fletes guardados por el conductor.
@@ -21,6 +21,7 @@ export const trips = pgTable('trips', {
   departure: text('departure').notNull(),
   arrival: text('arrival').notNull(),
   notes: text('notes').notNull(),
+  finished: boolean('finished').notNull().default(false),
 })
 
 /**

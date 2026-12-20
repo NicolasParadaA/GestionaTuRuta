@@ -267,6 +267,7 @@ test('la API de gastos no rompe GET/PUT /trips/:id existentes', async (t) => {
     weight: 1250.5,
     startOdometer: 104200.25,
     endOdometer: 104518.75,
+    finished: false,
     fuelLoads: [],
     advances: [],
     departure: '08:15',
@@ -292,4 +293,147 @@ test('la API de gastos no rompe GET/PUT /trips/:id existentes', async (t) => {
   })
   assert.equal(updatedResponse.status, 200)
   assert.deepStrictEqual(await updatedResponse.json(), { ...trip, notes: 'Actualizado' })
+})
+
+function makeTrip(id: string): Record<string, unknown> {
+  return {
+    id,
+    updatedAt: '2026-03-14T10:00:00.000Z',
+    date: '2026-03-14',
+    guide: 'GR-4821',
+    origin: 'Rosario',
+    destination: 'Cordoba',
+    product: 'Soja',
+    weight: 1250.5,
+    startOdometer: 104200.25,
+    endOdometer: 104518.75,
+    finished: false,
+    fuelLoads: [],
+    advances: [],
+    departure: '08:15',
+    arrival: '13:40',
+    notes: 'Descarga en playa 3',
+  }
+}
+
+const TRIP_FINISHED_BODY = { error: { message: 'Trip is finished' } }
+
+test('PUT /trips/:tripId/expenses rechaza con 409 un flete terminado y reabrir restaura la edición', async (t) => {
+  const baseUrl = await setupApi(t)
+
+  for (const id of ['flete-a', 'flete-b']) {
+    const created = await fetch(`${baseUrl}/trips`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(makeTrip(id)),
+    })
+    assert.equal(created.status, 201)
+  }
+
+  await putJson(baseUrl, '/expenses', { expenses: [GENERAL, TRIP_A_1, TRIP_B_1] })
+
+  const finishResponse = await putJson(baseUrl, '/trips/flete-a/finished', { finished: true })
+  assert.equal(finishResponse.status, 200)
+
+  for (const body of [
+    { expenses: [{ ...TRIP_A_1, concept: 'Bloqueado' }] },
+    { expenses: [] },
+  ]) {
+    const blocked = await putJson(baseUrl, '/trips/flete-a/expenses', body)
+    assert.equal(blocked.status, 409)
+    assert.deepStrictEqual(await blocked.json(), TRIP_FINISHED_BODY)
+  }
+
+  const invalidWhileFinished = await putJson(baseUrl, '/trips/flete-a/expenses', {
+    expenses: 'no-es-lista',
+  })
+  assert.equal(invalidWhileFinished.status, 400)
+  assert.deepStrictEqual(await invalidWhileFinished.json(), INVALID_EXPENSE_BODY)
+
+  const listedUnchanged = await fetch(`${baseUrl}/expenses`)
+  assert.equal(listedUnchanged.status, 200)
+  assert.deepStrictEqual(await listedUnchanged.json(), [GENERAL, TRIP_A_1, TRIP_B_1])
+
+  const reopenResponse = await putJson(baseUrl, '/trips/flete-a/finished', { finished: false })
+  assert.equal(reopenResponse.status, 200)
+
+  const reopened = await putJson(baseUrl, '/trips/flete-a/expenses', {
+    expenses: [{ ...TRIP_A_1, concept: 'Reabierto' }],
+  })
+  assert.equal(reopened.status, 200)
+  assert.deepStrictEqual(await reopened.json(), [
+    GENERAL,
+    TRIP_B_1,
+    { ...TRIP_A_1, concept: 'Reabierto' },
+  ])
+})
+
+test('PUT /expenses rechaza con 409 gastos que tocan un flete terminado y reabrir habilita editarlos', async (t) => {
+  const baseUrl = await setupApi(t)
+
+  for (const id of ['flete-a', 'flete-b']) {
+    const created = await fetch(`${baseUrl}/trips`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(makeTrip(id)),
+    })
+    assert.equal(created.status, 201)
+  }
+
+  await putJson(baseUrl, '/expenses', { expenses: [GENERAL, TRIP_A_1, TRIP_B_1] })
+
+  const finishResponse = await putJson(baseUrl, '/trips/flete-a/finished', { finished: true })
+  assert.equal(finishResponse.status, 200)
+
+  const blockedBodies = [
+    {
+      expenses: [
+        { ...GENERAL, id: 'gasto-a-nuevo', tripId: 'flete-a', concept: 'Nuevo en terminado' },
+      ],
+    },
+    { expenses: [{ ...TRIP_A_1, concept: 'Actualizar terminado' }] },
+    { expenses: [], removed: [TRIP_A_1.id] },
+    { expenses: [{ ...TRIP_A_1, tripId: 'flete-b', concept: 'Mover desde terminado' }] },
+    { expenses: [{ ...TRIP_B_1, tripId: 'flete-a', concept: 'Mover hacia terminado' }] },
+    { expenses: [{ ...GENERAL, tripId: 'flete-a', concept: 'Asignar a terminado' }] },
+  ]
+
+  for (const body of blockedBodies) {
+    const blocked = await putJson(baseUrl, '/expenses', body)
+    assert.equal(blocked.status, 409)
+    assert.deepStrictEqual(await blocked.json(), TRIP_FINISHED_BODY)
+  }
+
+  const listedUnchanged = await fetch(`${baseUrl}/expenses`)
+  assert.equal(listedUnchanged.status, 200)
+  assert.deepStrictEqual(await listedUnchanged.json(), [GENERAL, TRIP_A_1, TRIP_B_1])
+
+  const updatedGeneral: ExpenseRecord = { ...GENERAL, concept: 'Almuerzo editado' }
+  const updatedTripB: ExpenseRecord = { ...TRIP_B_1, concept: 'Estacionamiento editado' }
+  const newTripB: ExpenseRecord = {
+    ...TRIP_A_2,
+    id: 'gasto-b-nuevo',
+    tripId: 'flete-b',
+    concept: 'Nuevo en flete abierto',
+  }
+  const allowed = await putJson(baseUrl, '/expenses', {
+    expenses: [updatedGeneral, updatedTripB, newTripB],
+  })
+  assert.equal(allowed.status, 200)
+  const expectedAllowed = [updatedGeneral, TRIP_A_1, updatedTripB, newTripB]
+  assert.deepStrictEqual(await allowed.json(), expectedAllowed)
+
+  const reopenResponse = await putJson(baseUrl, '/trips/flete-a/finished', { finished: false })
+  assert.equal(reopenResponse.status, 200)
+
+  const reopened = await putJson(baseUrl, '/expenses', {
+    expenses: [{ ...TRIP_A_1, concept: 'Reabierto' }],
+    removed: [newTripB.id],
+  })
+  assert.equal(reopened.status, 200)
+  assert.deepStrictEqual(await reopened.json(), [
+    updatedGeneral,
+    { ...TRIP_A_1, concept: 'Reabierto' },
+    updatedTripB,
+  ])
 })

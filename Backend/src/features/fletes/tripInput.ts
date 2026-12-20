@@ -79,4 +79,10 @@ export const tripInputSchema = z.object({
  */
 export const tripUpdateInputSchema = z.object(tripCoreFields)
 
+/** Entrada de `PUT /trips/:id/finished`: el flag booleano de terminado. */
+export const tripFinishedInputSchema = z.object({
+  finished: z.boolean(),
+})
+
 export type TripUpdateInput = z.infer<typeof tripUpdateInputSchema>
+export type TripFinishedInput = z.infer<typeof tripFinishedInputSchema>
