@@ -8,6 +8,7 @@ import { fuelSummaryOf } from '../domain/fuelEfficiency'
 import type { Trip } from '../domain/trip'
 import { advanceTotalOf, fuelTotalOf, tripExpenseTotalOf } from '../domain/tripMetrics'
 import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
+import { TripFinishedIndicator } from './TripFinishedIndicator'
 import { TripFuelSummary } from './TripFuelSummary'
 import { descriptionPartsOf, linkNameOf, metaOf, routeOf } from './tripRowModel'
 
@@ -77,14 +78,17 @@ export function TripRow({
                 </Link>
               </h2>
             </div>
-            <span
-              className={cn(
-                'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
-                statusBadgeClass[status],
-              )}
-            >
-              {tripStatusLabels[status]}
-            </span>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <span
+                className={cn(
+                  'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
+                  statusBadgeClass[status],
+                )}
+              >
+                {tripStatusLabels[status]}
+              </span>
+              <TripFinishedIndicator finished={trip.finished} />
+            </div>
           </header>
 
           {descriptionParts.length > 0 && (
@@ -100,7 +104,7 @@ export function TripRow({
         </div>
 
         <div className="flex flex-col gap-2 border-t border-gray-200 pt-2">
-          {status === 'draft' ? (
+          {status === 'draft' && !trip.finished ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               {savedTime !== '' && (
                 <span className="text-xs font-medium text-gray-600">
@@ -126,6 +130,17 @@ export function TripRow({
                 </div>
               ))}
             </dl>
+          )}
+
+          {!trip.finished && status !== 'draft' && (
+            <div className="flex justify-end">
+              <Link
+                to={editPath}
+                className="inline-flex min-h-12 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 transition-colors hover:bg-gray-50"
+              >
+                Seguir editando
+              </Link>
+            </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-gray-100 pt-2">

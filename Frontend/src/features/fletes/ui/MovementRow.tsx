@@ -33,7 +33,7 @@ function useIsDesktop(): boolean {
 const rowClass =
   'flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600'
 
-function MovementContent({ movement }: { movement: Movement }) {
+function MovementContent({ movement, locked }: { movement: Movement; locked: boolean }) {
   const isDesktop = useIsDesktop()
   const dateText =
     movement.date === ''
@@ -52,6 +52,7 @@ function MovementContent({ movement }: { movement: Movement }) {
     movement.route,
     liters,
     movement.needsReview ? 'Por revisar' : '',
+    locked ? 'Flete terminado: solo lectura' : '',
   ].filter((part) => part !== '')
   const meta = metaParts.join(' · ')
 
@@ -97,6 +98,8 @@ type Props = {
   movement: Movement
   /** Pide abrir la edición del gasto; la fila de combustible navega al flete asociado. */
   onOpenExpense: (expenseId: string) => void
+  /** El gasto pertenece a un flete terminado y solo puede mirarse. */
+  locked?: boolean
 }
 
 /**
@@ -106,12 +109,12 @@ type Props = {
  * interactivos anidados. El icono depende de la categoría y el metadato incluye fecha, ruta,
  * litros cuando corresponde y «Por revisar» si el gasto está marcado.
  */
-export function MovementRow({ movement, onOpenExpense }: Props) {
+export function MovementRow({ movement, onOpenExpense, locked = false }: Props) {
   if (movement.kind === 'fuel') {
     return (
       <li>
         <Link to={`/fletes/${movement.tripId}/editar`} className={rowClass}>
-          <MovementContent movement={movement} />
+          <MovementContent movement={movement} locked={false} />
         </Link>
       </li>
     )
@@ -124,7 +127,7 @@ export function MovementRow({ movement, onOpenExpense }: Props) {
         className={rowClass}
         onClick={() => onOpenExpense(movement.expenseId)}
       >
-        <MovementContent movement={movement} />
+        <MovementContent movement={movement} locked={locked} />
       </button>
     </li>
   )

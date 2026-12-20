@@ -15,10 +15,11 @@ type Props = {
   onChange: (advance: Advance) => void
   /** Pide eliminar este abono: la confirmación la resuelve el bloque padre. */
   onDelete: (id: string) => void
+  readOnly?: boolean
 }
 
 /** Una fila de abonos: fecha de solo lectura, concepto y monto, con el grupo y su eliminar. */
-export function TripAdvanceRow({ advance, tripDate, position, onChange, onDelete }: Props) {
+export function TripAdvanceRow({ advance, tripDate, position, onChange, onDelete, readOnly = false }: Props) {
   const isDesktop = useIsDesktop()
 
   /** Reemplaza un dato del abono de esta fila y deja los demás como están. */
@@ -45,6 +46,7 @@ export function TripAdvanceRow({ advance, tripDate, position, onChange, onDelete
           text
           severity="danger"
           aria-label={`Eliminar abono ${position}`}
+          disabled={readOnly}
           onClick={() => onDelete(advance.id)}
           className="min-h-12 gap-1 px-2 lg:min-h-8"
         >
@@ -63,6 +65,7 @@ export function TripAdvanceRow({ advance, tripDate, position, onChange, onDelete
             spellCheck={false}
             placeholder="Concepto"
             defaultValue={advance.concept}
+            disabled={readOnly}
             onChange={(event) => update({ concept: event.currentTarget.value })}
           />
           <InputText
@@ -72,6 +75,7 @@ export function TripAdvanceRow({ advance, tripDate, position, onChange, onDelete
             inputMode="numeric"
             placeholder="Monto"
             defaultValue={advance.amount === null ? '' : formatDecimal(advance.amount)}
+            disabled={readOnly}
             onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
           />
         </div>
@@ -90,6 +94,7 @@ export function TripAdvanceRow({ advance, tripDate, position, onChange, onDelete
               type="text"
               value={dateLabel}
               readOnly
+              disabled={readOnly}
             />
           </div>
 
@@ -109,6 +114,7 @@ export function TripAdvanceRow({ advance, tripDate, position, onChange, onDelete
               spellCheck={false}
               placeholder="Ej.: peaje y petróleo"
               defaultValue={advance.concept}
+              disabled={readOnly}
               onChange={(event) => update({ concept: event.currentTarget.value })}
             />
           </div>
@@ -127,6 +133,7 @@ export function TripAdvanceRow({ advance, tripDate, position, onChange, onDelete
               inputMode="numeric"
               placeholder="Por completar"
               defaultValue={advance.amount === null ? '' : formatDecimal(advance.amount)}
+              disabled={readOnly}
               onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
             />
           </div>

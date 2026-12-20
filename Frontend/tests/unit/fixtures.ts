@@ -32,6 +32,7 @@ export const sampleExpense = (overrides: Partial<Expense> = {}): Expense => ({
 
 export const sampleTrip = (overrides: Partial<Trip> = {}): Trip => ({
   id: 'flete-1',
+  finished: false,
   updatedAt: '',
   date: '2026-05-14',
   guide: '',

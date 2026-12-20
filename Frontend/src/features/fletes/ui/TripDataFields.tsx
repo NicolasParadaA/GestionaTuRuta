@@ -8,10 +8,12 @@ type Props = {
   onDateChange: (date: string) => void
   saved: (field: TextField) => string
   savedWeight: string
+  /** Un flete terminado muestra los campos bloqueados, sin poder editarlos. */
+  readOnly?: boolean
 }
 
 /** Los nueve datos del flete: fecha, guía, recorrido, producto, kilos, horas y observaciones. */
-export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props) {
+export function TripDataFields({ date, onDateChange, saved, savedWeight, readOnly = false }: Props) {
   return (
     <div className="grid grid-cols-2 gap-3">
       <div className="grid gap-2">
@@ -24,6 +26,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
           name="date"
           type="date"
           value={date}
+          disabled={readOnly}
           onChange={(event) => onDateChange(event.currentTarget.value)}
         />
       </div>
@@ -41,6 +44,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
           spellCheck={false}
           placeholder="Por completar"
           defaultValue={saved('guide')}
+          disabled={readOnly}
         />
       </div>
 
@@ -56,6 +60,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
           maxLength={textLimit}
           placeholder="Ej.: Maipú"
           defaultValue={saved('origin')}
+          disabled={readOnly}
         />
       </div>
 
@@ -71,6 +76,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
           maxLength={textLimit}
           placeholder="Por completar"
           defaultValue={saved('destination')}
+          disabled={readOnly}
         />
       </div>
 
@@ -87,6 +93,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
           spellCheck={false}
           placeholder="ca-24 Asfalto"
           defaultValue={saved('product')}
+          disabled={readOnly}
         />
       </div>
 
@@ -102,6 +109,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
           inputMode="decimal"
           placeholder="Por completar"
           defaultValue={savedWeight}
+          disabled={readOnly}
         />
       </div>
 
@@ -115,6 +123,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
           name="departure"
           type="time"
           defaultValue={saved('departure')}
+          disabled={readOnly}
         />
       </div>
 
@@ -128,6 +137,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
           name="arrival"
           type="time"
           defaultValue={saved('arrival')}
+          disabled={readOnly}
         />
       </div>
 
@@ -143,6 +153,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight }: Props
           maxLength={notesLimit}
           placeholder="Descarga, regreso, próxima carga..."
           defaultValue={saved('notes')}
+          disabled={readOnly}
         />
       </div>
     </div>

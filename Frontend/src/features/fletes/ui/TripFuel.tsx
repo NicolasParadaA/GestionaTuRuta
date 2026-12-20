@@ -14,6 +14,8 @@ type Props = {
   savedEndOdometer: number | null
   fuelLoads: readonly FuelLoad[]
   onChange: (fuelLoads: FuelLoad[]) => void
+  /** Un flete terminado bloquea odómetros, cargas y botones de alta/baja. */
+  readOnly?: boolean
 }
 
 /**
@@ -27,6 +29,7 @@ export function TripFuel({
   savedEndOdometer,
   fuelLoads,
   onChange,
+  readOnly = false,
 }: Props) {
   /** Reemplaza la carga que tiene esa identidad y deja las demás como están. */
   const replaceRow = (replaced: FuelLoad) => {
@@ -69,6 +72,7 @@ export function TripFuel({
             inputMode="decimal"
             placeholder="Por completar"
             defaultValue={formatSavedNumber(savedStartOdometer)}
+            disabled={readOnly}
           />
         </div>
 
@@ -84,6 +88,7 @@ export function TripFuel({
             inputMode="decimal"
             placeholder="Por completar"
             defaultValue={formatSavedNumber(savedEndOdometer)}
+            disabled={readOnly}
           />
         </div>
       </div>
@@ -95,6 +100,7 @@ export function TripFuel({
           position={index + 1}
           onChange={replaceRow}
           onDelete={setDeletingId}
+          readOnly={readOnly}
         />
       ))}
 
@@ -105,6 +111,7 @@ export function TripFuel({
       <Button
         type="button"
         outlined
+        disabled={readOnly}
         onClick={() => onChange([...fuelLoads, newFuelLoad()])}
         className="min-h-12 w-full gap-2"
       >

@@ -1,0 +1,160 @@
+import { expect, test } from '../fixtures'
+import {
+  mainRows,
+  openCreateExpense,
+  openEditExpense,
+  seedApiTripsWithExpenses,
+  seedExpense,
+  seedTrip,
+} from '../support'
+
+/**
+ * S5 — gastos de fletes terminados protegidos en «Mis gastos».
+ *
+ * Un gasto asignado a un flete terminado no se puede editar ni eliminar y muestra por qué; los
+ * gastos generales y los de fletes sin terminar siguen editables. El selector de flete nunca
+ * ofrece un flete terminado, y la API sigue rechazando el cambio con 409.
+ */
+
+test('un gasto de flete terminado queda bloqueado con explicación y no se puede reasignar a un flete terminado', async ({
+  page,
+  request,
+}) => {
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
+      seedTrip({
+        id: 'flete-terminado',
+        date: '2026-12-01',
+        origin: 'Cerrado',
+        destination: 'Sur',
+        product: 'Asfalto',
+      }),
+      seedTrip({
+        id: 'flete-abierto',
+        date: '2026-12-10',
+        origin: 'Abierto',
+        destination: 'Sur',
+        product: 'Asfalto',
+      }),
+    ],
+    [
+      seedExpense({
+        id: 'gasto-protegido',
+        tripId: 'flete-terminado',
+        date: '2026-12-01',
+        concept: 'Peaje terminado',
+        amount: 5000,
+        category: 'toll',
+      }),
+      seedExpense({
+        id: 'gasto-abierto',
+        tripId: 'flete-abierto',
+        date: '2026-12-10',
+        concept: 'Peaje abierto',
+        amount: 6000,
+        category: 'toll',
+      }),
+      seedExpense({
+        id: 'gasto-general',
+        tripId: null,
+        date: '2026-12-11',
+        concept: 'Peaje general',
+        amount: 7000,
+        category: 'toll',
+      }),
+    ],
+  )
+  // El gasto debe existir antes de terminar el flete: la API rechaza tocar gastos de un flete terminado.
+  const finishResponse = await request.put('/trips/flete-terminado/finished', {
+    data: { finished: true },
+  })
+  expect(finishResponse.status()).toBe(200)
+  await page.goto('/gastos')
+
+  const protectedRow = mainRows(page).filter({ hasText: 'Peaje terminado' })
+  await expect(protectedRow).toContainText('Flete terminado')
+
+  const protectedDialog = await openEditExpense(page, 'Peaje terminado')
+  await expect(
+    protectedDialog.getByText(
+      'Este gasto pertenece a un flete terminado. Reabre el flete para editarlo o eliminarlo.',
+      { exact: true },
+    ),
+  ).toBeVisible()
+  for (const label of [
+    'Fecha del gasto',
+    'Concepto del gasto',
+    'Monto del gasto (CLP)',
+    'Categoría del gasto',
+    'Flete',
+    'Por revisar',
+  ]) {
+    await expect(
+      protectedDialog.getByLabel(label, { exact: true }),
+      `${label} bloqueado`,
+    ).toBeDisabled()
+  }
+  await expect(
+    protectedDialog.getByRole('button', { name: 'Guardar cambios', exact: true }),
+  ).toBeDisabled()
+  await expect(
+    protectedDialog.getByRole('button', { name: 'Eliminar gasto', exact: true }),
+  ).toBeDisabled()
+  await protectedDialog.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await expect(protectedDialog).toBeHidden()
+
+  // Un gasto de un flete sin terminar sigue editable y guarda el cambio.
+  const openDialog = await openEditExpense(page, 'Peaje abierto')
+  await expect(openDialog.getByLabel('Concepto del gasto', { exact: true })).toBeEnabled()
+  await expect(
+    openDialog.getByRole('button', { name: 'Eliminar gasto', exact: true }),
+  ).toBeEnabled()
+  await openDialog.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje abierto editado')
+  await openDialog.getByRole('button', { name: 'Guardar cambios', exact: true }).click()
+  await expect(openDialog).toBeHidden()
+  await expect(mainRows(page).filter({ hasText: 'Peaje abierto editado' })).toHaveCount(1)
+
+  // Un gasto general sigue editable; su selector no ofrece el flete terminado.
+  const generalDialog = await openEditExpense(page, 'Peaje general')
+  await expect(generalDialog.getByLabel('Concepto del gasto', { exact: true })).toBeEnabled()
+  await expect(
+    generalDialog.getByRole('button', { name: 'Eliminar gasto', exact: true }),
+  ).toBeEnabled()
+  await expect(generalDialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
+    'Sin flete',
+    'Flete del 10 de diciembre de 2026',
+  ])
+  await generalDialog.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje general editado')
+  await generalDialog.getByRole('button', { name: 'Guardar cambios', exact: true }).click()
+  await expect(generalDialog).toBeHidden()
+  await expect(mainRows(page).filter({ hasText: 'Peaje general editado' })).toHaveCount(1)
+
+  // Tampoco un gasto nuevo puede asignarse a un flete terminado.
+  const createDialog = await openCreateExpense(page)
+  await expect(createDialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
+    'Sin flete',
+    'Flete del 10 de diciembre de 2026',
+  ])
+  await createDialog.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await expect(createDialog).toBeHidden()
+
+  // El gasto protegido sigue intacto y la API rechaza el intento con 409.
+  const storedResponse = await request.get('/expenses')
+  expect(storedResponse.status()).toBe(200)
+  const stored = (await storedResponse.json()) as Array<{ id: string; concept: string }>
+  expect(stored.find((expense) => expense.id === 'gasto-protegido')?.concept).toBe(
+    'Peaje terminado',
+  )
+  const rejected = await request.put('/expenses', {
+    data: {
+      expenses: stored.map((expense) =>
+        expense.id === 'gasto-protegido' ? { ...expense, concept: 'Cambio prohibido' } : expense,
+      ),
+      removed: [],
+    },
+  })
+  expect(rejected.status()).toBe(409)
+  expect(await rejected.json()).toEqual({ error: { message: 'Trip is finished' } })
+})

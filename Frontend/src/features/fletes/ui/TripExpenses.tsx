@@ -23,9 +23,10 @@ type Props = {
   onChange: (expenses: Expense[]) => void
   /** La fecha del flete, que es la propuesta para los gastos que no tienen fecha propia. */
   tripDate: string
+  readOnly?: boolean
 }
 
-export function TripExpenses({ expenses, onChange, tripDate }: Props) {
+export function TripExpenses({ expenses, onChange, tripDate, readOnly = false }: Props) {
   const isDesktop = useIsDesktop()
 
   /** Reemplaza la fila que tiene esa identidad y deja las demás como están. */
@@ -55,6 +56,7 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
           position={index + 1}
           onChange={replaceRow}
           onDelete={setDeletingId}
+          readOnly={readOnly}
         />
       ))}
 
@@ -63,6 +65,7 @@ export function TripExpenses({ expenses, onChange, tripDate }: Props) {
       <Button
         type="button"
         outlined
+        disabled={readOnly}
         onClick={() => onChange([...expenses, newExpense()])}
         className="min-h-12 w-full gap-2 lg:min-h-10"
       >

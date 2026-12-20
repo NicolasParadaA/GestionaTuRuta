@@ -24,6 +24,7 @@ export type SeedExpense = {
 
 export type SeedTrip = {
   id: string
+  finished: boolean
   updatedAt: string
   date: string
   guide: string
@@ -44,6 +45,7 @@ export type SeedTrip = {
 export function seedTrip(overrides: Partial<SeedTrip> = {}): SeedTrip {
   return {
     id: 'flete',
+    finished: false,
     updatedAt: '',
     date: '',
     guide: '',

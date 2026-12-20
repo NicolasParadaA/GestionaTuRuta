@@ -79,6 +79,15 @@ export function ExpensesScreen() {
   const [dialogTarget, setDialogTarget] = useState<DialogTarget | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
+  const finishedTripIds = new Set(
+    trips.filter((trip) => trip.finished).map((trip) => trip.id),
+  )
+  const belongsToFinishedTrip = (tripId: string | null): boolean =>
+    tripId !== null && finishedTripIds.has(tripId)
+  const lockedExpenseIds = new Set(
+    expenses.filter((expense) => belongsToFinishedTrip(expense.tripId)).map((expense) => expense.id),
+  )
+
   const movements = movementsOf(trips, expenses)
   const visibleMovements = filterMovementsByCategory(movements, filter)
   const summary = monthlySummaryOf(trips, expenses)
@@ -90,6 +99,8 @@ export function ExpensesScreen() {
     dialogTarget?.mode === 'edit'
       ? expenses.find((expense) => expense.id === dialogTarget.expenseId)
       : undefined
+  const editingExpenseLocked =
+    editingExpense !== undefined && belongsToFinishedTrip(editingExpense.tripId)
   const dialogOpen =
     dialogTarget !== null &&
     (dialogTarget.mode === 'create' || editingExpense !== undefined)
@@ -112,23 +123,27 @@ export function ExpensesScreen() {
     }
   }
 
-  /** Guarda la lista completa resultante de un alta, edición o borrado y actualiza la caché. */
+  /**
+   * Aplica en la API solo los gastos tocados y los eliminados: `PUT /expenses` hace merge por id
+   * sobre lo guardado, así un gasto protegido de un flete terminado nunca viaja en el payload de
+   * otra edición.
+   */
   const replaceExpenses = useMutation({
-    mutationFn: ({ next, removed }: { next: Expense[]; removed: string[] }) =>
-      replaceAllExpensesInApi(next, removed),
+    mutationFn: ({ changed, removed }: { changed: Expense[]; removed: string[] }) =>
+      replaceAllExpensesInApi(changed, removed),
     onSuccess: (applied) => storeAllExpensesInCache(queryClient, applied),
   })
 
   /** Guarda un alta o edición del modal en la API y refleja la lista completa que devuelve. */
   const handleSave = async (saved: Expense) => {
+    if (belongsToFinishedTrip(saved.tripId)) return
     const current = await currentExpenses()
     if (current === null) return
-    const next = current.some((expense) => expense.id === saved.id)
-      ? current.map((expense) => (expense.id === saved.id ? saved : expense))
-      : [...current, saved]
+    const existing = current.find((expense) => expense.id === saved.id)
+    if (existing !== undefined && belongsToFinishedTrip(existing.tripId)) return
 
     try {
-      await replaceExpenses.mutateAsync({ next, removed: [] })
+      await replaceExpenses.mutateAsync({ changed: [saved], removed: [] })
     } catch (error) {
       console.error('Failed to save expenses in API', error)
       return
@@ -139,12 +154,12 @@ export function ExpensesScreen() {
   /** Confirmación aceptada: borra ese gasto de la API y refleja la lista que devuelve. */
   const handleConfirmDelete = async () => {
     if (deletingId === null) return
+    if (deletingExpense !== undefined && belongsToFinishedTrip(deletingExpense.tripId)) return
     const current = await currentExpenses()
     if (current === null) return
-    const next = current.filter((expense) => expense.id !== deletingId)
 
     try {
-      await replaceExpenses.mutateAsync({ next, removed: [deletingId] })
+      await replaceExpenses.mutateAsync({ changed: [], removed: [deletingId] })
     } catch (error) {
       console.error('Failed to delete expense in API', error)
       return
@@ -249,6 +264,7 @@ export function ExpensesScreen() {
               ) : (
                 <MovementList
                   movements={visibleMovements}
+                  lockedExpenseIds={lockedExpenseIds}
                   onOpenExpense={(expenseId) =>
                     setDialogTarget({ mode: 'edit', expenseId })
                   }
@@ -272,6 +288,7 @@ export function ExpensesScreen() {
           expense={dialogTarget.mode === 'edit' ? (editingExpense ?? null) : null}
           trips={trips}
           onCancel={() => setDialogTarget(null)}
+          locked={editingExpenseLocked}
           onSave={handleSave}
           onDelete={(id) => {
             setDialogTarget(null)

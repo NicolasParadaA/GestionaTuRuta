@@ -13,6 +13,7 @@ type Props = {
   onChange: (expense: Expense) => void
   /** Pide eliminar este gasto: la confirmación la resuelve el bloque padre. */
   onDelete: (id: string) => void
+  readOnly?: boolean
 }
 
 /**
@@ -22,7 +23,7 @@ type Props = {
  * fila condensada cuyo título lleva la fecha efectiva `DD-MM-YYYY`, con los campos nombrados por
  * `aria-label`. La fecha propia guardada se conserva; la vacía sigue la fecha del flete.
  */
-export function TripExpenseRow({ expense, tripDate, position, onChange, onDelete }: Props) {
+export function TripExpenseRow({ expense, tripDate, position, onChange, onDelete, readOnly = false }: Props) {
   const isDesktop = useIsDesktop()
   const dateLabel = formatShortDate(effectiveDateOf(expense.date, tripDate))
   const desktopTitle =
@@ -45,6 +46,7 @@ export function TripExpenseRow({ expense, tripDate, position, onChange, onDelete
           text
           severity="danger"
           aria-label={`Eliminar gasto ${position}`}
+          disabled={readOnly}
           onClick={() => onDelete(expense.id)}
           className="min-h-12 gap-1 px-2 lg:min-h-8"
         >
@@ -59,6 +61,7 @@ export function TripExpenseRow({ expense, tripDate, position, onChange, onDelete
           tripDate={tripDate}
           onChange={onChange}
           variant={isDesktop ? 'trip-desktop' : 'trip-mobile'}
+          readOnly={readOnly}
         />
       </div>
     </fieldset>

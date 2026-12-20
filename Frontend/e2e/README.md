@@ -47,7 +47,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **133 tests across 41 spec files**. Pure domain rules live separately
+The E2E suite currently has **138 tests across 44 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -69,6 +69,7 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   states, that revisiting a previously opened trip renders from cache, and that trip and expense
   mutations update the shared caches so Inicio, Mis fletes, Mis gastos and the editor show new,
   edited and deleted data on navigation.
+- **Finished trips (`finished/`) and expense protection**: `list.spec.ts` covers the red «Sin terminar» / green «Terminado» indicators, «Seguir editando» on every unfinished trip and its absence on finished ones; `editor.spec.ts` covers finish/reopen confirmations, read-only finished editing, cache refresh and API 409 lock; `expenses/protection.spec.ts` covers blocked editing/deleting of expenses assigned to finished trips while general and unfinished-trip expenses stay editable.
 - **Shell, navigation and original trip flows**: `navigation.spec.ts` and `desktop-layout.spec.ts`
   cover the desktop top bar, skip link, mobile/desktop headers, responsive editor columns and
   48 px mobile actions; `back-navigation.spec.ts` covers the PrimeReact «Volver atrás» button;

@@ -18,5 +18,22 @@ export async function seedTripsViaApi(
     if (response.status() !== 201) {
       throw new Error(`E2E API trip seed failed with status ${response.status()}`)
     }
+
+    // `POST /trips` siempre crea el flete sin terminar: para sembrar uno terminado se usa el
+    // endpoint de terminar, igual que la pantalla.
+    if (trip['finished'] === true) {
+      const id = trip['id']
+      if (typeof id !== 'string') {
+        throw new Error('E2E API finished trip seed requires a string id')
+      }
+      const finishResponse = await request.put(`/trips/${encodeURIComponent(id)}/finished`, {
+        data: { finished: true },
+      })
+      if (finishResponse.status() !== 200) {
+        throw new Error(
+          `E2E API trip finish seed failed with status ${finishResponse.status()}`,
+        )
+      }
+    }
   }
 }

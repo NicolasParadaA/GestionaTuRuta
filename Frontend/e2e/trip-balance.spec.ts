@@ -18,6 +18,7 @@ import { seedExpense } from './support'
 /** Un flete guardado con un abono de $300.000: lo que el chofer tiene anotado de ese viaje. */
 const trip = {
   id: 'flete-1',
+  finished: false,
   updatedAt: '',
   guide: 'F-100',
   date: '2026-06-14',
@@ -89,6 +90,7 @@ test('el saldo de un flete es sus abonos menos sus gastos', async ({ page, reque
 /** Un flete en el que los gastos superan al abono: el saldo tiene que salir en negativo. */
 const shortTrip = {
   id: 'flete-2',
+  finished: false,
   updatedAt: '',
   guide: 'F-200',
   date: '2026-06-15',

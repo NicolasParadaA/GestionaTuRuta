@@ -28,9 +28,10 @@ type Props = {
   onChange: (advances: Advance[]) => void
   /** La fecha del flete, que es la propuesta para los abonos que no tienen fecha propia. */
   tripDate: string
+  readOnly?: boolean
 }
 
-export function TripAdvances({ advances, onChange, tripDate }: Props) {
+export function TripAdvances({ advances, onChange, tripDate, readOnly = false }: Props) {
   const isDesktop = useIsDesktop()
 
   /** Reemplaza la fila que tiene esa identidad y deja las demás como están. */
@@ -60,6 +61,7 @@ export function TripAdvances({ advances, onChange, tripDate }: Props) {
           position={index + 1}
           onChange={replaceRow}
           onDelete={setDeletingId}
+          readOnly={readOnly}
         />
       ))}
 
@@ -70,6 +72,7 @@ export function TripAdvances({ advances, onChange, tripDate }: Props) {
       <Button
         type="button"
         outlined
+        disabled={readOnly}
         onClick={() => onChange([...advances, newAdvance()])}
         className="min-h-12 w-full gap-2 lg:min-h-10"
       >

@@ -6,7 +6,7 @@ import { newId } from '../../../lib/id'
 import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
 import { replaceForTripInApi } from '../data/apiExpenseRepository'
-import { createTripInApi, updateTripInApi } from '../data/apiTripRepository'
+import { createTripInApi, setTripFinishedInApi, updateTripInApi } from '../data/apiTripRepository'
 import { storeTripExpensesInCache, storeTripInCache } from '../data/queries'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
@@ -15,10 +15,12 @@ import type { Trip } from '../domain/trip'
 import { advanceTotalOf, expenseTotalOf, fuelTotalOf } from '../domain/tripMetrics'
 import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
 import { BackButton } from './BackButton'
+import { ConfirmDialog } from './ConfirmDialog'
 import { TripAdvances } from './TripAdvances'
 import { TripDataFields } from './TripDataFields'
 import { TripExpenses } from './TripExpenses'
 import { TripFuel } from './TripFuel'
+import { TripFinishedIndicator } from './TripFinishedIndicator'
 import { TripFormSection } from './TripFormSection'
 import { hasExpenseContent, newAdvance, newExpense, newFuelLoad } from './formDrafts'
 import { formatSavedNumber, readTrip, type TextField } from './tripFormModel'
@@ -115,6 +117,7 @@ export function TripForm({
 }) {
   const navigate = useNavigate()
   const editing = trip !== null
+  const readOnly = trip !== null && trip.finished
 
   /**
    * La fecha del viaje. Es el único de los nueve campos que vive en estado: los gastos la proponen
@@ -131,6 +134,7 @@ export function TripForm({
   const createdTrip = useRef(false)
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
+  const [statusConfirm, setStatusConfirm] = useState<'finish' | 'reopen' | null>(null)
   const queryClient = useQueryClient()
 
   const createTrip = useMutation({
@@ -146,6 +150,11 @@ export function TripForm({
       replaceForTripInApi(tripId, expenses),
     onSuccess: (_data, variables) =>
       storeTripExpensesInCache(queryClient, variables.tripId, variables.expenses),
+  })
+  const setFinished = useMutation({
+    mutationFn: ({ tripId, finished }: { tripId: string; finished: boolean }) =>
+      setTripFinishedInApi(tripId, finished),
+    onSuccess: (updated) => storeTripInCache(queryClient, updated),
   })
 
   const [advances, setAdvances] = useState<Advance[]>(() =>
@@ -177,10 +186,53 @@ export function TripForm({
   const subtitle = 'Escribe lo que tengas a mano. El resto puede esperar.'
 
   const expandSection = (key: TripFormSectionKey) => {
+    if (readOnly) return
     setExpandedSections((previous) =>
       previous.includes(key) ? previous : [...previous, key],
     )
   }
+
+  /** Confirma terminar o reabrir: solo cierra el diálogo cuando la API responde bien. */
+  const handleConfirmStatus = async () => {
+    if (trip === null || statusConfirm === null) return
+    const nextFinished = statusConfirm === 'finish'
+    try {
+      const updated = await setFinished.mutateAsync({ tripId: trip.id, finished: nextFinished })
+      if (nextFinished) {
+        setDate(updated.date)
+        setAdvances(updated.advances.length === 0 ? [newAdvance()] : [...updated.advances])
+        setFuelLoads(updated.fuelLoads.length === 0 ? [newFuelLoad()] : [...updated.fuelLoads])
+        setExpenses(savedExpenses.length > 0 ? [...savedExpenses] : [newExpense()])
+      }
+    } catch (error) {
+      console.error('Failed to set trip finished state in API', error)
+      return
+    }
+    setStatusConfirm(null)
+  }
+
+  const statusActionClass = (fullWidth: boolean) =>
+    cn(
+      'inline-flex min-h-12 items-center justify-center gap-2 rounded-md border bg-white px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+      readOnly
+        ? 'border-blue-300 text-blue-700 hover:bg-blue-50'
+        : 'border-red-300 text-red-700 hover:bg-red-50',
+      fullWidth && 'w-full',
+    )
+
+  const renderStatusAction = (fullWidth = false) =>
+    trip === null ? null : (
+      <button
+        type="button"
+        className={statusActionClass(fullWidth)}
+        disabled={saving || setFinished.isPending}
+        aria-busy={setFinished.isPending || undefined}
+        onClick={() => setStatusConfirm(readOnly ? 'reopen' : 'finish')}
+      >
+        {setFinished.isPending && <Spinner className="text-base" />}
+        {readOnly ? 'Reabrir flete' : 'Terminar flete'}
+      </button>
+    )
 
   const totalMeta = (amount: number, accent = false) => (
     <span
@@ -209,6 +261,7 @@ export function TripForm({
             savedEndOdometer={trip?.endOdometer ?? null}
             fuelLoads={fuelLoads}
             onChange={setFuelLoads}
+            readOnly={readOnly}
           />
         </TripFormSection>
       )
@@ -221,7 +274,12 @@ export function TripForm({
           icon={icon}
           meta={totalMeta(expenseTotalOf(expenses))}
         >
-          <TripExpenses expenses={expenses} onChange={setExpenses} tripDate={date} />
+          <TripExpenses
+            expenses={expenses}
+            onChange={setExpenses}
+            tripDate={date}
+            readOnly={readOnly}
+          />
         </TripFormSection>
       )
     }
@@ -232,7 +290,12 @@ export function TripForm({
         icon={icon}
         meta={totalMeta(advanceTotalOf(advances), true)}
       >
-        <TripAdvances advances={advances} onChange={setAdvances} tripDate={date} />
+        <TripAdvances
+          advances={advances}
+          onChange={setAdvances}
+          tripDate={date}
+          readOnly={readOnly}
+        />
       </TripFormSection>
     )
   }
@@ -251,7 +314,7 @@ export function TripForm({
         aria-busy={saving || undefined}
         onSubmit={async (event) => {
           event.preventDefault()
-          if (savingRef.current) return
+          if (readOnly || savingRef.current) return
           savingRef.current = true
           setSaving(true)
 
@@ -264,7 +327,7 @@ export function TripForm({
             // Si la API falla, el formulario sigue a la vista con los valores escritos.
             if (trip === null) {
               const id = (createdId.current ??= newId())
-              const created = readTrip(event.currentTarget, id, advances, [], fuelLoads)
+              const created = readTrip(event.currentTarget, id, advances, [], fuelLoads, false)
 
               // Primero se crea el flete en la API; después se guardan sus gastos. Si el alta del
               // flete falla no se navega; si falla el guardado de gastos, el reintento actualiza el
@@ -297,7 +360,14 @@ export function TripForm({
             // `PUT` en la API, que actualiza ese flete en vez de agregar otro. Si la actualización
             // falla, esta pantalla no vuelve a la lista: los valores escritos siguen a la vista, en
             // vez de perderse como si se hubieran guardado.
-            const edited = readTrip(event.currentTarget, trip.id, advances, trip.expenses, fuelLoads)
+            const edited = readTrip(
+              event.currentTarget,
+              trip.id,
+              advances,
+              trip.expenses,
+              fuelLoads,
+              trip.finished,
+            )
             try {
               await updateTrip.mutateAsync(edited)
             } catch (error) {
@@ -331,7 +401,7 @@ export function TripForm({
               className="min-h-12 min-w-12 shrink-0 border border-gray-200 bg-white text-gray-900 hover:bg-gray-50 lg:hidden"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-2 lg:flex-none lg:gap-1">
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <h1 className="truncate text-xl font-semibold text-gray-900 lg:text-2xl">
                   {title}
                 </h1>
@@ -343,6 +413,7 @@ export function TripForm({
                 >
                   {tripStatusLabels[status]}
                 </span>
+                {trip !== null && <TripFinishedIndicator finished={trip.finished} />}
               </div>
               <p className="text-sm text-gray-600">{subtitle}</p>
             </div>
@@ -352,8 +423,8 @@ export function TripForm({
             <TripFormTabs editing={editing} />
           </div>
 
-          <div className="hidden items-center lg:flex">
-            {hasRecords ? (
+          <div className="hidden items-center gap-2 lg:flex">
+            {hasRecords && !readOnly && (
               <button
                 type="submit"
                 className={primaryButtonClass}
@@ -363,9 +434,9 @@ export function TripForm({
                 {saving && <Spinner className="text-base" />}
                 Guardar avance
               </button>
-            ) : (
-              <TripFormTabs editing={editing} desktop />
             )}
+            {!hasRecords && <TripFormTabs editing={editing} desktop />}
+            {renderStatusAction()}
           </div>
         </header>
 
@@ -390,6 +461,7 @@ export function TripForm({
                 onDateChange={setDate}
                 saved={saved}
                 savedWeight={savedWeight}
+                readOnly={readOnly}
               />
             </TripFormSection>
 
@@ -445,8 +517,9 @@ export function TripForm({
                       </div>
                       <button
                         type="button"
+                        disabled={readOnly}
                         onClick={() => expandSection(row.key)}
-                        className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-md border border-gray-300 px-3 text-xs font-medium text-blue-700 transition-colors hover:bg-gray-50 lg:min-h-10"
+                        className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-md border border-gray-300 px-3 text-xs font-medium text-blue-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-10"
                       >
                         {row.action}
                       </button>
@@ -455,7 +528,7 @@ export function TripForm({
                 </div>
               )}
 
-              {!hasRecords && (
+              {!hasRecords && !readOnly && (
                 <button
                   type="submit"
                   className={cn(primaryButtonClass, 'hidden w-full lg:inline-flex')}
@@ -471,17 +544,35 @@ export function TripForm({
         </div>
 
         <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">
-          <button
-            type="submit"
-            className={cn(primaryButtonClass, 'w-full')}
-            disabled={saving}
-            aria-busy={saving || undefined}
-          >
-            {saving && <Spinner className="text-base" />}
-            Guardar avance
-          </button>
+          <div className="flex flex-col gap-2">
+            {renderStatusAction(true)}
+            {!readOnly && (
+              <button
+                type="submit"
+                className={cn(primaryButtonClass, 'w-full')}
+                disabled={saving}
+                aria-busy={saving || undefined}
+              >
+                {saving && <Spinner className="text-base" />}
+                Guardar avance
+              </button>
+            )}
+          </div>
         </footer>
       </form>
+
+      <ConfirmDialog
+        open={statusConfirm !== null}
+        title={statusConfirm === 'reopen' ? '¿Reabrir este flete?' : '¿Terminar este flete?'}
+        description={
+          statusConfirm === 'reopen'
+            ? 'El flete vuelve a estar editable y podrás corregir sus datos, cargas, gastos y abonos.'
+            : 'El flete quedará en solo lectura y no se podrán editar sus datos, cargas, gastos ni abonos hasta reabrirlo.'
+        }
+        confirmLabel={statusConfirm === 'reopen' ? 'Sí, reabrir flete' : 'Sí, terminar flete'}
+        onConfirm={handleConfirmStatus}
+        onCancel={() => setStatusConfirm(null)}
+      />
     </section>
   )
 }

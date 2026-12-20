@@ -37,6 +37,7 @@ export function readTrip(
   advances: readonly Advance[],
   legacyExpenses: readonly Expense[],
   fuelLoads: readonly FuelLoad[],
+  finished: boolean = false,
 ): Trip {
   const data = new FormData(form)
   const text = (field: string): string => {
@@ -46,6 +47,7 @@ export function readTrip(
 
   return {
     id,
+    finished,
     updatedAt: new Date().toISOString(),
     date: text('date'),
     guide: text('guide'),

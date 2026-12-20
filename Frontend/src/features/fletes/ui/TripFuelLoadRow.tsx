@@ -12,10 +12,11 @@ type Props = {
   onChange: (load: FuelLoad) => void
   /** Pide eliminar esta carga: la confirmación la resuelve el bloque padre. */
   onDelete: (id: string) => void
+  readOnly?: boolean
 }
 
 /** Una fila de carga de combustible: odómetro, litros y monto, con el grupo y su botón de eliminar. */
-export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
+export function TripFuelLoadRow({ load, position, onChange, onDelete, readOnly = false }: Props) {
   const isDesktop = useIsDesktop()
 
   /** Reemplaza un dato de esta carga y deja los demás como están. */
@@ -36,6 +37,7 @@ export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
           text
           severity="danger"
           aria-label={`Eliminar carga ${position}`}
+          disabled={readOnly}
           onClick={() => onDelete(load.id)}
           className="min-h-12 gap-1 px-2 lg:min-h-8"
         >
@@ -59,6 +61,7 @@ export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
             inputMode="decimal"
             placeholder="Por completar"
             defaultValue={formatSavedNumber(load.odometer)}
+            disabled={readOnly}
             onChange={(event) => update({ odometer: parseDecimal(event.currentTarget.value) })}
           />
         </div>
@@ -77,6 +80,7 @@ export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
             inputMode="decimal"
             placeholder="Por completar"
             defaultValue={formatSavedNumber(load.liters)}
+            disabled={readOnly}
             onChange={(event) => update({ liters: parseDecimal(event.currentTarget.value) })}
           />
         </div>
@@ -95,6 +99,7 @@ export function TripFuelLoadRow({ load, position, onChange, onDelete }: Props) {
             inputMode="numeric"
             placeholder="Por completar"
             defaultValue={formatSavedNumber(load.amount)}
+            disabled={readOnly}
             onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
           />
         </div>

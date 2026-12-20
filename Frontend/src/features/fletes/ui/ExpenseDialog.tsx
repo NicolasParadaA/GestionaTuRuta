@@ -27,6 +27,8 @@ type Props = {
   onCancel: () => void
   onSave: (expense: Expense) => Promise<void>
   onDelete?: (id: string) => void
+  /** Un gasto de un flete terminado se muestra bloqueado y sin poder guardar ni eliminar. */
+  locked?: boolean
 }
 
 /**
@@ -37,8 +39,9 @@ type Props = {
  * monto no se guarda. Los campos se comportan como los del editor del flete para preservar sus
  * límites y validaciones.
  */
-export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Props) {
+export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete, locked = false }: Props) {
   const editing = expense !== null
+  const selectableTrips = locked ? trips : trips.filter((trip) => !trip.finished)
   const [draft, setDraft] = useState<Expense>(() =>
     expense === null ? newExpense() : { ...expense },
   )
@@ -56,7 +59,7 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (savingRef.current) return
+    if (locked || savingRef.current) return
 
     // Una fila entera vacía no se guarda, igual que en el editor del flete. En edición se cancela
     // sin destruir el gasto que ya estaba guardado.
@@ -89,6 +92,11 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
       className="w-11/12 max-w-lg"
     >
       <form className="grid gap-4" onSubmit={handleSubmit} noValidate aria-busy={saving || undefined}>
+        {locked && (
+          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            Este gasto pertenece a un flete terminado. Reabre el flete para editarlo o eliminarlo.
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="grid gap-2">
             <label
@@ -101,6 +109,7 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
               id={`${draft.id}-trip`}
               className={expenseSelectClass}
               value={draft.tripId ?? ''}
+              disabled={locked || saving}
               onChange={(event) => {
                 const tripId = event.currentTarget.value
                 // `null` y no `''`: el dominio dice «no es de ningún flete» con `null`, y un
@@ -109,7 +118,7 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
               }}
             >
               <option value="">Sin flete</option>
-              {trips.map((trip) => (
+              {selectableTrips.map((trip) => (
                 <option key={trip.id} value={trip.id}>
                   {tripLabel(trip)}
                 </option>
@@ -117,7 +126,7 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
             </select>
           </div>
 
-          <ExpenseFields expense={draft} tripDate={tripDate} onChange={update} />
+          <ExpenseFields expense={draft} tripDate={tripDate} onChange={update} readOnly={locked} />
         </div>
 
         <div className="flex flex-col-reverse gap-2 border-t border-gray-200 pt-3 sm:flex-row sm:items-center sm:justify-between">
@@ -126,7 +135,7 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
               type="button"
               text
               severity="danger"
-              disabled={saving}
+              disabled={saving || locked}
               onClick={() => onDelete(draft.id)}
               className="min-h-12 justify-center gap-2 sm:justify-start"
             >
@@ -149,7 +158,7 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete }: Pr
             />
             <Button
               type="submit"
-              disabled={saving}
+              disabled={saving || locked}
               aria-busy={saving || undefined}
               className="inline-flex min-h-12 items-center justify-center gap-2"
             >

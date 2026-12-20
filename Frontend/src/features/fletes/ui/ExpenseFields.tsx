@@ -13,6 +13,8 @@ type Props = {
   onChange: (expense: Expense) => void
   /** `dialog` conserva el modal editable; las variantes de viaje son de solo lectura en la fecha. */
   variant?: 'dialog' | 'trip-mobile' | 'trip-desktop'
+  /** Un flete terminado o un gasto protegido muestra todos los campos bloqueados. */
+  readOnly?: boolean
 }
 
 /** Estilo nativo compartido por los selectores de gasto (flete y categoría). */
@@ -32,7 +34,13 @@ const condensedSelectClass =
  * gasto o, si está vacía, la del viaje. Sigue guardándose `''` en ese caso para que el gasto siga
  * acompañando al viaje si mañana cambia su fecha.
  */
-export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' }: Props) {
+export function ExpenseFields({
+  expense,
+  tripDate,
+  onChange,
+  variant = 'dialog',
+  readOnly = false,
+}: Props) {
   /** Reemplaza un dato del gasto de esta fila y deja los demás como están. */
   const update = (patch: Partial<Expense>) => onChange({ ...expense, ...patch })
 
@@ -54,6 +62,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
             type="text"
             value={dateLabel}
             readOnly
+            disabled={readOnly}
           />
         </div>
 
@@ -73,6 +82,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
             spellCheck={false}
             placeholder="Peaje, estacionamiento…"
             defaultValue={expense.concept}
+            disabled={readOnly}
             onChange={(event) => update({ concept: event.currentTarget.value })}
           />
         </div>
@@ -91,6 +101,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
             inputMode="numeric"
             placeholder="Por completar"
             defaultValue={expense.amount === null ? '' : formatDecimal(expense.amount)}
+            disabled={readOnly}
             onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
           />
         </div>
@@ -106,6 +117,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
             id={`${expense.id}-category`}
             className={expenseSelectClass}
             value={expense.category}
+            disabled={readOnly}
             onChange={(event) =>
               update({ category: normalizeExpenseCategory(event.currentTarget.value) })
             }
@@ -123,6 +135,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
             id={`${expense.id}-needs-review`}
             type="checkbox"
             checked={expense.needsReview}
+            disabled={readOnly}
             onChange={(event) => update({ needsReview: event.currentTarget.checked })}
             className="h-5 w-5 accent-blue-600"
           />
@@ -148,6 +161,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
           spellCheck={false}
           placeholder="Concepto"
           defaultValue={expense.concept}
+          disabled={readOnly}
           onChange={(event) => update({ concept: event.currentTarget.value })}
         />
         <InputText
@@ -157,6 +171,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
           inputMode="numeric"
           placeholder="Monto"
           defaultValue={expense.amount === null ? '' : formatDecimal(expense.amount)}
+          disabled={readOnly}
           onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
         />
         <div className="grid grid-cols-2 gap-2">
@@ -171,6 +186,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
               id={`${expense.id}-category`}
               className={condensedSelectClass}
               value={expense.category}
+              disabled={readOnly}
               onChange={(event) =>
                 update({ category: normalizeExpenseCategory(event.currentTarget.value) })
               }
@@ -187,6 +203,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
               id={`${expense.id}-needs-review`}
               type="checkbox"
               checked={expense.needsReview}
+              disabled={readOnly}
               onChange={(event) => update({ needsReview: event.currentTarget.checked })}
               className="h-4 w-4 accent-blue-600"
             />
@@ -225,6 +242,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
           className="h-12 w-full min-w-0"
           type="date"
           value={expense.date === '' ? tripDate : expense.date}
+          disabled={readOnly}
           onChange={(event) => update({ date: event.currentTarget.value })}
         />
       </div>
@@ -244,6 +262,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
           spellCheck={false}
           placeholder="Peaje, estacionamiento…"
           defaultValue={expense.concept}
+          disabled={readOnly}
           onChange={(event) => update({ concept: event.currentTarget.value })}
         />
       </div>
@@ -259,6 +278,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
           id={`${expense.id}-category`}
           className={expenseSelectClass}
           value={expense.category}
+          disabled={readOnly}
           onChange={(event) =>
             update({ category: normalizeExpenseCategory(event.currentTarget.value) })
           }
@@ -285,6 +305,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
           inputMode="numeric"
           placeholder="Por completar"
           defaultValue={expense.amount === null ? '' : formatDecimal(expense.amount)}
+          disabled={readOnly}
           onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
         />
       </div>
@@ -294,6 +315,7 @@ export function ExpenseFields({ expense, tripDate, onChange, variant = 'dialog' 
           id={`${expense.id}-needs-review`}
           type="checkbox"
           checked={expense.needsReview}
+          disabled={readOnly}
           onChange={(event) => update({ needsReview: event.currentTarget.checked })}
           className="h-5 w-5 accent-blue-600"
         />

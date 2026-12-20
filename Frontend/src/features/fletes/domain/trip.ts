@@ -13,6 +13,8 @@ import type { FuelLoad } from './fuelLoad'
 export type Trip = {
   /** Stable identity, generated once when the trip is saved for the first time. */
   id: string
+  /** Si el flete se marcó como terminado; un flete terminado queda en solo lectura hasta reabrirlo. */
+  finished: boolean
   /**
    * Momento ISO del último guardado, o `''` en un flete guardado antes de que existiera el campo.
    *

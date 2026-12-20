@@ -1,7 +1,7 @@
 import type { Advance } from '../domain/advance'
 import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
-import { readFiniteNumber, readList, readText } from './recordReaders'
+import { readBoolean, readFiniteNumber, readList, readText } from './recordReaders'
 
 /**
  * Adapter de fletes contra la API HTTP (`GET /trips`, `GET /trips/:id`, `POST /trips` y
@@ -21,6 +21,7 @@ const tripsEndpoint = '/trips'
  */
 const tripPayload = (trip: Trip) => ({
   id: trip.id,
+  finished: trip.finished,
   updatedAt: trip.updatedAt,
   date: trip.date,
   guide: trip.guide,
@@ -95,6 +96,7 @@ const asTrip = (value: unknown): Trip | null => {
 
   return {
     id,
+    finished: readBoolean(record, 'finished'),
     updatedAt: readText(record, 'updatedAt'),
     date: readText(record, 'date'),
     guide: readText(record, 'guide'),
@@ -184,6 +186,32 @@ export async function createTripInApi(trip: Trip): Promise<Trip> {
   }
 
   return created
+}
+
+/**
+ * Marca o reabre un flete en la API (`PUT /trips/:id/finished`) y devuelve el flete actualizado con
+ * sus cargas y abonos. Falla con un mensaje técnico claro ante una respuesta no exitosa o un
+ * payload sin forma de flete.
+ */
+export async function setTripFinishedInApi(id: string, finished: boolean): Promise<Trip> {
+  const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}/finished`
+  const response = await fetch(endpoint, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ finished }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Failed to set trip finished: PUT ${endpoint} responded ${response.status}`)
+  }
+
+  const payload: unknown = await response.json()
+  const updated = asTrip(payload)
+  if (updated === null) {
+    throw new Error(`Failed to set trip finished: PUT ${endpoint} did not return a trip`)
+  }
+
+  return updated
 }
 
 /**
