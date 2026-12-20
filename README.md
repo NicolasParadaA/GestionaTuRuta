@@ -14,6 +14,10 @@ Las lecturas de la API (fletes, gastos y el detalle de un flete) usan TanStack Q
 
 Las mutaciones (crear o editar un flete, reemplazar los gastos de un flete y crear, editar o eliminar un gasto) usan `useMutation` y actualizan la caché compartida con la respuesta de la API, así las demás pantallas ven el dato nuevo al navegar sin filas viejas ni parpadeos. Se conservan los estados ocupados/deshabilitados con spinner, el bloqueo de envíos duplicados, el cierre de diálogos solo tras el éxito y los reintentos tras un fallo parcial (un alta de flete que ya se creó no se duplica al reintentar sus gastos).
 
+### Fletes terminados
+
+Cada flete guarda un estado `finished` (falso por defecto). En «Mis fletes» cada fila muestra un indicador rojo «Sin terminar» o verde «Terminado»; el enlace «Seguir editando» aparece en todos los fletes sin terminar y desaparece en los terminados, que se abren en un editor de solo lectura. El editor permite «Terminar flete» con confirmación y, ya terminado, «Reabrir flete» también con confirmación; ambas acciones actualizan la caché compartida. La API expone `PUT /trips/:id/finished` con `{ finished: boolean }` y mientras el flete está terminado responde `409 Trip is finished` ante cambios en el flete o en sus gastos (incluidos los cambios de gastos desde «Mis gastos», donde además se deshabilitan los controles de gastos de un flete terminado).
+
 Los criterios, decisiones y pruebas de cada historia están en [plan.md](plan.md); el alcance general está en [backlog.md](backlog.md).
 
 ## Stack
@@ -90,7 +94,7 @@ cd Backend
 npm run db:check
 ```
 
-La API expone `GET /health`, `GET /trips`, `GET /trips/:id`, `POST /trips`, `PUT /trips/:id`, `PUT /trips/:tripId/expenses`, `GET /expenses` y `PUT /expenses`. Las pruebas backend (`npm test`) usan esquemas temporales propios y no modifican los datos reales.
+La API expone `GET /health`, `GET /trips`, `GET /trips/:id`, `POST /trips`, `PUT /trips/:id`, `PUT /trips/:id/finished`, `PUT /trips/:tripId/expenses`, `GET /expenses` y `PUT /expenses`. Las pruebas backend (`npm test`) usan esquemas temporales propios y no modifican los datos reales.
 
 ## Documentación
 
