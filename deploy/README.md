@@ -34,6 +34,7 @@ sudo useradd --system --home /srv/gestion-rutas --shell /usr/sbin/nologin gestio
 sudo mkdir -p /srv/gestion-rutas /etc/gestion-rutas /var/backups/gestion-rutas
 sudo chown -R gestion-rutas:gestion-rutas /srv/gestion-rutas
 sudo chmod 750 /srv/gestion-rutas /etc/gestion-rutas /var/backups/gestion-rutas
+sudo usermod -aG gestion-rutas caddy
 ```
 
 El código y los builds pueden ser propiedad de `gestion-rutas`; los archivos de entorno con secretos van en `/etc` con permisos restringidos (`backend.env` `root:root 600`, `caddy.env` `root:caddy 640`). No copies secretos dentro de `/srv/gestion-rutas`.
