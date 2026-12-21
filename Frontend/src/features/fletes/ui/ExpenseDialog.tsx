@@ -3,11 +3,12 @@ import { Button } from 'primereact/button'
 import { Dialog } from 'primereact/dialog'
 import { Spinner } from '../../../components/ui/LoadingSpinner'
 import { formatDate } from '../../../lib/date'
-import type { Expense } from '../domain/expense'
+import { isContentfulExpense, type Expense } from '../domain/expense'
 import { tripDateOf } from '../domain/expenseOrder'
+import { isTripLocked } from '../domain/finishedLock'
 import type { Trip } from '../domain/trip'
 import { ExpenseFields, expenseSelectClass } from './ExpenseFields'
-import { hasExpenseContent, newExpense } from './formDrafts'
+import { newExpense } from './formDrafts'
 
 /**
  * Un flete nombrado por su fecha —«Flete del 14 de junio de 2026»—, que es lo que el conductor
@@ -41,7 +42,7 @@ type Props = {
  */
 export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete, locked = false }: Props) {
   const editing = expense !== null
-  const selectableTrips = locked ? trips : trips.filter((trip) => !trip.finished)
+  const selectableTrips = locked ? trips : trips.filter((trip) => !isTripLocked(trip))
   const [draft, setDraft] = useState<Expense>(() =>
     expense === null ? newExpense() : { ...expense },
   )
@@ -63,7 +64,7 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete, lock
 
     // Una fila entera vacía no se guarda, igual que en el editor del flete. En edición se cancela
     // sin destruir el gasto que ya estaba guardado.
-    if (!hasExpenseContent(draft)) {
+    if (!isContentfulExpense(draft)) {
       onCancel()
       return
     }

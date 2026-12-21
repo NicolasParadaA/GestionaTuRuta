@@ -80,3 +80,84 @@ test('un id que no existe en la API muestra «No encontramos ese flete»', async
   await expect(page.getByLabel('Origen', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Volver a Mis fletes' })).toBeVisible()
 })
+
+test('si falla la carga del flete muestra un error de carga con reintento en vez de «no encontrado»', async ({
+  page,
+  request,
+}) => {
+  const tripId = 'flete-error-carga'
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: tripId,
+      date: '2026-05-14',
+      origin: 'Maipú',
+      destination: 'Rancagua',
+      product: 'ca-24 Asfalto',
+    }),
+  ])
+  let failTrip = true
+  await page.route(`**/trips/${tripId}`, async (route) => {
+    if (route.request().method() === 'GET' && failTrip) {
+      failTrip = false
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { message: 'fallo simulado' } }),
+      })
+      return
+    }
+    await route.continue()
+  })
+
+  await page.goto(`/fletes/${tripId}/editar`)
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'No pudimos cargar el flete' }),
+  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No encontramos ese flete' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Editar flete' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Reintentar', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
+  await expect(page.getByLabel('Origen', { exact: true })).toHaveValue('Maipú')
+})
+
+test('si falla la carga de gastos del editor muestra el error de carga y permite reintentar', async ({
+  page,
+  request,
+}) => {
+  const tripId = 'flete-error-gastos'
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: tripId,
+      date: '2026-05-14',
+      origin: 'Maipú',
+      destination: 'Rancagua',
+      product: 'ca-24 Asfalto',
+    }),
+  ])
+  let failExpenses = true
+  await page.route('**/expenses', async (route) => {
+    if (route.request().method() === 'GET' && failExpenses) {
+      failExpenses = false
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { message: 'fallo simulado' } }),
+      })
+      return
+    }
+    await route.continue()
+  })
+
+  await page.goto(`/fletes/${tripId}/editar`)
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'No pudimos cargar el flete' }),
+  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No encontramos ese flete' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Reintentar', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
+  await expect(page.getByLabel('Destino', { exact: true })).toHaveValue('Rancagua')
+})

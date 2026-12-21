@@ -1,15 +1,9 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { formatMonthYear, formatMonthYearLower, formatShortDate } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
-import { listExpensesFromApi, replaceAllExpensesInApi } from '../data/apiExpenseRepository'
-import {
-  queryKeys,
-  storeAllExpensesInCache,
-  useExpensesQuery,
-  useTripsQuery,
-} from '../data/queries'
+import { useExpenseCommands } from '../data/useExpenseCommands'
+import { useExpensesQuery, useTripsQuery } from '../data/queries'
 import type { Expense } from '../domain/expense'
 import {
   expenseCategoryFilterLabels,
@@ -17,6 +11,7 @@ import {
   type ExpenseCategoryFilter,
 } from '../domain/expenseCategories'
 import { expenseEffectiveDateOf } from '../domain/expenseOrder'
+import { isExpenseLockedByFinishedTrip } from '../domain/finishedLock'
 import type { Trip } from '../domain/trip'
 import { filterMovementsByCategory, movementsOf } from '../domain/movements'
 import { monthlySummaryOf } from '../domain/monthlySummary'
@@ -25,10 +20,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { ExpenseDialog } from './ExpenseDialog'
 import { MonthlySummaryCard } from './MonthlySummaryCard'
 import { MovementList } from './MovementList'
-
-/** Cantidad visible de movimientos: `N registros` con singular/plural. */
-const countLabelOf = (count: number): string =>
-  `${count} ${count === 1 ? 'registro' : 'registros'}`
+import { countLabelOf } from './display'
 
 const primaryActionClass =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700'
@@ -66,11 +58,11 @@ type DialogTarget = { mode: 'create' } | { mode: 'edit'; expenseId: string }
  * la fecha efectiva de los gastos y los gastos generales con `tripId: null`.
  */
 export function ExpensesScreen() {
-  const queryClient = useQueryClient()
   const tripsQuery = useTripsQuery()
   const expensesQuery = useExpensesQuery()
   const trips = tripsQuery.data ?? []
   const expenses = expensesQuery.data ?? []
+  const { saveExpense, deleteExpense } = useExpenseCommands(trips)
 
   // Los gastos y los fletes llegan de la API después del primer render; la caché compartida los
   // reutiliza al volver. Una mutación actualiza la lista cacheada antes de cerrar el diálogo.
@@ -78,15 +70,6 @@ export function ExpensesScreen() {
   const [filter, setFilter] = useState<ExpenseCategoryFilter>('all')
   const [dialogTarget, setDialogTarget] = useState<DialogTarget | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
-
-  const finishedTripIds = new Set(
-    trips.filter((trip) => trip.finished).map((trip) => trip.id),
-  )
-  const belongsToFinishedTrip = (tripId: string | null): boolean =>
-    tripId !== null && finishedTripIds.has(tripId)
-  const lockedExpenseIds = new Set(
-    expenses.filter((expense) => belongsToFinishedTrip(expense.tripId)).map((expense) => expense.id),
-  )
 
   const movements = movementsOf(trips, expenses)
   const visibleMovements = filterMovementsByCategory(movements, filter)
@@ -100,7 +83,7 @@ export function ExpensesScreen() {
       ? expenses.find((expense) => expense.id === dialogTarget.expenseId)
       : undefined
   const editingExpenseLocked =
-    editingExpense !== undefined && belongsToFinishedTrip(editingExpense.tripId)
+    editingExpense !== undefined && isExpenseLockedByFinishedTrip(editingExpense, trips)
   const dialogOpen =
     dialogTarget !== null &&
     (dialogTarget.mode === 'create' || editingExpense !== undefined)
@@ -109,62 +92,17 @@ export function ExpensesScreen() {
   const deletingExpense =
     deletingId === null ? undefined : expenses.find((expense) => expense.id === deletingId)
 
-  /** Lista vigente de gastos; si la carga inicial sigue pendiente, la espera antes de editar. */
-  const currentExpenses = async (): Promise<Expense[] | null> => {
-    const cached = queryClient.getQueryData<Expense[]>(queryKeys.expenses)
-    if (cached !== undefined) return cached
-    try {
-      return await queryClient.query({
-        queryKey: queryKeys.expenses,
-        queryFn: listExpensesFromApi,
-      })
-    } catch {
-      return null
-    }
-  }
-
-  /**
-   * Aplica en la API solo los gastos tocados y los eliminados: `PUT /expenses` hace merge por id
-   * sobre lo guardado, así un gasto protegido de un flete terminado nunca viaja en el payload de
-   * otra edición.
-   */
-  const replaceExpenses = useMutation({
-    mutationFn: ({ changed, removed }: { changed: Expense[]; removed: string[] }) =>
-      replaceAllExpensesInApi(changed, removed),
-    onSuccess: (applied) => storeAllExpensesInCache(queryClient, applied),
-  })
-
-  /** Guarda un alta o edición del modal en la API y refleja la lista completa que devuelve. */
+  /** Guarda un alta o edición del modal en la API y cierra el diálogo solo si confirma. */
   const handleSave = async (saved: Expense) => {
-    if (belongsToFinishedTrip(saved.tripId)) return
-    const current = await currentExpenses()
-    if (current === null) return
-    const existing = current.find((expense) => expense.id === saved.id)
-    if (existing !== undefined && belongsToFinishedTrip(existing.tripId)) return
-
-    try {
-      await replaceExpenses.mutateAsync({ changed: [saved], removed: [] })
-    } catch (error) {
-      console.error('Failed to save expenses in API', error)
-      return
-    }
-    setDialogTarget(null)
+    const ok = await saveExpense(saved)
+    if (ok) setDialogTarget(null)
   }
 
-  /** Confirmación aceptada: borra ese gasto de la API y refleja la lista que devuelve. */
+  /** Confirmación aceptada: borra ese gasto de la API y cierra solo si confirma. */
   const handleConfirmDelete = async () => {
     if (deletingId === null) return
-    if (deletingExpense !== undefined && belongsToFinishedTrip(deletingExpense.tripId)) return
-    const current = await currentExpenses()
-    if (current === null) return
-
-    try {
-      await replaceExpenses.mutateAsync({ changed: [], removed: [deletingId] })
-    } catch (error) {
-      console.error('Failed to delete expense in API', error)
-      return
-    }
-    setDeletingId(null)
+    const ok = await deleteExpense(deletingId, deletingExpense)
+    if (ok) setDeletingId(null)
   }
 
   const openCreate = () => setDialogTarget({ mode: 'create' })
@@ -264,7 +202,7 @@ export function ExpensesScreen() {
               ) : (
                 <MovementList
                   movements={visibleMovements}
-                  lockedExpenseIds={lockedExpenseIds}
+                  trips={trips}
                   onOpenExpense={(expenseId) =>
                     setDialogTarget({ mode: 'edit', expenseId })
                   }

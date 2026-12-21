@@ -6,7 +6,7 @@ import { cn } from '../../../lib/utils'
 import { useExpensesQuery, useTripsQuery } from '../data/queries'
 import { balanceOf } from '../domain/tripBalance'
 import type { Trip } from '../domain/trip'
-import { groupTripsForList, sortTripsNewestFirst } from '../domain/tripOrder'
+import { sortTripsNewestFirst, tripListSectionsOf } from '../domain/tripOrder'
 import {
   matchesTripFilter,
   tripFilterLabels,
@@ -16,6 +16,7 @@ import {
 import { BackButton } from './BackButton'
 import { FletesSectionTabs } from './FletesSectionTabs'
 import { TripRow } from './TripRow'
+import { countLabelOf } from './display'
 
 /**
  * Pantalla «Mis fletes»: una tarjeta por flete guardado, leída por el puerto de guardado y
@@ -29,21 +30,9 @@ import { TripRow } from './TripRow'
  * Los chips filtran por estado derivado del contenido sin alterar el orden de lectura.
  */
 
-/** Posición del primer flete sin fecha en la lista ya ordenada, o el final si todos la tienen. */
-const undatedStartOf = (trips: readonly Trip[]): number => {
-  const index = trips.findIndex((trip) => trip.date === '')
-  return index === -1 ? trips.length : index
-}
-
-/** Cantidad visible de la cabecera móvil: `N registros` con singular/plural. */
-const countLabelOf = (count: number): string =>
-  `${count} ${count === 1 ? 'registro' : 'registros'}`
-
 /** Subtítulo dinámico de escritorio con el período local en es-CL y los fletes de ese mes. */
-const desktopSubtitleOf = (count: number): string => {
-  const noun = count === 1 ? 'flete registrado' : 'fletes registrados'
-  return `${count} ${noun} en ${formatMonthYearLower()}.`
-}
+const desktopSubtitleOf = (count: number): string =>
+  `${countLabelOf(count, 'flete registrado', 'fletes registrados')} en ${formatMonthYearLower()}.`
 
 /** Fletes cuya fecha cae en el mes calendario local actual; los sin fecha no cuentan. */
 const tripsInCurrentMonthOf = (trips: readonly Trip[]): number =>
@@ -64,10 +53,10 @@ export function TripListScreen() {
   const sortedTrips = sortTripsNewestFirst(trips)
 
   const filteredTrips = sortedTrips.filter((trip) => matchesTripFilter(trip, filter))
-  const groups = groupTripsForList(filteredTrips)
+  const groups = tripListSectionsOf(filteredTrips)
   const groupSections = [
-    { key: 'unfinished', title: 'Sin terminar', trips: groups.unfinished },
-    { key: 'finished', title: 'Terminados', trips: groups.finished },
+    { key: 'unfinished', title: 'Sin terminar', ...groups.unfinished },
+    { key: 'finished', title: 'Terminados', ...groups.finished },
   ] as const
 
   const renderRow = (trip: Trip) => (
@@ -154,11 +143,8 @@ export function TripListScreen() {
           </p>
         ) : (
           <div className="flex flex-col gap-6 lg:gap-8">
-            {groupSections.map(({ key, title, trips: groupTrips }) => {
-              if (groupTrips.length === 0) return null
-              const undatedStart = undatedStartOf(groupTrips)
-              const datedTrips = groupTrips.slice(0, undatedStart)
-              const undatedTrips = groupTrips.slice(undatedStart)
+            {groupSections.map(({ key, title, dated: datedTrips, undated: undatedTrips }) => {
+              if (datedTrips.length === 0 && undatedTrips.length === 0) return null
               const titleId = `trip-list-${key}-title`
               const undatedTitleId = `trip-list-${key}-undated-title`
 

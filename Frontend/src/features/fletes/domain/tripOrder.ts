@@ -57,3 +57,42 @@ export function groupTripsForList(trips: readonly Trip[]): TripListGroups {
     finished: ordered.filter((trip) => trip.finished),
   }
 }
+
+/** El tramo con fecha y el tramo «Fecha por completar» de una lista ya ordenada. */
+export type TripDateSplit = {
+  dated: Trip[]
+  undated: Trip[]
+}
+
+/**
+ * Separa una lista de fletes en fechados y sin fecha sin reordenar: conserva el orden recibido
+ * dentro de cada tramo. La pantalla ordena una sola vez con `sortTripsNewestFirst`.
+ */
+export function splitDatedUndated(trips: readonly Trip[]): TripDateSplit {
+  const dated: Trip[] = []
+  const undated: Trip[] = []
+
+  for (const trip of trips) {
+    if (trip.date === '') undated.push(trip)
+    else dated.push(trip)
+  }
+
+  return { dated, undated }
+}
+
+/** Las secciones «Sin terminar» y «Terminados», cada una con su tramo fechado y sin fecha. */
+export type TripListSections = {
+  unfinished: TripDateSplit
+  finished: TripDateSplit
+}
+
+/**
+ * Agrupa una lista ya ordenada de fletes en las dos secciones de «Mis fletes» y separa cada una en
+ * fechados y sin fecha. No reordena: el llamado ordena una sola vez con `sortTripsNewestFirst`.
+ */
+export function tripListSectionsOf(sortedTrips: readonly Trip[]): TripListSections {
+  return {
+    unfinished: splitDatedUndated(sortedTrips.filter((trip) => !trip.finished)),
+    finished: splitDatedUndated(sortedTrips.filter((trip) => trip.finished)),
+  }
+}

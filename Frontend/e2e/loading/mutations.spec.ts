@@ -81,6 +81,69 @@ test('guardar un flete nuevo muestra spinner, deshabilita Guardar avance y no du
   await expect(page.getByRole('listitem')).toHaveCount(1)
 })
 
+test('si falla el guardado de gastos de un alta, el reintento actualiza el flete ya creado sin duplicarlo', async ({
+  page,
+  request,
+}) => {
+  await installClock(page)
+  let postCount = 0
+  let updateCount = 0
+  let expensesPutCount = 0
+  let failExpenses = true
+
+  await page.route(/\/trips$/, async (route) => {
+    if (route.request().method() === 'POST') postCount += 1
+    await route.continue()
+  })
+  await page.route(/\/trips\/[^/]+$/, async (route) => {
+    if (route.request().method() === 'PUT') updateCount += 1
+    await route.continue()
+  })
+  await page.route(tripExpensesPath, async (route) => {
+    if (route.request().method() === 'PUT') {
+      expensesPutCount += 1
+      if (failExpenses) {
+        failExpenses = false
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: { message: 'fallo simulado' } }),
+        })
+        return
+      }
+    }
+    await route.continue()
+  })
+
+  await page.goto('/fletes/nuevo')
+  await page.getByLabel('Origen', { exact: true }).fill('Maipú')
+  await page.getByLabel('Destino', { exact: true }).fill('Rancagua')
+
+  const save = page.getByRole('button', { name: 'Guardar avance' })
+  await save.click()
+
+  await expect(save).toBeEnabled()
+  await expect(page).toHaveURL('/fletes/nuevo')
+  expect(postCount).toBe(1)
+  expect(updateCount).toBe(0)
+  expect(expensesPutCount).toBe(1)
+
+  // El reintento conserva la identidad ya creada y actualiza ese mismo flete con los campos vigentes.
+  await page.getByLabel('Destino', { exact: true }).fill('San Bernardo')
+  await save.click()
+  await expect(page).toHaveURL('/fletes')
+
+  expect(postCount).toBe(1)
+  expect(updateCount).toBe(1)
+  expect(expensesPutCount).toBe(2)
+
+  const listResponse = await request.get('/trips')
+  expect(listResponse.status()).toBe(200)
+  const stored = (await listResponse.json()) as Array<{ destination: string }>
+  expect(stored).toHaveLength(1)
+  expect(stored[0]?.destination).toBe('San Bernardo')
+})
+
 test('guardar un flete editado muestra spinner, deshabilita Guardar avance y no duplica la actualización', async ({
   page,
   request,

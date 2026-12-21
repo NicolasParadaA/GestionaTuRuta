@@ -1,28 +1,26 @@
-import { useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router'
+import { useState } from 'react'
 import { Spinner } from '../../../components/ui/LoadingSpinner'
-import { newId } from '../../../lib/id'
 import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
-import { replaceForTripInApi } from '../data/apiExpenseRepository'
-import { createTripInApi, setTripFinishedInApi, updateTripInApi } from '../data/apiTripRepository'
-import { storeTripExpensesInCache, storeTripInCache } from '../data/queries'
+import { useTripEditorCommands } from '../data/useTripEditorCommands'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
+import { isTripLocked } from '../domain/finishedLock'
 import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
 import { advanceTotalOf, expenseTotalOf, fuelTotalOf } from '../domain/tripMetrics'
 import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
 import { BackButton } from './BackButton'
 import { ConfirmDialog } from './ConfirmDialog'
+import { FletesSectionTabs } from './FletesSectionTabs'
 import { TripAdvances } from './TripAdvances'
 import { TripDataFields } from './TripDataFields'
 import { TripExpenses } from './TripExpenses'
 import { TripFuel } from './TripFuel'
 import { TripFinishedIndicator } from './TripFinishedIndicator'
 import { TripFormSection } from './TripFormSection'
-import { hasExpenseContent, newAdvance, newExpense, newFuelLoad } from './formDrafts'
+import { tripStatusBadgeClass } from './display'
+import { newAdvance, newExpense, newFuelLoad } from './formDrafts'
 import { formatSavedNumber, readTrip, type TextField } from './tripFormModel'
 import {
   hasAnyTripRecord,
@@ -35,54 +33,6 @@ import {
 
 const primaryButtonClass =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60'
-
-const statusBadgeClass: Record<TripStatus, string> = {
-  draft: 'bg-gray-200 text-gray-700',
-  in_route: 'bg-blue-50 text-blue-700',
-  completed: 'bg-gray-100 text-gray-600',
-}
-
-const tabClass = (active: boolean): string =>
-  cn(
-    'flex min-h-12 items-center justify-center rounded-md px-3 py-2 text-xs font-medium transition-colors',
-    active ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-gray-900',
-  )
-
-/** Pestañas locales del formulario: «Nuevo flete» activa en el alta y «Ver mis fletes» al editar. */
-function TripFormTabs({
-  editing,
-  desktop = false,
-  className,
-}: {
-  editing: boolean
-  desktop?: boolean
-  className?: string
-}) {
-  return (
-    <nav
-      aria-label={desktop ? 'Secciones de fletes' : 'Navegación principal'}
-      className={cn(
-        'grid grid-cols-2 gap-1 rounded-md border border-gray-300 bg-gray-100 p-1',
-        className,
-      )}
-    >
-      <Link
-        to="/fletes/nuevo"
-        aria-current={!editing ? 'page' : undefined}
-        className={tabClass(!editing)}
-      >
-        Nuevo flete
-      </Link>
-      <Link
-        to="/fletes"
-        aria-current={editing ? 'page' : undefined}
-        className={tabClass(editing)}
-      >
-        Ver mis fletes
-      </Link>
-    </nav>
-  )
-}
 
 /**
  * El formulario del flete (P1a, P1b, P6a): los mismos nueve campos sirven para anotar un flete
@@ -115,9 +65,8 @@ export function TripForm({
   trip: Trip | null
   expenses: readonly Expense[]
 }) {
-  const navigate = useNavigate()
   const editing = trip !== null
-  const readOnly = trip !== null && trip.finished
+  const readOnly = isTripLocked(trip)
 
   /**
    * La fecha del viaje. Es el único de los nueve campos que vive en estado: los gastos la proponen
@@ -126,36 +75,8 @@ export function TripForm({
    */
   const [date, setDate] = useState(trip === null ? '' : trip.date)
 
-  /**
-   * La identidad del flete que se está anotando, generada una sola vez por formulario: reintentar
-   * después de un fallo de escritura no puede crear un segundo flete.
-   */
-  const createdId = useRef<string | null>(null)
-  const createdTrip = useRef(false)
-  const [saving, setSaving] = useState(false)
-  const savingRef = useRef(false)
+  const { saving, finishing, saveTrip, finishTrip, reopenTrip } = useTripEditorCommands()
   const [statusConfirm, setStatusConfirm] = useState<'finish' | 'reopen' | null>(null)
-  const queryClient = useQueryClient()
-
-  const createTrip = useMutation({
-    mutationFn: createTripInApi,
-    onSuccess: (created) => storeTripInCache(queryClient, created),
-  })
-  const updateTrip = useMutation({
-    mutationFn: updateTripInApi,
-    onSuccess: (updated) => storeTripInCache(queryClient, updated),
-  })
-  const replaceTripExpenses = useMutation({
-    mutationFn: ({ tripId, expenses }: { tripId: string; expenses: readonly Expense[] }) =>
-      replaceForTripInApi(tripId, expenses),
-    onSuccess: (_data, variables) =>
-      storeTripExpensesInCache(queryClient, variables.tripId, variables.expenses),
-  })
-  const setFinished = useMutation({
-    mutationFn: ({ tripId, finished }: { tripId: string; finished: boolean }) =>
-      setTripFinishedInApi(tripId, finished),
-    onSuccess: (updated) => storeTripInCache(queryClient, updated),
-  })
 
   const [advances, setAdvances] = useState<Advance[]>(() =>
     trip === null || trip.advances.length === 0 ? [newAdvance()] : [...trip.advances],
@@ -196,17 +117,13 @@ export function TripForm({
   const handleConfirmStatus = async () => {
     if (trip === null || statusConfirm === null) return
     const nextFinished = statusConfirm === 'finish'
-    try {
-      const updated = await setFinished.mutateAsync({ tripId: trip.id, finished: nextFinished })
-      if (nextFinished) {
-        setDate(updated.date)
-        setAdvances(updated.advances.length === 0 ? [newAdvance()] : [...updated.advances])
-        setFuelLoads(updated.fuelLoads.length === 0 ? [newFuelLoad()] : [...updated.fuelLoads])
-        setExpenses(savedExpenses.length > 0 ? [...savedExpenses] : [newExpense()])
-      }
-    } catch (error) {
-      console.error('Failed to set trip finished state in API', error)
-      return
+    const updated = nextFinished ? await finishTrip(trip.id) : await reopenTrip(trip.id)
+    if (updated === null) return
+    if (nextFinished) {
+      setDate(updated.date)
+      setAdvances(updated.advances.length === 0 ? [newAdvance()] : [...updated.advances])
+      setFuelLoads(updated.fuelLoads.length === 0 ? [newFuelLoad()] : [...updated.fuelLoads])
+      setExpenses(savedExpenses.length > 0 ? [...savedExpenses] : [newExpense()])
     }
     setStatusConfirm(null)
   }
@@ -225,11 +142,11 @@ export function TripForm({
       <button
         type="button"
         className={statusActionClass(fullWidth)}
-        disabled={saving || setFinished.isPending}
-        aria-busy={setFinished.isPending || undefined}
+        disabled={saving || finishing}
+        aria-busy={finishing || undefined}
         onClick={() => setStatusConfirm(readOnly ? 'reopen' : 'finish')}
       >
-        {setFinished.isPending && <Spinner className="text-base" />}
+        {finishing && <Spinner className="text-base" />}
         {readOnly ? 'Reabrir flete' : 'Terminar flete'}
       </button>
     )
@@ -314,83 +231,21 @@ export function TripForm({
         aria-busy={saving || undefined}
         onSubmit={async (event) => {
           event.preventDefault()
-          if (readOnly || savingRef.current) return
-          savingRef.current = true
-          setSaving(true)
-
-          try {
-            // Los gastos se escriben por su propio repositorio, y solo los que tienen algo escrito: la
-            // fila vacía del formulario se descarta acá, antes de tocar lo guardado.
-            const expensesToSave = expenses.filter(hasExpenseContent)
-
-            // Un flete nuevo se anota con una identidad que se genera **una sola vez** por formulario.
-            // Si la API falla, el formulario sigue a la vista con los valores escritos.
-            if (trip === null) {
-              const id = (createdId.current ??= newId())
-              const created = readTrip(event.currentTarget, id, advances, [], fuelLoads, false)
-
-              // Primero se crea el flete en la API; después se guardan sus gastos. Si el alta del
-              // flete falla no se navega; si falla el guardado de gastos, el reintento actualiza el
-              // flete ya creado con los campos vigentes y repite solo sus gastos.
-              try {
-                if (createdTrip.current) {
-                  await updateTrip.mutateAsync(created)
-                } else {
-                  await createTrip.mutateAsync(created)
-                  createdTrip.current = true
-                }
-              } catch (error) {
-                console.error('Failed to create trip in API', error)
-                return
-              }
-              try {
-                await replaceTripExpenses.mutateAsync({
-                  tripId: id,
-                  expenses: expensesToSave,
-                })
-              } catch (error) {
-                console.error('Failed to save trip expenses in API', error)
-                return
-              }
-              navigate('/fletes', { replace: true })
-              return
-            }
-
-            // Una corrección se guarda con la identidad del flete abierto —nunca con una nueva— por
-            // `PUT` en la API, que actualiza ese flete en vez de agregar otro. Si la actualización
-            // falla, esta pantalla no vuelve a la lista: los valores escritos siguen a la vista, en
-            // vez de perderse como si se hubieran guardado.
-            const edited = readTrip(
-              event.currentTarget,
-              trip.id,
-              advances,
-              trip.expenses,
-              fuelLoads,
-              trip.finished,
-            )
-            try {
-              await updateTrip.mutateAsync(edited)
-            } catch (error) {
-              console.error('Failed to update trip in API', error)
-              return
-            }
-
-            // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los
-            // demás fletes y los que no son de ningún viaje no se tocan.
-            try {
-              await replaceTripExpenses.mutateAsync({
-                tripId: edited.id,
-                expenses: expensesToSave,
-              })
-            } catch (error) {
-              console.error('Failed to save trip expenses in API', error)
-              return
-            }
-            navigate('/fletes', { replace: true })
-          } finally {
-            savingRef.current = false
-            setSaving(false)
-          }
+          if (readOnly) return
+          const form = event.currentTarget
+          await saveTrip({
+            trip,
+            expenses,
+            buildTrip: (id, finished) =>
+              readTrip(
+                form,
+                id,
+                advances,
+                trip === null ? [] : trip.expenses,
+                fuelLoads,
+                finished,
+              ),
+          })
         }}
       >
         <header className="sticky top-0 z-20 flex flex-col gap-2 border-b border-gray-200 bg-white px-4 py-3 lg:static lg:flex-row lg:items-end lg:justify-between lg:gap-4 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
@@ -408,7 +263,7 @@ export function TripForm({
                 <span
                   className={cn(
                     'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
-                    statusBadgeClass[status],
+                    tripStatusBadgeClass[status],
                   )}
                 >
                   {tripStatusLabels[status]}
@@ -420,7 +275,7 @@ export function TripForm({
           </div>
 
           <div className="lg:hidden">
-            <TripFormTabs editing={editing} />
+            <FletesSectionTabs />
           </div>
 
           <div className="hidden items-center gap-2 lg:flex">
@@ -435,7 +290,7 @@ export function TripForm({
                 Guardar avance
               </button>
             )}
-            {!hasRecords && <TripFormTabs editing={editing} desktop />}
+            {!hasRecords && <FletesSectionTabs ariaLabel="Secciones de fletes" />}
             {renderStatusAction()}
           </div>
         </header>

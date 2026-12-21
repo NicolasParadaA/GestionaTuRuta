@@ -4,19 +4,15 @@ import { formatSavedTime } from '../../../lib/date'
 import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
 import type { Expense } from '../domain/expense'
+import { isTripLocked } from '../domain/finishedLock'
 import { fuelSummaryOf } from '../domain/fuelEfficiency'
 import type { Trip } from '../domain/trip'
 import { advanceTotalOf, fuelTotalOf, tripExpenseTotalOf } from '../domain/tripMetrics'
-import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
+import { tripStatusLabels, tripStatusOf } from '../domain/tripStatus'
 import { TripFinishedIndicator } from './TripFinishedIndicator'
 import { TripFuelSummary } from './TripFuelSummary'
-import { descriptionPartsOf, linkNameOf, metaOf, routeOf } from './tripRowModel'
-
-const statusBadgeClass: Record<TripStatus, string> = {
-  draft: 'bg-gray-200 text-gray-700',
-  in_route: 'bg-blue-50 text-blue-700',
-  completed: 'bg-gray-100 text-gray-600',
-}
+import { tripStatusBadgeClass } from './display'
+import { descriptionPartsOf, metaOf, routeOf } from './tripRowModel'
 
 /**
  * Una tarjeta de «Mis fletes»: estado derivado del contenido, recorrido, descripción breve y la
@@ -36,6 +32,7 @@ export function TripRow({
   balance: number
 }) {
   const status = tripStatusOf(trip)
+  const locked = isTripLocked(trip)
   const route = routeOf(trip)
   const meta = metaOf(trip)
   const descriptionParts = descriptionPartsOf(trip, expenses)
@@ -71,7 +68,7 @@ export function TripRow({
               <h2 className="text-base font-semibold leading-snug text-gray-900">
                 <Link
                   to={editPath}
-                  aria-label={`Abrir flete ${linkNameOf(trip)}`}
+                  aria-label={`Abrir flete ${route}`}
                   className="inline-flex min-h-12 items-center rounded-md wrap-break-word transition-colors hover:text-blue-700"
                 >
                   {route}
@@ -82,12 +79,12 @@ export function TripRow({
               <span
                 className={cn(
                   'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
-                  statusBadgeClass[status],
+                  tripStatusBadgeClass[status],
                 )}
               >
                 {tripStatusLabels[status]}
               </span>
-              <TripFinishedIndicator finished={trip.finished} />
+              <TripFinishedIndicator finished={locked} />
             </div>
           </header>
 
@@ -104,7 +101,7 @@ export function TripRow({
         </div>
 
         <div className="flex flex-col gap-2 border-t border-gray-200 pt-2">
-          {status === 'draft' && !trip.finished ? (
+          {status === 'draft' && !locked ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               {savedTime !== '' && (
                 <span className="text-xs font-medium text-gray-600">
@@ -132,7 +129,7 @@ export function TripRow({
             </dl>
           )}
 
-          {!trip.finished && status !== 'draft' && (
+          {!locked && status !== 'draft' && (
             <div className="flex justify-end">
               <Link
                 to={editPath}

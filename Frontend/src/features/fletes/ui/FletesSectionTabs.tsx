@@ -8,20 +8,28 @@ const tabClass = (active: boolean): string =>
   )
 
 /**
- * Pestañas locales de «fletes» para móvil: «Nuevo flete» y «Ver mis fletes».
+ * Pestañas locales de «fletes»: «Nuevo flete» y «Ver mis fletes».
  *
- * La activa se deriva de la ruta actual: en la lista `/fletes` lo está «Ver mis fletes» y en el
- * alta `/fletes/nuevo` lo está «Nuevo flete». T5 reutiliza este mismo componente en el
- * formulario del flete; ambas pestañas mantienen objetivos táctiles de 48 px (`min-h-12`).
+ * La activa se deriva de la ruta actual: en el alta `/fletes/nuevo` lo está «Nuevo flete» y en la
+ * lista o en el editor de un flete (`/fletes/:id/editar`) lo está «Ver mis fletes». Se reutilizan
+ * en la lista y en el formulario del flete; ambas pestañas mantienen objetivos táctiles de 48 px
+ * (`min-h-12`).
  */
-export function FletesSectionTabs({ className }: { className?: string }) {
+export function FletesSectionTabs({
+  className,
+  ariaLabel = 'Navegación principal',
+}: {
+  className?: string
+  /** Rótulo accesible del `<nav>`; el editor de escritorio usa «Secciones de fletes». */
+  ariaLabel?: string
+}) {
   const { pathname } = useLocation()
-  const listActive = pathname === '/fletes'
   const newActive = pathname === '/fletes/nuevo'
+  const listActive = !newActive
 
   return (
     <nav
-      aria-label="Navegación principal"
+      aria-label={ariaLabel}
       className={cn(
         'grid grid-cols-2 gap-1 rounded-md border border-gray-300 bg-gray-100 p-1',
         className,

@@ -47,7 +47,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **139 tests across 44 spec files**. Pure domain rules live separately
+The E2E suite currently has **142 tests across 44 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -63,7 +63,7 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
 - **Loading and busy feedback (`loading/`)**: `initial-loading.spec.ts` delays API responses to
   verify visible loading states, no zero/empty flashes, and trip opening/missing-trip behavior;
   `mutations.spec.ts` checks trip and expense save/delete busy states, disabled duplicate submits,
-  and failure retry behavior.
+  partial-failure create-trip retry identity, and failure retry behavior.
 - **Caché TanStack Query (`cache/`)**: `caching.spec.ts` verifies that navigating Inicio → Mis
   fletes → Mis gastos → Inicio reuses fresh cached data without additional GET requests or loading
   states, that revisiting a previously opened trip renders from cache, and that trip and expense
@@ -76,7 +76,9 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   `new-trip.spec.ts` covers Inicio → Nuevo flete and the nine fields; `trip-persist.spec.ts`
   covers the critical create → reload flow; `trip-open.spec.ts`, `trip-edit.spec.ts`,
   `trip-order.spec.ts`, `trip-undated.spec.ts`, `trip-values.spec.ts`, `trip-weight.spec.ts`,
-  `trip-field-limits.spec.ts` and `trip-balance.spec.ts` preserve trip/list/edit rules.
+  `trip-field-limits.spec.ts` and `trip-balance.spec.ts` preserve trip/list/edit rules;
+  `trip-open.spec.ts` also covers the distinct load-error state with retry versus the 404
+  missing-trip message.
 - **Trip list (`trip-list/`)**: `status-filters.spec.ts` (derived states, chips and `aria-pressed`,
   filter empty state), `drafts-metrics.spec.ts` (draft hints/saved time, metrics and monthly
   desktop subtitle), `layout.spec.ts` (desktop header and 48 px mobile header/tabs/CTA).

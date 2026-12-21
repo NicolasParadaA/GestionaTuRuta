@@ -19,9 +19,6 @@ export const routeOf = (trip: Trip): string => {
   return `${origin} → ${destination}`
 }
 
-/** Con qué se nombra el flete en el enlace accesible: su recorrido, con marcadores si falta. */
-export const linkNameOf = (trip: Trip): string => routeOf(trip)
-
 /** Partes de la descripción: producto, kilos, km y el aviso de borrador cuando falta algo. */
 export const descriptionPartsOf = (trip: Trip, expenses: readonly Expense[]): string[] => {
   const parts: string[] = []

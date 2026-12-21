@@ -1,9 +1,8 @@
 import { formatDecimal, parseDecimal } from '../../../lib/number'
-import type { Advance } from '../domain/advance'
+import { isContentfulAdvance, type Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
-import type { FuelLoad } from '../domain/fuelLoad'
+import { isContentfulFuelLoad, type FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
-import { hasAdvanceContent, hasFuelLoadContent } from './formDrafts'
 
 /** Los campos de texto del flete que se leen con `saved(field)`: todos menos la fecha y los kilos. */
 export type TextField =
@@ -57,11 +56,11 @@ export function readTrip(
     weight: parseDecimal(text('weight')),
     startOdometer: parseDecimal(text('startOdometer')),
     endOdometer: parseDecimal(text('endOdometer')),
-    fuelLoads: fuelLoads.filter(hasFuelLoadContent),
+    fuelLoads: fuelLoads.filter(isContentfulFuelLoad),
     departure: text('departure'),
     arrival: text('arrival'),
     notes: text('notes'),
-    advances: advances.filter(hasAdvanceContent),
+    advances: advances.filter(isContentfulAdvance),
     expenses: [...legacyExpenses],
   }
 }

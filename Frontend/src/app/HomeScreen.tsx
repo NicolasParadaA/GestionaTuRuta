@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { useExpensesQuery, useTripsQuery } from '../features/fletes/data/queries'
 import { monthlySummaryOf } from '../features/fletes/domain/monthlySummary'
 import { latestDraftOf, tripCountsOf } from '../features/fletes/domain/tripStatus'
+import { countLabelOf } from '../features/fletes/ui/display'
 import { LoadingState } from '../components/ui/LoadingSpinner'
 import { formatMonthName, formatSavedTime } from '../lib/date'
 import { formatMoney } from '../lib/number'
@@ -15,10 +16,6 @@ const pendingIfEmpty = (value: string): string => {
   const text = value.trim()
   return text === '' ? pendingText : text
 }
-
-/** Un contador con su sustantivo en singular o plural, como se lee en la tarjeta. */
-const counted = (count: number, singular: string, plural: string): string =>
-  `${count} ${count === 1 ? singular : plural}`
 
 /**
  * Inicio: saludo e identidad dinámica (mientras no haya usuarios, «Conductor» y «Sin patente»),
@@ -48,12 +45,12 @@ export function HomeScreen() {
   const monthName = formatMonthName()
   const totalSpent = formatMoney(summary.totalSpent)
 
-  const fleetMobileSubtitle = `${counted(
+  const fleetMobileSubtitle = `${countLabelOf(
     counts.total,
     'flete registrado',
     'fletes registrados',
   )} · ${counts.drafts} en borrador`
-  const fleetDesktopSubtitle = `${counted(
+  const fleetDesktopSubtitle = `${countLabelOf(
     counts.total,
     'flete',
     'fletes',

@@ -1,33 +1,18 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { formatDayMonth, formatShortDate } from '../../../lib/date'
 import { formatDecimal, formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
 import type { ExpenseCategory } from '../domain/expense'
+import { isExpenseLockedByFinishedTrip } from '../domain/finishedLock'
 import type { Movement } from '../domain/movements'
+import type { Trip } from '../domain/trip'
+import { useIsDesktop } from './tripFormLayout'
 
 /** Icono PrimeIcons por categoría: combustible, peajes y otros. */
 const categoryIconClass: Record<ExpenseCategory, string> = {
   fuel: 'pi pi-bolt',
   toll: 'pi pi-ticket',
   other: 'pi pi-receipt',
-}
-
-const desktopQuery = '(min-width: 1024px)'
-
-/** Si el viewport es de escritorio (>= 1024 px), para fechas `DD-MM-YYYY` versus `DD-MM`. */
-function useIsDesktop(): boolean {
-  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(desktopQuery).matches)
-
-  useEffect(() => {
-    const media = window.matchMedia(desktopQuery)
-    const update = () => setIsDesktop(media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
-
-  return isDesktop
 }
 
 const rowClass =
@@ -98,8 +83,8 @@ type Props = {
   movement: Movement
   /** Pide abrir la edición del gasto; la fila de combustible navega al flete asociado. */
   onOpenExpense: (expenseId: string) => void
-  /** El gasto pertenece a un flete terminado y solo puede mirarse. */
-  locked?: boolean
+  /** Los fletes guardados, para saber si el gasto pertenece a uno terminado. */
+  trips: readonly Trip[]
 }
 
 /**
@@ -107,9 +92,10 @@ type Props = {
  *
  * La fila es un único control activo —enlace para la carga, botón para el gasto— sin controles
  * interactivos anidados. El icono depende de la categoría y el metadato incluye fecha, ruta,
- * litros cuando corresponde y «Por revisar» si el gasto está marcado.
+ * litros cuando corresponde y «Por revisar» si el gasto está marcado. Un gasto de un flete
+ * terminado usa la regla de dominio para mostrarse como solo lectura.
  */
-export function MovementRow({ movement, onOpenExpense, locked = false }: Props) {
+export function MovementRow({ movement, onOpenExpense, trips }: Props) {
   if (movement.kind === 'fuel') {
     return (
       <li>
@@ -120,6 +106,7 @@ export function MovementRow({ movement, onOpenExpense, locked = false }: Props) 
     )
   }
 
+  const locked = isExpenseLockedByFinishedTrip(movement, trips)
   return (
     <li>
       <button
