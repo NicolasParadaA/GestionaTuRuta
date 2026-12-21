@@ -47,7 +47,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **142 tests across 44 spec files**. Pure domain rules live separately
+The E2E suite currently has **153 tests across 45 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -63,12 +63,17 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
 - **Loading and busy feedback (`loading/`)**: `initial-loading.spec.ts` delays API responses to
   verify visible loading states, no zero/empty flashes, and trip opening/missing-trip behavior;
   `mutations.spec.ts` checks trip and expense save/delete busy states, disabled duplicate submits,
-  partial-failure create-trip retry identity, and failure retry behavior.
+  partial-failure create-trip retry identity, ambiguous create-response retry without duplicate
+  trips, and failure retry behavior.
 - **Caché TanStack Query (`cache/`)**: `caching.spec.ts` verifies that navigating Inicio → Mis
   fletes → Mis gastos → Inicio reuses fresh cached data without additional GET requests or loading
   states, that revisiting a previously opened trip renders from cache, and that trip and expense
   mutations update the shared caches so Inicio, Mis fletes, Mis gastos and the editor show new,
   edited and deleted data on navigation.
+- **Reliability (`reliability/`)**: `load-errors.spec.ts` covers the distinct load-error state
+  with 48 px «Reintentar» on Inicio, Mis fletes, Mis gastos and the editor, failed-query-only
+  retry without zero/empty flashes, cached data preserved when a background refetch fails, and
+  offline/network timeout copy with recovery.
 - **Finished trips (`finished/`) and expense protection**: `list.spec.ts` covers the red «Sin terminar» / green «Terminado» indicators, the «Sin terminar» and «Terminados» sections with date ordering inside each group, «Seguir editando» on every unfinished trip and its absence on finished ones; `editor.spec.ts` covers finish/reopen confirmations, read-only finished editing, cache refresh and API 409 lock; `expenses/protection.spec.ts` covers blocked editing/deleting of expenses assigned to finished trips while general and unfinished-trip expenses stay editable.
 - **Shell, navigation and original trip flows**: `navigation.spec.ts` and `desktop-layout.spec.ts`
   cover the desktop top bar, skip link, mobile/desktop headers, responsive editor columns and
