@@ -1,0 +1,28 @@
+[Unit]
+Description=Gestiona Tu Ruta API (Express)
+Documentation=file:/srv/gestion-rutas/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gestion-rutas
+Group=gestion-rutas
+WorkingDirectory=/srv/gestion-rutas/Backend
+EnvironmentFile=/etc/gestion-rutas/backend.env
+ExecStart=/usr/bin/node dist/server.js
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+# El drenado de requests y el cierre de la base deben terminar antes de este plazo.
+TimeoutStopSec=20s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gestion-rutas-api
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
