@@ -7,6 +7,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { newFuelLoad } from './formDrafts'
 import { TripFuelLoadRow } from './TripFuelLoadRow'
 import { TripFuelSummary } from './TripFuelSummary'
+import { useIsDesktop } from './tripFormLayout'
 import { formatSavedNumber } from './tripFormModel'
 
 type Props = {
@@ -31,6 +32,8 @@ export function TripFuel({
   onChange,
   readOnly = false,
 }: Props) {
+  const isDesktop = useIsDesktop()
+
   /** Reemplaza la carga que tiene esa identidad y deja las demás como están. */
   const replaceRow = (replaced: FuelLoad) => {
     onChange(fuelLoads.map((load) => (load.id === replaced.id ? replaced : load)))
@@ -100,6 +103,7 @@ export function TripFuel({
           position={index + 1}
           onChange={replaceRow}
           onDelete={setDeletingId}
+          isDesktop={isDesktop}
           readOnly={readOnly}
         />
       ))}

@@ -17,6 +17,8 @@ type Props = {
   description: string
   /** El texto del botón que sí borra. */
   confirmLabel: string
+  /** Aviso de la API o de red que se muestra dentro del diálogo sin cambiar su nombre accesible. */
+  errorMessage?: string | null
   /** Confirmación aceptada: el padre borra y cierra; si devuelve promesa, el diálogo espera. */
   onConfirm: () => void | Promise<void>
   /** Cancelación, por el botón, Escape o el fondo: el padre no borra nada y cierra. */
@@ -28,6 +30,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  errorMessage,
   onConfirm,
   onCancel,
 }: Props) {
@@ -90,6 +93,14 @@ export function ConfirmDialog({
         </div>
       }
     >
+      {errorMessage !== undefined && errorMessage !== null && errorMessage !== '' && (
+        <p
+          role="alert"
+          className="mt-0 mb-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+        >
+          {errorMessage}
+        </p>
+      )}
       <p className="m-0 text-sm text-gray-700">{description}</p>
     </Dialog>
   )

@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { LoadErrorState } from '../../../components/ui/LoadErrorState'
 import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { formatMonthYear, formatMonthYearLower, formatShortDate } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
 import { useExpenseCommands } from '../data/useExpenseCommands'
 import { useExpensesQuery, useTripsQuery } from '../data/queries'
+import { useLoadErrorState } from '../data/useLoadErrorState'
 import type { Expense } from '../domain/expense'
 import {
   expenseCategoryFilterLabels,
@@ -24,6 +26,10 @@ import { countLabelOf } from './display'
 
 const primaryActionClass =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700'
+
+/** Listas vacías estables para cuando la API aún no entrega datos. */
+const noTrips: readonly Trip[] = []
+const noExpenses: readonly Expense[] = []
 
 /** Subtítulo dinámico de escritorio con el período local en es-CL. */
 const desktopSubtitleOf = (period: string): string => {
@@ -60,20 +66,27 @@ type DialogTarget = { mode: 'create' } | { mode: 'edit'; expenseId: string }
 export function ExpensesScreen() {
   const tripsQuery = useTripsQuery()
   const expensesQuery = useExpensesQuery()
-  const trips = tripsQuery.data ?? []
-  const expenses = expensesQuery.data ?? []
+  const loadError = useLoadErrorState([tripsQuery, expensesQuery])
+  const trips = tripsQuery.data ?? noTrips
+  const expenses = expensesQuery.data ?? noExpenses
   const { saveExpense, deleteExpense } = useExpenseCommands(trips)
 
   // Los gastos y los fletes llegan de la API después del primer render; la caché compartida los
-  // reutiliza al volver. Una mutación actualiza la lista cacheada antes de cerrar el diálogo.
-  const loading = tripsQuery.isPending || expensesQuery.isPending
+  // reutiliza al volver. Un fallo requerido sin datos en caché muestra el aviso con reintento
+  // en vez del resumen en cero o el estado vacío; la cabecera y las acciones siguen usables.
+  const loading = !loadError.failed && (tripsQuery.isPending || expensesQuery.isPending)
   const [filter, setFilter] = useState<ExpenseCategoryFilter>('all')
   const [dialogTarget, setDialogTarget] = useState<DialogTarget | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [dialogError, setDialogError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
-  const movements = movementsOf(trips, expenses)
-  const visibleMovements = filterMovementsByCategory(movements, filter)
-  const summary = monthlySummaryOf(trips, expenses)
+  const movements = useMemo(() => movementsOf(trips, expenses), [trips, expenses])
+  const visibleMovements = useMemo(
+    () => filterMovementsByCategory(movements, filter),
+    [movements, filter],
+  )
+  const summary = useMemo(() => monthlySummaryOf(trips, expenses), [trips, expenses])
   const countLabel = countLabelOf(visibleMovements.length)
   const currentPeriod = formatMonthYear()
   const desktopSubtitle = desktopSubtitleOf(formatMonthYearLower())
@@ -94,18 +107,48 @@ export function ExpensesScreen() {
 
   /** Guarda un alta o edición del modal en la API y cierra el diálogo solo si confirma. */
   const handleSave = async (saved: Expense) => {
-    const ok = await saveExpense(saved)
-    if (ok) setDialogTarget(null)
+    setDialogError(null)
+    const result = await saveExpense(saved)
+    if (result.ok) {
+      setDialogError(null)
+      setDialogTarget(null)
+      return
+    }
+    setDialogError(result.error.message)
   }
 
   /** Confirmación aceptada: borra ese gasto de la API y cierra solo si confirma. */
   const handleConfirmDelete = async () => {
     if (deletingId === null) return
-    const ok = await deleteExpense(deletingId, deletingExpense)
-    if (ok) setDeletingId(null)
+    setDeleteError(null)
+    const result = await deleteExpense(deletingId, deletingExpense)
+    if (result.ok) {
+      setDeleteError(null)
+      setDeletingId(null)
+      return
+    }
+    setDeleteError(result.error.message)
   }
 
-  const openCreate = () => setDialogTarget({ mode: 'create' })
+  const openCreate = () => {
+    setDialogError(null)
+    setDialogTarget({ mode: 'create' })
+  }
+
+  const openEdit = (expenseId: string) => {
+    setDialogError(null)
+    setDialogTarget({ mode: 'edit', expenseId })
+  }
+
+  const closeDialog = () => {
+    setDialogError(null)
+    setDialogTarget(null)
+  }
+
+  const cancelDelete = () => {
+    setDeleteError(null)
+    setDeletingId(null)
+  }
 
   return (
     <section aria-label="Mis gastos">
@@ -120,7 +163,7 @@ export function ExpensesScreen() {
             <h1 className="truncate text-xl font-semibold text-gray-900">Mis gastos</h1>
           </div>
           <div className="flex shrink-0 flex-col items-end">
-            {!loading && (
+            {!loading && !loadError.failed && (
               <span className="text-xs font-medium text-gray-500 tabular-nums">{countLabel}</span>
             )}
             <span className="text-xs font-medium text-gray-500">{currentPeriod}</span>
@@ -168,6 +211,13 @@ export function ExpensesScreen() {
       <div className="px-4 pb-24 pt-4 lg:px-0 lg:pb-0 lg:pt-6">
         {loading ? (
           <LoadingState label="Cargando gastos" />
+        ) : loadError.failed ? (
+          <LoadErrorState
+            title="No pudimos cargar los gastos"
+            message={loadError.message}
+            retrying={loadError.retrying}
+            onRetry={loadError.retry}
+          />
         ) : (
           <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
             <div className="lg:col-span-4">
@@ -203,9 +253,7 @@ export function ExpensesScreen() {
                 <MovementList
                   movements={visibleMovements}
                   trips={trips}
-                  onOpenExpense={(expenseId) =>
-                    setDialogTarget({ mode: 'edit', expenseId })
-                  }
+                  onOpenExpense={openEdit}
                 />
               )}
             </section>
@@ -225,11 +273,14 @@ export function ExpensesScreen() {
           key={dialogTarget.mode === 'edit' ? dialogTarget.expenseId : 'new'}
           expense={dialogTarget.mode === 'edit' ? (editingExpense ?? null) : null}
           trips={trips}
-          onCancel={() => setDialogTarget(null)}
+          onCancel={closeDialog}
           locked={editingExpenseLocked}
+          errorMessage={dialogError}
           onSave={handleSave}
           onDelete={(id) => {
+            setDialogError(null)
             setDialogTarget(null)
+            setDeleteError(null)
             setDeletingId(id)
           }}
         />
@@ -240,8 +291,9 @@ export function ExpensesScreen() {
         title={deleteTitleOf(deletingExpense, trips)}
         description="Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están."
         confirmLabel="Sí, eliminar gasto"
+        errorMessage={deleteError}
         onConfirm={handleConfirmDelete}
-        onCancel={() => setDeletingId(null)}
+        onCancel={cancelDelete}
       />
     </section>
   )

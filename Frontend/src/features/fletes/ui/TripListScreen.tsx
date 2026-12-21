@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import { LoadErrorState } from '../../../components/ui/LoadErrorState'
 import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { formatMonthYearLower, isInMonth } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
 import { useExpensesQuery, useTripsQuery } from '../data/queries'
+import { useLoadErrorState } from '../data/useLoadErrorState'
 import { balanceOf } from '../domain/tripBalance'
+import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
 import { sortTripsNewestFirst, tripListSectionsOf } from '../domain/tripOrder'
 import {
@@ -38,32 +41,60 @@ const desktopSubtitleOf = (count: number): string =>
 const tripsInCurrentMonthOf = (trips: readonly Trip[]): number =>
   trips.filter((trip) => isInMonth(trip.date)).length
 
+/** Listas vacías estables para cuando la API aún no entrega datos. */
+const noTrips: readonly Trip[] = []
+const noExpenses: readonly Expense[] = []
+
 export function TripListScreen() {
   const tripsQuery = useTripsQuery()
   const expensesQuery = useExpensesQuery()
-  const trips = tripsQuery.data ?? []
-  const expenses = expensesQuery.data ?? []
+  const loadError = useLoadErrorState([tripsQuery, expensesQuery])
+  const trips = tripsQuery.data ?? noTrips
+  const expenses = expensesQuery.data ?? noExpenses
   const [filter, setFilter] = useState<TripFilter>('all')
 
   // Los fletes y sus gastos llegan de la API después del primer render; la caché compartida los
-  // reutiliza al volver. Un fallo de red deja la lista vacía y termina la carga: la pantalla sigue
-  // usable.
-  const loading = tripsQuery.isPending || expensesQuery.isPending
+  // reutiliza al volver. Un fallo requerido sin datos en caché muestra el aviso con reintento;
+  // la cabecera, los filtros y las acciones siguen usables.
+  const loading = !loadError.failed && (tripsQuery.isPending || expensesQuery.isPending)
 
-  const sortedTrips = sortTripsNewestFirst(trips)
-
-  const filteredTrips = sortedTrips.filter((trip) => matchesTripFilter(trip, filter))
-  const groups = tripListSectionsOf(filteredTrips)
-  const groupSections = [
-    { key: 'unfinished', title: 'Sin terminar', ...groups.unfinished },
-    { key: 'finished', title: 'Terminados', ...groups.finished },
-  ] as const
-
-  const renderRow = (trip: Trip) => (
-    <TripRow key={trip.id} trip={trip} expenses={expenses} balance={balanceOf(trip, expenses)} />
+  const sortedTrips = useMemo(() => sortTripsNewestFirst(trips), [trips])
+  const filteredTrips = useMemo(
+    () => sortedTrips.filter((trip) => matchesTripFilter(trip, filter)),
+    [sortedTrips, filter],
   )
+  const groupSections = useMemo(() => {
+    const groups = tripListSectionsOf(filteredTrips)
+    return [
+      { key: 'unfinished', title: 'Sin terminar', ...groups.unfinished },
+      { key: 'finished', title: 'Terminados', ...groups.finished },
+    ] as const
+  }, [filteredTrips])
+  const currentMonthCount = useMemo(() => tripsInCurrentMonthOf(sortedTrips), [sortedTrips])
 
-  const currentMonthCount = tripsInCurrentMonthOf(sortedTrips)
+  /** Gastos agrupados por flete para no recorrer la lista completa en cada fila. */
+  const expensesByTrip = useMemo(() => {
+    const byTrip = new Map<string, Expense[]>()
+    for (const expense of expenses) {
+      if (expense.tripId === null) continue
+      const list = byTrip.get(expense.tripId)
+      if (list === undefined) byTrip.set(expense.tripId, [expense])
+      else list.push(expense)
+    }
+    return byTrip
+  }, [expenses])
+
+  const renderRow = (trip: Trip) => {
+    const tripExpenses = expensesByTrip.get(trip.id) ?? noExpenses
+    return (
+      <TripRow
+        key={trip.id}
+        trip={trip}
+        expenses={tripExpenses}
+        balance={balanceOf(trip, tripExpenses)}
+      />
+    )
+  }
 
   return (
     <section aria-labelledby="trip-list-title">
@@ -79,7 +110,7 @@ export function TripListScreen() {
               Mis fletes
             </h1>
           </div>
-          {!loading && (
+          {!loading && !loadError.failed && (
             <span className="shrink-0 text-xs font-medium text-gray-500 tabular-nums">
               {countLabelOf(sortedTrips.length)}
             </span>
@@ -91,7 +122,7 @@ export function TripListScreen() {
         <div className="hidden items-end justify-between gap-4 lg:flex">
           <div className="flex flex-col gap-1">
             <h1 className="text-2xl font-semibold text-gray-900">Mis fletes</h1>
-            {!loading && (
+            {!loading && !loadError.failed && (
               <p className="text-sm text-gray-600">{desktopSubtitleOf(currentMonthCount)}</p>
             )}
           </div>
@@ -128,7 +159,14 @@ export function TripListScreen() {
       </header>
 
       <div className="px-4 pb-24 pt-4 lg:px-0 lg:pb-0 lg:pt-6">
-        {loading ? (
+        {loadError.failed ? (
+          <LoadErrorState
+            title="No pudimos cargar los fletes"
+            message={loadError.message}
+            retrying={loadError.retrying}
+            onRetry={loadError.retry}
+          />
+        ) : loading ? (
           <LoadingState label="Cargando fletes" />
         ) : sortedTrips.length === 0 ? (
           <p className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600">

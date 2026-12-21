@@ -77,6 +77,7 @@ export function TripForm({
 
   const { saving, finishing, saveTrip, finishTrip, reopenTrip } = useTripEditorCommands()
   const [statusConfirm, setStatusConfirm] = useState<'finish' | 'reopen' | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const [advances, setAdvances] = useState<Advance[]>(() =>
     trip === null || trip.advances.length === 0 ? [newAdvance()] : [...trip.advances],
@@ -116,9 +117,14 @@ export function TripForm({
   /** Confirma terminar o reabrir: solo cierra el diálogo cuando la API responde bien. */
   const handleConfirmStatus = async () => {
     if (trip === null || statusConfirm === null) return
+    setErrorMessage(null)
     const nextFinished = statusConfirm === 'finish'
-    const updated = nextFinished ? await finishTrip(trip.id) : await reopenTrip(trip.id)
-    if (updated === null) return
+    const result = nextFinished ? await finishTrip(trip.id) : await reopenTrip(trip.id)
+    if (!result.ok) {
+      setErrorMessage(result.error.message)
+      return
+    }
+    const updated = result.value
     if (nextFinished) {
       setDate(updated.date)
       setAdvances(updated.advances.length === 0 ? [newAdvance()] : [...updated.advances])
@@ -144,7 +150,10 @@ export function TripForm({
         className={statusActionClass(fullWidth)}
         disabled={saving || finishing}
         aria-busy={finishing || undefined}
-        onClick={() => setStatusConfirm(readOnly ? 'reopen' : 'finish')}
+        onClick={() => {
+          setErrorMessage(null)
+          setStatusConfirm(readOnly ? 'reopen' : 'finish')
+        }}
       >
         {finishing && <Spinner className="text-base" />}
         {readOnly ? 'Reabrir flete' : 'Terminar flete'}
@@ -232,8 +241,9 @@ export function TripForm({
         onSubmit={async (event) => {
           event.preventDefault()
           if (readOnly) return
+          setErrorMessage(null)
           const form = event.currentTarget
-          await saveTrip({
+          const result = await saveTrip({
             trip,
             expenses,
             buildTrip: (id, finished) =>
@@ -246,6 +256,7 @@ export function TripForm({
                 finished,
               ),
           })
+          if (!result.ok) setErrorMessage(result.error.message)
         }}
       >
         <header className="sticky top-0 z-20 flex flex-col gap-2 border-b border-gray-200 bg-white px-4 py-3 lg:static lg:flex-row lg:items-end lg:justify-between lg:gap-4 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
@@ -294,6 +305,15 @@ export function TripForm({
             {renderStatusAction()}
           </div>
         </header>
+
+        {errorMessage !== null && (
+          <div
+            role="alert"
+            className="mx-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 lg:mx-0"
+          >
+            {errorMessage}
+          </div>
+        )}
 
         <div className="px-4 pb-28 pt-4 lg:px-0 lg:pb-0 lg:py-0">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
@@ -426,7 +446,10 @@ export function TripForm({
         }
         confirmLabel={statusConfirm === 'reopen' ? 'Sí, reabrir flete' : 'Sí, terminar flete'}
         onConfirm={handleConfirmStatus}
-        onCancel={() => setStatusConfirm(null)}
+        onCancel={() => {
+          setStatusConfirm(null)
+          setErrorMessage(null)
+        }}
       />
     </section>
   )

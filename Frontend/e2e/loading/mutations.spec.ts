@@ -124,6 +124,12 @@ test('si falla el guardado de gastos de un alta, el reintento actualiza el flete
 
   await expect(save).toBeEnabled()
   await expect(page).toHaveURL('/fletes/nuevo')
+  const alert = page.getByRole('alert')
+  await expect(alert).toBeVisible()
+  await expect(alert).toContainText(
+    'El flete quedó guardado, pero no pudimos guardar sus gastos. Inténtalo de nuevo.',
+  )
+  await expect(page.getByLabel('Destino', { exact: true })).toHaveValue('Rancagua')
   expect(postCount).toBe(1)
   expect(updateCount).toBe(0)
   expect(expensesPutCount).toBe(1)
@@ -251,9 +257,15 @@ test('si guardar un flete falla, el formulario conserva los valores y permite re
   await expect(save.locator('i.pi-spinner')).toHaveCount(0)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
   await expect(page.getByLabel('Destino', { exact: true })).toHaveValue('San Bernardo')
+  const alert = page.getByRole('alert')
+  await expect(alert).toBeVisible()
+  await expect(alert).toContainText(
+    'No pudimos guardar el flete. Tus datos siguen en pantalla; inténtalo de nuevo.',
+  )
 
   await save.click()
   await expect(page).toHaveURL('/fletes')
+  await expect(alert).toHaveCount(0)
 
   const stored = await request.get(`/trips/${tripId}`)
   expect(stored.status()).toBe(200)
@@ -357,21 +369,27 @@ test('editar un gasto muestra spinner, deshabilita Guardar cambios y no duplica 
   await expect(mainRows(page).first().getByText('Peaje Ruta 5', { exact: true })).toBeVisible()
 })
 
-test('si guardar un gasto falla, el diálogo sigue abierto y permite reintentar', async ({
+test('si guardar un gasto falla, el diálogo muestra el aviso, sigue abierto y lo limpia al reintentar', async ({
   page,
 }) => {
   await installClock(page)
   await page.goto('/gastos')
+  let putCount = 0
   let failNextPut = true
+  const retryGate = deferredGate()
   await page.route('**/expenses', async (route) => {
-    if (route.request().method() === 'PUT' && failNextPut) {
-      failNextPut = false
-      await route.fulfill({
-        status: 500,
-        contentType: 'application/json',
-        body: JSON.stringify({ error: 'fallo simulado' }),
-      })
-      return
+    if (route.request().method() === 'PUT') {
+      putCount += 1
+      if (failNextPut) {
+        failNextPut = false
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'fallo simulado' }),
+        })
+        return
+      }
+      await retryGate.promise
     }
     await route.continue()
   })
@@ -387,10 +405,24 @@ test('si guardar un gasto falla, el diálogo sigue abierto y permite reintentar'
   await expect(save).toBeEnabled()
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje')
+  const alert = dialog.getByRole('alert')
+  await expect(alert).toBeVisible()
+  await expect(alert).toHaveText(
+    'No pudimos guardar el gasto. Tus datos siguen en pantalla; inténtalo de nuevo.',
+  )
+  expect(putCount).toBe(1)
 
   await save.click()
+  await expect.poll(() => putCount).toBe(2)
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  await expect(save).toBeDisabled()
+  await expect(save).toHaveAttribute('aria-busy', 'true')
+  await expect(save.locator('i.pi-spinner')).toBeVisible()
+
+  retryGate.release()
   await expect(dialog).toBeHidden()
   await expect(mainRows(page)).toHaveCount(1)
+  expect(putCount).toBe(2)
 })
 
 test('eliminar un gasto muestra spinner, deshabilita Sí, eliminar gasto y cierra solo al confirmar la API', async ({
@@ -446,4 +478,254 @@ test('eliminar un gasto muestra spinner, deshabilita Sí, eliminar gasto y cierr
   await expect(confirmation).toBeHidden()
   expect(putCount).toBe(1)
   await expect(mainRows(page)).toHaveCount(0)
+})
+
+test('si eliminar un gasto falla, el diálogo muestra el aviso, sigue abierto y el reintento no duplica el borrado', async ({
+  page,
+  request,
+}) => {
+  await installClock(page)
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [],
+    [
+      seedExpense({
+        id: 'gasto-borrar-error',
+        tripId: null,
+        date: '2026-06-14',
+        concept: 'Peaje',
+        amount: 4000,
+        category: 'toll',
+      }),
+    ],
+  )
+  let putCount = 0
+  let failNextPut = true
+  const retryGate = deferredGate()
+  await page.route('**/expenses', async (route) => {
+    if (route.request().method() === 'PUT') {
+      putCount += 1
+      if (failNextPut) {
+        failNextPut = false
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: { message: 'fallo simulado' } }),
+        })
+        return
+      }
+      await retryGate.promise
+    }
+    await route.continue()
+  })
+
+  await page.goto('/gastos')
+  const edit = await openEditExpense(page, 'Peaje')
+  await edit.getByRole('button', { name: 'Eliminar gasto' }).click()
+  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Peaje»?' })
+  await expect(confirmation).toBeVisible()
+  const confirm = confirmation.getByRole('button', { name: 'Sí, eliminar gasto' })
+
+  await confirm.click()
+  await expect(confirm).toBeEnabled()
+  await expect(confirm).not.toHaveAttribute('aria-busy', 'true')
+  await expect(confirm.locator('i.pi-spinner')).toHaveCount(0)
+  await expect(confirmation).toBeVisible()
+  const alert = confirmation.getByRole('alert')
+  await expect(alert).toBeVisible()
+  await expect(alert).toHaveText('No pudimos eliminar el gasto. Inténtalo de nuevo.')
+  await expect(mainRows(page)).toHaveCount(1)
+  expect(putCount).toBe(1)
+
+  // El reintento limpia el error al empezar, vuelve a quedar ocupado y no duplica el PUT.
+  await confirm.click()
+  await expect.poll(() => putCount).toBe(2)
+  await expect(confirmation.getByRole('alert')).toHaveCount(0)
+  await expect(confirm).toBeDisabled()
+  await expect(confirm).toHaveAttribute('aria-busy', 'true')
+  await expect(confirm.locator('i.pi-spinner')).toBeVisible()
+  await expect(confirmation).toBeVisible()
+
+  await confirm.evaluate((button) => {
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+  expect(putCount).toBe(2)
+
+  retryGate.release()
+  await expect(confirmation).toBeHidden()
+  await expect(mainRows(page)).toHaveCount(0)
+  expect(putCount).toBe(2)
+
+  const storedResponse = await request.get('/expenses')
+  expect(storedResponse.status()).toBe(200)
+  expect(await storedResponse.json()).toEqual([])
+})
+
+test('si terminar un flete falla, el editor muestra el aviso, mantiene el diálogo abierto y el reintento lo limpia', async ({
+  page,
+  request,
+}) => {
+  const tripId = 'flete-terminar-error'
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: tripId,
+      date: '2026-06-14',
+      origin: 'Maipú',
+      destination: 'Rancagua',
+      product: 'ca-24 Asfalto',
+    }),
+  ])
+  let finishCount = 0
+  let failFinish = true
+  const retryGate = deferredGate()
+  await page.route(`**/trips/${tripId}/finished`, async (route) => {
+    if (route.request().method() === 'PUT') {
+      finishCount += 1
+      if (failFinish) {
+        failFinish = false
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: { message: 'fallo simulado' } }),
+        })
+        return
+      }
+      await retryGate.promise
+    }
+    await route.continue()
+  })
+
+  await openTripEditor(page, tripId)
+  await page.getByRole('button', { name: 'Terminar flete', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '¿Terminar este flete?' })
+  const confirm = dialog.getByRole('button', { name: 'Sí, terminar flete', exact: true })
+  await confirm.click()
+
+  await expect(confirm).toBeEnabled()
+  await expect(dialog).toBeVisible()
+  const alert = page.getByRole('main').getByRole('alert')
+  await expect(alert).toBeVisible()
+  await expect(alert).toHaveText('No pudimos terminar el flete. Inténtalo de nuevo.')
+  await expect(page.getByRole('main').getByText('Sin terminar', { exact: true })).toBeVisible()
+  expect(finishCount).toBe(1)
+
+  await confirm.click()
+  await expect.poll(() => finishCount).toBe(2)
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+  await expect(confirm).toBeDisabled()
+  await expect(confirm).toHaveAttribute('aria-busy', 'true')
+  await expect(confirm.locator('i.pi-spinner')).toBeVisible()
+
+  retryGate.release()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('main').getByText('Terminado', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+  expect(finishCount).toBe(2)
+})
+
+test('si reabrir un flete falla, el editor muestra el aviso y conserva el estado terminado hasta reintentar', async ({
+  page,
+  request,
+}) => {
+  const tripId = 'flete-reabrir-error'
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: tripId,
+      date: '2026-06-14',
+      origin: 'Maipú',
+      destination: 'Rancagua',
+      product: 'ca-24 Asfalto',
+      finished: true,
+    }),
+  ])
+  let failReopen = true
+  let reopenCount = 0
+  await page.route(`**/trips/${tripId}/finished`, async (route) => {
+    if (route.request().method() === 'PUT') {
+      reopenCount += 1
+      if (failReopen) {
+        failReopen = false
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: { message: 'fallo simulado' } }),
+        })
+        return
+      }
+    }
+    await route.continue()
+  })
+
+  await openTripEditor(page, tripId)
+  await page.getByRole('button', { name: 'Reabrir flete', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '¿Reabrir este flete?' })
+  const confirm = dialog.getByRole('button', { name: 'Sí, reabrir flete', exact: true })
+  await confirm.click()
+
+  await expect(confirm).toBeEnabled()
+  await expect(dialog).toBeVisible()
+  const alert = page.getByRole('main').getByRole('alert')
+  await expect(alert).toBeVisible()
+  await expect(alert).toHaveText('No pudimos reabrir el flete. Inténtalo de nuevo.')
+  await expect(page.getByRole('main').getByText('Terminado', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Destino', { exact: true })).toBeDisabled()
+  expect(reopenCount).toBe(1)
+
+  await confirm.click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('main').getByText('Sin terminar', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Destino', { exact: true })).toBeEnabled()
+  expect(reopenCount).toBe(2)
+})
+
+test('un alta cuya respuesta se pierde se reintenta sin duplicar el flete', async ({
+  page,
+  request,
+}) => {
+  await installClock(page)
+  let postCount = 0
+  let loseFirstResponse = true
+  await page.route(/\/trips$/, async (route) => {
+    if (route.request().method() === 'POST') {
+      postCount += 1
+      if (loseFirstResponse) {
+        loseFirstResponse = false
+        await route.fetch()
+        await route.abort('failed')
+        return
+      }
+    }
+    await route.continue()
+  })
+
+  await page.goto('/fletes/nuevo')
+  await page.getByLabel('Origen', { exact: true }).fill('Maipú')
+  await page.getByLabel('Destino', { exact: true }).fill('Rancagua')
+  const save = page.getByRole('button', { name: 'Guardar avance' })
+  await save.click()
+
+  await expect(save).toBeEnabled()
+  await expect(page).toHaveURL('/fletes/nuevo')
+  const alert = page.getByRole('alert')
+  await expect(alert).toBeVisible()
+  await expect(alert).toHaveText(
+    'No pudimos guardar el flete. Tus datos siguen en pantalla; inténtalo de nuevo.',
+  )
+  await expect(page.getByLabel('Origen', { exact: true })).toHaveValue('Maipú')
+  await expect(page.getByLabel('Destino', { exact: true })).toHaveValue('Rancagua')
+  expect(postCount).toBe(1)
+
+  await save.click()
+  await expect(page).toHaveURL('/fletes')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(mainRows(page)).toHaveCount(1)
+  expect(postCount).toBe(2)
+
+  const storedResponse = await request.get('/trips')
+  expect(storedResponse.status()).toBe(200)
+  const stored = (await storedResponse.json()) as Array<{ destination: string }>
+  expect(stored).toHaveLength(1)
+  expect(stored[0]?.destination).toBe('Rancagua')
 })

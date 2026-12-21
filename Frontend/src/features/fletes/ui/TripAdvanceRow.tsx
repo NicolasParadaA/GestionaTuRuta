@@ -4,7 +4,6 @@ import { effectiveDateOf, formatShortDate } from '../../../lib/date'
 import { formatDecimal, parseDecimal } from '../../../lib/number'
 import type { Advance } from '../domain/advance'
 import { conceptLimit } from './fieldLimits'
-import { useIsDesktop } from './tripFormLayout'
 
 type Props = {
   advance: Advance
@@ -15,13 +14,21 @@ type Props = {
   onChange: (advance: Advance) => void
   /** Pide eliminar este abono: la confirmación la resuelve el bloque padre. */
   onDelete: (id: string) => void
+  /** Si el editor está en escritorio; lo resuelve la lista una vez para todas las filas. */
+  isDesktop: boolean
   readOnly?: boolean
 }
 
 /** Una fila de abonos: fecha de solo lectura, concepto y monto, con el grupo y su eliminar. */
-export function TripAdvanceRow({ advance, tripDate, position, onChange, onDelete, readOnly = false }: Props) {
-  const isDesktop = useIsDesktop()
-
+export function TripAdvanceRow({
+  advance,
+  tripDate,
+  position,
+  onChange,
+  onDelete,
+  isDesktop,
+  readOnly = false,
+}: Props) {
   /** Reemplaza un dato del abono de esta fila y deja los demás como están. */
   const update = (patch: Partial<Advance>) => onChange({ ...advance, ...patch })
 

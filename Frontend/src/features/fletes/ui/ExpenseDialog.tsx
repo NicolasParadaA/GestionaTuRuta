@@ -28,6 +28,8 @@ type Props = {
   onCancel: () => void
   onSave: (expense: Expense) => Promise<void>
   onDelete?: (id: string) => void
+  /** Aviso de la API o de red que se muestra dentro del diálogo sin cambiar su nombre accesible. */
+  errorMessage?: string | null
   /** Un gasto de un flete terminado se muestra bloqueado y sin poder guardar ni eliminar. */
   locked?: boolean
 }
@@ -40,7 +42,15 @@ type Props = {
  * monto no se guarda. Los campos se comportan como los del editor del flete para preservar sus
  * límites y validaciones.
  */
-export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete, locked = false }: Props) {
+export function ExpenseDialog({
+  expense,
+  trips,
+  onCancel,
+  onSave,
+  onDelete,
+  errorMessage,
+  locked = false,
+}: Props) {
   const editing = expense !== null
   const selectableTrips = locked ? trips : trips.filter((trip) => !isTripLocked(trip))
   const [draft, setDraft] = useState<Expense>(() =>
@@ -93,6 +103,14 @@ export function ExpenseDialog({ expense, trips, onCancel, onSave, onDelete, lock
       className="w-11/12 max-w-lg"
     >
       <form className="grid gap-4" onSubmit={handleSubmit} noValidate aria-busy={saving || undefined}>
+        {errorMessage !== undefined && errorMessage !== null && errorMessage !== '' && (
+          <p
+            role="alert"
+            className="m-0 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          >
+            {errorMessage}
+          </p>
+        )}
         {locked && (
           <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
             Este gasto pertenece a un flete terminado. Reabre el flete para editarlo o eliminarlo.

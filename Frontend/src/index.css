@@ -27,6 +27,19 @@
   src: url('/fonts/roboto-latin-700-normal.woff2') format('woff2');
 }
 
+/*
+ * El tema de PrimeReact declara `:root` sin capa con Inter y sus variables de fuente. Estas reglas
+ * sin capa van después de los imports y las reemplazan por Roboto: los controles de PrimeReact
+ * leen `--font-family`, y así Inter no se descarga ni se pide en ningún control.
+ */
+:root {
+  font-family: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-feature-settings: normal;
+  font-variation-settings: normal;
+  --font-family: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-feature-settings: normal;
+}
+
 @layer base {
   :root {
     color-scheme: light;

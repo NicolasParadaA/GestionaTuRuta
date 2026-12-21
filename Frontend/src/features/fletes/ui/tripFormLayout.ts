@@ -8,13 +8,20 @@ import { hasAdvancesContent, hasExpensesContent, hasFuelContent } from '../domai
 const desktopMediaQuery = '(min-width: 1024px)'
 
 /**
- * La lista de medios de escritorio cuando el entorno la soporta. Sin `matchMedia` (SSR, pruebas sin
- * navegador, navegadores viejos) o sin `addEventListener` en la lista, se cae al layout móvil.
+ * La lista de medios de escritorio cuando el entorno la soporta. Se crea una sola vez y se reutiliza
+ * entre suscripciones y snapshots: así todas las filas comparten la misma lista y sus listeners.
+ * Sin `matchMedia` (SSR, pruebas sin navegador, navegadores viejos) o sin `addEventListener` en la
+ * lista, se cae al layout móvil sin guardar un resultado que dependa del entorno.
  */
+let cachedDesktopMedia: MediaQueryList | null = null
+
 const desktopMedia = (): MediaQueryList | null => {
+  if (cachedDesktopMedia !== null) return cachedDesktopMedia
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return null
   const media = window.matchMedia(desktopMediaQuery)
-  return typeof media.addEventListener === 'function' ? media : null
+  if (typeof media.addEventListener !== 'function') return null
+  cachedDesktopMedia = media
+  return cachedDesktopMedia
 }
 
 const subscribeToDesktop = (onChange: () => void): (() => void) => {

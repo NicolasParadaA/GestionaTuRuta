@@ -1,8 +1,10 @@
 import { Link } from 'react-router'
 import { useExpensesQuery, useTripsQuery } from '../features/fletes/data/queries'
+import { useLoadErrorState } from '../features/fletes/data/useLoadErrorState'
 import { monthlySummaryOf } from '../features/fletes/domain/monthlySummary'
 import { latestDraftOf, tripCountsOf } from '../features/fletes/domain/tripStatus'
 import { countLabelOf } from '../features/fletes/ui/display'
+import { LoadErrorState } from '../components/ui/LoadErrorState'
 import { LoadingState } from '../components/ui/LoadingSpinner'
 import { formatMonthName, formatSavedTime } from '../lib/date'
 import { formatMoney } from '../lib/number'
@@ -29,12 +31,14 @@ const pendingIfEmpty = (value: string): string => {
 export function HomeScreen() {
   const tripsQuery = useTripsQuery()
   const expensesQuery = useExpensesQuery()
+  const loadError = useLoadErrorState([tripsQuery, expensesQuery])
   const trips = tripsQuery.data ?? []
   const expenses = expensesQuery.data ?? []
 
   // Los fletes y los gastos llegan de la API después del primer render; la caché compartida los
-  // reutiliza al volver. Un fallo de red deja los contadores en cero y la pantalla sigue usable.
-  const loading = tripsQuery.isPending || expensesQuery.isPending
+  // reutiliza al volver. Un fallo requerido sin datos en caché muestra el aviso con reintento;
+  // si ya hay datos cacheados, un refetch fallido de fondo no reemplaza los contadores.
+  const loading = !loadError.failed && (tripsQuery.isPending || expensesQuery.isPending)
 
   const counts = tripCountsOf(trips)
   const latestDraft = latestDraftOf(trips)
@@ -90,6 +94,14 @@ export function HomeScreen() {
             <h2 className="text-base font-semibold text-gray-900">¿Qué quieres hacer hoy?</h2>
 
             {loading && <LoadingState label="Cargando inicio" />}
+            {loadError.failed && (
+              <LoadErrorState
+                title="No pudimos cargar el inicio"
+                message={loadError.message}
+                retrying={loadError.retrying}
+                onRetry={loadError.retry}
+              />
+            )}
 
             <Link
               to="/fletes/nuevo"
@@ -131,7 +143,7 @@ export function HomeScreen() {
                     >
                       Ver mis fletes
                     </span>
-                    {!loading && (
+                    {!loading && !loadError.failed && (
                       <>
                         <span className="text-sm text-gray-600 tabular-nums lg:hidden">
                           {fleetMobileSubtitle}
@@ -166,7 +178,7 @@ export function HomeScreen() {
                     >
                       Ver mis gastos
                     </span>
-                    {!loading && (
+                    {!loading && !loadError.failed && (
                       <>
                         <span className="text-sm text-gray-600 tabular-nums lg:hidden">
                           {expensesMobileSubtitle}

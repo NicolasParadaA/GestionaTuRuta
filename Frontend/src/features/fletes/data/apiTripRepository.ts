@@ -1,6 +1,13 @@
 import type { Advance } from '../domain/advance'
 import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
+import {
+  fetchRead,
+  fetchWrite,
+  httpRequestError,
+  invalidPayloadError,
+  readJsonPayload,
+} from './http'
 import { readBoolean, readFiniteNumber, readList, readText } from './recordReaders'
 
 /**
@@ -120,15 +127,23 @@ const asTrip = (value: unknown): Trip | null => {
  * es exitosa o no trae una lista, para que la pantalla decida cómo seguir.
  */
 export async function listTripsFromApi(): Promise<Trip[]> {
-  const response = await fetch(tripsEndpoint, { headers: { Accept: 'application/json' } })
+  const response = await fetchRead(tripsEndpoint, { headers: { Accept: 'application/json' } })
 
   if (!response.ok) {
-    throw new Error(`Failed to list trips: GET ${tripsEndpoint} responded ${response.status}`)
+    throw httpRequestError(
+      `Failed to list trips: GET ${tripsEndpoint} responded ${response.status}`,
+      response.status,
+    )
   }
 
-  const payload: unknown = await response.json()
+  const payload = await readJsonPayload(
+    response,
+    `Failed to list trips: GET ${tripsEndpoint} did not return an array`,
+  )
   if (!Array.isArray(payload)) {
-    throw new Error(`Failed to list trips: GET ${tripsEndpoint} did not return an array`)
+    throw invalidPayloadError(
+      `Failed to list trips: GET ${tripsEndpoint} did not return an array`,
+    )
   }
 
   const trips: Trip[] = []
@@ -147,17 +162,23 @@ export async function listTripsFromApi(): Promise<Trip[]> {
  */
 export async function getTripFromApi(id: string): Promise<Trip | null> {
   const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}`
-  const response = await fetch(endpoint, { headers: { Accept: 'application/json' } })
+  const response = await fetchRead(endpoint, { headers: { Accept: 'application/json' } })
 
   if (response.status === 404) return null
   if (!response.ok) {
-    throw new Error(`Failed to get trip: GET ${endpoint} responded ${response.status}`)
+    throw httpRequestError(
+      `Failed to get trip: GET ${endpoint} responded ${response.status}`,
+      response.status,
+    )
   }
 
-  const payload: unknown = await response.json()
+  const payload = await readJsonPayload(
+    response,
+    `Failed to get trip: GET ${endpoint} did not return a trip`,
+  )
   const trip = asTrip(payload)
   if (trip === null) {
-    throw new Error(`Failed to get trip: GET ${endpoint} did not return a trip`)
+    throw invalidPayloadError(`Failed to get trip: GET ${endpoint} did not return a trip`)
   }
 
   return trip
@@ -169,20 +190,28 @@ export async function getTripFromApi(id: string): Promise<Trip | null> {
  * exitosa o no trae un flete válido, para que el formulario decida cómo seguir.
  */
 export async function createTripInApi(trip: Trip): Promise<Trip> {
-  const response = await fetch(tripsEndpoint, {
+  const response = await fetchWrite(tripsEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(tripPayload(trip)),
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to create trip: POST ${tripsEndpoint} responded ${response.status}`)
+    throw httpRequestError(
+      `Failed to create trip: POST ${tripsEndpoint} responded ${response.status}`,
+      response.status,
+    )
   }
 
-  const payload: unknown = await response.json()
+  const payload = await readJsonPayload(
+    response,
+    `Failed to create trip: POST ${tripsEndpoint} did not return a trip`,
+  )
   const created = asTrip(payload)
   if (created === null) {
-    throw new Error(`Failed to create trip: POST ${tripsEndpoint} did not return a trip`)
+    throw invalidPayloadError(
+      `Failed to create trip: POST ${tripsEndpoint} did not return a trip`,
+    )
   }
 
   return created
@@ -195,20 +224,28 @@ export async function createTripInApi(trip: Trip): Promise<Trip> {
  */
 export async function setTripFinishedInApi(id: string, finished: boolean): Promise<Trip> {
   const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}/finished`
-  const response = await fetch(endpoint, {
+  const response = await fetchWrite(endpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ finished }),
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to set trip finished: PUT ${endpoint} responded ${response.status}`)
+    throw httpRequestError(
+      `Failed to set trip finished: PUT ${endpoint} responded ${response.status}`,
+      response.status,
+    )
   }
 
-  const payload: unknown = await response.json()
+  const payload = await readJsonPayload(
+    response,
+    `Failed to set trip finished: PUT ${endpoint} did not return a trip`,
+  )
   const updated = asTrip(payload)
   if (updated === null) {
-    throw new Error(`Failed to set trip finished: PUT ${endpoint} did not return a trip`)
+    throw invalidPayloadError(
+      `Failed to set trip finished: PUT ${endpoint} did not return a trip`,
+    )
   }
 
   return updated
@@ -221,20 +258,26 @@ export async function setTripFinishedInApi(id: string, finished: boolean): Promi
  */
 export async function updateTripInApi(trip: Trip): Promise<Trip> {
   const endpoint = `${tripsEndpoint}/${encodeURIComponent(trip.id)}`
-  const response = await fetch(endpoint, {
+  const response = await fetchWrite(endpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(tripPayload(trip)),
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to update trip: PUT ${endpoint} responded ${response.status}`)
+    throw httpRequestError(
+      `Failed to update trip: PUT ${endpoint} responded ${response.status}`,
+      response.status,
+    )
   }
 
-  const payload: unknown = await response.json()
+  const payload = await readJsonPayload(
+    response,
+    `Failed to update trip: PUT ${endpoint} did not return a trip`,
+  )
   const updated = asTrip(payload)
   if (updated === null) {
-    throw new Error(`Failed to update trip: PUT ${endpoint} did not return a trip`)
+    throw invalidPayloadError(`Failed to update trip: PUT ${endpoint} did not return a trip`)
   }
 
   return updated

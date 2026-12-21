@@ -61,6 +61,7 @@ export function TripAdvances({ advances, onChange, tripDate, readOnly = false }:
           position={index + 1}
           onChange={replaceRow}
           onDelete={setDeletingId}
+          isDesktop={isDesktop}
           readOnly={readOnly}
         />
       ))}

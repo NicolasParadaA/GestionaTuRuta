@@ -6,7 +6,6 @@ import type { ExpenseCategory } from '../domain/expense'
 import { isExpenseLockedByFinishedTrip } from '../domain/finishedLock'
 import type { Movement } from '../domain/movements'
 import type { Trip } from '../domain/trip'
-import { useIsDesktop } from './tripFormLayout'
 
 /** Icono PrimeIcons por categoría: combustible, peajes y otros. */
 const categoryIconClass: Record<ExpenseCategory, string> = {
@@ -18,8 +17,15 @@ const categoryIconClass: Record<ExpenseCategory, string> = {
 const rowClass =
   'flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600'
 
-function MovementContent({ movement, locked }: { movement: Movement; locked: boolean }) {
-  const isDesktop = useIsDesktop()
+function MovementContent({
+  movement,
+  locked,
+  isDesktop,
+}: {
+  movement: Movement
+  locked: boolean
+  isDesktop: boolean
+}) {
   const dateText =
     movement.date === ''
       ? ''
@@ -85,6 +91,8 @@ type Props = {
   onOpenExpense: (expenseId: string) => void
   /** Los fletes guardados, para saber si el gasto pertenece a uno terminado. */
   trips: readonly Trip[]
+  /** Si la pantalla está en escritorio; lo resuelve la lista una vez para todas las filas. */
+  isDesktop: boolean
 }
 
 /**
@@ -95,12 +103,12 @@ type Props = {
  * litros cuando corresponde y «Por revisar» si el gasto está marcado. Un gasto de un flete
  * terminado usa la regla de dominio para mostrarse como solo lectura.
  */
-export function MovementRow({ movement, onOpenExpense, trips }: Props) {
+export function MovementRow({ movement, onOpenExpense, trips, isDesktop }: Props) {
   if (movement.kind === 'fuel') {
     return (
       <li>
         <Link to={`/fletes/${movement.tripId}/editar`} className={rowClass}>
-          <MovementContent movement={movement} locked={false} />
+          <MovementContent movement={movement} locked={false} isDesktop={isDesktop} />
         </Link>
       </li>
     )
@@ -114,7 +122,7 @@ export function MovementRow({ movement, onOpenExpense, trips }: Props) {
         className={rowClass}
         onClick={() => onOpenExpense(movement.expenseId)}
       >
-        <MovementContent movement={movement} locked={locked} />
+        <MovementContent movement={movement} locked={locked} isDesktop={isDesktop} />
       </button>
     </li>
   )

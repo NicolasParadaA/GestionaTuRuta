@@ -1,6 +1,8 @@
 import { Link, useParams } from 'react-router'
-import { LoadingState, Spinner } from '../../../components/ui/LoadingSpinner'
+import { LoadErrorState } from '../../../components/ui/LoadErrorState'
+import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { useExpensesQuery, useTripQuery } from '../data/queries'
+import { useLoadErrorState } from '../data/useLoadErrorState'
 import { TripForm } from './TripForm'
 
 /**
@@ -20,11 +22,13 @@ export function EditTripScreen() {
   const { tripId = '' } = useParams()
   const tripQuery = useTripQuery(tripId)
   const expensesQuery = useExpensesQuery()
+  const loadError = useLoadErrorState([tripQuery, expensesQuery])
 
   // El flete y sus gastos llegan de la API después del primer render y quedan en la caché
-  // compartida. Un fallo de cualquiera de las dos lecturas termina la carga con un error distinto
-  // del 404, que solo corresponde a `tripQuery.data === null` sin error.
-  const loading = tripQuery.isPending || expensesQuery.isPending
+  // compartida. Un fallo de cualquiera de las dos lecturas sin datos en caché termina la carga
+  // con un error distinto del 404, que solo corresponde a `tripQuery.data === null` sin error.
+  // Si ya hay datos cacheados y un refetch de fondo falla, el formulario sigue visible.
+  const loading = !loadError.failed && (tripQuery.isPending || expensesQuery.isPending)
 
   if (loading) {
     return (
@@ -34,35 +38,18 @@ export function EditTripScreen() {
     )
   }
 
-  if (tripQuery.isError || expensesQuery.isError) {
-    const retrying = tripQuery.isFetching || expensesQuery.isFetching
+  if (loadError.failed) {
     return (
       <section aria-labelledby="edit-trip-error-title">
         <div className="px-4 py-6 lg:px-0 lg:py-0">
-          <div
-            role="alert"
-            className="mx-auto max-w-lg rounded-xl border border-red-200 bg-white p-6"
-          >
-            <h1 id="edit-trip-error-title" className="text-2xl font-semibold text-gray-900">
-              No pudimos cargar el flete
-            </h1>
-            <p className="mt-2 text-sm text-gray-600">
-              Revisa tu conexión e inténtalo de nuevo. Tus datos guardados siguen ahí.
-            </p>
-            <button
-              type="button"
-              disabled={retrying}
-              aria-busy={retrying || undefined}
-              onClick={() => {
-                void tripQuery.refetch()
-                void expensesQuery.refetch()
-              }}
-              className="mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-blue-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {retrying && <Spinner className="text-base" />}
-              Reintentar
-            </button>
-          </div>
+          <LoadErrorState
+            title="No pudimos cargar el flete"
+            message={loadError.message}
+            retrying={loadError.retrying}
+            onRetry={loadError.retry}
+            headingLevel={1}
+            titleId="edit-trip-error-title"
+          />
         </div>
       </section>
     )

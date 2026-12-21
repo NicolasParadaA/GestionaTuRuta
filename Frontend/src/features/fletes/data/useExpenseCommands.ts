@@ -3,6 +3,14 @@ import type { Expense } from '../domain/expense'
 import { isExpenseLockedByFinishedTrip } from '../domain/finishedLock'
 import type { Trip } from '../domain/trip'
 import { listExpensesFromApi, replaceAllExpensesInApi } from './apiExpenseRepository'
+import {
+  actionMessages,
+  actionOk,
+  expenseActionErrorOf,
+  lockedActionError,
+  logActionFailure,
+  type ActionResult,
+} from './errors'
 import { queryKeys, storeAllExpensesInCache } from './queries'
 
 /**
@@ -11,24 +19,20 @@ import { queryKeys, storeAllExpensesInCache } from './queries'
  * Espera la lista vigente antes de editar (de la caché o de la API si la carga inicial sigue
  * pendiente), aplica solo el gasto tocado o eliminado con `PUT /expenses` —merge por id que nunca
  * envía gastos protegidos de otros fletes— y refleja la lista completa que devuelve la API.
- * Ambos comandos devuelven si la API confirmó el cambio para que la pantalla recién entonces
- * cierre su diálogo.
+ * Ambos comandos devuelven un `ActionResult` con el mensaje es-CL del fallo para que la pantalla
+ * mantenga el diálogo abierto y muestre el aviso, y solo cierran cuando la API confirma.
  */
 export function useExpenseCommands(trips: readonly Trip[]) {
   const queryClient = useQueryClient()
 
   /** Lista vigente de gastos; si la carga inicial sigue pendiente, la espera antes de editar. */
-  const currentExpenses = async (): Promise<Expense[] | null> => {
+  const currentExpenses = async (): Promise<Expense[]> => {
     const cached = queryClient.getQueryData<Expense[]>(queryKeys.expenses)
     if (cached !== undefined) return cached
-    try {
-      return await queryClient.query({
-        queryKey: queryKeys.expenses,
-        queryFn: listExpensesFromApi,
-      })
-    } catch {
-      return null
-    }
+    return await queryClient.query({
+      queryKey: queryKeys.expenses,
+      queryFn: listExpensesFromApi,
+    })
   }
 
   /**
@@ -43,40 +47,55 @@ export function useExpenseCommands(trips: readonly Trip[]) {
   })
 
   /** Guarda un alta o edición del modal en la API y refleja la lista completa que devuelve. */
-  const saveExpense = async (saved: Expense): Promise<boolean> => {
-    if (isExpenseLockedByFinishedTrip(saved, trips)) return false
-    const current = await currentExpenses()
-    if (current === null) return false
+  const saveExpense = async (saved: Expense): Promise<ActionResult> => {
+    if (isExpenseLockedByFinishedTrip(saved, trips)) {
+      return { ok: false, error: lockedActionError() }
+    }
+
+    let current: Expense[]
+    try {
+      current = await currentExpenses()
+    } catch (error) {
+      logActionFailure('Failed to load expenses before saving in API', error)
+      return { ok: false, error: expenseActionErrorOf(error, actionMessages.saveExpense) }
+    }
     const existing = current.find((expense) => expense.id === saved.id)
-    if (existing !== undefined && isExpenseLockedByFinishedTrip(existing, trips)) return false
+    if (existing !== undefined && isExpenseLockedByFinishedTrip(existing, trips)) {
+      return { ok: false, error: lockedActionError() }
+    }
 
     try {
       await replaceExpenses.mutateAsync({ changed: [saved], removed: [] })
     } catch (error) {
-      console.error('Failed to save expenses in API', error)
-      return false
+      logActionFailure('Failed to save expenses in API', error)
+      return { ok: false, error: expenseActionErrorOf(error, actionMessages.saveExpense) }
     }
-    return true
+    return actionOk()
   }
 
   /** Confirmación aceptada: borra ese gasto de la API y refleja la lista que devuelve. */
   const deleteExpense = async (
     deletingId: string,
     deletingExpense: Expense | undefined,
-  ): Promise<boolean> => {
+  ): Promise<ActionResult> => {
     if (deletingExpense !== undefined && isExpenseLockedByFinishedTrip(deletingExpense, trips)) {
-      return false
+      return { ok: false, error: lockedActionError() }
     }
-    const current = await currentExpenses()
-    if (current === null) return false
+
+    try {
+      await currentExpenses()
+    } catch (error) {
+      logActionFailure('Failed to load expenses before deleting in API', error)
+      return { ok: false, error: expenseActionErrorOf(error, actionMessages.deleteExpense) }
+    }
 
     try {
       await replaceExpenses.mutateAsync({ changed: [], removed: [deletingId] })
     } catch (error) {
-      console.error('Failed to delete expense in API', error)
-      return false
+      logActionFailure('Failed to delete expense in API', error)
+      return { ok: false, error: expenseActionErrorOf(error, actionMessages.deleteExpense) }
     }
-    return true
+    return actionOk()
   }
 
   return { saveExpense, deleteExpense }

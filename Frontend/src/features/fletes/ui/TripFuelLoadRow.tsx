@@ -2,7 +2,6 @@ import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
 import { parseDecimal } from '../../../lib/number'
 import type { FuelLoad } from '../domain/fuelLoad'
-import { useIsDesktop } from './tripFormLayout'
 import { formatSavedNumber } from './tripFormModel'
 
 type Props = {
@@ -12,13 +11,20 @@ type Props = {
   onChange: (load: FuelLoad) => void
   /** Pide eliminar esta carga: la confirmación la resuelve el bloque padre. */
   onDelete: (id: string) => void
+  /** Si el editor está en escritorio; lo resuelve la lista una vez para todas las filas. */
+  isDesktop: boolean
   readOnly?: boolean
 }
 
 /** Una fila de carga de combustible: odómetro, litros y monto, con el grupo y su botón de eliminar. */
-export function TripFuelLoadRow({ load, position, onChange, onDelete, readOnly = false }: Props) {
-  const isDesktop = useIsDesktop()
-
+export function TripFuelLoadRow({
+  load,
+  position,
+  onChange,
+  onDelete,
+  isDesktop,
+  readOnly = false,
+}: Props) {
   /** Reemplaza un dato de esta carga y deja los demás como están. */
   const update = (patch: Partial<FuelLoad>) => onChange({ ...load, ...patch })
 

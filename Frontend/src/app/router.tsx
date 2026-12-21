@@ -1,10 +1,12 @@
 import { createBrowserRouter } from 'react-router'
-import { EditTripScreen } from '../features/fletes/ui/EditTripScreen'
-import { ExpensesScreen } from '../features/fletes/ui/ExpensesScreen'
-import { NewTripScreen } from '../features/fletes/ui/NewTripScreen'
-import { TripListScreen } from '../features/fletes/ui/TripListScreen'
 import { HomeScreen } from './HomeScreen'
 import { RootLayout } from './RootLayout'
+import {
+  EditTripRoute,
+  ExpensesRoute,
+  NewTripRoute,
+  TripListRoute,
+} from './routeScreens'
 
 /**
  * Application routes: the home screen, the new trip form, the trip list, the trip opened
@@ -27,10 +29,10 @@ export const router = createBrowserRouter([
     Component: RootLayout,
     children: [
       { index: true, Component: HomeScreen },
-      { path: 'fletes', Component: TripListScreen },
-      { path: 'fletes/nuevo', Component: NewTripScreen },
-      { path: 'fletes/:tripId/editar', Component: EditTripScreen },
-      { path: 'gastos', Component: ExpensesScreen },
+      { path: 'fletes', Component: TripListRoute },
+      { path: 'fletes/nuevo', Component: NewTripRoute },
+      { path: 'fletes/:tripId/editar', Component: EditTripRoute },
+      { path: 'gastos', Component: ExpensesRoute },
     ],
   },
 ])

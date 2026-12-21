@@ -1,6 +1,7 @@
 import type { Movement } from '../domain/movements'
 import type { Trip } from '../domain/trip'
 import { MovementRow } from './MovementRow'
+import { useIsDesktop } from './tripFormLayout'
 
 type Props = {
   movements: readonly Movement[]
@@ -12,6 +13,8 @@ type Props = {
 
 /** Lista blanca de «Movimientos registrados», con una fila por carga o gasto. */
 export function MovementList({ movements, onOpenExpense, trips }: Props) {
+  const isDesktop = useIsDesktop()
+
   return (
     <div className="rounded-md border border-gray-200 bg-white">
       <ul className="divide-y divide-gray-100">
@@ -20,6 +23,7 @@ export function MovementList({ movements, onOpenExpense, trips }: Props) {
             key={movement.id}
             movement={movement}
             trips={trips}
+            isDesktop={isDesktop}
             onOpenExpense={onOpenExpense}
           />
         ))}

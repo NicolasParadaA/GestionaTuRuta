@@ -1,4 +1,11 @@
 import { normalizeExpenseCategory, type Expense } from '../domain/expense'
+import {
+  fetchRead,
+  fetchWrite,
+  httpRequestError,
+  invalidPayloadError,
+  readJsonPayload,
+} from './http'
 import { readBoolean, readFiniteNumber, readList, readText } from './recordReaders'
 
 /**
@@ -74,17 +81,21 @@ const tripExpensePayload = (expense: Expense) => ({
  * respuesta no es exitosa o no trae una lista, para que la pantalla decida cómo seguir.
  */
 export async function listExpensesFromApi(): Promise<Expense[]> {
-  const response = await fetch(expensesEndpoint, { headers: { Accept: 'application/json' } })
+  const response = await fetchRead(expensesEndpoint, { headers: { Accept: 'application/json' } })
 
   if (!response.ok) {
-    throw new Error(
+    throw httpRequestError(
       `Failed to list expenses: GET ${expensesEndpoint} responded ${response.status}`,
+      response.status,
     )
   }
 
-  const payload: unknown = await response.json()
+  const payload = await readJsonPayload(
+    response,
+    `Failed to list expenses: GET ${expensesEndpoint} did not return an array`,
+  )
   if (!Array.isArray(payload)) {
-    throw new Error(
+    throw invalidPayloadError(
       `Failed to list expenses: GET ${expensesEndpoint} did not return an array`,
     )
   }
@@ -101,15 +112,16 @@ export async function replaceForTripInApi(
   expenses: readonly Expense[],
 ): Promise<void> {
   const endpoint = `${tripsEndpoint}/${encodeURIComponent(tripId)}/expenses`
-  const response = await fetch(endpoint, {
+  const response = await fetchWrite(endpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ expenses: expenses.map(tripExpensePayload) }),
   })
 
   if (!response.ok) {
-    throw new Error(
+    throw httpRequestError(
       `Failed to replace trip expenses: PUT ${endpoint} responded ${response.status}`,
+      response.status,
     )
   }
 }
@@ -123,7 +135,7 @@ export async function replaceAllExpensesInApi(
   expenses: readonly Expense[],
   removed: readonly string[],
 ): Promise<Expense[]> {
-  const response = await fetch(expensesEndpoint, {
+  const response = await fetchWrite(expensesEndpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
@@ -133,12 +145,18 @@ export async function replaceAllExpensesInApi(
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to replace expenses: PUT ${expensesEndpoint} responded ${response.status}`)
+    throw httpRequestError(
+      `Failed to replace expenses: PUT ${expensesEndpoint} responded ${response.status}`,
+      response.status,
+    )
   }
 
-  const payload: unknown = await response.json()
+  const payload = await readJsonPayload(
+    response,
+    `Failed to replace expenses: PUT ${expensesEndpoint} did not return an array`,
+  )
   if (!Array.isArray(payload)) {
-    throw new Error(
+    throw invalidPayloadError(
       `Failed to replace expenses: PUT ${expensesEndpoint} did not return an array`,
     )
   }

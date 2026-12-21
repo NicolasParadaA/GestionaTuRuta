@@ -2,7 +2,6 @@ import { Button } from 'primereact/button'
 import { effectiveDateOf, formatShortDate } from '../../../lib/date'
 import type { Expense } from '../domain/expense'
 import { ExpenseFields } from './ExpenseFields'
-import { useIsDesktop } from './tripFormLayout'
 
 type Props = {
   expense: Expense
@@ -13,6 +12,8 @@ type Props = {
   onChange: (expense: Expense) => void
   /** Pide eliminar este gasto: la confirmación la resuelve el bloque padre. */
   onDelete: (id: string) => void
+  /** Si el editor está en escritorio; lo resuelve la lista una vez para todas las filas. */
+  isDesktop: boolean
   readOnly?: boolean
 }
 
@@ -23,8 +24,15 @@ type Props = {
  * fila condensada cuyo título lleva la fecha efectiva `DD-MM-YYYY`, con los campos nombrados por
  * `aria-label`. La fecha propia guardada se conserva; la vacía sigue la fecha del flete.
  */
-export function TripExpenseRow({ expense, tripDate, position, onChange, onDelete, readOnly = false }: Props) {
-  const isDesktop = useIsDesktop()
+export function TripExpenseRow({
+  expense,
+  tripDate,
+  position,
+  onChange,
+  onDelete,
+  isDesktop,
+  readOnly = false,
+}: Props) {
   const dateLabel = formatShortDate(effectiveDateOf(expense.date, tripDate))
   const desktopTitle =
     dateLabel === '' ? `Gasto ${position}` : `Gasto ${position} · ${dateLabel}`

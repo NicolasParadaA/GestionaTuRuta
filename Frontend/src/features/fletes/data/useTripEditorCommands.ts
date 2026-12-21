@@ -6,6 +6,13 @@ import { isContentfulExpense, type Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
 import { replaceForTripInApi } from './apiExpenseRepository'
 import { createTripInApi, setTripFinishedInApi, updateTripInApi } from './apiTripRepository'
+import {
+  actionErrorOf,
+  actionMessages,
+  actionOk,
+  logActionFailure,
+  type ActionResult,
+} from './errors'
 import { storeTripExpensesInCache, storeTripInCache } from './queries'
 
 type SaveTripInput = {
@@ -30,11 +37,18 @@ type SaveTripInput = {
  *   la API falla no se navega para no perder lo escrito.
  * - Terminar o reabrir solo informa éxito cuando la API responde; el editor conserva el estado y
  *   el diálogo abierto ante un fallo.
+ *
+ * Cada fallo se devuelve como `ActionResult` con su mensaje es-CL para que el formulario lo
+ * muestre y permita reintentar; el diagnóstico queda en consola sin el contenido del formulario.
  */
 export function useTripEditorCommands() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const createdId = useRef<string | null>(null)
+  // El alta conserva también su marca de guardado entre reintentos: la API idempotente compara
+  // el contenido completo del mismo id, así que un timeout ambiguo reintenta idéntico en vez de
+  // responder 409 porque cambió el `updatedAt` generado al enviar.
+  const createdUpdatedAt = useRef<string | null>(null)
   const createdTrip = useRef(false)
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
@@ -59,8 +73,12 @@ export function useTripEditorCommands() {
     onSuccess: (updated) => storeTripInCache(queryClient, updated),
   })
 
-  const saveTrip = async ({ trip, buildTrip, expenses }: SaveTripInput): Promise<void> => {
-    if (savingRef.current) return
+  const saveTrip = async ({
+    trip,
+    buildTrip,
+    expenses,
+  }: SaveTripInput): Promise<ActionResult> => {
+    if (savingRef.current) return actionOk()
     savingRef.current = true
     setSaving(true)
 
@@ -73,7 +91,9 @@ export function useTripEditorCommands() {
       // Si la API falla, el formulario sigue a la vista con los valores escritos.
       if (trip === null) {
         const id = (createdId.current ??= newId())
-        const created = buildTrip(id, false)
+        const built = buildTrip(id, false)
+        const updatedAt = (createdUpdatedAt.current ??= built.updatedAt)
+        const created = built.updatedAt === updatedAt ? built : { ...built, updatedAt }
 
         // Primero se crea el flete en la API; después se guardan sus gastos. Si el alta del flete
         // falla no se navega; si falla el guardado de gastos, el reintento actualiza el flete ya
@@ -86,8 +106,8 @@ export function useTripEditorCommands() {
             createdTrip.current = true
           }
         } catch (error) {
-          console.error('Failed to create trip in API', error)
-          return
+          logActionFailure('Failed to create trip in API', error)
+          return { ok: false, error: actionErrorOf(error, actionMessages.saveTrip) }
         }
         try {
           await replaceTripExpenses.mutateAsync({
@@ -95,11 +115,14 @@ export function useTripEditorCommands() {
             expenses: expensesToSave,
           })
         } catch (error) {
-          console.error('Failed to save trip expenses in API', error)
-          return
+          logActionFailure('Failed to save trip expenses in API', error)
+          return {
+            ok: false,
+            error: actionErrorOf(error, actionMessages.saveTripExpenses),
+          }
         }
         navigate('/fletes', { replace: true })
-        return
+        return actionOk()
       }
 
       // Una corrección se guarda con la identidad del flete abierto —nunca con una nueva— por
@@ -109,8 +132,8 @@ export function useTripEditorCommands() {
       try {
         await updateTrip.mutateAsync(edited)
       } catch (error) {
-        console.error('Failed to update trip in API', error)
-        return
+        logActionFailure('Failed to update trip in API', error)
+        return { ok: false, error: actionErrorOf(error, actionMessages.saveTrip) }
       }
 
       // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los
@@ -121,22 +144,33 @@ export function useTripEditorCommands() {
           expenses: expensesToSave,
         })
       } catch (error) {
-        console.error('Failed to save trip expenses in API', error)
-        return
+        logActionFailure('Failed to save trip expenses in API', error)
+        return { ok: false, error: actionErrorOf(error, actionMessages.saveTripExpenses) }
       }
       navigate('/fletes', { replace: true })
+      return actionOk()
     } finally {
       savingRef.current = false
       setSaving(false)
     }
   }
 
-  const setTripFinished = async (tripId: string, finished: boolean): Promise<Trip | null> => {
+  const setTripFinished = async (
+    tripId: string,
+    finished: boolean,
+  ): Promise<ActionResult<Trip>> => {
     try {
-      return await setFinished.mutateAsync({ tripId, finished })
+      const updated = await setFinished.mutateAsync({ tripId, finished })
+      return { ok: true, value: updated }
     } catch (error) {
-      console.error('Failed to set trip finished state in API', error)
-      return null
+      logActionFailure('Failed to set trip finished state in API', error)
+      return {
+        ok: false,
+        error: actionErrorOf(
+          error,
+          finished ? actionMessages.finishTrip : actionMessages.reopenTrip,
+        ),
+      }
     }
   }
 
