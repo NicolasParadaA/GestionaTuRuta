@@ -1,4 +1,4 @@
-import { boolean, doublePrecision, integer, pgTable, text } from 'drizzle-orm/pg-core'
+import { boolean, doublePrecision, index, integer, pgTable, text } from 'drizzle-orm/pg-core'
 
 /**
  * Gastos del conductor, de un flete o generales.
@@ -8,13 +8,20 @@ import { boolean, doublePrecision, integer, pgTable, text } from 'drizzle-orm/pg
  * actual (un gasto puede apuntar a un flete ausente o borrado). El orden de la lista
  * completa se conserva con `position`.
  */
-export const expenses = pgTable('expenses', {
-  id: text('id').primaryKey(),
-  tripId: text('trip_id'),
-  position: integer('position').notNull(),
-  date: text('date').notNull(),
-  concept: text('concept').notNull(),
-  amount: doublePrecision('amount'),
-  category: text('category').$type<'fuel' | 'toll' | 'other'>().notNull(),
-  needsReview: boolean('needs_review').notNull(),
-})
+export const expenses = pgTable(
+  'expenses',
+  {
+    id: text('id').primaryKey(),
+    tripId: text('trip_id'),
+    position: integer('position').notNull(),
+    date: text('date').notNull(),
+    concept: text('concept').notNull(),
+    amount: doublePrecision('amount'),
+    category: text('category').$type<'fuel' | 'toll' | 'other'>().notNull(),
+    needsReview: boolean('needs_review').notNull(),
+  },
+  (table) => [
+    index('expenses_trip_id_position_idx').on(table.tripId, table.position),
+    index('expenses_position_idx').on(table.position),
+  ],
+)

@@ -1,5 +1,12 @@
 import { z } from 'zod'
-import { TEXT_LIMIT, dateInputSchema, nullableAmountSchema } from './validation.js'
+import {
+  EXPENSES_MAX,
+  REMOVED_EXPENSES_MAX,
+  TEXT_LIMIT,
+  dateInputSchema,
+  idInputSchema,
+  nullableAmountSchema,
+} from './validation.js'
 
 export const expenseCategorySchema = z.enum(['fuel', 'toll', 'other'])
 
@@ -15,26 +22,26 @@ const expenseFields = {
 
 /** Un gasto de la lista completa: pertenece a un flete o es general (`tripId: null`). */
 export const expenseInputSchema = z.object({
-  id: z.string().min(1),
-  tripId: z.string().min(1).nullable(),
+  id: idInputSchema,
+  tripId: idInputSchema.nullable(),
   ...expenseFields,
 })
 
 /** Un gasto de un flete: el `tripId` del item se ignora y la ruta manda. */
 export const tripExpenseInputSchema = z.object({
-  id: z.string().min(1),
+  id: idInputSchema,
   ...expenseFields,
 })
 
 /** Entrada de `PUT /expenses`: lista a guardar y ids que la pantalla eliminó. */
 export const replaceAllExpensesInputSchema = z.object({
-  expenses: z.array(expenseInputSchema),
-  removed: z.array(z.string().min(1)).optional(),
+  expenses: z.array(expenseInputSchema).max(EXPENSES_MAX),
+  removed: z.array(idInputSchema).max(REMOVED_EXPENSES_MAX).optional(),
 })
 
 /** Entrada de `PUT /trips/:tripId/expenses`. */
 export const replaceTripExpensesInputSchema = z.object({
-  expenses: z.array(tripExpenseInputSchema),
+  expenses: z.array(tripExpenseInputSchema).max(EXPENSES_MAX),
 })
 
 export type ExpenseInput = z.infer<typeof expenseInputSchema>

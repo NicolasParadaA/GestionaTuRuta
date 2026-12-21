@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
-import postgres from 'postgres'
 import { parseDatabaseEnv } from '../../src/env.js'
 import { loadLocalEnv } from '../../src/loadEnv.js'
+import { createDatabaseClient } from '../../src/postgresConfig.js'
 
 const MIGRATIONS_DIR = new URL('../../drizzle/', import.meta.url)
 
@@ -30,10 +30,10 @@ export interface TestDatabase {
 /** Creates an isolated PostgreSQL schema with all SQL migrations applied. */
 export async function createTestDatabase(prefix: string): Promise<TestDatabase> {
   loadLocalEnv()
-  const { DATABASE_URL } = parseDatabaseEnv(process.env)
+  const databaseEnv = parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' })
 
   const schema = `${prefix}_${randomUUID().replaceAll('-', '')}`
-  const client = postgres(DATABASE_URL, { max: 1, prepare: false, onnotice: () => {} })
+  const client = createDatabaseClient(databaseEnv, { max: 1, onnotice: () => {} })
 
   try {
     await client.unsafe(`CREATE SCHEMA "${schema}"`)

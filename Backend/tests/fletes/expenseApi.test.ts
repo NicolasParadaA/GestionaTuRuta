@@ -67,6 +67,15 @@ async function putJson(baseUrl: string, path: string, body: unknown): Promise<Re
   })
 }
 
+async function seedTrip(baseUrl: string, id: string): Promise<void> {
+  const response = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(makeTrip(id)),
+  })
+  assert.equal(response.status, 201)
+}
+
 test('GET /expenses lista vacío y PUT /expenses guarda y devuelve la lista ordenada sin position', async (t) => {
   const baseUrl = await setupApi(t)
 
@@ -121,6 +130,8 @@ test('PUT /expenses aplica merge por id y removed sin perder filas no tocadas', 
 
 test('PUT /trips/:tripId/expenses reemplaza solo los gastos del flete y fuerza el tripId de la ruta', async (t) => {
   const baseUrl = await setupApi(t)
+  await seedTrip(baseUrl, 'flete-a')
+  await seedTrip(baseUrl, 'flete-b')
   await putJson(baseUrl, '/expenses', {
     expenses: [GENERAL, TRIP_A_1, TRIP_B_1, TRIP_A_2],
   })
@@ -160,6 +171,8 @@ test('PUT /trips/:tripId/expenses reemplaza solo los gastos del flete y fuerza e
 
 test('PUT /trips/:tripId/expenses acepta items sin tripId y lista vacía borra solo ese flete', async (t) => {
   const baseUrl = await setupApi(t)
+  await seedTrip(baseUrl, 'flete-a')
+  await seedTrip(baseUrl, 'flete-b')
   await putJson(baseUrl, '/expenses', {
     expenses: [GENERAL, TRIP_A_1, TRIP_B_1],
   })
@@ -182,6 +195,8 @@ test('PUT /trips/:tripId/expenses acepta items sin tripId y lista vacía borra s
 
 test('PUT /trips/:tripId/expenses rechaza con 409 un id de otro flete sin modificar datos', async (t) => {
   const baseUrl = await setupApi(t)
+  await seedTrip(baseUrl, 'flete-a')
+  await seedTrip(baseUrl, 'flete-b')
   await putJson(baseUrl, '/expenses', {
     expenses: [GENERAL, TRIP_A_1, TRIP_B_1],
   })
@@ -226,6 +241,28 @@ test('PUT /expenses rechaza bodies inválidos con 400 sin modificar datos', asyn
   const listResponse = await fetch(`${baseUrl}/expenses`)
   assert.equal(listResponse.status, 200)
   assert.deepStrictEqual(await listResponse.json(), [TRIP_A_1])
+})
+
+test('PUT /trips/:tripId/expenses responde 404 Trip not found sin escribir cuando el flete no existe', async (t) => {
+  const baseUrl = await setupApi(t)
+  await putJson(baseUrl, '/expenses', {
+    expenses: [GENERAL, TRIP_A_1, TRIP_B_1],
+  })
+
+  for (const body of [
+    { expenses: [{ ...TRIP_A_1, id: 'gasto-huerfano', concept: 'No debe guardarse' }] },
+    { expenses: [] },
+  ]) {
+    const response = await putJson(baseUrl, '/trips/flete-inexistente/expenses', body)
+    assert.equal(response.status, 404)
+    assert.deepStrictEqual(await response.json(), {
+      error: { message: 'Trip not found' },
+    })
+  }
+
+  const listResponse = await fetch(`${baseUrl}/expenses`)
+  assert.equal(listResponse.status, 200)
+  assert.deepStrictEqual(await listResponse.json(), [GENERAL, TRIP_A_1, TRIP_B_1])
 })
 
 test('PUT /trips/:tripId/expenses rechaza bodies inválidos con 400 sin modificar datos', async (t) => {

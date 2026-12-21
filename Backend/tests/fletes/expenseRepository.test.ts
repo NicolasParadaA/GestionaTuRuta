@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ExpenseTripConflictError, TripFinishedError } from '../../src/features/fletes/domainErrors.js'
+import { ExpenseTripConflictError, TripFinishedError, TripNotFoundError } from '../../src/features/fletes/domainErrors.js'
 import {
   listExpenses,
   replaceAllExpenses,
@@ -139,6 +139,8 @@ test('replaceForTrip solo reemplaza los gastos del flete indicado y conserva el 
     await testDatabase.drop()
   })
 
+  await seedTrip(testDatabase.database, 'flete-a', false)
+  await seedTrip(testDatabase.database, 'flete-b', false)
   const initial = [GENERAL, TRIP_A_1, TRIP_B_1, TRIP_A_2]
   await replaceAllExpenses(testDatabase.database, initial)
 
@@ -179,6 +181,8 @@ test('replaceForTrip rechaza un id de otro flete y conserva los gastos intactos'
     await testDatabase.drop()
   })
 
+  await seedTrip(testDatabase.database, 'flete-a', false)
+  await seedTrip(testDatabase.database, 'flete-b', false)
   await replaceAllExpenses(testDatabase.database, [GENERAL, TRIP_A_1, TRIP_B_1])
 
   const conflicting: ExpenseRecord = {
@@ -204,11 +208,38 @@ test('replaceForTrip con lista vacía borra solo los gastos de ese flete', async
     await testDatabase.drop()
   })
 
+  await seedTrip(testDatabase.database, 'flete-a', false)
   await replaceAllExpenses(testDatabase.database, [GENERAL, TRIP_A_1, TRIP_B_1])
 
   const result = await replaceForTripExpenses(testDatabase.database, 'flete-a', [])
   assert.deepStrictEqual(result, [GENERAL, TRIP_B_1])
   assert.deepStrictEqual(await listExpenses(testDatabase.database), [GENERAL, TRIP_B_1])
+})
+
+test('replaceForTrip rechaza un flete inexistente con TripNotFoundError sin modificar gastos', async (t) => {
+  const testDatabase = await createTestDatabase('test_gastos')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  await replaceAllExpenses(testDatabase.database, [GENERAL, TRIP_A_1, TRIP_B_1])
+
+  await assert.rejects(
+    replaceForTripExpenses(testDatabase.database, 'flete-inexistente', [
+      { ...TRIP_A_1, concept: 'Huerfano' },
+    ]),
+    (error: unknown) => error instanceof TripNotFoundError && error.message === 'Trip not found',
+  )
+  await assert.rejects(
+    replaceForTripExpenses(testDatabase.database, 'flete-inexistente', []),
+    (error: unknown) => error instanceof TripNotFoundError && error.message === 'Trip not found',
+  )
+  assert.deepStrictEqual(await listExpenses(testDatabase.database), [
+    GENERAL,
+    TRIP_A_1,
+    TRIP_B_1,
+  ])
 })
 
 test('replaceForTrip rechaza un flete terminado y reabrir restaura la edición', async (t) => {

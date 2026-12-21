@@ -183,3 +183,52 @@ test('el schema de lista completa valida expenses y removed', () => {
   )
   assert.equal(replaceAllExpensesInputSchema.safeParse({}).success, false)
 })
+
+test('id y tripId aceptan hasta 200 caracteres y rechazan 201', () => {
+  const maxId = 'a'.repeat(200)
+  assert.equal(parseOk({ ...VALID_EXPENSE, id: maxId }).id, maxId)
+  assert.equal(parseOk({ ...VALID_EXPENSE, tripId: maxId }).tripId, maxId)
+  assertRejected({ ...VALID_EXPENSE, id: 'a'.repeat(201) })
+  assertRejected({ ...VALID_EXPENSE, tripId: 'a'.repeat(201) })
+})
+
+test('expenses y removed aceptan hasta 5000 elementos y rechazan 5001', () => {
+  const expenses = Array.from({ length: 5000 }, (_, index) => ({
+    ...VALID_EXPENSE,
+    id: `gasto-${index}`,
+  }))
+  const removed = Array.from({ length: 5000 }, (_, index) => `gasto-${index}`)
+
+  assert.equal(
+    replaceAllExpensesInputSchema.safeParse({ expenses }).success,
+    true,
+  )
+  assert.equal(
+    replaceAllExpensesInputSchema.safeParse({ expenses: [VALID_EXPENSE], removed }).success,
+    true,
+  )
+  assert.equal(
+    replaceTripExpensesInputSchema.safeParse({ expenses }).success,
+    true,
+  )
+
+  assert.equal(
+    replaceAllExpensesInputSchema.safeParse({
+      expenses: [...expenses, { ...VALID_EXPENSE, id: 'gasto-extra' }],
+    }).success,
+    false,
+  )
+  assert.equal(
+    replaceAllExpensesInputSchema.safeParse({
+      expenses: [VALID_EXPENSE],
+      removed: [...removed, 'gasto-extra'],
+    }).success,
+    false,
+  )
+  assert.equal(
+    replaceTripExpensesInputSchema.safeParse({
+      expenses: [...expenses, { ...VALID_EXPENSE, id: 'gasto-extra' }],
+    }).success,
+    false,
+  )
+})

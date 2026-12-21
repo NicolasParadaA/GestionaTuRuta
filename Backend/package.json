@@ -6,14 +6,16 @@
   "description": "Express + strict TypeScript backend shell for Gestiona Tu Ruta",
   "main": "dist/server.js",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.22.0"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "prebuild": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\"",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/fletes/tripRepository.test.ts tests/fletes/tripApi.test.ts tests/fletes/tripInput.test.ts tests/fletes/expenseRepository.test.ts tests/fletes/expenseApi.test.ts tests/fletes/expenseInput.test.ts",
+    "test": "tsx --test tests/config.test.ts tests/env.test.ts tests/db.test.ts tests/bodyParser.test.ts tests/ready.test.ts tests/httpServer.test.ts tests/migrations.test.ts tests/observability.test.ts tests/fletes/tripRepository.test.ts tests/fletes/tripApi.test.ts tests/fletes/tripInput.test.ts tests/fletes/expenseRepository.test.ts tests/fletes/expenseApi.test.ts tests/fletes/expenseInput.test.ts",
+    "db:migrate": "tsx src/scripts/migrate.ts",
     "db:check": "tsx src/scripts/check-db.ts",
     "e2e:server": "tsx src/scripts/e2e-server.ts",
     "e2e:drop": "tsx src/scripts/e2e-server.ts --drop"

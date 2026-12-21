@@ -1,4 +1,4 @@
-import { boolean, doublePrecision, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { boolean, doublePrecision, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
 
 /**
  * Fletes guardados por el conductor.
@@ -44,7 +44,10 @@ export const fuelLoads = pgTable(
     liters: doublePrecision('liters'),
     amount: doublePrecision('amount'),
   },
-  (table) => [primaryKey({ columns: [table.tripId, table.id] })],
+  (table) => [
+    primaryKey({ columns: [table.tripId, table.id] }),
+    index('fuel_loads_trip_id_position_idx').on(table.tripId, table.position),
+  ],
 )
 
 /**
@@ -67,5 +70,8 @@ export const advances = pgTable(
     concept: text('concept').notNull(),
     amount: doublePrecision('amount'),
   },
-  (table) => [primaryKey({ columns: [table.tripId, table.id] })],
+  (table) => [
+    primaryKey({ columns: [table.tripId, table.id] }),
+    index('advances_trip_id_position_idx').on(table.tripId, table.position),
+  ],
 )

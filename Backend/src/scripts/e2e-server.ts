@@ -5,8 +5,9 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { createApp } from '../app.js'
 import { resolvePort } from '../config.js'
-import { parseDatabaseEnv } from '../env.js'
+import { parseDatabaseEnv, type DatabaseEnv } from '../env.js'
 import { loadLocalEnv } from '../loadEnv.js'
+import { createDatabaseClient } from '../postgresConfig.js'
 
 const E2E_SCHEMA_PREFIX = 'gestion_rutas_e2e'
 const DEFAULT_E2E_SCHEMA = E2E_SCHEMA_PREFIX
@@ -70,7 +71,7 @@ async function runDropMode(client: postgres.Sql): Promise<void> {
   }
 }
 
-async function runServer(client: postgres.Sql, databaseUrl: string): Promise<void> {
+async function runServer(client: postgres.Sql, databaseEnv: DatabaseEnv): Promise<void> {
   await dropAllE2eSchemas(client)
   const migrationStatements = await readMigrationStatements()
   const contexts = new Map<string, WorkerContext>()
@@ -79,9 +80,8 @@ async function runServer(client: postgres.Sql, databaseUrl: string): Promise<voi
     const existing = contexts.get(schema)
     if (existing !== undefined) return existing
 
-    const workerClient = postgres(databaseUrl, {
+    const workerClient = createDatabaseClient(databaseEnv, {
       max: 1,
-      prepare: false,
       onnotice: () => {},
     })
     try {
@@ -180,14 +180,14 @@ async function runServer(client: postgres.Sql, databaseUrl: string): Promise<voi
 
 async function main(): Promise<void> {
   loadLocalEnv()
-  const { DATABASE_URL } = parseDatabaseEnv(process.env)
-  const client = postgres(DATABASE_URL, { max: 1, prepare: false, onnotice: () => {} })
+  const databaseEnv = parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' })
+  const client = createDatabaseClient(databaseEnv, { max: 1, onnotice: () => {} })
 
   try {
     if (process.argv.includes('--drop')) {
       await runDropMode(client)
     } else {
-      await runServer(client, DATABASE_URL)
+      await runServer(client, databaseEnv)
     }
   } catch (error) {
     try {

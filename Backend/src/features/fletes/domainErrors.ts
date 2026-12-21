@@ -12,3 +12,17 @@ export class ExpenseTripConflictError extends Error {
     this.name = 'ExpenseTripConflictError'
   }
 }
+
+export class TripAlreadyExistsError extends Error {
+  constructor() {
+    super('Trip already exists')
+    this.name = 'TripAlreadyExistsError'
+  }
+}
+
+export class TripNotFoundError extends Error {
+  constructor() {
+    super('Trip not found')
+    this.name = 'TripNotFoundError'
+  }
+}

@@ -1,5 +1,6 @@
-import { asc, eq } from 'drizzle-orm'
+import { asc, desc, eq } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import { TripAlreadyExistsError } from './domainErrors.js'
 import type { TripUpdateInput } from './tripInput.js'
 import { lockTripsForUpdate } from './tripLock.js'
 import { advances, fuelLoads, trips } from './tripSchema.js'
@@ -193,9 +194,120 @@ export async function saveTrip(
   })
 }
 
+export interface CreateTripResult {
+  trip: TripRecord
+  created: boolean
+}
+
+type TripCoreInput = Omit<SaveTripInput, 'fuelLoads' | 'advances'>
+
+function sameFuelLoads(
+  left: readonly FuelLoadRecord[],
+  right: readonly FuelLoadRecord[],
+): boolean {
+  if (left.length !== right.length) return false
+  return left.every((load, index) => {
+    const other = right[index]
+    return (
+      other !== undefined &&
+      load.id === other.id &&
+      load.odometer === other.odometer &&
+      load.liters === other.liters &&
+      load.amount === other.amount
+    )
+  })
+}
+
+function sameAdvances(
+  left: readonly AdvanceRecord[],
+  right: readonly AdvanceRecord[],
+): boolean {
+  if (left.length !== right.length) return false
+  return left.every((advance, index) => {
+    const other = right[index]
+    return (
+      other !== undefined &&
+      advance.id === other.id &&
+      advance.date === other.date &&
+      advance.concept === other.concept &&
+      advance.amount === other.amount
+    )
+  })
+}
+
+function matchesExistingTrip(
+  existing: TripRecord,
+  core: TripCoreInput,
+  loads: readonly FuelLoadRecord[],
+  advanceRows: readonly AdvanceRecord[],
+): boolean {
+  // `finished` is server-controlled and not part of the create payload, so a
+  // retry remains compatible with an already finished trip.
+  return (
+    existing.id === core.id &&
+    existing.updatedAt === core.updatedAt &&
+    existing.date === core.date &&
+    existing.guide === core.guide &&
+    existing.origin === core.origin &&
+    existing.destination === core.destination &&
+    existing.product === core.product &&
+    existing.weight === core.weight &&
+    existing.startOdometer === core.startOdometer &&
+    existing.endOdometer === core.endOdometer &&
+    existing.departure === core.departure &&
+    existing.arrival === core.arrival &&
+    existing.notes === core.notes &&
+    sameFuelLoads(existing.fuelLoads, loads) &&
+    sameAdvances(existing.advances, advanceRows)
+  )
+}
+
+/**
+ * Creates a trip retry-safely: identical retries return the existing trip with
+ * `created: false` and write nothing; differing content raises a domain conflict.
+ * `onConflictDoNothing` handles concurrent id races without aborting the transaction.
+ */
+export async function createTrip(
+  database: PostgresJsDatabase,
+  trip: SaveTripInput,
+): Promise<CreateTripResult> {
+  const { fuelLoads: loads = [], advances: advanceRows = [], ...core } = trip
+
+  return database.transaction(async (transaction) => {
+    const [inserted] = await transaction
+      .insert(trips)
+      .values(core)
+      .onConflictDoNothing({ target: trips.id })
+      .returning()
+
+    if (inserted !== undefined) {
+      return {
+        trip: toTripRecord(
+          inserted,
+          await insertFuelLoads(transaction, inserted.id, loads),
+          await insertAdvances(transaction, inserted.id, advanceRows),
+        ),
+        created: true,
+      }
+    }
+
+    const existing = await readTripRecord(transaction, core.id)
+    if (existing === null) {
+      throw new Error('Trip could not be loaded after id conflict')
+    }
+    if (!matchesExistingTrip(existing, core, loads, advanceRows)) {
+      throw new TripAlreadyExistsError()
+    }
+    return { trip: existing, created: false }
+  })
+}
+
 /** Lista todos los fletes guardados con sus cargas y abonos ordenados. */
 export async function listTrips(database: PostgresJsDatabase): Promise<TripRecord[]> {
-  const storedTrips = await database.select().from(trips)
+  const storedTrips = await database
+    .select()
+    .from(trips)
+    .orderBy(desc(trips.updatedAt), asc(trips.id))
   const loadsByTrip = await readAllFuelLoads(database)
   const advancesByTrip = await readAllAdvances(database)
 
@@ -208,9 +320,8 @@ export async function listTrips(database: PostgresJsDatabase): Promise<TripRecor
   )
 }
 
-/** Obtiene un flete por id con sus cargas y abonos ordenados o null si no existe. */
-export async function getTripById(
-  database: PostgresJsDatabase,
+async function readTripRecord(
+  database: Pick<PostgresJsDatabase, 'select'>,
   id: string,
 ): Promise<TripRecord | null> {
   const [stored] = await database.select().from(trips).where(eq(trips.id, id))
@@ -222,6 +333,14 @@ export async function getTripById(
     await readTripFuelLoads(database, stored.id),
     await readTripAdvances(database, stored.id),
   )
+}
+
+/** Obtiene un flete por id con sus cargas y abonos ordenados o null si no existe. */
+export async function getTripById(
+  database: PostgresJsDatabase,
+  id: string,
+): Promise<TripRecord | null> {
+  return readTripRecord(database, id)
 }
 
 /**

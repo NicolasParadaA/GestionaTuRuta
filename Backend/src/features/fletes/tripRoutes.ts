@@ -6,9 +6,9 @@ import {
   tripUpdateInputSchema,
 } from './tripInput.js'
 import {
+  createTrip,
   getTripById,
   listTrips,
-  saveTrip,
   setTripFinished,
   updateTrip,
 } from './tripRepository.js'
@@ -36,7 +36,8 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
       return
     }
 
-    res.status(201).json(await saveTrip(database, parsed.data))
+    const result = await createTrip(database, parsed.data)
+    res.status(result.created ? 201 : 200).json(result.trip)
   })
 
   router.get('/:id', async (req, res) => {

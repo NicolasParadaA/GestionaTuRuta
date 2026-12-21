@@ -1,13 +1,19 @@
 import { createApp } from './app.js';
-import { resolveHost, resolvePort } from './config.js';
-import { db } from './db.js';
+import { resolveHost, resolvePort, resolveShutdownDrainMs } from './config.js';
+import { client, db } from './db.js';
+import { startHttpServer } from './httpServer.js';
 import { loadLocalEnv } from './loadEnv.js';
 
 loadLocalEnv();
 
 const port = resolvePort(process.env.PORT);
 const host = resolveHost(process.env.HOST);
+const shutdownDrainMs = resolveShutdownDrainMs(process.env.SHUTDOWN_DRAIN_MS);
 
-createApp(db).listen(port, host, () => {
-  console.info(`[api] listening on http://${host}:${port}`);
+await startHttpServer({
+  app: createApp(db),
+  databaseClient: client,
+  port,
+  host,
+  shutdownDrainMs,
 });

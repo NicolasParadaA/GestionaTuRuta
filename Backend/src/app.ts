@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import express, {
   type ErrorRequestHandler,
   type Express,
@@ -6,14 +7,27 @@ import express, {
   type RequestHandler,
   type Response,
 } from 'express';
+import { sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { ExpenseTripConflictError, TripFinishedError } from './features/fletes/domainErrors.js';
+import { resolveReadinessTimeoutMs } from './config.js';
+import { logUnhandledRequestError } from './logging.js';
+import {
+  ExpenseTripConflictError,
+  TripAlreadyExistsError,
+  TripFinishedError,
+  TripNotFoundError,
+} from './features/fletes/domainErrors.js';
 import { createExpenseRouter, createTripExpenseRouter } from './features/fletes/expenseRoutes.js';
 import { createTripRouter } from './features/fletes/tripRoutes.js';
 
 /** Body of `GET /health`. */
 interface HealthResponse {
   status: 'ok';
+}
+
+/** Body of `GET /ready`. */
+interface ReadinessResponse {
+  status: 'ready' | 'not ready';
 }
 
 /** Body of every error response, including the 404 fallback. */
@@ -24,6 +38,10 @@ interface ErrorResponse {
 }
 
 const HEALTH_BODY: HealthResponse = { status: 'ok' };
+
+const READY_BODY: ReadinessResponse = { status: 'ready' };
+
+const NOT_READY_BODY: ReadinessResponse = { status: 'not ready' };
 
 const NOT_FOUND_BODY: ErrorResponse = {
   error: { message: 'Not Found' },
@@ -37,8 +55,28 @@ const INVALID_JSON_BODY: ErrorResponse = {
   error: { message: 'Invalid JSON' },
 };
 
+const BAD_REQUEST_BODY: ErrorResponse = {
+  error: { message: 'Bad Request' },
+};
+
+const PAYLOAD_TOO_LARGE_BODY: ErrorResponse = {
+  error: { message: 'Payload Too Large' },
+};
+
+const UNSUPPORTED_MEDIA_TYPE_BODY: ErrorResponse = {
+  error: { message: 'Unsupported Media Type' },
+};
+
 const TRIP_FINISHED_BODY: ErrorResponse = {
   error: { message: 'Trip is finished' },
+};
+
+const TRIP_NOT_FOUND_BODY: ErrorResponse = {
+  error: { message: 'Trip not found' },
+};
+
+const TRIP_ALREADY_EXISTS_BODY: ErrorResponse = {
+  error: { message: 'Trip already exists' },
 };
 
 const EXPENSE_TRIP_CONFLICT_BODY: ErrorResponse = {
@@ -53,6 +91,66 @@ function isMalformedJsonError(error: unknown): boolean {
   );
 }
 
+interface MappedHttpError {
+  status: number;
+  body: ErrorResponse;
+}
+
+const BODY_PARSER_ERROR_RESPONSES = new Map<string, MappedHttpError>([
+  ['entity.parse.failed', { status: 400, body: INVALID_JSON_BODY }],
+  ['entity.too.large', { status: 413, body: PAYLOAD_TOO_LARGE_BODY }],
+  ['parameters.too.many', { status: 413, body: PAYLOAD_TOO_LARGE_BODY }],
+  ['charset.unsupported', { status: 415, body: UNSUPPORTED_MEDIA_TYPE_BODY }],
+  ['encoding.unsupported', { status: 415, body: UNSUPPORTED_MEDIA_TYPE_BODY }],
+  ['request.aborted', { status: 400, body: BAD_REQUEST_BODY }],
+  ['request.size.invalid', { status: 400, body: BAD_REQUEST_BODY }],
+  ['stream.not.readable', { status: 400, body: BAD_REQUEST_BODY }],
+  ['stream.encoding.set', { status: 400, body: BAD_REQUEST_BODY }],
+  ['stream.encoding.not.supported', { status: 400, body: BAD_REQUEST_BODY }],
+]);
+
+function readErrorField(error: unknown, field: string): unknown {
+  if (typeof error !== 'object' || error === null) return undefined;
+  return (error as Record<string, unknown>)[field];
+}
+
+/**
+ * Maps allowlisted body-parser client errors to the existing JSON envelope.
+ * Unknown errors return null so they keep the generic 500 path and logging.
+ */
+function mapBodyParserError(error: unknown): MappedHttpError | null {
+  if (isMalformedJsonError(error)) {
+    return { status: 400, body: INVALID_JSON_BODY };
+  }
+
+  const type = readErrorField(error, 'type');
+  if (typeof type === 'string') {
+    const mapped = BODY_PARSER_ERROR_RESPONSES.get(type);
+    if (mapped !== undefined) return mapped;
+  }
+
+  const expose = readErrorField(error, 'expose');
+  const statusValue = readErrorField(error, 'status') ?? readErrorField(error, 'statusCode');
+  if (
+    typeof type === 'string' &&
+    type !== '' &&
+    expose === true &&
+    typeof statusValue === 'number' &&
+    statusValue >= 400 &&
+    statusValue < 500
+  ) {
+    if (statusValue === 413) {
+      return { status: 413, body: PAYLOAD_TOO_LARGE_BODY };
+    }
+    if (statusValue === 415) {
+      return { status: 415, body: UNSUPPORTED_MEDIA_TYPE_BODY };
+    }
+    return { status: 400, body: BAD_REQUEST_BODY };
+  }
+
+  return null;
+}
+
 /**
  * Terminal 404 handler: anything that reaches the end of the stack gets a JSON
  * body instead of Express' HTML default.
@@ -61,13 +159,40 @@ const notFoundHandler: RequestHandler = (_req, res) => {
   res.status(404).json(NOT_FOUND_BODY);
 };
 
+/** Safe route pattern such as `/trips` or `/trips/:id`, never the raw URL. */
+function resolveRoutePattern(req: Request, res: Response): string | undefined {
+  const route: unknown = (req as Request & { route?: unknown }).route;
+  if (typeof route !== 'object' || route === null) return undefined;
+
+  const routePath = (route as { path?: unknown }).path;
+  if (typeof routePath !== 'string' || routePath === '') return undefined;
+
+  const capturedBase: unknown = res.locals.routeBase;
+  const baseUrl =
+    req.baseUrl !== ''
+      ? req.baseUrl
+      : typeof capturedBase === 'string'
+        ? capturedBase
+        : '';
+  if (baseUrl === '') return routePath;
+
+  const normalizedBase = baseUrl.replace(/\/+$/u, '');
+  if (routePath === '/') return normalizedBase;
+  return `${normalizedBase}/${routePath.replace(/^\/+/u, '')}`;
+}
+
+function resolveRequestId(res: Response): string {
+  const requestId: unknown = res.locals.requestId;
+  return typeof requestId === 'string' && requestId !== '' ? requestId : randomUUID();
+}
+
 /**
  * Terminal error handler. Kept typed and parameter-complete (four arguments) so
  * Express recognises it as an error handler rather than a regular middleware.
  */
 const errorHandler: ErrorRequestHandler = (
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) => {
@@ -76,8 +201,9 @@ const errorHandler: ErrorRequestHandler = (
     return;
   }
 
-  if (isMalformedJsonError(err)) {
-    res.status(400).json(INVALID_JSON_BODY);
+  const bodyParserError = mapBodyParserError(err);
+  if (bodyParserError !== null) {
+    res.status(bodyParserError.status).json(bodyParserError.body);
     return;
   }
 
@@ -86,25 +212,91 @@ const errorHandler: ErrorRequestHandler = (
     return;
   }
 
+  if (err instanceof TripAlreadyExistsError) {
+    res.status(409).json(TRIP_ALREADY_EXISTS_BODY);
+    return;
+  }
+
+  if (err instanceof TripNotFoundError) {
+    res.status(404).json(TRIP_NOT_FOUND_BODY);
+    return;
+  }
+
   if (err instanceof ExpenseTripConflictError) {
     res.status(409).json(EXPENSE_TRIP_CONFLICT_BODY);
     return;
   }
 
-  console.error('[api] unhandled request error:', err);
+  const route = resolveRoutePattern(req, res);
+  logUnhandledRequestError({
+    requestId: resolveRequestId(res),
+    method: req.method,
+    ...(route === undefined ? {} : { route }),
+    status: 500,
+    error: err,
+  });
   res.status(500).json(INTERNAL_ERROR_BODY);
 };
+
+/** Runs `select 1` with a bounded timeout; failures and timeouts report not ready. */
+async function checkDatabaseReady(
+  database: PostgresJsDatabase,
+  timeoutMs: number,
+): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const query = Promise.resolve()
+    .then(() => database.execute(sql`select 1`))
+    .then(
+      () => true,
+      () => false,
+    );
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), timeoutMs);
+    timer.unref?.();
+  });
+
+  try {
+    return await Promise.race([query, timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
 
 /** Builds the configured Express application without opening a socket. */
 export function createApp(database: PostgresJsDatabase): Express {
   const app = express();
+  const readinessTimeoutMs = resolveReadinessTimeoutMs(process.env.READINESS_TIMEOUT_MS);
 
   app.disable('x-powered-by');
-  app.use(express.json());
+  app.use((_req, res, next) => {
+    const requestId = randomUUID();
+    res.locals.requestId = requestId;
+    res.setHeader('X-Request-Id', requestId);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+  app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', (_req, res) => {
     res.status(200).json(HEALTH_BODY);
   });
+
+  app.get('/ready', async (_req, res) => {
+    const ready = await checkDatabaseReady(database, readinessTimeoutMs);
+    if (ready) {
+      res.status(200).json(READY_BODY);
+      return;
+    }
+    res.status(503).json(NOT_READY_BODY);
+  });
+
+  for (const mountPath of ['/expenses', '/trips'] as const) {
+    app.use(mountPath, (_req, res, next) => {
+      res.locals.routeBase = mountPath;
+      next();
+    });
+  }
 
   app.use('/expenses', createExpenseRouter(database));
   app.use('/trips', createTripExpenseRouter(database));

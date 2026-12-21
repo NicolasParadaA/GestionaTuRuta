@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull, max, ne, or, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
-import { ExpenseTripConflictError } from './domainErrors.js'
+import { ExpenseTripConflictError, TripNotFoundError } from './domainErrors.js'
 import type { ExpenseCategory, ExpenseInput, TripExpenseInput } from './expenseInput.js'
 import { expenses } from './expenseSchema.js'
 import { lockTripsForUpdate } from './tripLock.js'
@@ -137,7 +137,8 @@ export async function replaceForTripExpenses(
 ): Promise<ExpenseRecord[]> {
   return database.transaction(async (transaction) => {
     await lockExpenseWrites(transaction)
-    await lockTripsForUpdate(transaction, [tripId])
+    const lockedTrips = await lockTripsForUpdate(transaction, [tripId])
+    if (lockedTrips.length === 0) throw new TripNotFoundError()
 
     const uniqueById = new Map<string, ExpenseRecord>()
     for (const expense of incoming) {

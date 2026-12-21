@@ -4,6 +4,14 @@ import { z } from 'zod'
 export const TEXT_LIMIT = 120
 /** Tope de notas del flete, alineado con `Frontend/src/features/fletes/ui/fieldLimits.ts`. */
 export const NOTES_LIMIT = 500
+/** Tope de identificadores de cliente aceptados en la API. */
+export const ID_LIMIT = 200
+/** Tope del timestamp de actualización aceptado en la API. */
+export const UPDATED_AT_LIMIT = 64
+export const FUEL_LOADS_MAX = 500
+export const ADVANCES_MAX = 500
+export const EXPENSES_MAX = 5000
+export const REMOVED_EXPENSES_MAX = 5000
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -23,6 +31,29 @@ export function isTimeOrEmpty(value: string): boolean {
   return value === '' || TIME_PATTERN.test(value)
 }
 
+export const idInputSchema = z.string().min(1).max(ID_LIMIT)
 export const nullableAmountSchema = z.number().finite().nonnegative().nullable()
 export const dateInputSchema = z.string().refine(isDateOrEmpty, { message: 'Invalid date' })
 export const timeInputSchema = z.string().refine(isTimeOrEmpty, { message: 'Invalid time' })
+
+/** Rechaza ids repetidos dentro de una lista anidada (cargas o abonos). */
+export function refineUniqueIds(
+  items: readonly { id: string }[] | undefined,
+  field: 'fuelLoads' | 'advances',
+  ctx: z.RefinementCtx,
+): void {
+  if (items === undefined) return
+
+  const seen = new Set<string>()
+  for (const item of items) {
+    if (seen.has(item.id)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [field],
+        message: `Duplicate ${field} id`,
+      })
+      return
+    }
+    seen.add(item.id)
+  }
+}

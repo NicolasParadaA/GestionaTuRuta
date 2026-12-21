@@ -420,3 +420,84 @@ test('la entrada de actualización acepta advances opcional y lo valida', () => 
     false,
   )
 })
+
+test('id acepta hasta 200 caracteres y rechaza 201 en el flete y sus hijos', () => {
+  const maxId = 'a'.repeat(200)
+  assert.equal(parseOk({ ...EMPTY_TRIP, id: maxId }).id, maxId)
+  assertRejected({ ...EMPTY_TRIP, id: 'a'.repeat(201) })
+
+  const fuelLoad = { id: maxId, odometer: null, liters: null, amount: null }
+  const advance = { id: maxId, date: '', concept: '', amount: null }
+  assert.equal(parseOk({ ...EMPTY_TRIP, fuelLoads: [fuelLoad] }).fuelLoads?.[0]?.id, maxId)
+  assert.equal(parseOk({ ...EMPTY_TRIP, advances: [advance] }).advances?.[0]?.id, maxId)
+
+  assertRejected({ ...EMPTY_TRIP, fuelLoads: [{ ...fuelLoad, id: 'a'.repeat(201) }] })
+  assertRejected({ ...EMPTY_TRIP, advances: [{ ...advance, id: 'a'.repeat(201) }] })
+})
+
+test('updatedAt acepta hasta 64 caracteres y rechaza 65 en alta y actualización', () => {
+  const maxUpdatedAt = 'a'.repeat(64)
+  assert.equal(parseOk({ ...EMPTY_TRIP, updatedAt: maxUpdatedAt }).updatedAt, maxUpdatedAt)
+  assertRejected({ ...EMPTY_TRIP, updatedAt: 'a'.repeat(65) })
+
+  const { id: _id, ...withoutId } = EMPTY_TRIP
+  assert.equal(
+    tripUpdateInputSchema.safeParse({ ...withoutId, updatedAt: maxUpdatedAt }).success,
+    true,
+  )
+  assert.equal(
+    tripUpdateInputSchema.safeParse({ ...withoutId, updatedAt: 'a'.repeat(65) }).success,
+    false,
+  )
+})
+
+test('fuelLoads y advances aceptan hasta 500 elementos y rechazan 501', () => {
+  const fuelLoads = Array.from({ length: 500 }, (_, index) => ({
+    id: `carga-${index}`,
+    odometer: null,
+    liters: null,
+    amount: null,
+  }))
+  const advances = Array.from({ length: 500 }, (_, index) => ({
+    id: `abono-${index}`,
+    date: '',
+    concept: '',
+    amount: null,
+  }))
+
+  assert.equal(parseOk({ ...EMPTY_TRIP, fuelLoads }).fuelLoads?.length, 500)
+  assert.equal(parseOk({ ...EMPTY_TRIP, advances }).advances?.length, 500)
+  assertRejected({
+    ...EMPTY_TRIP,
+    fuelLoads: [...fuelLoads, { id: 'carga-extra', odometer: null, liters: null, amount: null }],
+  })
+  assertRejected({
+    ...EMPTY_TRIP,
+    advances: [...advances, { id: 'abono-extra', date: '', concept: '', amount: null }],
+  })
+})
+
+test('rechaza ids duplicados en fuelLoads o advances en alta y actualización', () => {
+  const duplicateFuelLoads = [
+    { id: 'carga-1', odometer: 100, liters: 10, amount: 1000 },
+    { id: 'carga-1', odometer: 200, liters: 20, amount: 2000 },
+  ]
+  const duplicateAdvances = [
+    { id: 'abono-1', date: '', concept: 'Peaje', amount: 100 },
+    { id: 'abono-1', date: '', concept: 'Otro', amount: 200 },
+  ]
+
+  assertRejected({ ...EMPTY_TRIP, fuelLoads: duplicateFuelLoads })
+  assertRejected({ ...EMPTY_TRIP, advances: duplicateAdvances })
+
+  const { id: _id, ...withoutId } = EMPTY_TRIP
+  assert.equal(
+    tripUpdateInputSchema.safeParse({ ...withoutId, fuelLoads: duplicateFuelLoads }).success,
+    false,
+  )
+  assert.equal(
+    tripUpdateInputSchema.safeParse({ ...withoutId, advances: duplicateAdvances }).success,
+    false,
+  )
+  assert.equal(tripUpdateInputSchema.safeParse(withoutId).success, true)
+})

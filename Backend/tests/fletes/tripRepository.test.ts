@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { TripFinishedError } from '../../src/features/fletes/domainErrors.js'
+import { TripAlreadyExistsError, TripFinishedError } from '../../src/features/fletes/domainErrors.js'
 import {
+  createTrip,
   getTripById,
   listTrips,
   saveTrip,
@@ -46,6 +47,29 @@ test('el repositorio PostgreSQL guarda y lista un flete', async (t) => {
 
   const listed = await listTrips(testDatabase.database)
   assert.deepStrictEqual(listed, [FIXTURE])
+})
+
+test('el repositorio lista fletes en orden updated_at DESC, id ASC de forma estable', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const older = { ...FIXTURE_CORE, id: 'flete-b', updatedAt: '2026-03-13T10:00:00.000Z' }
+  const tieA = { ...FIXTURE_CORE, id: 'flete-a', updatedAt: '2026-03-14T10:00:00.000Z' }
+  const tieC = { ...FIXTURE_CORE, id: 'flete-c', updatedAt: '2026-03-14T10:00:00.000Z' }
+  const newest = { ...FIXTURE_CORE, id: 'flete-z', updatedAt: '2026-03-15T10:00:00.000Z' }
+
+  for (const trip of [older, tieC, newest, tieA]) {
+    await saveTrip(testDatabase.database, trip)
+  }
+
+  const expectedIds = ['flete-z', 'flete-a', 'flete-c', 'flete-b']
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const listed = await listTrips(testDatabase.database)
+    assert.deepStrictEqual(listed.map((trip) => trip.id), expectedIds)
+  }
 })
 
 test('el repositorio obtiene y actualiza un flete y devuelve null si no existe', async (t) => {
@@ -319,6 +343,76 @@ test('el repositorio crea fletes con finished false por defecto y termina o reab
   assert.deepStrictEqual(await setTripFinished(testDatabase.database, FIXTURE.id, false), FIXTURE)
   assert.deepStrictEqual(await getTripById(testDatabase.database, FIXTURE.id), FIXTURE)
   assert.equal(await setTripFinished(testDatabase.database, 'flete-inexistente', true), null)
+})
+
+test('createTrip es idempotente con el mismo contenido y rechaza distinto sin escribir', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const fuelLoads = [
+    { id: 'carga-1', odometer: 104300, liters: 35, amount: 48000 },
+    { id: 'carga-2', odometer: null, liters: 10, amount: null },
+  ]
+  const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }]
+  const input = { ...FIXTURE_CORE, fuelLoads, advances }
+  const expected: TripRecord = { ...FIXTURE, fuelLoads, advances }
+
+  const first = await createTrip(testDatabase.database, input)
+  assert.equal(first.created, true)
+  assert.deepStrictEqual(first.trip, expected)
+
+  const retry = await createTrip(testDatabase.database, input)
+  assert.equal(retry.created, false)
+  assert.deepStrictEqual(retry.trip, expected)
+
+  const differentCases = [
+    { ...input, notes: 'Contenido distinto' },
+    { ...input, fuelLoads: [...fuelLoads].reverse() },
+    { ...input, advances: [{ ...advances[0], amount: 46000 }] },
+  ]
+  for (const different of differentCases) {
+    await assert.rejects(
+      createTrip(testDatabase.database, different),
+      (error: unknown) =>
+        error instanceof TripAlreadyExistsError && error.message === 'Trip already exists',
+    )
+  }
+
+  assert.deepStrictEqual(await listTrips(testDatabase.database), [expected])
+  assert.deepStrictEqual(await getTripById(testDatabase.database, FIXTURE.id), expected)
+
+  await setTripFinished(testDatabase.database, FIXTURE.id, true)
+  const finishedRetry = await createTrip(testDatabase.database, input)
+  assert.equal(finishedRetry.created, false)
+  assert.deepStrictEqual(finishedRetry.trip, { ...expected, finished: true })
+})
+
+test('createTrip concurrente con el mismo id no duplica el flete ni sus hijos', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const fuelLoads = [{ id: 'carga-1', odometer: 104300, liters: 35, amount: 48000 }]
+  const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }]
+  const input = { ...FIXTURE_CORE, fuelLoads, advances }
+  const expected: TripRecord = { ...FIXTURE, fuelLoads, advances }
+
+  const results = await Promise.all([
+    createTrip(testDatabase.database, input),
+    createTrip(testDatabase.database, input),
+  ])
+
+  assert.deepStrictEqual(results.map((result) => result.created).sort(), [false, true])
+  for (const result of results) {
+    assert.deepStrictEqual(result.trip, expected)
+  }
+  assert.deepStrictEqual(await listTrips(testDatabase.database), [expected])
+  assert.deepStrictEqual(await getTripById(testDatabase.database, FIXTURE.id), expected)
 })
 
 test('updateTrip rechaza un flete terminado y reabrir restaura la edición', async (t) => {
