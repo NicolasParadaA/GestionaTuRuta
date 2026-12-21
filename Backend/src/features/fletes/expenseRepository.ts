@@ -1,9 +1,9 @@
 import { and, asc, eq, inArray, isNull, max, ne, or, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import { ExpenseTripConflictError } from './domainErrors.js'
 import type { ExpenseCategory, ExpenseInput, TripExpenseInput } from './expenseInput.js'
 import { expenses } from './expenseSchema.js'
-import { TripFinishedError } from './tripRepository.js'
-import { trips } from './tripSchema.js'
+import { lockTripsForUpdate } from './tripLock.js'
 
 /** Un gasto tal como lo expone la API, sin `position`. */
 export type ExpenseRecord = {
@@ -17,13 +17,6 @@ export type ExpenseRecord = {
 }
 
 type ExpenseRow = typeof expenses.$inferSelect
-
-export class ExpenseTripConflictError extends Error {
-  constructor(readonly expenseId: string) {
-    super(`Expense ${expenseId} belongs to another trip`)
-    this.name = 'ExpenseTripConflictError'
-  }
-}
 
 type ExpenseTransaction = Parameters<
   Parameters<PostgresJsDatabase['transaction']>[0]
@@ -65,26 +58,6 @@ async function lockExpenseWrites(transaction: ExpenseTransaction): Promise<void>
   await transaction.execute(
     sql`select pg_advisory_xact_lock(hashtext('mi-cuaderno-de-ruta.expenses'))`,
   )
-}
-
-async function assertTripsNotFinished(
-  transaction: ExpenseTransaction,
-  tripIds: readonly (string | null)[],
-): Promise<void> {
-  const ids = [
-    ...new Set(tripIds.filter((tripId): tripId is string => tripId !== null)),
-  ]
-
-  if (ids.length === 0) return
-
-  const rows = await transaction
-    .select({ id: trips.id, finished: trips.finished })
-    .from(trips)
-    .where(inArray(trips.id, ids))
-    .orderBy(asc(trips.id))
-    .for('update')
-
-  if (rows.some((row) => row.finished)) throw new TripFinishedError()
 }
 
 async function rewriteExpenses(
@@ -136,7 +109,7 @@ export async function replaceAllExpenses(
       touchedTripIds.push(expense.tripId)
     }
 
-    await assertTripsNotFinished(transaction, touchedTripIds)
+    await lockTripsForUpdate(transaction, touchedTripIds)
 
     const removedIds = new Set(removed)
     const byId = new Map<string, ExpenseRecord>()
@@ -164,14 +137,7 @@ export async function replaceForTripExpenses(
 ): Promise<ExpenseRecord[]> {
   return database.transaction(async (transaction) => {
     await lockExpenseWrites(transaction)
-
-    const [trip] = await transaction
-      .select({ finished: trips.finished })
-      .from(trips)
-      .where(eq(trips.id, tripId))
-      .for('update')
-
-    if (trip?.finished === true) throw new TripFinishedError()
+    await lockTripsForUpdate(transaction, [tripId])
 
     const uniqueById = new Map<string, ExpenseRecord>()
     for (const expense of incoming) {

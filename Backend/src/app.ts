@@ -7,6 +7,7 @@ import express, {
   type Response,
 } from 'express';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { ExpenseTripConflictError, TripFinishedError } from './features/fletes/domainErrors.js';
 import { createExpenseRouter, createTripExpenseRouter } from './features/fletes/expenseRoutes.js';
 import { createTripRouter } from './features/fletes/tripRoutes.js';
 
@@ -34,6 +35,14 @@ const INTERNAL_ERROR_BODY: ErrorResponse = {
 
 const INVALID_JSON_BODY: ErrorResponse = {
   error: { message: 'Invalid JSON' },
+};
+
+const TRIP_FINISHED_BODY: ErrorResponse = {
+  error: { message: 'Trip is finished' },
+};
+
+const EXPENSE_TRIP_CONFLICT_BODY: ErrorResponse = {
+  error: { message: 'Expense id belongs to another trip' },
 };
 
 /** Recognises the SyntaxError thrown by `express.json()` on malformed bodies. */
@@ -69,6 +78,16 @@ const errorHandler: ErrorRequestHandler = (
 
   if (isMalformedJsonError(err)) {
     res.status(400).json(INVALID_JSON_BODY);
+    return;
+  }
+
+  if (err instanceof TripFinishedError) {
+    res.status(409).json(TRIP_FINISHED_BODY);
+    return;
+  }
+
+  if (err instanceof ExpenseTripConflictError) {
+    res.status(409).json(EXPENSE_TRIP_CONFLICT_BODY);
     return;
   }
 

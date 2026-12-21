@@ -58,6 +58,16 @@ test('acepta un viaje vacío con textos, fechas y horas vacías y números nulos
   assert.deepStrictEqual(parsed, EMPTY_TRIP)
 })
 
+test('conserva los mensajes de fecha y hora inválidas', () => {
+  const invalidDate = tripInputSchema.safeParse({ ...EMPTY_TRIP, date: '2026-02-31' })
+  assert.equal(invalidDate.success, false)
+  assert.equal(invalidDate.error?.issues[0]?.message, 'Invalid date')
+
+  const invalidTime = tripInputSchema.safeParse({ ...EMPTY_TRIP, departure: '24:00' })
+  assert.equal(invalidTime.success, false)
+  assert.equal(invalidTime.error?.issues[0]?.message, 'Invalid time')
+})
+
 test('acepta fechas reales o vacías y rechaza fechas inválidas', () => {
   for (const date of ['', '2026-03-14']) {
     const parsed = parseOk({ ...EMPTY_TRIP, date })

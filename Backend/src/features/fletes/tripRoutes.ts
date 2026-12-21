@@ -10,13 +10,11 @@ import {
   listTrips,
   saveTrip,
   setTripFinished,
-  TripFinishedError,
   updateTrip,
 } from './tripRepository.js'
 
 const INVALID_TRIP_BODY = { error: { message: 'Invalid trip' } }
 const TRIP_NOT_FOUND_BODY = { error: { message: 'Trip not found' } }
-const TRIP_FINISHED_BODY = { error: { message: 'Trip is finished' } }
 
 /**
  * Router de fletes montado en `/trips`: lista los guardados y crea uno nuevo
@@ -78,22 +76,14 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
       return
     }
 
-    try {
-      const trip = await updateTrip(database, req.params.id, parsed.data)
+    const trip = await updateTrip(database, req.params.id, parsed.data)
 
-      if (trip === null) {
-        res.status(404).json(TRIP_NOT_FOUND_BODY)
-        return
-      }
-
-      res.status(200).json(trip)
-    } catch (error) {
-      if (error instanceof TripFinishedError) {
-        res.status(409).json(TRIP_FINISHED_BODY)
-        return
-      }
-      throw error
+    if (trip === null) {
+      res.status(404).json(TRIP_NOT_FOUND_BODY)
+      return
     }
+
+    res.status(200).json(trip)
   })
 
   return router

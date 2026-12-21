@@ -1,17 +1,14 @@
 import { z } from 'zod'
-import { isDateOrEmpty } from './tripInput.js'
-
-const TEXT_LIMIT = 120
-const nullableAmount = z.number().finite().nonnegative().nullable()
+import { TEXT_LIMIT, dateInputSchema, nullableAmountSchema } from './validation.js'
 
 export const expenseCategorySchema = z.enum(['fuel', 'toll', 'other'])
 
 export type ExpenseCategory = z.infer<typeof expenseCategorySchema>
 
 const expenseFields = {
-  date: z.string().refine(isDateOrEmpty, { message: 'Invalid date' }),
+  date: dateInputSchema,
   concept: z.string().max(TEXT_LIMIT),
-  amount: nullableAmount,
+  amount: nullableAmountSchema,
   category: expenseCategorySchema,
   needsReview: z.boolean().default(false),
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { createApp } from '../../src/app.js'
+import { ExpenseTripConflictError, TripFinishedError } from '../../src/features/fletes/domainErrors.js'
 import type { TripRecord } from '../../src/features/fletes/tripRepository.js'
 import { createTestDatabase } from '../support/testDatabase.js'
 import { startTestServer } from '../support/testServer.js'
@@ -638,6 +639,59 @@ test('la API rechaza abonos inválidos y fletes inexistentes sin modificar datos
   const listedAfterMissing = await fetch(`${baseUrl}/trips`)
   assert.equal(listedAfterMissing.status, 200)
   assert.deepStrictEqual(await listedAfterMissing.json(), [trip])
+})
+
+test('el manejador central traduce conflictos de dominio a 409 con los cuerpos de la API', async () => {
+  const { id: _id, ...updateBody } = FIXTURE
+  const cases = [
+    {
+      error: new TripFinishedError(),
+      path: `/trips/${FIXTURE.id}`,
+      body: updateBody,
+      expected: 'Trip is finished',
+    },
+    {
+      error: new TripFinishedError(),
+      path: '/expenses',
+      body: { expenses: [] },
+      expected: 'Trip is finished',
+    },
+    {
+      error: new TripFinishedError(),
+      path: '/trips/flete-a/expenses',
+      body: { expenses: [] },
+      expected: 'Trip is finished',
+    },
+    {
+      error: new ExpenseTripConflictError('gasto-1'),
+      path: '/trips/flete-a/expenses',
+      body: { expenses: [] },
+      expected: 'Expense id belongs to another trip',
+    },
+  ]
+
+  for (const testCase of cases) {
+    const database = {
+      transaction: async () => {
+        throw testCase.error
+      },
+    } as unknown as Parameters<typeof createApp>[0]
+    const server = await startTestServer(createApp(database))
+
+    try {
+      const response = await fetch(`${server.baseUrl}${testCase.path}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(testCase.body),
+      })
+      assert.equal(response.status, 409)
+      assert.deepStrictEqual(await response.json(), {
+        error: { message: testCase.expected },
+      })
+    } finally {
+      await server.close()
+    }
+  }
 })
 
 test('la API mantiene 500 para errores no JSON y no toca la base ante JSON malformado', async (t) => {

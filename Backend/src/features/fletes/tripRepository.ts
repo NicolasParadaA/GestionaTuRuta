@@ -1,14 +1,8 @@
 import { asc, eq } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import type { TripUpdateInput } from './tripInput.js'
+import { lockTripsForUpdate } from './tripLock.js'
 import { advances, fuelLoads, trips } from './tripSchema.js'
-
-export class TripFinishedError extends Error {
-  constructor() {
-    super('Trip is finished')
-    this.name = 'TripFinishedError'
-  }
-}
 
 /** Una carga de combustible tal como la expone la API, sin `tripId` ni `position`. */
 export type FuelLoadRecord = {
@@ -33,12 +27,14 @@ export type TripRecord = typeof trips.$inferSelect & {
 }
 
 /** Entrada para guardar un flete nuevo junto con sus cargas y abonos opcionales. */
-export type SaveTripInput = typeof trips.$inferInsert & {
+export type SaveTripInput = Omit<typeof trips.$inferInsert, 'finished'> & {
   fuelLoads?: FuelLoadRecord[] | undefined
   advances?: AdvanceRecord[] | undefined
 }
 
 type ChildRowsQueryDatabase = Pick<PostgresJsDatabase, 'select' | 'insert' | 'delete'>
+
+type TripRow = typeof trips.$inferSelect
 
 type FuelLoadRow = typeof fuelLoads.$inferSelect
 type AdvanceRow = typeof advances.$inferSelect
@@ -58,6 +54,18 @@ function toAdvance(row: AdvanceRow): AdvanceRecord {
     date: row.date,
     concept: row.concept,
     amount: row.amount,
+  }
+}
+
+function toTripRecord(
+  stored: TripRow,
+  tripFuelLoads: FuelLoadRecord[],
+  tripAdvances: AdvanceRecord[],
+): TripRecord {
+  return {
+    ...stored,
+    fuelLoads: tripFuelLoads,
+    advances: tripAdvances,
   }
 }
 
@@ -168,12 +176,7 @@ export async function saveTrip(
   database: PostgresJsDatabase,
   trip: SaveTripInput,
 ): Promise<TripRecord> {
-  const {
-    fuelLoads: loads = [],
-    advances: advanceRows = [],
-    finished: _finished,
-    ...core
-  } = trip
+  const { fuelLoads: loads = [], advances: advanceRows = [], ...core } = trip
 
   return database.transaction(async (transaction) => {
     const [stored] = await transaction.insert(trips).values(core).returning()
@@ -182,11 +185,11 @@ export async function saveTrip(
       throw new Error('PostgreSQL did not return the saved trip')
     }
 
-    return {
-      ...stored,
-      fuelLoads: await insertFuelLoads(transaction, stored.id, loads),
-      advances: await insertAdvances(transaction, stored.id, advanceRows),
-    }
+    return toTripRecord(
+      stored,
+      await insertFuelLoads(transaction, stored.id, loads),
+      await insertAdvances(transaction, stored.id, advanceRows),
+    )
   })
 }
 
@@ -196,11 +199,13 @@ export async function listTrips(database: PostgresJsDatabase): Promise<TripRecor
   const loadsByTrip = await readAllFuelLoads(database)
   const advancesByTrip = await readAllAdvances(database)
 
-  return storedTrips.map((stored) => ({
-    ...stored,
-    fuelLoads: loadsByTrip.get(stored.id) ?? [],
-    advances: advancesByTrip.get(stored.id) ?? [],
-  }))
+  return storedTrips.map((stored) =>
+    toTripRecord(
+      stored,
+      loadsByTrip.get(stored.id) ?? [],
+      advancesByTrip.get(stored.id) ?? [],
+    ),
+  )
 }
 
 /** Obtiene un flete por id con sus cargas y abonos ordenados o null si no existe. */
@@ -212,11 +217,11 @@ export async function getTripById(
 
   if (stored === undefined) return null
 
-  return {
-    ...stored,
-    fuelLoads: await readTripFuelLoads(database, stored.id),
-    advances: await readTripAdvances(database, stored.id),
-  }
+  return toTripRecord(
+    stored,
+    await readTripFuelLoads(database, stored.id),
+    await readTripAdvances(database, stored.id),
+  )
 }
 
 /**
@@ -230,20 +235,12 @@ export async function updateTrip(
   id: string,
   input: TripUpdateInput,
 ): Promise<TripRecord | null> {
-  const { fuelLoads: loads, advances: advanceRows, ...rest } = input
-  const { finished: _ignoredFinished, ...core } = rest as typeof rest & {
-    finished?: boolean
-  }
+  const { fuelLoads: loads, advances: advanceRows, ...core } = input
 
   return database.transaction(async (transaction) => {
-    const [existing] = await transaction
-      .select()
-      .from(trips)
-      .where(eq(trips.id, id))
-      .for('update')
+    const [existing] = await lockTripsForUpdate(transaction, [id])
 
     if (existing === undefined) return null
-    if (existing.finished) throw new TripFinishedError()
 
     let updated = existing
     if (Object.keys(core).length > 0) {
@@ -253,7 +250,10 @@ export async function updateTrip(
         .where(eq(trips.id, id))
         .returning()
 
-      if (stored === undefined) return null
+      if (stored === undefined) {
+        throw new Error('PostgreSQL did not return the updated trip')
+      }
+
       updated = stored
     }
 
@@ -273,11 +273,7 @@ export async function updateTrip(
       storedAdvances = await insertAdvances(transaction, id, advanceRows)
     }
 
-    return {
-      ...updated,
-      fuelLoads: storedLoads,
-      advances: storedAdvances,
-    }
+    return toTripRecord(updated, storedLoads, storedAdvances)
   })
 }
 
@@ -296,10 +292,10 @@ export async function setTripFinished(
 
     if (updated === undefined) return null
 
-    return {
-      ...updated,
-      fuelLoads: await readTripFuelLoads(transaction, id),
-      advances: await readTripAdvances(transaction, id),
-    }
+    return toTripRecord(
+      updated,
+      await readTripFuelLoads(transaction, id),
+      await readTripAdvances(transaction, id),
+    )
   })
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { ExpenseTripConflictError, TripFinishedError } from '../../src/features/fletes/domainErrors.js'
 import {
-  ExpenseTripConflictError,
   listExpenses,
   replaceAllExpenses,
   replaceForTripExpenses,
@@ -10,7 +10,6 @@ import {
 import {
   saveTrip,
   setTripFinished,
-  TripFinishedError,
 } from '../../src/features/fletes/tripRepository.js'
 import { createTestDatabase } from '../support/testDatabase.js'
 

@@ -5,16 +5,12 @@ import {
   replaceTripExpensesInputSchema,
 } from './expenseInput.js'
 import {
-  ExpenseTripConflictError,
   listExpenses,
   replaceAllExpenses,
   replaceForTripExpenses,
 } from './expenseRepository.js'
-import { TripFinishedError } from './tripRepository.js'
 
 const INVALID_EXPENSE_BODY = { error: { message: 'Invalid expense' } }
-const EXPENSE_TRIP_CONFLICT_BODY = { error: { message: 'Expense id belongs to another trip' } }
-const TRIP_FINISHED_BODY = { error: { message: 'Trip is finished' } }
 
 /** Router de `/expenses`: lista y reemplaza la lista completa con merge/removidos. */
 export function createExpenseRouter(database: PostgresJsDatabase): Router {
@@ -32,17 +28,12 @@ export function createExpenseRouter(database: PostgresJsDatabase): Router {
       return
     }
 
-    try {
-      res
-        .status(200)
-        .json(await replaceAllExpenses(database, parsed.data.expenses, parsed.data.removed ?? []))
-    } catch (error) {
-      if (error instanceof TripFinishedError) {
-        res.status(409).json(TRIP_FINISHED_BODY)
-        return
-      }
-      throw error
-    }
+    const expenses = await replaceAllExpenses(
+      database,
+      parsed.data.expenses,
+      parsed.data.removed ?? [],
+    )
+    res.status(200).json(expenses)
   })
 
   return router
@@ -60,21 +51,12 @@ export function createTripExpenseRouter(database: PostgresJsDatabase): Router {
       return
     }
 
-    try {
-      res
-        .status(200)
-        .json(await replaceForTripExpenses(database, req.params.tripId, parsed.data.expenses))
-    } catch (error) {
-      if (error instanceof TripFinishedError) {
-        res.status(409).json(TRIP_FINISHED_BODY)
-        return
-      }
-      if (error instanceof ExpenseTripConflictError) {
-        res.status(409).json(EXPENSE_TRIP_CONFLICT_BODY)
-        return
-      }
-      throw error
-    }
+    const expenses = await replaceForTripExpenses(
+      database,
+      req.params.tripId,
+      parsed.data.expenses,
+    )
+    res.status(200).json(expenses)
   })
 
   return router

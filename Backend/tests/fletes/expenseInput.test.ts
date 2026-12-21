@@ -82,6 +82,10 @@ test('date admite vacío o fecha real y rechaza fechas inválidas', () => {
     assert.equal(parseOk({ ...VALID_EXPENSE, date }).date, date)
   }
 
+  const invalidDate = expenseInputSchema.safeParse({ ...VALID_EXPENSE, date: '2026-02-31' })
+  assert.equal(invalidDate.success, false)
+  assert.equal(invalidDate.error?.issues[0]?.message, 'Invalid date')
+
   for (const date of [
     '2026-02-31',
     '2026-13-01',

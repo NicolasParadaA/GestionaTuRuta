@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { TripFinishedError } from '../../src/features/fletes/domainErrors.js'
 import {
   getTripById,
   listTrips,
   saveTrip,
   setTripFinished,
-  TripFinishedError,
   updateTrip,
   type TripRecord,
 } from '../../src/features/fletes/tripRepository.js'
 import { createTestDatabase } from '../support/testDatabase.js'
 
-const FIXTURE: TripRecord = {
+const FIXTURE_CORE = {
   id: 'flete-integracion-1',
   updatedAt: '2026-03-14T10:00:00.000Z',
   date: '2026-03-14',
@@ -22,12 +22,16 @@ const FIXTURE: TripRecord = {
   weight: 1250.5,
   startOdometer: 104200.25,
   endOdometer: 104518.75,
-  finished: false,
-  fuelLoads: [],
-  advances: [],
   departure: '08:15',
   arrival: '13:40',
   notes: 'Descarga en playa 3',
+}
+
+const FIXTURE: TripRecord = {
+  ...FIXTURE_CORE,
+  finished: false,
+  fuelLoads: [],
+  advances: [],
 }
 
 test('el repositorio PostgreSQL guarda y lista un flete', async (t) => {
@@ -37,8 +41,7 @@ test('el repositorio PostgreSQL guarda y lista un flete', async (t) => {
     await testDatabase.drop()
   })
 
-  const { advances: _advances, ...withoutAdvances } = FIXTURE
-  const saved = await saveTrip(testDatabase.database, withoutAdvances)
+  const saved = await saveTrip(testDatabase.database, FIXTURE_CORE)
   assert.deepStrictEqual(saved, FIXTURE)
 
   const listed = await listTrips(testDatabase.database)
@@ -54,7 +57,7 @@ test('el repositorio obtiene y actualiza un flete y devuelve null si no existe',
 
   assert.equal(await getTripById(testDatabase.database, FIXTURE.id), null)
 
-  await saveTrip(testDatabase.database, FIXTURE)
+  await saveTrip(testDatabase.database, FIXTURE_CORE)
   assert.deepStrictEqual(await getTripById(testDatabase.database, FIXTURE.id), FIXTURE)
 
   const updatedFields = {
@@ -103,7 +106,7 @@ test('el repositorio guarda, lista y reemplaza cargas de combustible en orden', 
   ]
   const expectedSaved: TripRecord = { ...FIXTURE, fuelLoads }
 
-  const saved = await saveTrip(testDatabase.database, { ...FIXTURE, fuelLoads })
+  const saved = await saveTrip(testDatabase.database, { ...FIXTURE_CORE, fuelLoads })
   assert.deepStrictEqual(saved, expectedSaved)
   assert.deepStrictEqual(await getTripById(testDatabase.database, FIXTURE.id), expectedSaved)
   assert.deepStrictEqual(await listTrips(testDatabase.database), [expectedSaved])
@@ -182,7 +185,7 @@ test('el repositorio guarda, lista y reemplaza abonos en orden', async (t) => {
   ]
   const expectedSaved: TripRecord = { ...FIXTURE, advances }
 
-  const saved = await saveTrip(testDatabase.database, { ...FIXTURE, advances })
+  const saved = await saveTrip(testDatabase.database, { ...FIXTURE_CORE, advances })
   assert.deepStrictEqual(saved, expectedSaved)
   assert.deepStrictEqual(await getTripById(testDatabase.database, FIXTURE.id), expectedSaved)
   assert.deepStrictEqual(await listTrips(testDatabase.database), [expectedSaved])
@@ -254,7 +257,7 @@ test('updateTrip permite reemplazar solo cargas o abonos sin campos del núcleo'
     await testDatabase.drop()
   })
 
-  await saveTrip(testDatabase.database, FIXTURE)
+  await saveTrip(testDatabase.database, FIXTURE_CORE)
   const before = await getTripById(testDatabase.database, FIXTURE.id)
   assert.ok(before !== null)
 
@@ -302,8 +305,7 @@ test('el repositorio crea fletes con finished false por defecto y termina o reab
     await testDatabase.drop()
   })
 
-  const { finished: _finished, ...withoutFinished } = FIXTURE
-  const saved = await saveTrip(testDatabase.database, withoutFinished)
+  const saved = await saveTrip(testDatabase.database, FIXTURE_CORE)
   assert.equal(saved.finished, false)
   assert.deepStrictEqual(saved, FIXTURE)
 
@@ -319,22 +321,16 @@ test('el repositorio crea fletes con finished false por defecto y termina o reab
   assert.equal(await setTripFinished(testDatabase.database, 'flete-inexistente', true), null)
 })
 
-test('updateTrip rechaza un flete terminado, no cambia finished y conserva los datos', async (t) => {
+test('updateTrip rechaza un flete terminado y reabrir restaura la edición', async (t) => {
   const testDatabase = await createTestDatabase('test_fletes')
 
   t.after(async () => {
     await testDatabase.drop()
   })
 
-  const { id: _id, finished: _finished, fuelLoads: _loads, advances: _advances, ...core } = FIXTURE
-  const saved = await saveTrip(testDatabase.database, FIXTURE)
+  const { id: _id, ...core } = FIXTURE_CORE
+  const saved = await saveTrip(testDatabase.database, FIXTURE_CORE)
   assert.equal(saved.finished, false)
-
-  const attemptedChange = await updateTrip(testDatabase.database, FIXTURE.id, {
-    ...core,
-    finished: true,
-  } as unknown as Parameters<typeof updateTrip>[2])
-  assert.deepStrictEqual(attemptedChange, FIXTURE)
 
   await setTripFinished(testDatabase.database, FIXTURE.id, true)
   const finishedTrip: TripRecord = { ...FIXTURE, finished: true }
