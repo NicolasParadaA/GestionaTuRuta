@@ -39,3 +39,21 @@ export function sortTripsNewestFirst(trips: readonly Trip[]): Trip[] {
 
   return [...dated, ...undated]
 }
+
+export type TripListGroups = {
+  unfinished: Trip[]
+  finished: Trip[]
+}
+
+/**
+ * Agrupa «Mis fletes» en dos secciones: primero los fletes sin terminar y al final los terminados.
+ * Dentro de cada grupo aplica el mismo orden por fecha (más reciente primero, sin fecha al final),
+ * así un flete terminado nunca queda intercalado entre los que siguen activos.
+ */
+export function groupTripsForList(trips: readonly Trip[]): TripListGroups {
+  const ordered = sortTripsNewestFirst(trips)
+  return {
+    unfinished: ordered.filter((trip) => !trip.finished),
+    finished: ordered.filter((trip) => trip.finished),
+  }
+}

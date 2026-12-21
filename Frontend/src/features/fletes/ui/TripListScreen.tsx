@@ -6,7 +6,7 @@ import { cn } from '../../../lib/utils'
 import { useExpensesQuery, useTripsQuery } from '../data/queries'
 import { balanceOf } from '../domain/tripBalance'
 import type { Trip } from '../domain/trip'
-import { sortTripsNewestFirst } from '../domain/tripOrder'
+import { groupTripsForList, sortTripsNewestFirst } from '../domain/tripOrder'
 import {
   matchesTripFilter,
   tripFilterLabels,
@@ -19,7 +19,8 @@ import { TripRow } from './TripRow'
 
 /**
  * Pantalla «Mis fletes»: una tarjeta por flete guardado, leída por el puerto de guardado y
- * ordenada de la fecha más reciente a la más antigua, con los fletes sin fecha agrupados al final
+ * separada en dos secciones: «Sin terminar» arriba y «Terminados» al final. Dentro de cada grupo
+ * los fletes van de la fecha más reciente a la más antigua, con los sin fecha agrupados al final
  * bajo «Fecha por completar».
  *
  * En móvil muestra cabecera fija con volver, cantidad, pestañas y chips de filtro, tarjetas
@@ -63,9 +64,11 @@ export function TripListScreen() {
   const sortedTrips = sortTripsNewestFirst(trips)
 
   const filteredTrips = sortedTrips.filter((trip) => matchesTripFilter(trip, filter))
-  const undatedStart = undatedStartOf(filteredTrips)
-  const datedTrips = filteredTrips.slice(0, undatedStart)
-  const undatedTrips = filteredTrips.slice(undatedStart)
+  const groups = groupTripsForList(filteredTrips)
+  const groupSections = [
+    { key: 'unfinished', title: 'Sin terminar', trips: groups.unfinished },
+    { key: 'finished', title: 'Terminados', trips: groups.finished },
+  ] as const
 
   const renderRow = (trip: Trip) => (
     <TripRow key={trip.id} trip={trip} expenses={expenses} balance={balanceOf(trip, expenses)} />
@@ -150,25 +153,44 @@ export function TripListScreen() {
             No hay fletes que coincidan con este filtro.
           </p>
         ) : (
-          <>
-            {datedTrips.length > 0 && (
-              <ul className="grid gap-3 lg:grid-cols-2 lg:gap-4">{datedTrips.map(renderRow)}</ul>
-            )}
+          <div className="flex flex-col gap-6 lg:gap-8">
+            {groupSections.map(({ key, title, trips: groupTrips }) => {
+              if (groupTrips.length === 0) return null
+              const undatedStart = undatedStartOf(groupTrips)
+              const datedTrips = groupTrips.slice(0, undatedStart)
+              const undatedTrips = groupTrips.slice(undatedStart)
+              const titleId = `trip-list-${key}-title`
+              const undatedTitleId = `trip-list-${key}-undated-title`
 
-            {undatedTrips.length > 0 && (
-              <div className={datedTrips.length > 0 ? 'mt-4 lg:mt-6' : ''}>
-                <h2 id="trip-list-undated-title" className="text-base font-semibold text-gray-900">
-                  Fecha por completar
-                </h2>
-                <ul
-                  aria-labelledby="trip-list-undated-title"
-                  className="mt-2 grid gap-3 lg:mt-3 lg:grid-cols-2 lg:gap-4"
-                >
-                  {undatedTrips.map(renderRow)}
-                </ul>
-              </div>
-            )}
-          </>
+              return (
+                <section key={key} aria-labelledby={titleId}>
+                  <h2 id={titleId} className="text-base font-semibold text-gray-900">
+                    {title}
+                  </h2>
+
+                  {datedTrips.length > 0 && (
+                    <ul className="mt-2 grid gap-3 lg:mt-3 lg:grid-cols-2 lg:gap-4">
+                      {datedTrips.map(renderRow)}
+                    </ul>
+                  )}
+
+                  {undatedTrips.length > 0 && (
+                    <div className={datedTrips.length > 0 ? 'mt-4 lg:mt-6' : 'mt-2 lg:mt-3'}>
+                      <h3 id={undatedTitleId} className="text-base font-semibold text-gray-900">
+                        Fecha por completar
+                      </h3>
+                      <ul
+                        aria-labelledby={undatedTitleId}
+                        className="mt-2 grid gap-3 lg:mt-3 lg:grid-cols-2 lg:gap-4"
+                      >
+                        {undatedTrips.map(renderRow)}
+                      </ul>
+                    </div>
+                  )}
+                </section>
+              )
+            })}
+          </div>
         )}
       </div>
 

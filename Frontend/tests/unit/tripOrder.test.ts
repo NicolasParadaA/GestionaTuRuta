@@ -1,6 +1,6 @@
 import { deepStrictEqual, notStrictEqual } from 'node:assert'
 import { test } from 'node:test'
-import { sortTripsNewestFirst } from '../../src/features/fletes/domain/tripOrder'
+import { groupTripsForList, sortTripsNewestFirst } from '../../src/features/fletes/domain/tripOrder'
 import { sampleTrip } from './fixtures'
 
 const idsOf = (trips: readonly { id: string }[]): string[] => trips.map((trip) => trip.id)
@@ -45,4 +45,26 @@ test('sortTripsNewestFirst no muta la lista recibida', () => {
   const sorted = sortTripsNewestFirst(trips)
   deepStrictEqual(idsOf(trips), ['marzo', 'junio'])
   notStrictEqual(sorted, trips)
+})
+
+test('groupTripsForList deja Sin terminar arriba y Terminados al final, cada grupo por fecha', () => {
+  const trips = [
+    sampleTrip({ id: 'terminado-reciente', date: '2026-12-15', finished: true }),
+    sampleTrip({ id: 'sin-terminar-antiguo', date: '2026-11-01' }),
+    sampleTrip({ id: 'terminado-antiguo', date: '2026-10-01', finished: true }),
+    sampleTrip({ id: 'sin-terminar-sin-fecha', date: '' }),
+    sampleTrip({ id: 'terminado-sin-fecha', date: '', finished: true }),
+    sampleTrip({ id: 'sin-terminar-reciente', date: '2026-12-01' }),
+  ]
+  const groups = groupTripsForList(trips)
+  deepStrictEqual(idsOf(groups.unfinished), [
+    'sin-terminar-reciente',
+    'sin-terminar-antiguo',
+    'sin-terminar-sin-fecha',
+  ])
+  deepStrictEqual(idsOf(groups.finished), [
+    'terminado-reciente',
+    'terminado-antiguo',
+    'terminado-sin-fecha',
+  ])
 })

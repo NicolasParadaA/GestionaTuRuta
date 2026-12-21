@@ -75,3 +75,69 @@ test('Mis fletes muestra rojo sin terminar y verde terminado, con Seguir editand
   await expect(open).toBeVisible()
   await expect(open).toHaveAttribute('href', '/fletes/terminado/editar')
 })
+
+test('Mis fletes separa Sin terminar arriba y Terminados al final con orden por fecha en cada grupo', async ({
+  page,
+  request,
+}) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: 'terminado-reciente',
+      date: '2026-12-15',
+      origin: 'TerminadoReciente',
+      destination: 'Sur',
+      product: 'Asfalto',
+      arrival: '12:00',
+      finished: true,
+    }),
+    seedTrip({
+      id: 'sin-terminar-antiguo',
+      date: '2026-11-01',
+      origin: 'SinTerminarAntiguo',
+      destination: 'Norte',
+      product: 'Asfalto',
+    }),
+    seedTrip({
+      id: 'terminado-antiguo',
+      date: '2026-10-01',
+      origin: 'TerminadoAntiguo',
+      destination: 'Sur',
+      product: 'Asfalto',
+      arrival: '12:00',
+      finished: true,
+    }),
+    seedTrip({
+      id: 'sin-terminar-reciente',
+      date: '2026-12-01',
+      origin: 'SinTerminarReciente',
+      destination: 'Norte',
+      product: 'Asfalto',
+    }),
+  ])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/fletes')
+
+  const unfinished = page.locator('section[aria-labelledby="trip-list-unfinished-title"]')
+  const finished = page.locator('section[aria-labelledby="trip-list-finished-title"]')
+  await expect(
+    unfinished.getByRole('heading', { level: 2, name: 'Sin terminar', exact: true }),
+  ).toBeVisible()
+  await expect(
+    finished.getByRole('heading', { level: 2, name: 'Terminados', exact: true }),
+  ).toBeVisible()
+
+  await expect(unfinished.locator('article h2')).toHaveText([
+    'SinTerminarReciente → Norte',
+    'SinTerminarAntiguo → Norte',
+  ])
+  await expect(finished.locator('article h2')).toHaveText([
+    'TerminadoReciente → Sur',
+    'TerminadoAntiguo → Sur',
+  ])
+
+  const [unfinishedBox, finishedBox] = await Promise.all([
+    unfinished.boundingBox(),
+    finished.boundingBox(),
+  ])
+  expect(unfinishedBox?.y).toBeLessThan(finishedBox?.y ?? 0)
+})
