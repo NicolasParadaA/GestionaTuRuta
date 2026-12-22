@@ -38,6 +38,23 @@ test('runMigrations aplica las migraciones Drizzle de forma idempotente en un es
   const firstCount = await migrationCount(client, schema)
   assert.ok(firstCount >= 6)
 
+  const expectedIndexes = [
+    'expenses_trip_id_position_idx',
+    'fuel_loads_trip_id_position_idx',
+    'advances_trip_id_position_idx',
+    'expenses_position_idx',
+  ]
+  const indexRows = (await client.unsafe(
+    `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = $1`,
+    [schema],
+  )) as unknown as Array<{ indexname: string; indexdef: string }>
+  const indexByName = new Map(indexRows.map((row) => [row.indexname, row.indexdef]))
+  for (const name of expectedIndexes) {
+    const definition = indexByName.get(name)
+    assert.ok(definition !== undefined, `missing index ${name}`)
+    assert.equal(definition.includes('UNIQUE'), false, definition)
+  }
+
   await runMigrations(client, undefined, schema)
   assert.equal(await migrationCount(client, schema), firstCount)
 
