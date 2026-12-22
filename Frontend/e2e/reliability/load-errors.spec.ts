@@ -350,15 +350,22 @@ test('si un refetch de fondo falla con datos cacheados, la pantalla conserva los
   request,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  await seedApiTripsWithExpenses(page, request, [
-    seedTrip({
-      id: 'flete-cache-fallo-fondo',
-      date: currentMonthDate,
-      origin: 'Maipú',
-      destination: 'Rancagua',
-      product: 'ca-24 Asfalto',
-    }),
-  ])
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
+      seedTrip({
+        id: 'flete-cache-fallo-fondo',
+        date: currentMonthDate,
+        origin: 'Maipú',
+        destination: 'Rancagua',
+        product: 'ca-24 Asfalto',
+      }),
+    ],
+    undefined,
+    { clock: false },
+  )
+  await installClock(page)
   let tripsGets = 0
   await page.route('**/trips', async (route) => {
     if (route.request().method() === 'GET' && route.request().url().endsWith('/trips')) {
@@ -440,4 +447,36 @@ test('con el navegador sin conexión el reintento muestra la copia offline y rec
   await expect(mainRows(page)).toHaveCount(1)
   await expect(mainRows(page).first()).toContainText('Maipú → Rancagua')
   expect(tripsGets).toBeGreaterThanOrEqual(2)
+})
+
+test('si falla el chunk de una ruta, muestra error con Reintentar y recupera al recargar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let failChunk = true
+  await page.route('**/ExpensesScreen.tsx*', async (route) => {
+    if (failChunk) {
+      await route.abort('internetdisconnected')
+      return
+    }
+    await route.continue()
+  })
+  await installClock(page)
+  await page.goto('/')
+
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Ver mis gastos', exact: true })
+    .click()
+  const alert = page.getByRole('alert')
+  await expect(alert).toBeVisible()
+  await expect(
+    alert.getByRole('heading', { level: 1, name: 'No pudimos cargar la pantalla' }),
+  ).toBeVisible()
+  await expect(alert).toContainText(genericCopy)
+
+  failChunk = false
+  await alert.getByRole('button', { name: 'Reintentar', exact: true }).click()
+  await expect(page).toHaveURL(/\/gastos$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis gastos' })).toBeVisible()
 })

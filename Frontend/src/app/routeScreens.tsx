@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react'
+import { Component, lazy, Suspense, type ReactNode } from 'react'
+import { LoadErrorState } from '../components/ui/LoadErrorState'
 import { LoadingState } from '../components/ui/LoadingSpinner'
 
 /**
@@ -35,34 +36,77 @@ function RouteFallback({ label }: { label: string }) {
   )
 }
 
+/**
+ * Si la descarga del chunk de una ruta falla (por ejemplo, sin conexión antes de la primera
+ * visita), muestra el mismo estado de error con «Reintentar» en vez de dejar la pantalla en el
+ * error genérico del router. El reintento recarga la ruta actual cuando la red vuelve.
+ */
+class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  override render() {
+    if (this.state.failed) {
+      const message =
+        typeof navigator !== 'undefined' && navigator.onLine === false
+          ? 'Sin conexión. Revisa tu internet e inténtalo de nuevo.'
+          : 'Revisa tu conexión e inténtalo de nuevo. Tus datos guardados siguen ahí.'
+
+      return (
+        <div className="px-4 py-6 lg:px-0 lg:py-0">
+          <LoadErrorState
+            headingLevel={1}
+            title="No pudimos cargar la pantalla"
+            message={message}
+            onRetry={() => window.location.reload()}
+          />
+        </div>
+      )
+    }
+
+    return this.props.children
+  }
+}
+
+function RouteFrame({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <RouteErrorBoundary>
+      <Suspense fallback={<RouteFallback label={label} />}>{children}</Suspense>
+    </RouteErrorBoundary>
+  )
+}
+
 export function TripListRoute() {
   return (
-    <Suspense fallback={<RouteFallback label="Cargando fletes" />}>
+    <RouteFrame label="Cargando fletes">
       <LazyTripListScreen />
-    </Suspense>
+    </RouteFrame>
   )
 }
 
 export function NewTripRoute() {
   return (
-    <Suspense fallback={<RouteFallback label="Cargando" />}>
+    <RouteFrame label="Cargando">
       <LazyNewTripScreen />
-    </Suspense>
+    </RouteFrame>
   )
 }
 
 export function EditTripRoute() {
   return (
-    <Suspense fallback={<RouteFallback label="Cargando flete" />}>
+    <RouteFrame label="Cargando flete">
       <LazyEditTripScreen />
-    </Suspense>
+    </RouteFrame>
   )
 }
 
 export function ExpensesRoute() {
   return (
-    <Suspense fallback={<RouteFallback label="Cargando gastos" />}>
+    <RouteFrame label="Cargando gastos">
       <LazyExpensesScreen />
-    </Suspense>
+    </RouteFrame>
   )
 }
