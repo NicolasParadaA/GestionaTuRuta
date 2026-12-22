@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Spinner } from '../../../components/ui/LoadingSpinner'
+import { LogoutButton } from '../../auth/ui/LogoutButton'
 import { formatMoney } from '../../../lib/number'
 import { cn } from '../../../lib/utils'
 import { useTripEditorCommands } from '../data/useTripEditorCommands'
@@ -283,6 +284,7 @@ export function TripForm({
               </div>
               <p className="text-sm text-gray-600">{subtitle}</p>
             </div>
+            <LogoutButton compact className="lg:hidden" />
           </div>
 
           <div className="lg:hidden">

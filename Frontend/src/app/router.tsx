@@ -1,4 +1,6 @@
 import { createBrowserRouter } from 'react-router'
+import { LoginRoute } from '../features/auth/ui/LoginRoute'
+import { RequireAuth } from '../features/auth/ui/RequireAuth'
 import { HomeScreen } from './HomeScreen'
 import { RootLayout } from './RootLayout'
 import {
@@ -24,15 +26,21 @@ import {
  * puede no ser de ningún viaje: colgarla de un flete diría lo contrario.
  */
 export const router = createBrowserRouter([
+  { path: '/login', Component: LoginRoute },
   {
     path: '/',
-    Component: RootLayout,
+    Component: RequireAuth,
     children: [
-      { index: true, Component: HomeScreen },
-      { path: 'fletes', Component: TripListRoute },
-      { path: 'fletes/nuevo', Component: NewTripRoute },
-      { path: 'fletes/:tripId/editar', Component: EditTripRoute },
-      { path: 'gastos', Component: ExpensesRoute },
+      {
+        Component: RootLayout,
+        children: [
+          { index: true, Component: HomeScreen },
+          { path: 'fletes', Component: TripListRoute },
+          { path: 'fletes/nuevo', Component: NewTripRoute },
+          { path: 'fletes/:tripId/editar', Component: EditTripRoute },
+          { path: 'gastos', Component: ExpensesRoute },
+        ],
+      },
     ],
   },
 ])

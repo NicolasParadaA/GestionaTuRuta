@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { LoadErrorState } from '../../../components/ui/LoadErrorState'
 import { LoadingState } from '../../../components/ui/LoadingSpinner'
+import { LogoutButton } from '../../auth/ui/LogoutButton'
 import { formatMonthYear, formatMonthYearLower, formatShortDate } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
 import { useExpenseCommands } from '../data/useExpenseCommands'
@@ -162,11 +163,16 @@ export function ExpensesScreen() {
             />
             <h1 className="truncate text-xl font-semibold text-gray-900">Mis gastos</h1>
           </div>
-          <div className="flex shrink-0 flex-col items-end">
-            {!loading && !loadError.failed && (
-              <span className="text-xs font-medium text-gray-500 tabular-nums">{countLabel}</span>
-            )}
-            <span className="text-xs font-medium text-gray-500">{currentPeriod}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="flex flex-col items-end">
+              {!loading && !loadError.failed && (
+                <span className="text-xs font-medium text-gray-500 tabular-nums">
+                  {countLabel}
+                </span>
+              )}
+              <span className="text-xs font-medium text-gray-500">{currentPeriod}</span>
+            </div>
+            <LogoutButton compact />
           </div>
         </div>
 

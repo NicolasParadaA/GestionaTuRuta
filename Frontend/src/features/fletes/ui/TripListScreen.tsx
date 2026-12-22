@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { LoadErrorState } from '../../../components/ui/LoadErrorState'
+import { LogoutButton } from '../../auth/ui/LogoutButton'
 import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { formatMonthYearLower, isInMonth } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
@@ -110,11 +111,14 @@ export function TripListScreen() {
               Mis fletes
             </h1>
           </div>
-          {!loading && !loadError.failed && (
-            <span className="shrink-0 text-xs font-medium text-gray-500 tabular-nums">
-              {countLabelOf(sortedTrips.length)}
-            </span>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            {!loading && !loadError.failed && (
+              <span className="text-xs font-medium text-gray-500 tabular-nums">
+                {countLabelOf(sortedTrips.length)}
+              </span>
+            )}
+            <LogoutButton compact />
+          </div>
         </div>
 
         <FletesSectionTabs className="lg:hidden" />

@@ -10,8 +10,8 @@ npm run test:e2e
 The runner starts the Vite dev server on `http://localhost:5199` automatically and reuses an
 already running server, so `npm run dev -- --port 5199 --strictPort` may stay open in another
 terminal. Playwright also starts the Express API on port 3210 (`PLAYWRIGHT_API_PORT` to change it)
-against an isolated PostgreSQL schema per Playwright worker; Vite proxies `/trips` to it and the
-API also serves `/expenses` for the expense screens.
+against an isolated PostgreSQL schema per Playwright worker; Vite proxies `/trips`, `/expenses`
+and `/auth` to it.
 
 Each worker gets a schema named `gestion_rutas_e2e_w<workerIndex>`. The fixtures
 (`e2e/fixtures.ts`) send the schema name in the `x-e2e-schema` header for browser and API requests,
@@ -20,6 +20,12 @@ loads, advances and expenses start empty. Workers are isolated from each other a
 using Playwright's default worker count; set `PLAYWRIGHT_WORKERS=1` (or another number) to override
 it. `global-teardown.ts` runs `npm run e2e:drop` when the suite ends, which drops every schema whose
 name starts with `gestion_rutas_e2e`.
+
+Another automatic fixture authenticates every test through the real `POST /auth/login` with the
+E2E server credentials (`conductor` / `clave-de-prueba` by default, `E2E_AUTH_PASSWORD` or
+`AUTH_*` to override) and shares the `gestion_rutas_session` cookie between the API request context
+and the browser context. There is no production auth bypass; auth specs that need to start
+unauthenticated use `test.use({ autoLogin: false })`.
 
 The Playwright web server passes `--bypass-lock` to Vite because Vite 8 keeps a per-project lock;
 that lets the suite use its own port even if a developer dev server is open on 5173.
@@ -47,15 +53,20 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **155 tests across 45 spec files**. Pure domain rules live separately
+The E2E suite currently has **162 tests across 46 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
-  `GET /trips`; `fixtures.ts` resets the worker E2E API per test (`POST /__e2e/reset`) and
-  seeds API requests with the worker schema header. `apiTrips.ts` seeds trips with their fuel loads
-  and advances through the API, and `apiExpenses.ts` seeds expenses through `PUT /expenses`. The
-  shared `seedApiTripsWithExpenses` helper seeds trips first and, only when the expenses argument
-  is supplied, expenses before installing the fixed clock.
+  `GET /trips`; `fixtures.ts` resets the worker E2E API per test (`POST /__e2e/reset`), logs in
+  through real `POST /auth/login` and seeds API requests with the worker schema header.
+  `apiTrips.ts` seeds trips with their fuel loads and advances through the API, and
+  `apiExpenses.ts` seeds expenses through `PUT /expenses`. The shared `seedApiTripsWithExpenses`
+  helper seeds trips first and, only when the expenses argument is supplied, expenses before
+  installing the fixed clock.
+- **Login and session (`auth/`)**: `auth.spec.ts` covers the unauthenticated redirect with return
+  path, wrong credentials, pending spinner, successful login and reload persistence, logout
+  clearing session and query cache on desktop and mobile, and the session-expired 401 redirect
+  from a protected API.
 - **Browser startup cleanup**: `storage-cleanup.spec.ts` seeds the four old `localStorage` keys and
   an unrelated key before load, verifies the four are removed while the unrelated key stays, and
   that the API-backed «Mis fletes» keeps working. It also blocks `localStorage` before startup and

@@ -22,9 +22,9 @@ import { fileURLToPath } from 'node:url'
  * `--strictPort`.
  *
  * La API E2E corre en su propio puerto (`PLAYWRIGHT_API_PORT`, 3210 por defecto) con un esquema
- * temporal por worker (`gestion_rutas_e2e_w<N>`), y Vite proxea `/trips` hacia ella con
- * `API_PROXY_TARGET`. `PLAYWRIGHT_WORKERS` permite fijar la cantidad de workers; sin variable se
- * usa el valor por defecto de Playwright.
+ * temporal por worker (`gestion_rutas_e2e_w<N>`), y Vite proxea `/trips`, `/expenses` y `/auth`
+ * hacia ella con `API_PROXY_TARGET`. `PLAYWRIGHT_WORKERS` permite fijar la cantidad de workers;
+ * sin variable se usa el valor por defecto de Playwright.
  */
 const port = Number(process.env['PLAYWRIGHT_PORT'] ?? 5199)
 const apiPort = Number(process.env['PLAYWRIGHT_API_PORT'] ?? 3210)

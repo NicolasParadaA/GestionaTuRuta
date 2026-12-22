@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { LogoutButton } from '../features/auth/ui/LogoutButton'
 import { useExpensesQuery, useTripsQuery } from '../features/fletes/data/queries'
 import { useLoadErrorState } from '../features/fletes/data/useLoadErrorState'
 import { monthlySummaryOf } from '../features/fletes/domain/monthlySummary'
@@ -74,8 +75,8 @@ export function HomeScreen() {
 
   return (
     <div>
-      <header className="border-b border-gray-200 bg-white px-4 py-4 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
-        <div className="flex flex-col gap-1">
+      <header className="flex items-start justify-between gap-3 border-b border-gray-200 bg-white px-4 py-4 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
+        <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs font-medium text-gray-500 lg:hidden">GestionaTuRuta</span>
           <h1 className="text-2xl font-semibold text-gray-900">{greeting}</h1>
           <p className="hidden text-sm text-gray-600 lg:block">
@@ -83,6 +84,7 @@ export function HomeScreen() {
           </p>
           <span className="text-xs font-medium text-gray-500 lg:hidden">{truckPeriod}</span>
         </div>
+        <LogoutButton compact className="lg:hidden" />
       </header>
 
       <div className="px-4 pb-8 pt-6 lg:px-0 lg:pb-0">

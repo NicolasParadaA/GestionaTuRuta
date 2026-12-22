@@ -1,3 +1,4 @@
+import { notifyUnauthorized } from '../../auth/data/sessionEvents'
 import { RequestError, classifyError } from './errors'
 
 /** Tiempo máximo de una lectura (`GET`): holgado frente a la latencia del pooler remoto. */
@@ -10,18 +11,44 @@ type RequestMode = 'read' | 'write'
 const timeoutOf = (mode: RequestMode): number =>
   mode === 'read' ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS
 
+/** Ruta de la solicitud, sea un string relativo, una URL o un `Request`. */
+function requestPathOf(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input.split('?')[0] ?? input
+  if (input instanceof URL) return input.pathname
+  try {
+    return new URL(input.url).pathname
+  } catch {
+    return input.url.split('?')[0] ?? input.url
+  }
+}
+
+/** `true` para las APIs que exigen sesión: `/trips*` y `/expenses*`. */
+const isProtectedApi = (input: RequestInfo | URL): boolean => {
+  const path = requestPathOf(input)
+  return (
+    path === '/trips' ||
+    path.startsWith('/trips/') ||
+    path === '/expenses' ||
+    path.startsWith('/expenses/')
+  )
+}
+
 /**
  * Envuelve `fetch` con `AbortSignal.timeout`: toda lectura vence a los 20 s y toda escritura a
  * los 30 s. Un fallo de red, un timeout o una falta de conexión se convierten en `RequestError`
  * tipado para que las pantallas distingan el motivo sin inspeccionar mensajes del navegador.
+ *
+ * Un 401 en una API protegida dispara el aviso de sesión vencida antes de que el repositorio
+ * convierta la respuesta en error; `/auth/*` queda fuera porque su 401 es parte del contrato.
  */
 export async function fetchWithTimeout(
   input: RequestInfo | URL,
   init: RequestInit,
   mode: RequestMode,
 ): Promise<Response> {
+  let response: Response
   try {
-    return await fetch(input, {
+    response = await fetch(input, {
       ...init,
       signal: AbortSignal.timeout(timeoutOf(mode)),
     })
@@ -31,6 +58,11 @@ export async function fetchWithTimeout(
       cause: error,
     })
   }
+
+  if (response.status === 401 && isProtectedApi(input)) {
+    notifyUnauthorized()
+  }
+  return response
 }
 
 export const fetchRead = (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> =>

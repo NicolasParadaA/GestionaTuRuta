@@ -1,4 +1,5 @@
 import { Link, NavLink } from 'react-router'
+import { LogoutButton } from '../features/auth/ui/LogoutButton'
 import { topBarMetaOf } from '../lib/profile'
 import { destinations } from './navigation'
 
@@ -29,7 +30,10 @@ export function TopBar() {
             ))}
           </nav>
         </div>
-        <span className="text-xs font-medium text-gray-500">{topBarMetaOf()}</span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-medium text-gray-500">{topBarMetaOf()}</span>
+          <LogoutButton />
+        </div>
       </div>
     </header>
   )
