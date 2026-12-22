@@ -1,304 +1,377 @@
-# Runbook de despliegue — Gestión de rutas
+# Runbook de producción — Gestión de rutas
 
-Guía operativa para el despliegue privado de un solo conductor en Oracle Cloud Infrastructure (OCI) con **Caddy + DuckDNS + systemd**. El backend Express escucha solo en loopback (`127.0.0.1:3000`); Caddy es el único borde público, con HTTPS automático y Basic Auth. Los archivos de despliegue viven en `deploy/`:
+Guía operativa del despliegue real que está corriendo en Oracle Cloud Infrastructure (OCI) con **Docker Compose, Caddy interno y un Caddy externo existente**. Reemplaza al plan anterior de host con systemd y Basic Auth: hoy la autenticación la resuelve la propia aplicación, el backend corre en un contenedor interno y Caddy ya no pide Basic Auth.
 
-- `deploy/Caddyfile`: sitio HTTPS, Basic Auth, proxy de API, SPA fallback, caché, compresión, límite de cuerpo y cabeceras de seguridad.
-- `deploy/gestion-rutas-api.service`: unidad systemd no root para la API.
-- `deploy/backend.env.example`: variables del backend (placeholders, sin secretos reales).
-- `deploy/caddy.env.example`: variables de Caddy (placeholders, sin secretos reales).
+Para desarrollo local, stack, estructura del repositorio y pruebas, ver el [README raíz](../README.md).
 
-> La documentación raíz (`README.md`, `Frontend/e2e/README.md`) y los conteos de pruebas se actualizan y enlazan en la tarea T6. Este documento es la referencia operativa de despliegue.
-
-## 1. Prerrequisitos
-
-- Instancia Linux en OCI con IP pública fija (o Elastic IP).
-- **Node.js >= 22.22.0** y npm (`node --version`).
-- **Caddy >= 2.10 compilado con `github.com/mholt/caddy-ratelimit`** (el `Caddyfile` usa `rate_limit`, `request_body` y `basic_auth`; el paquete estándar no incluye `rate_limit`). También necesitas Go y `git` para compilarlo con `xcaddy` (sección 5).
-- Cliente PostgreSQL para backups/restauraciones: `pg_dump`, `pg_restore` y `psql` (`postgresql-client`).
-- Un subdominio **DuckDNS** (por ejemplo `tu-dominio.duckdns.org`) con registro A apuntando al IP público de la instancia.
-- Base PostgreSQL gestionada (Supabase u otro proveedor) con credenciales de producción guardadas fuera del repositorio.
-
-## 2. Layout y usuario de servicio
-
-Estructura esperada:
+## 1. Arquitectura en producción
 
 ```text
-/srv/gestion-rutas/
-  Backend/              # código, dist/ y node_modules/ del backend
-  Frontend/             # código y dist/ compilado del frontend
-  deploy/               # Caddyfile, unidad systemd y plantillas de entorno (sin secretos)
+Internet
+  │  HTTPS (Let's Encrypt automático, puertos 80/443)
+  ▼
+Caddy externo: challenge-alura-one-caddy-1
+  red: challenge-alura-one_default
+  bloque agregado:
+    gestionaturuta.duckdns.org { reverse_proxy gestionaturuta-caddy:8080 }
+  │
+  ▼
+Caddy interno: gestionaturuta-caddy (Caddy v2.11.9 + github.com/mholt/caddy-ratelimit)
+  escucha :8080 (solo red Docker; no publicado al host)
+  ├── /srv/gestion-rutas/Frontend/dist  → SPA estática (incluye /login)
+  ├── /auth, /auth/*, /health, /ready  → reverse_proxy gestionaturuta-api:3000
+  └── /trips, /trips/*, /expenses, /expenses/*
+        → forward_auth /auth/me + reverse_proxy gestionaturuta-api:3000
+              │  red interna de Compose; puerto 3000 nunca publicado
+              ▼
+        PostgreSQL gestionado (Supabase) con sslmode=verify-full y CA
 ```
 
-```bash
-sudo useradd --system --home /srv/gestion-rutas --shell /usr/sbin/nologin gestion-rutas || true
-sudo mkdir -p /srv/gestion-rutas /etc/gestion-rutas /var/backups/gestion-rutas
-sudo chown -R gestion-rutas:gestion-rutas /srv/gestion-rutas
-sudo chmod 750 /srv/gestion-rutas /etc/gestion-rutas /var/backups/gestion-rutas
-sudo usermod -aG gestion-rutas caddy
-```
-
-El código y los builds pueden ser propiedad de `gestion-rutas`; los archivos de entorno con secretos van en `/etc` con permisos restringidos (`backend.env` `root:root 600`, `caddy.env` `root:caddy 640`). No copies secretos dentro de `/srv/gestion-rutas`.
-
-## 3. Instalar y compilar frontend y backend
-
-```bash
-cd /srv/gestion-rutas
-# Clonar o actualizar el repositorio en /srv/gestion-rutas (git clone/pull)
-
-cd /srv/gestion-rutas/Frontend
-npm ci
-npm run build
-
-cd /srv/gestion-rutas/Backend
-npm ci
-npm run typecheck
-npm run build
-```
-
-El backend compilado queda en `/srv/gestion-rutas/Backend/dist/server.js` (sin source maps ni declaraciones). `npm run db:migrate` y `npm run db:check` usan `tsx` (devDependency): no ejecutes `npm prune --omit=dev` si necesitas correr esos comandos después; si se poda, reinstala dependencias antes de migrar o comprobar.
-
-## 4. Variables de entorno del backend
-
-```bash
-sudo cp /srv/gestion-rutas/deploy/backend.env.example /etc/gestion-rutas/backend.env
-sudo chown root:root /etc/gestion-rutas/backend.env
-sudo chmod 600 /etc/gestion-rutas/backend.env
-sudo editor /etc/gestion-rutas/backend.env
-```
-
-Reemplaza el placeholder de `DATABASE_URL` con la conexión real usando siempre `sslmode=verify-full`: cifra y autentica el certificado del servidor PostgreSQL (en producción el arranque rechaza ausente, `disable`, `prefer`, `allow` y `require`). Para Supabase, descarga su CA pública antes de arrancar:
-
-```bash
-sudo curl -fsSL https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt \
-  -o /etc/gestion-rutas/supabase-ca-2021.crt
-sudo chown root:root /etc/gestion-rutas/supabase-ca-2021.crt
-sudo chmod 644 /etc/gestion-rutas/supabase-ca-2021.crt
-# Debe imprimir 700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7
-sha256sum /etc/gestion-rutas/supabase-ca-2021.crt
-```
-
-Deja `DB_SSL_CA_PATH=/etc/gestion-rutas/supabase-ca-2021.crt` en `/etc/gestion-rutas/backend.env`. Si usas un proveedor con CA pública del sistema, puedes omitir `DB_SSL_CA_PATH`; si lo defines, solo se usa con `sslmode=verify-full`. Valores relevantes:
-
-- `NODE_ENV=production`
-- `HOST=127.0.0.1` (nunca `0.0.0.0`)
-- `PORT=3000`
-- `DATABASE_URL=...?...sslmode=verify-full` (sin credenciales reales en git)
-- `DB_SSL_CA_PATH=/etc/gestion-rutas/supabase-ca-2021.crt` (CA pública de Supabase; opcional con CA pública del sistema)
-- `DB_POOL_MAX`, `DB_CONNECT_TIMEOUT_SECONDS`, `DB_IDLE_TIMEOUT_SECONDS`, `DB_QUERY_TIMEOUT_SECONDS`, `DB_MAX_LIFETIME_SECONDS`
-- `SHUTDOWN_DRAIN_MS=10000` y `READINESS_TIMEOUT_MS=2000`
-
-Si pegas valores con caracteres especiales, déjalos entre comillas simples para poder sourcear el archivo en comandos puntuales; systemd quita las comillas. Para migraciones y `pg_dump`/`pg_restore`, usa una conexión directa o session/direct (puerto 5432) si el transaction pooler (6543) de Supabase no soporta esas operaciones. El cliente de la app usa `prepare:false`, compatible con pooler.
-
-## 5. Configurar Caddy, rate limit y Basic Auth
-
-Primero reemplaza el binario estándar por uno compilado con el plugin `github.com/mholt/caddy-ratelimit` (sin él, Caddy rechaza la directiva `rate_limit`):
-
-```bash
-# Requiere Go y git instalados (ver https://go.dev/dl/)
-go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
-"$(go env GOPATH)/bin/xcaddy" build --with github.com/mholt/caddy-ratelimit
-sudo install -m 0755 ./caddy /usr/bin/caddy
-caddy version
-caddy list-modules | grep http.handlers.rate_limit
-```
-
-Copia los archivos de entorno y genera el hash bcrypt:
-
-```bash
-sudo cp /srv/gestion-rutas/deploy/caddy.env.example /etc/caddy/caddy.env
-sudo chown root:caddy /etc/caddy/caddy.env
-sudo chmod 640 /etc/caddy/caddy.env
-```
-
-Genera el hash bcrypt de la contraseña del único conductor con costo 10 (el costo 14 por defecto es demasiado caro para verificar en cada request):
-
-```bash
-caddy hash-password --plaintext 'TU_CONTRASENA_LARGA' --bcrypt-cost 10
-```
-
-Copia el resultado (`$2a$...` o `$2b$...`) en `BASIC_AUTH_HASH` dentro de `/etc/caddy/caddy.env` y define `APP_DOMAIN` con el dominio DuckDNS. No guardes la contraseña en texto plano ni el hash real en el repositorio. Las variables del `Caddyfile` son:
-
-| Variable | Uso |
+| Componente | Estado actual |
 | --- | --- |
-| `APP_DOMAIN` | Dirección del sitio; Caddy obtiene el certificado HTTPS automáticamente (DuckDNS debe resolver al IP público). |
-| `BASIC_AUTH_USER` | Usuario de Basic Auth en el borde. |
-| `BASIC_AUTH_HASH` | Hash bcrypt de costo 10 generado con `caddy hash-password --bcrypt-cost 10`. |
+| Host | Instancia OCI **Ubuntu ARM64**, directorio de la app `/home/ubuntu/gestionaturuta`. |
+| Dominio | `gestionaturuta.duckdns.org` (DuckDNS apuntando a la IP pública de la instancia). |
+| Orquestación | Docker Compose mediante `/usr/local/bin/docker-compose` **v5.3.1**; el plugin `docker compose` no está instalado. |
+| API | Contenedor `gestionaturuta-api`, solo en la red interna de Compose, healthcheck contra `/ready`; el puerto `3000` nunca se publica en el host ni en el firewall. |
+| Caddy interno | Contenedor `gestionaturuta-caddy`, Caddy **v2.11.9** compilado con `github.com/mholt/caddy-ratelimit`; sirve el frontend desde `/srv/gestion-rutas/Frontend/dist`, escucha en `:8080`, confía en proxies `172.18.0.0/16` y aplica rate limit con clave `{client_ip}`. |
+| Borde público | Caddy externo existente `challenge-alura-one-caddy-1`, en la red `challenge-alura-one_default`, con el bloque de sitio agregado `gestionaturuta.duckdns.org { reverse_proxy gestionaturuta-caddy:8080 }`. También sirve `bimbambuy.duckdns.org`. |
+| TLS | Let's Encrypt automático en el Caddy externo. |
+| Autenticación | Login propio de la app (scrypt + cookie de sesión HMAC). **Basic Auth fue eliminado de Caddy**; `config/caddy.conf` también fue eliminado. |
+| Protección de borde | Rate limit de 60 eventos por minuto por IP en el Caddy interno (antes del proxy/login), `forward_auth` contra `/auth/me` para `/trips*` y `/expenses*` (defensa en profundidad ante un rollback solo de la API) y cabeceras de seguridad/CSP. |
+| Backups | Timer systemd `gestionaturuta-backup.timer` diario a las 07:15 UTC, con prueba de restauración aislada. |
+| Monitoreo | Workflow de GitHub Actions cada 10 minutos contra `/`, `/health` y `/ready`. |
 
-Instala el `Caddyfile` y asegúrate de que el servicio Caddy cargue `/etc/caddy/caddy.env`:
+El Caddy interno expone:
 
-```bash
-sudo cp /srv/gestion-rutas/deploy/Caddyfile /etc/caddy/Caddyfile
-# Verificar que la unidad de Caddy incluya el archivo de entorno:
-systemctl cat caddy | grep -i EnvironmentFile
+- `/auth` y `/auth/*`, más las rutas de API (`/trips`, `/trips/*`, `/expenses`, `/expenses/*`, `/health`, `/ready`), hacia `gestionaturuta-api:3000`.
+- Las rutas protegidas `/trips`, `/trips/*`, `/expenses` y `/expenses/*` pasan primero por `forward_auth` hacia `/auth/me`: Caddy reenvía la cookie de sesión al backend y solo continúa si la sesión es válida. Si se revierte solo la API a una versión sin auth, el borde sigue negando el acceso en lugar de exponer datos.
+- Cabeceras `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` y CSP compatible con Vite/React/PrimeReact.
+- Límite de cuerpo de `100kb`, `-Authorization` en el proxy (la sesión viaja por cookie; no se reenvía una credencial vieja) y caché diferenciada para assets inmutables, fuentes/favicon e `index.html` con `no-cache`.
+- El resto es la SPA estática con fallback a `index.html`; la SPA es pública para que la pantalla `/login` cargue sin sesión, pero los datos y la API quedan protegidos por el backend y por el `forward_auth` del borde.
 
-# Si no aparece, crear un drop-in:
-sudo systemctl edit caddy
-# [Service]
-# EnvironmentFile=/etc/caddy/caddy.env
+Cualquier cambio en el Caddy externo debe preservar el bloque de `bimbambuy.duckdns.org` y los demás sitios que comparte ese contenedor.
 
-sudo caddy validate --config /etc/caddy/Caddyfile --envfile /etc/caddy/caddy.env
-sudo systemctl enable --now caddy
-sudo systemctl reload caddy
+## 2. Layout del servidor
+
+```text
+/home/ubuntu/gestionaturuta/
+  app/                       # código del proyecto desde git archive HEAD (Frontend y Backend)
+  docker/
+    backend.Dockerfile
+    caddy.Dockerfile
+    Caddyfile                # Caddyfile real del Caddy interno (no es deploy/Caddyfile)
+  config/
+    backend.conf             # variables reales del backend, modo 600, NUNCA en git
+    # caddy.conf fue eliminado al quitar Basic Auth
+  certs/
+    prod-ca-2021.crt         # CA pública de Supabase para verificar TLS
+  ops/
+    backup-db.sh             # script de backup ejecutado por el timer systemd
+  backups/                   # dumps y checksums, modo 700
+  compose.yml                # definición de los contenedores (Compose v5.3.1)
 ```
 
-Si tu paquete de Caddy no acepta `--envfile`, exporta las tres variables en la shell antes de `caddy validate` o confía en el `EnvironmentFile` del drop-in y recarga el servicio. El borde aplica:
+Archivos del repositorio y su relación con producción:
 
-- HTTPS automático y cabeceras HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` y CSP compatible con los assets de Vite/React/PrimeReact.
-- `rate_limit` antes de `basic_auth`: máximo 60 eventos por minuto por IP (IPv6 agrupado por `/64`), para que un cliente hostil no pueda agotar CPU con verificaciones bcrypt repetidas.
-- Basic Auth y `header_up -Authorization`, por lo que la API nunca recibe la credencial Basic.
-- Proxy solo para `/trips`, `/trips/*`, `/expenses`, `/expenses/*`, `/health` y `/ready` hacia `127.0.0.1:3000`; el puerto 3000 no se publica.
-- Límite de cuerpo de `100kb`, igual que `express.json`.
-- SPA fallback (`try_files {path} /index.html`), `encode zstd gzip`, caché inmutable para `/assets/*`, caché moderada para `/fonts/*` y favicon, y `no-cache` para `index.html` (incluido el fallback SPA). El matcher `@html` excluye explícitamente las rutas de API (`/trips`, `/expenses`, `/health`, `/ready`) para que nunca les aplique la política `no-cache` del SPA.
+| Archivo en el repo | Uso real |
+| --- | --- |
+| `Backend/` y `Frontend/` | Se exportan al servidor en `app/` desde `git archive HEAD` y se compilan en las imágenes Docker. |
+| `deploy/Caddyfile` | Plantilla de borde equivalente (dominio, `127.0.0.1:3000`, login propio y `forward_auth`); **no** es el Caddyfile de producción. El real es `docker/Caddyfile` en el servidor. |
+| `deploy/caddy.env.example` | Plantilla de `APP_DOMAIN` para el plan de host; el Caddy interno actual no usa secretos ni `config/caddy.conf`. |
+| `deploy/backend.env.example` | Plantilla documentada de variables del backend, solo con placeholders. |
+| `deploy/gestion-rutas-api.service` | Unidad systemd histórica; **no se usa** en el despliegue actual, donde los contenedores los gestiona Compose. |
 
-## 6. Instalar y operar el servicio systemd
+## 3. Red, DNS y TLS
 
-```bash
-sudo cp /srv/gestion-rutas/deploy/gestion-rutas-api.service /etc/systemd/system/gestion-rutas-api.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now gestion-rutas-api
-sudo systemctl status gestion-rutas-api --no-pager
+- DuckDNS mantiene `gestionaturuta.duckdns.org` apuntando a la IP pública de la instancia OCI.
+- Solo el Caddy externo publica `80/tcp` y `443/tcp`; renueva el certificado con ACME automáticamente. No abras el puerto `3000` en OCI, firewall ni Compose.
+- El contenedor `gestionaturuta-caddy` está conectado también a la red `challenge-alura-one_default` para que el Caddy externo resuelva `gestionaturuta-caddy:8080` por nombre.
+- El Caddy interno confía en `trusted_proxies 172.18.0.0/16` para tomar la IP real del cliente desde `X-Forwarded-For`; por eso el rate limit usa `{client_ip}` y no la IP del Caddy externo.
+- El Caddy interno aplica `rate_limit` de **60 eventos por minuto por IP** antes de derivar al login o a la API. La API Express no implementa un limitador propio: el control de abuso vive en el borde.
+
+## 4. Configuración, secretos y rotación
+
+### Variables del backend
+
+La configuración real vive en `/home/ubuntu/gestionaturuta/config/backend.conf`, con permisos `600` y propiedad del usuario que ejecuta Compose. **Nunca se commitea** ni se copia a `app/`, `backups/` o documentación. La plantilla de referencia es [`deploy/backend.env.example`](backend.env.example) (placeholders, sin credenciales reales).
+
+Variables relevantes:
+
+```dotenv
+NODE_ENV=production
+DATABASE_URL='postgresql://USUARIO:CONTRASENA@HOST:5432/postgres?sslmode=verify-full'
+DB_SSL_CA_PATH=/home/ubuntu/gestionaturuta/certs/prod-ca-2021.crt
+# HOST: interfaz de escucha dentro del contenedor; el puerto 3000 no se publica al host.
+PORT=3000
+DB_POOL_MAX=5
+DB_CONNECT_TIMEOUT_SECONDS=10
+DB_IDLE_TIMEOUT_SECONDS=30
+DB_QUERY_TIMEOUT_SECONDS=15
+DB_MAX_LIFETIME_SECONDS=600
+SHUTDOWN_DRAIN_MS=10000
+READINESS_TIMEOUT_MS=2000
+AUTH_USERNAME='<usuario-de-produccion>'
+AUTH_PASSWORD_HASH='scrypt$<salt_base64url>$<hash_base64url>'
+AUTH_SESSION_SECRET='<secreto-aleatorio-de-al-menos-32-caracteres>'
 ```
 
-La unidad corre como usuario no root `gestion-rutas`, con `WorkingDirectory=/srv/gestion-rutas/Backend`, `EnvironmentFile=/etc/gestion-rutas/backend.env`, `ExecStart=/usr/bin/node dist/server.js`, `Restart=on-failure`, `KillSignal=SIGTERM`, `TimeoutStopSec=20s` (mayor que el drenado de 10 s más el cierre de base) y logs a journal.
+- `NODE_ENV=production` activa la cookie `Secure` y exige `sslmode=verify-full` (la API rechaza ausente, `disable`, `prefer`, `allow` y `require`).
+- `AUTH_USERNAME` debe ser no vacío y de hasta 100 caracteres.
+- `AUTH_PASSWORD_HASH` debe tener el formato `scrypt$<salt_base64url>$<hash_base64url>` con scrypt N=16384, r=8, p=1 y clave de 64 bytes.
+- `AUTH_SESSION_SECRET` debe tener al menos 32 caracteres. La API valida las tres `AUTH_*` al arrancar y nunca imprime sus valores en los errores.
+- Para migraciones y `pg_dump`/`pg_restore`, usa una conexión directa o session/direct (puerto 5432), no el transaction pooler (6543) de Supabase. El cliente de la app usa `prepare:false`, compatible con pooler.
 
-Para aplicar cambios de código o configuración:
+### Certificado CA de Supabase
 
-```bash
-cd /srv/gestion-rutas && git pull
-cd /srv/gestion-rutas/Frontend && npm ci && npm run build
-cd /srv/gestion-rutas/Backend && npm ci && npm run build
-# Si cambió el Caddyfile o caddy.env:
-sudo systemctl reload caddy
-sudo systemctl restart gestion-rutas-api
-```
-
-## 7. Firewall y red
-
-Abre solo **80/tcp**, **443/tcp** y SSH restringido a tu IP administrativa, tanto en la Security List de OCI como en el firewall del host. No abras `3000`.
+`certs/prod-ca-2021.crt` autentica el certificado del servidor PostgreSQL. Descárgalo y verifica su huella:
 
 ```bash
-sudo ufw default deny incoming
-sudo ufw allow from TU_IP_ADMIN to any port 22 proto tcp
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
-sudo ufw enable
+sudo mkdir -p /home/ubuntu/gestionaturuta/certs
+sudo curl -fsSL https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt \
+  -o /home/ubuntu/gestionaturuta/certs/prod-ca-2021.crt
+sudo chmod 644 /home/ubuntu/gestionaturuta/certs/prod-ca-2021.crt
+sha256sum /home/ubuntu/gestionaturuta/certs/prod-ca-2021.crt
+# Debe imprimir: 700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7
 ```
 
-El backend debe seguir en `HOST=127.0.0.1`; Caddy es el único proceso que escucha en interfaces públicas. DuckDNS debe apuntar al IP público para que Caddy emita/renueve el certificado (mantén 80 y 443 abiertos para ACME).
+Deja `DB_SSL_CA_PATH=/home/ubuntu/gestionaturuta/certs/prod-ca-2021.crt` y `sslmode=verify-full` en `DATABASE_URL`.
 
-## 8. Orden de migración y despliegue
+### Generar `AUTH_PASSWORD_HASH`
 
-Aplica siempre este orden:
-
-1. **Backup** de la base antes de tocar el esquema (ver sección 10).
-2. **Build** de frontend y backend (`npm ci && npm run build`).
-3. **Migración** con el runner SQL idempotente de Drizzle (`db:migrate` aplica solo pendientes; repetirlo no rompe nada). Las migraciones con `CREATE INDEX CONCURRENTLY` se ejecutan fuera de transacción y se registran en `drizzle.__drizzle_migrations` solo al completar todas sus sentencias; el runner omite índices válidos ya creados y elimina índices inválidos antes de reintentar. Las demás migraciones se aplican en lote transaccional.
-4. **Reiniciar** el servicio de API.
-5. **Verificar** `/health` y `/ready`.
+Usa el helper `hashPassword` del backend compilado (`dist/auth/password.js`). Lee la contraseña desde la entrada estándar en vez de pasarla como argumento: un argumento quedaría visible en `ps` y en el historial de la shell. Nunca guardes la contraseña en texto plano.
 
 ```bash
-# 3. Migrar con el entorno de producción (ejecutar como root para leer /etc/gestion-rutas/backend.env)
-sudo bash -c 'set -a; . /etc/gestion-rutas/backend.env; set +a; cd /srv/gestion-rutas/Backend && npm run db:migrate'
-
-# 4. Reiniciar la API
-sudo systemctl restart gestion-rutas-api
-
-# 5. Comprobar liveness y readiness en loopback
-curl -fsS http://127.0.0.1:3000/health
-curl -fsS http://127.0.0.1:3000/ready
-
-# Comprobación externa con Basic Auth
-curl -fsS -u "$BASIC_AUTH_USER:$BASIC_AUTH_PASSWORD" "https://$APP_DOMAIN/health"
+cd Backend    # copia compilada del backend: npm ci && npm run build (o el directorio con dist/ ya construido)
+read -rsp 'Contraseña: ' PW; echo
+printf '%s' "$PW" | node --input-type=module -e "import { hashPassword } from './dist/auth/password.js'; let s = ''; for await (const c of process.stdin) s += c; console.log(await hashPassword(s))"
+unset PW
 ```
 
-`/health` es liveness (200 `{ "status": "ok" }`) y `/ready` consulta PostgreSQL con timeout (200 `{ "status": "ready" }` o 503 `{ "status": "not ready" }`). Si `/ready` falla, revisa logs y conectividad a la base antes de continuar.
+Copia únicamente la línea resultante `scrypt$...` al valor de `AUTH_PASSWORD_HASH` en `config/backend.conf`. En el servidor puedes ejecutar el mismo helper dentro del contenedor de la API o desde una copia compilada del backend; no dejes la contraseña ni el hash en archivos temporales del repositorio.
 
-## 9. Logs y monitoreo
+### Generar `AUTH_SESSION_SECRET`
 
 ```bash
-# API en tiempo real y últimas líneas
-journalctl -u gestion-rutas-api -f
-journalctl -u gestion-rutas-api -n 200 --no-pager
-
-# Errores estructurados (JSON con timestamp, level, requestId, method, route, status y resumen allowlisted)
-journalctl -u gestion-rutas-api -o cat | grep '"level":"error"'
-
-# Caddy (errores de TLS, proxy y acceso)
-journalctl -u caddy -f
-journalctl -u caddy -n 200 --no-pager
-
-# Estado y reinicios del servicio
-systemctl status gestion-rutas-api --no-pager
+openssl rand -base64 48
 ```
 
-Cada respuesta de API incluye `X-Request-Id`; úsalo para correlacionar un error del navegador con su línea JSON en journal. Los errores no manejados nunca registran mensaje crudo, stack, query, parámetros, body ni `DATABASE_URL`, solo campos allowlisted. Monitorea periódicamente:
+Pega el resultado como `AUTH_SESSION_SECRET` en `config/backend.conf` (mínimo 32 caracteres; el valor generado cumple de sobra). Nunca lo commitees ni lo pegues en logs o reportes.
 
-- `curl -fsS http://127.0.0.1:3000/health` y `/ready` (o el endpoint externo con Basic Auth).
-- `systemctl is-active gestion-rutas-api` y `journalctl` por errores repetidos.
-- Espacio en disco y éxito/antigüedad de los backups.
-- Renovación del certificado de Caddy (`journalctl -u caddy`).
+### Aplicar cambios de secretos
 
-## 10. Backup y drill de restauración
-
-Usa una conexión directa o session/direct para `pg_dump`/`pg_restore`; evita el transaction pooler para estas operaciones. Guarda copias fuera de la instancia (por ejemplo OCI Object Storage) con retención definida.
+Los cambios de variables de entorno requieren **recrear** el contenedor de la API (no basta un `restart`, porque el entorno se carga al crear el contenedor):
 
 ```bash
-sudo bash -c 'set -a; . /etc/gestion-rutas/backend.env; set +a; \
-  pg_dump -Fc "$DATABASE_URL" -f "/var/backups/gestion-rutas/backup-$(date +%F-%H%M).dump"'
-
-# Verificar que el dump es legible
-pg_restore --list /var/backups/gestion-rutas/backup-FECHA-HORA.dump >/dev/null
+cd /home/ubuntu/gestionaturuta
+/usr/local/bin/docker-compose -f compose.yml up -d --force-recreate
 ```
 
-Drill de restauración (siempre sobre una base temporal/staging, nunca pisando producción):
+Verifica después `/health`, `/ready`, que `/login` carga y que `/trips` sin cookie responde `401`.
+
+### Rotación de contraseña
+
+1. Genera un hash nuevo con `hashPassword`.
+2. Reemplaza `AUTH_PASSWORD_HASH` en `config/backend.conf` (sin tocar `AUTH_SESSION_SECRET`).
+3. Recrea los contenedores con `/usr/local/bin/docker-compose -f compose.yml up -d --force-recreate`.
+4. Comprueba que la contraseña anterior devuelve `401 {"error":{"message":"Invalid credentials"}}` y que la nueva inicia sesión con cookie `gestion_rutas_session` (`HttpOnly; SameSite=Lax; Secure`, 7 días). Las sesiones ya abiertas siguen siendo válidas hasta expirar, porque la cookie es stateless.
+
+### Invalidar todas las sesiones
+
+La cookie es un token HMAC-SHA256 sin estado en servidor. Para cerrar todas las sesiones activas:
+
+1. Genera un secreto nuevo con `openssl rand -base64 48`.
+2. Reemplaza `AUTH_SESSION_SECRET` en `config/backend.conf`.
+3. Recrea los contenedores con `/usr/local/bin/docker-compose -f compose.yml up -d --force-recreate`.
+
+Todas las cookies firmadas con el secreto anterior dejan de verificar y `/auth/me` o cualquier ruta protegida responde `401 {"error":{"message":"Not authenticated"}}`; hay que iniciar sesión de nuevo. Cambiar `AUTH_USERNAME` también invalida las cookies anteriores porque el token debe coincidir con el usuario configurado.
+
+### Comprobaciones públicas rápidas
 
 ```bash
-# Crear una base temporal en el proveedor y definir su URL de conexión directa
-export RESTORE_URL='postgresql://USUARIO:CONTRASENA@HOST:5432/gestion_rutas_restore?sslmode=verify-full'
-
-pg_restore --clean --if-exists --no-owner --no-privileges \
-  -d "$RESTORE_URL" /var/backups/gestion-rutas/backup-FECHA-HORA.dump
-
-# Smoke SQL
-psql "$RESTORE_URL" -c 'select count(*) from trips;' \
-  -c 'select count(*) from expenses;' \
-  -c 'select count(*) from fuel_loads;' \
-  -c 'select count(*) from advances;'
-
-# Smoke de aplicación contra la base restaurada en un puerto loopback alterno
-sudo bash -c 'set -a; . /etc/gestion-rutas/backend.env; set +a; \
-  cd /srv/gestion-rutas/Backend && \
-  DATABASE_URL="$RESTORE_URL" HOST=127.0.0.1 PORT=3100 node dist/server.js' &
-curl -fsS http://127.0.0.1:3100/health
-curl -fsS http://127.0.0.1:3100/ready
-curl -fsS http://127.0.0.1:3100/trips | head -c 200
-# Detener el proceso temporal y eliminar la base de prueba al terminar
+curl -fsS https://gestionaturuta.duckdns.org/health            # {"status":"ok"}
+curl -fsS https://gestionaturuta.duckdns.org/ready             # {"status":"ready"}
+curl -sS -o /dev/null -w '%{http_code}\n' https://gestionaturuta.duckdns.org/login   # 200
+curl -sS -o /dev/null -w '%{http_code}\n' https://gestionaturuta.duckdns.org/trips   # 401 sin cookie
 ```
 
-Registra fecha, archivo, duración y resultado del drill. Un backup no verificado no cuenta como respaldo válido.
+La prueba de login se hace en el navegador o con un cliente HTTP; no guardes la contraseña en scripts ni en el historial de la shell.
 
-## 11. Rollback
+## 5. Operación con Docker Compose y Caddy
 
-Las migraciones Drizzle son **forward-only**: no edites migraciones ya aplicadas ni ejecutes `DROP` manuales en caliente. Ante un despliegue defectuoso:
+Usa siempre `/usr/local/bin/docker-compose` (v5.3.1); el subcomando `docker compose` no está disponible. Todos los comandos se ejecutan desde el directorio de la app:
 
-- Si el problema es de aplicación, vuelve al commit/build anterior y reinicia la API manteniendo el esquema migrado; corrige hacia adelante si el esquema es compatible.
-- Si una migración dejó datos o esquema incompatibles, la vía segura es restaurar el último backup verificado en una base nueva (o en la base de producción solo con ventana de mantenimiento y backup previo), re-apuntar `DATABASE_URL`, reiniciar y repetir los checks `/health` y `/ready`.
-- Nunca restaures "a ciegas" sobre producción sin backup del estado actual y sin confirmar que el dump corresponde al punto previo deseado.
+```bash
+cd /home/ubuntu/gestionaturuta
 
-## 12. Reglas de seguridad y alcance
+# Estado y logs de los contenedores
+/usr/local/bin/docker-compose -f compose.yml ps
+/usr/local/bin/docker-compose -f compose.yml logs -f --tail=200
+docker logs -f gestionaturuta-api
+docker logs -f gestionaturuta-caddy
 
-- **Nunca** despliegues `npm run e2e:server` ni expongas `/__e2e/reset` en producción. systemd ejecuta únicamente `dist/server.js`; Caddy solo hace proxy de las rutas de API listadas y no de `/__e2e/*`.
-- Nunca expongas el puerto `3000` en OCI, firewall ni Caddy; el backend debe permanecer en `127.0.0.1`.
-- No guardes `backend.env`, `caddy.env`, hashes bcrypt reales ni `DATABASE_URL` en git; usa solo los `.example` con placeholders.
-- Mantén Basic Auth y TLS en Caddy; no agregues CORS wildcard en la API.
+# Levantar o aplicar cambios
+/usr/local/bin/docker-compose -f compose.yml up -d
+/usr/local/bin/docker-compose -f compose.yml up -d --build
+/usr/local/bin/docker-compose -f compose.yml up -d --force-recreate
 
-## 13. Decisiones y tradeoffs aceptados
+# Salud del contenedor de la API (healthcheck contra /ready)
+docker inspect --format '{{.State.Health.Status}}' gestionaturuta-api
 
-- **Rate limit en Caddy con plugin**: el paquete estándar no trae limitación de tasa; el runbook compila Caddy con `github.com/mholt/caddy-ratelimit` y aplica 60 eventos/minuto por IP antes de `basic_auth`. El hash bcrypt usa costo 10 para reducir el CPU por verificación y la contraseña debe ser larga y única. No se añade rate limiting en la API.
-- **Sin paginación en el servidor**: el volumen de un solo conductor es acotado; los índices por `(trip_id, position)` en `expenses`, `fuel_loads` y `advances`, además de `expenses(position)`, mantienen las consultas simples. Revisar si el volumen crece o aparece más de un usuario.
-- **TLS del pooler de Supabase**: producción exige `sslmode=verify-full` para autenticar el certificado del servidor; `require` queda rechazado. El cliente usa `prepare:false` para compatibilidad con pooler.
-- **Una sola instancia**: el despliegue asume un único proceso Node y un único conductor; no hay coordinación multi-instancia ni colas externas.
+# Comprobar que la API y el Caddy interno no publican puertos al host
+docker port gestionaturuta-api
+docker port gestionaturuta-caddy
+```
 
-## 14. CI
+El backend compilado queda en la imagen; `config/backend.conf` se inyecta como entorno del contenedor y `docker/Caddyfile` define el comportamiento del Caddy interno.
 
-El repositorio incluye `.github/workflows/ci.yml` con tres jobs en Node 22: frontend (`npm ci`, typecheck, lint, test:unit, build), backend con PostgreSQL 16 local (typecheck, build, `db:migrate` dos veces para probar idempotencia, `db:check`, `npm test`) y E2E con PostgreSQL 16 local, Chromium y `PLAYWRIGHT_WORKERS=2`. CI usa solo `DATABASE_URL` local y nunca secretos de Supabase/producción; sube artefactos de Playwright si el job E2E falla.
+### Actualizar el código
+
+1. Si el cambio incluye migraciones, haz primero un backup y revisa la sección de backups.
+2. Actualiza `app/` con `git archive HEAD` del commit deseado (el código no se edita a mano en el servidor).
+3. Reconstruye y recrea: `/usr/local/bin/docker-compose -f compose.yml up -d --build`.
+4. Verifica `/health`, `/ready`, `/login` (`200`), `/trips` sin sesión (`401`) y un login real en el navegador.
+
+### Migraciones
+
+Las migraciones Drizzle están versionadas en `app/Backend/drizzle/` y se registran en `drizzle.__drizzle_migrations`. El procedimiento seguro es:
+
+1. Backup manual y verificación del dump.
+2. Aplicar `npm run db:migrate` con la `DATABASE_URL` de `config/backend.conf` usando conexión directa o session/direct (5432), ya sea desde una copia con dependencias instaladas o dentro del contenedor si la imagen conserva `tsx`.
+3. Recrear la API con Compose y verificar `/health` y `/ready`.
+
+El runner es idempotente y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción. No edites migraciones ya aplicadas.
+
+### Validar y recargar Caddy
+
+Para el Caddy interno:
+
+```bash
+cd /home/ubuntu/gestionaturuta
+docker exec gestionaturuta-caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+docker exec gestionaturuta-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+Si el `docker/Caddyfile` está horneado en la imagen en vez de montado, valida el archivo antes del rebuild y aplica con `/usr/local/bin/docker-compose -f compose.yml up -d --build`; en ese caso `caddy reload` no toma el archivo nuevo del host. Comprueba la ruta montada con `docker inspect gestionaturuta-caddy` si no coincide con `/etc/caddy/Caddyfile`.
+
+El Caddy externo (`challenge-alura-one-caddy-1`) tiene su propio Caddyfile y su propio procedimiento de recarga; valida antes de recargar y conserva intactos los bloques de los otros sitios, incluido `bimbambuy.duckdns.org`. El bloque de `gestionaturuta.duckdns.org` solo debe estar en el Caddy externo, no en `docker/Caddyfile`.
+
+## 6. Backups y restauración
+
+### Backup automático
+
+El timer systemd `gestionaturuta-backup.timer` está habilitado y activo, y ejecuta el backup **todos los días a las 07:15 UTC**. El script es `/home/ubuntu/gestionaturuta/ops/backup-db.sh` y:
+
+- Ejecuta `pg_dump` en formato custom (`-Fc`) mediante un contenedor `postgres:17-alpine`.
+- Dumpa los esquemas `public` y `drizzle` (incluye las migraciones aplicadas).
+- Usa la CA de Supabase (`certs/prod-ca-2021.crt`) y la conexión de `config/backend.conf`.
+- Guarda el dump en `backups/` (directorio con permisos `700`) con nombre `gestionaturuta-<YYYYMMDDTHHMMSSZ>.dump` y registra/verifica su SHA-256.
+- Elimina dumps con más de **14 días** de antigüedad.
+- Registra la ejecución en el journal del sistema.
+
+Verificación y mantenimiento:
+
+```bash
+systemctl status gestionaturuta-backup.timer --no-pager
+systemctl list-timers --all | grep gestionaturuta
+journalctl -u gestionaturuta-backup.service --no-pager -n 50
+ls -lh /home/ubuntu/gestionaturuta/backups
+```
+
+En la verificación del 2026-12-22 el backup `gestionaturuta-20261222T200149Z.dump` se generó con SHA-256 correcto. Un backup no verificado no cuenta como respaldo válido: conviene repetir el drill de restauración cuando cambie el esquema o la configuración.
+
+Los backups viven en el mismo servidor; para protegerte ante la pérdida total de la instancia, copia los dumps fuera de OCI.
+
+### Drill de restauración aislado
+
+Nunca restaures sobre producción ni apuntes `pg_restore` a la `DATABASE_URL` de producción. El drill usa un contenedor PostgreSQL temporal y desechable llamado `gr-restore-test`:
+
+```bash
+cd /home/ubuntu/gestionaturuta
+
+docker run -d --name gr-restore-test \
+  -e POSTGRES_HOST_AUTH_METHOD=trust \
+  -e POSTGRES_DB=restore_test \
+  postgres:17-alpine
+
+# Espera a que el contenedor acepte conexiones
+docker exec gr-restore-test pg_isready -U postgres -d restore_test
+
+# Restaura el dump dentro del contenedor temporal (sin publicar puertos al host)
+docker exec -i gr-restore-test pg_restore -U postgres -d restore_test --clean --if-exists \
+  < backups/gestionaturuta-<timestamp>.dump
+
+# Comprueba tablas y conteos esperados
+docker exec gr-restore-test psql -U postgres -d restore_test \
+  -c 'select count(*) from public.trips;' \
+  -c 'select count(*) from public.expenses;' \
+  -c 'select count(*) from public.advances;' \
+  -c 'select count(*) from public.fuel_loads;' \
+  -c 'select count(*) from drizzle.__drizzle_migrations;'
+
+# Elimina el contenedor temporal al terminar
+docker rm -f gr-restore-test
+```
+
+El drill es correcto si `pg_restore` termina sin errores, existen las tablas `public.trips`, `public.expenses`, `public.advances`, `public.fuel_loads` y `drizzle.__drizzle_migrations`, y los conteos coinciden con los esperados para ese dump y con las migraciones aplicadas (en la verificación del 2026-12-22 fueron 6 migraciones). El contenedor `gr-restore-test` se elimina siempre al finalizar; producción no se toca en ningún paso.
+
+## 7. Monitoreo y alertas
+
+El repositorio incluye [`.github/workflows/uptime.yml`](../.github/workflows/uptime.yml), que corre **fuera de la instancia OCI** (runner `ubuntu-latest` de GitHub Actions), por lo que sigue funcionando aunque el host esté caído:
+
+- Se ejecuta cada **10 minutos** (`cron: '*/10 * * * *'`) y también se puede disparar a mano con `workflow_dispatch`.
+- Comprueba `https://gestionaturuta.duckdns.org/` (que responda el HTML de la app), `/health` (exactamente `{"status":"ok"}`) y `/ready` (exactamente `{"status":"ready"}`).
+- Si cualquiera falla, el job termina en error y GitHub Actions envía el correo de workflow fallido al dueño/repositorio; ese es el canal de alerta acordado. Asegúrate de tener habilitadas las notificaciones de fallos de Actions.
+
+Los workflows programados solo se ejecutan desde la rama por defecto (`main`) y con el archivo presente en ella; hasta que el workflow esté en `main` no hay chequeo automático activo. Puedes probarlo con la ejecución manual desde la pestaña Actions → «Uptime check» → «Run workflow».
+
+Consideraciones de GitHub Actions: en un repositorio público los runners estándar son gratuitos; GitHub desactiva los workflows programados de repositorios públicos tras 60 días sin actividad en el repositorio (se reactivan desde Actions), y si el repositorio pasa a privado los minutos programados consumen la cuota incluida de Actions. Revisa la pestaña Actions si dejan de aparecer ejecuciones.
+
+Comprobaciones operativas adicionales en el host:
+
+- `docker inspect --format '{{.State.Health.Status}}' gestionaturuta-api` y `/ready` para la base.
+- `docker logs gestionaturuta-api` buscando errores JSON estructurados; cada respuesta trae `X-Request-Id` para correlacionar.
+- `docker logs gestionaturuta-caddy` por errores de proxy/rate limit.
+- Espacio en disco y antigüedad/éxito de los backups.
+
+## 8. Reinicio y arranque automático
+
+El arranque automático fue verificado con un reinicio real de la instancia OCI el **2026-12-22**: tras el reboot, SSH volvió a responder en aproximadamente 15 segundos, Docker estaba activo, el timer de backups estaba activo, `gestionaturuta-api` estaba healthy, `gestionaturuta-caddy` estaba arriba, y las comprobaciones públicas respondieron `/login` `200`, `/health` `200`, `/ready` `200`, `/trips` sin sesión `401` y `bimbambuy.duckdns.org` `200`.
+
+Lo que lo hace posible:
+
+- El servicio Docker está habilitado al arranque (`systemctl is-enabled docker`).
+- Los contenedores `gestionaturuta-api` y `gestionaturuta-caddy` usan `restart: unless-stopped` en Compose; el Caddy externo tiene su propio reinicio.
+- `gestionaturuta-backup.timer` está habilitado (`systemctl is-enabled gestionaturuta-backup.timer`).
+
+Procedimiento para un reinicio planificado:
+
+```bash
+sudo reboot
+# Cuando vuelva SSH:
+systemctl is-active docker
+systemctl is-active gestionaturuta-backup.timer
+cd /home/ubuntu/gestionaturuta
+/usr/local/bin/docker-compose -f compose.yml ps
+docker inspect --format '{{.State.Health.Status}}' gestionaturuta-api
+curl -fsS https://gestionaturuta.duckdns.org/health
+curl -fsS https://gestionaturuta.duckdns.org/ready
+```
+
+## 9. Rollback e incidentes
+
+- **Aplicación:** vuelve `app/` a un commit anterior con `git archive` y ejecuta `/usr/local/bin/docker-compose -f compose.yml up -d --build`; mantén `config/backend.conf`. Verifica `/health`, `/ready`, `/login` y `/trips` sin sesión (`401`).
+- **Caddy interno:** restaura el `docker/Caddyfile` anterior, valida y recarga (o reconstruye/recrea si el archivo está en la imagen). Comprueba `/login` y que `/trips` sin sesión siga devolviendo `401`.
+- **Caddy externo:** si el problema viene del bloque proxy, quita el bloque de `gestionaturuta.duckdns.org` y recarga ese Caddy; confirma que `bimbambuy.duckdns.org` sigue respondiendo y revisa los logs de TLS/proxy.
+- **Emergencia de sesiones:** si necesitas expulsar a todos los usuarios, rota `AUTH_SESSION_SECRET` y recrea la API (sección 4). Si olvidaste la contraseña, genera un `AUTH_PASSWORD_HASH` nuevo y recrea.
+- **Base de datos:** las migraciones son forward-only. Si un despliegue deja datos o esquema incompatibles, restaura el último backup verificado en una base **nueva** (o en producción solo con ventana de mantenimiento y backup previo del estado actual), re-apunta `DATABASE_URL`, recrea la API y repite `/health` y `/ready`. Nunca restaures a ciegas sobre producción.
+- **Si `/ready` falla pero `/health` responde:** el proceso está vivo pero la base o el TLS no responden; revisa `DATABASE_URL`, `DB_SSL_CA_PATH`, conectividad y logs antes de reiniciar o hacer rollback.
+
+## 10. Reglas de seguridad y decisiones aceptadas
+
+- El login y la sesión son de la aplicación: scrypt para contraseñas, comparación en tiempo constante, cookie `gestion_rutas_session` HMAC-SHA256 de 7 días (`HttpOnly`, `SameSite=Lax`, `Secure` en producción). Caddy no hace Basic Auth.
+- El puerto de la API (`3000`) no se publica en el host, en OCI ni en el firewall; solo el Caddy externo expone `80`/`443`. La API no recibe CORS wildcard.
+- El rate limit de 60 eventos/minuto por IP se aplica en el Caddy interno, con `trusted_proxies` para tomar la IP real del cliente; no se agrega limitador en Express.
+- `config/backend.conf` (600), dumps en `backups/` (700), contraseñas y secretos reales nunca van a Git; los archivos del repo solo usan placeholders de ejemplo.
+- No se despliega `npm run e2e:server` ni se expone `/__e2e/*` en producción; Caddy solo proxea las rutas de API listadas.
+- Una sola instancia y un solo conductor: no hay paginación en la API ni coordinación multi-instancia; conviene revisar agregados/paginación si el volumen supera aproximadamente 500 fletes o 2.000 gastos, o si una pantalla tarda más de 100 ms en renderizar.
+- Los archivos `deploy/Caddyfile`, `deploy/caddy.env.example` y `deploy/gestion-rutas-api.service` quedan como plantillas/legado del plan de host y no se usan en el despliegue actual.
