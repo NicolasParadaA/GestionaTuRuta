@@ -1,0 +1,25 @@
+name: Uptime check
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: none
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check public site and health endpoints
+        run: |
+          set -euo pipefail
+          base="https://gestionaturuta.duckdns.org"
+          curl --fail --silent --show-error --max-time 15 "$base/" | grep -q '<title>Mi cuaderno de ruta</title>'
+          health="$(curl --fail --silent --show-error --max-time 15 "$base/health")"
+          test "$health" = '{"status":"ok"}'
+          ready="$(curl --fail --silent --show-error --max-time 15 "$base/ready")"
+          test "$ready" = '{"status":"ready"}'
+          echo "Site, /health and /ready are OK"
