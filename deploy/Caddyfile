@@ -1,7 +1,7 @@
 # Caddyfile para Gestión de rutas (OCI + DuckDNS).
-# Variables requeridas: APP_DOMAIN, BASIC_AUTH_USER, BASIC_AUTH_HASH.
+# Variables requeridas: APP_DOMAIN.
 # Ver deploy/caddy.env.example y deploy/README.md (Caddy >= 2.10 compilado con
-# github.com/mholt/caddy-ratelimit y hashes bcrypt de costo 10).
+# github.com/mholt/caddy-ratelimit). El login lo resuelve la propia app.
 # El backend escucha solo en 127.0.0.1:3000; este archivo es el único borde público.
 
 {$APP_DOMAIN} {
@@ -17,8 +17,8 @@
 		-Server
 	}
 
-	# Rate limit antes de basic_auth: evita que un atacante agote CPU forzando
-	# verificaciones bcrypt. Requiere Caddy compilado con github.com/mholt/caddy-ratelimit.
+	# Rate limit en el borde (antes de login/API): evita fuerza bruta y abuso.
+	# Requiere Caddy compilado con github.com/mholt/caddy-ratelimit.
 	rate_limit {
 		zone auth_edge {
 			key         {remote_host}
@@ -28,12 +28,8 @@
 		}
 	}
 
-	# Basic Auth en el borde. El hash bcrypt (costo 10) se genera con `caddy hash-password`.
-	basic_auth {
-		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
-	}
-
-	@api path /trips /trips/* /expenses /expenses/* /health /ready
+	# Login propio de la app: /auth/* y la API van al backend; el resto es SPA.
+	@api path /auth /auth/* /trips /trips/* /expenses /expenses/* /health /ready
 
 	handle @api {
 		request_body {
@@ -41,7 +37,7 @@
 		}
 
 		reverse_proxy 127.0.0.1:3000 {
-			# El backend no usa Authorization; no se reenvía la credencial Basic.
+			# La sesión viaja por cookie; no se reenvía credencial Authorization.
 			header_up -Authorization
 		}
 	}
@@ -58,7 +54,7 @@
 		# index.html (incluido el fallback SPA a /index.html) siempre se revalida.
 		# Se excluyen explícitamente las rutas de API para que nunca hereden
 		# la política no-cache del SPA si el orden de handlers cambia.
-		@html not path /assets/* /fonts/* /favicon.ico /favicon.svg /favicon.png /trips /trips/* /expenses /expenses/* /health /ready
+		@html not path /assets/* /fonts/* /favicon.ico /favicon.svg /favicon.png /auth /auth/* /trips /trips/* /expenses /expenses/* /health /ready
 		header @html Cache-Control "no-cache"
 
 		try_files {path} /index.html
