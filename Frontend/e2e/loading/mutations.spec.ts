@@ -604,7 +604,7 @@ test('si terminar un flete falla, el editor muestra el aviso, mantiene el diálo
 
   await expect(confirm).toBeEnabled()
   await expect(dialog).toBeVisible()
-  const alert = page.getByRole('main').getByRole('alert')
+  const alert = dialog.getByRole('alert')
   await expect(alert).toBeVisible()
   await expect(alert).toHaveText('No pudimos terminar el flete. Inténtalo de nuevo.')
   await expect(page.getByRole('main').getByText('Sin terminar', { exact: true })).toBeVisible()
@@ -612,7 +612,7 @@ test('si terminar un flete falla, el editor muestra el aviso, mantiene el diálo
 
   await confirm.click()
   await expect.poll(() => finishCount).toBe(2)
-  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
   await expect(confirm).toBeDisabled()
   await expect(confirm).toHaveAttribute('aria-busy', 'true')
   await expect(confirm.locator('i.pi-spinner')).toBeVisible()
@@ -620,7 +620,7 @@ test('si terminar un flete falla, el editor muestra el aviso, mantiene el diálo
   retryGate.release()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('main').getByText('Terminado', { exact: true })).toBeVisible()
-  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
   expect(finishCount).toBe(2)
 })
 
@@ -665,7 +665,7 @@ test('si reabrir un flete falla, el editor muestra el aviso y conserva el estado
 
   await expect(confirm).toBeEnabled()
   await expect(dialog).toBeVisible()
-  const alert = page.getByRole('main').getByRole('alert')
+  const alert = dialog.getByRole('alert')
   await expect(alert).toBeVisible()
   await expect(alert).toHaveText('No pudimos reabrir el flete. Inténtalo de nuevo.')
   await expect(page.getByRole('main').getByText('Terminado', { exact: true })).toBeVisible()
@@ -674,7 +674,7 @@ test('si reabrir un flete falla, el editor muestra el aviso y conserva el estado
 
   await confirm.click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('main').getByText('Sin terminar', { exact: true })).toBeVisible()
   await expect(page.getByLabel('Destino', { exact: true })).toBeEnabled()
   expect(reopenCount).toBe(2)

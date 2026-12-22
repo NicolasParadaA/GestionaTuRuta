@@ -306,7 +306,7 @@ export function TripForm({
           </div>
         </header>
 
-        {errorMessage !== null && (
+        {errorMessage !== null && statusConfirm === null && (
           <div
             role="alert"
             className="mx-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 lg:mx-0"
@@ -445,6 +445,7 @@ export function TripForm({
             : 'El flete quedará en solo lectura y no se podrán editar sus datos, cargas, gastos ni abonos hasta reabrirlo.'
         }
         confirmLabel={statusConfirm === 'reopen' ? 'Sí, reabrir flete' : 'Sí, terminar flete'}
+        errorMessage={errorMessage}
         onConfirm={handleConfirmStatus}
         onCancel={() => {
           setStatusConfirm(null)

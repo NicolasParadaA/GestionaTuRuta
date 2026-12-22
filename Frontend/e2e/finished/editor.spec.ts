@@ -212,6 +212,10 @@ test('si terminar falla, el editor conserva lo escrito y el estado sin terminar'
 
   await expect(confirm).toBeEnabled()
   await expect(confirm.locator('i.pi-spinner')).toHaveCount(0)
+  await expect(dialog.getByRole('alert')).toContainText(
+    'No pudimos terminar el flete. Inténtalo de nuevo.',
+  )
+  await expect(page.getByRole('alert')).toHaveCount(1)
   await expect(main(page).getByText('Sin terminar', { exact: true })).toBeVisible()
   await expect(page.getByLabel('Destino', { exact: true })).toHaveValue('Cambio sin guardar')
   await expect(main(page).getByRole('button', { name: 'Guardar avance', exact: true })).toBeVisible()
@@ -259,6 +263,10 @@ test('si reabrir falla, el flete sigue terminado y bloqueado sin perder sus dato
 
   await expect(confirm).toBeEnabled()
   await expect(confirm.locator('i.pi-spinner')).toHaveCount(0)
+  await expect(dialog.getByRole('alert')).toContainText(
+    'No pudimos reabrir el flete. Inténtalo de nuevo.',
+  )
+  await expect(page.getByRole('alert')).toHaveCount(1)
   await expect(main(page).getByText('Terminado', { exact: true })).toBeVisible()
   await expect(main(page).getByRole('button', { name: 'Guardar avance', exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Destino', { exact: true })).toBeDisabled()

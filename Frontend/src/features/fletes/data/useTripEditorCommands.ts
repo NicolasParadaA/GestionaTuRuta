@@ -92,8 +92,12 @@ export function useTripEditorCommands() {
       if (trip === null) {
         const id = (createdId.current ??= newId())
         const built = buildTrip(id, false)
-        const updatedAt = (createdUpdatedAt.current ??= built.updatedAt)
-        const created = built.updatedAt === updatedAt ? built : { ...built, updatedAt }
+        // El `updatedAt` fijado solo aplica al POST inicial para que un timeout ambiguo reintente
+        // el mismo contenido idempotente. Una vez creado el flete, si fallan los gastos, el
+        // reintento hace PUT con un `updatedAt` fresco.
+        const created = createdTrip.current
+          ? built
+          : { ...built, updatedAt: (createdUpdatedAt.current ??= built.updatedAt) }
 
         // Primero se crea el flete en la API; después se guardan sus gastos. Si el alta del flete
         // falla no se navega; si falla el guardado de gastos, el reintento actualiza el flete ya
@@ -104,6 +108,7 @@ export function useTripEditorCommands() {
           } else {
             await createTrip.mutateAsync(created)
             createdTrip.current = true
+            createdUpdatedAt.current = null
           }
         } catch (error) {
           logActionFailure('Failed to create trip in API', error)

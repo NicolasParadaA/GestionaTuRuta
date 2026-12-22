@@ -65,15 +65,8 @@ export function classifyError(error: unknown): ErrorKind {
   if (isTimeoutError(error)) return 'timeout'
   if (error instanceof Error && error.name === 'SyntaxError') return 'invalid'
   if (isOffline()) return 'offline'
-  if (error instanceof TypeError) return 'network'
   return 'network'
 }
-
-/** Clasifica un error ya tipado como `RequestError` sin perder su estado HTTP. */
-export const requestErrorOf = (error: unknown): RequestError =>
-  error instanceof RequestError
-    ? error
-    : new RequestError(classifyError(error), 'Request failed', { cause: error })
 
 /** Copia de conexión para los estados de carga de pantalla completa. */
 export function loadErrorMessageOf(error: unknown): string {

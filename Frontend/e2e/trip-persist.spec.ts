@@ -48,3 +48,56 @@ test('Crear un flete lo muestra en Mis fletes y sigue ahí tras recargar', async
     await expect(trip, `dato «${value}» después de recargar`).toContainText(value)
   }
 })
+
+test('si el alta funciona pero fallan sus gastos, el reintento actualiza con un updatedAt nuevo', async ({
+  page,
+}) => {
+  const attempts: Array<{ method: string; updatedAt: unknown }> = []
+  let failExpenses = true
+
+  await page.route('**/trips/*/expenses', async (route) => {
+    if (route.request().method() === 'PUT' && failExpenses) {
+      failExpenses = false
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { message: 'fallo simulado' } }),
+      })
+      return
+    }
+    await route.continue()
+  })
+
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    const isCreate = request.method() === 'POST' && path === '/trips'
+    const isUpdate = request.method() === 'PUT' && /^\/trips\/[^/]+$/.test(path)
+    if (!isCreate && !isUpdate) return
+    attempts.push({
+      method: request.method(),
+      updatedAt: (request.postDataJSON() as { updatedAt?: unknown }).updatedAt,
+    })
+  })
+
+  await page.goto('/fletes/nuevo')
+  await page.getByLabel('Origen', { exact: true }).fill('Maipú')
+  await page.getByLabel('Destino', { exact: true }).fill('Rancagua')
+  await page.getByLabel('Kilos (kg)', { exact: true }).fill('28000')
+
+  await page.getByRole('button', { name: 'Guardar avance', exact: true }).click()
+
+  await expect(page).toHaveURL('/fletes/nuevo')
+  await expect(page.getByRole('alert')).toContainText(
+    'El flete quedó guardado, pero no pudimos guardar sus gastos. Inténtalo de nuevo.',
+  )
+
+  await page.waitForTimeout(20)
+  await page.getByRole('button', { name: 'Guardar avance', exact: true }).click()
+
+  await expect(page).toHaveURL('/fletes')
+  expect(attempts.map((attempt) => attempt.method)).toEqual(['POST', 'PUT'])
+  const [create, update] = attempts
+  expect(create?.updatedAt).toBeTruthy()
+  expect(update?.updatedAt).toBeTruthy()
+  expect(update?.updatedAt).not.toBe(create?.updatedAt)
+})
