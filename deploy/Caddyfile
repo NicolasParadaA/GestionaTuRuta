@@ -28,6 +28,13 @@
 		}
 	}
 
+	# Defensa en profundidad: valida la sesión también en el borde para que un
+	# backend sin auth (por ejemplo, rollback solo de la API) no exponga datos.
+	@protected path /trips /trips/* /expenses /expenses/*
+	forward_auth @protected 127.0.0.1:3000 {
+		uri /auth/me
+	}
+
 	# Login propio de la app: /auth/* y la API van al backend; el resto es SPA.
 	@api path /auth /auth/* /trips /trips/* /expenses /expenses/* /health /ready
 
