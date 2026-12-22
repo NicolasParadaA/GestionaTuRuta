@@ -13,7 +13,7 @@ Guía operativa para el despliegue privado de un solo conductor en Oracle Cloud 
 
 - Instancia Linux en OCI con IP pública fija (o Elastic IP).
 - **Node.js >= 22.22.0** y npm (`node --version`).
-- **Caddy >= 2.10** (el `Caddyfile` usa la directiva `request_body` y `basic_auth`).
+- **Caddy >= 2.10 compilado con `github.com/mholt/caddy-ratelimit`** (el `Caddyfile` usa `rate_limit`, `request_body` y `basic_auth`; el paquete estándar no incluye `rate_limit`). También necesitas Go y `git` para compilarlo con `xcaddy` (sección 5).
 - Cliente PostgreSQL para backups/restauraciones: `pg_dump`, `pg_restore` y `psql` (`postgresql-client`).
 - Un subdominio **DuckDNS** (por ejemplo `tu-dominio.duckdns.org`) con registro A apuntando al IP público de la instancia.
 - Base PostgreSQL gestionada (Supabase u otro proveedor) con credenciales de producción guardadas fuera del repositorio.
@@ -66,18 +66,43 @@ sudo chmod 600 /etc/gestion-rutas/backend.env
 sudo editor /etc/gestion-rutas/backend.env
 ```
 
-Reemplaza el placeholder de `DATABASE_URL` con la conexión real y mantén `sslmode=require` o `sslmode=verify-full` (en producción el arranque rechaza ausente, `disable`, `prefer` o `allow`). Valores relevantes:
+Reemplaza el placeholder de `DATABASE_URL` con la conexión real usando siempre `sslmode=verify-full`: cifra y autentica el certificado del servidor PostgreSQL (en producción el arranque rechaza ausente, `disable`, `prefer`, `allow` y `require`). Para Supabase, descarga su CA pública antes de arrancar:
+
+```bash
+sudo curl -fsSL https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt \
+  -o /etc/gestion-rutas/supabase-ca-2021.crt
+sudo chown root:root /etc/gestion-rutas/supabase-ca-2021.crt
+sudo chmod 644 /etc/gestion-rutas/supabase-ca-2021.crt
+# Debe imprimir 700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7
+sha256sum /etc/gestion-rutas/supabase-ca-2021.crt
+```
+
+Deja `DB_SSL_CA_PATH=/etc/gestion-rutas/supabase-ca-2021.crt` en `/etc/gestion-rutas/backend.env`. Si usas un proveedor con CA pública del sistema, puedes omitir `DB_SSL_CA_PATH`; si lo defines, solo se usa con `sslmode=verify-full`. Valores relevantes:
 
 - `NODE_ENV=production`
 - `HOST=127.0.0.1` (nunca `0.0.0.0`)
 - `PORT=3000`
-- `DATABASE_URL=...?...sslmode=require` (sin credenciales reales en git)
+- `DATABASE_URL=...?...sslmode=verify-full` (sin credenciales reales en git)
+- `DB_SSL_CA_PATH=/etc/gestion-rutas/supabase-ca-2021.crt` (CA pública de Supabase; opcional con CA pública del sistema)
 - `DB_POOL_MAX`, `DB_CONNECT_TIMEOUT_SECONDS`, `DB_IDLE_TIMEOUT_SECONDS`, `DB_QUERY_TIMEOUT_SECONDS`, `DB_MAX_LIFETIME_SECONDS`
 - `SHUTDOWN_DRAIN_MS=10000` y `READINESS_TIMEOUT_MS=2000`
 
 Si pegas valores con caracteres especiales, déjalos entre comillas simples para poder sourcear el archivo en comandos puntuales; systemd quita las comillas. Para migraciones y `pg_dump`/`pg_restore`, usa una conexión directa o session/direct (puerto 5432) si el transaction pooler (6543) de Supabase no soporta esas operaciones. El cliente de la app usa `prepare:false`, compatible con pooler.
 
-## 5. Configurar Caddy y Basic Auth
+## 5. Configurar Caddy, rate limit y Basic Auth
+
+Primero reemplaza el binario estándar por uno compilado con el plugin `github.com/mholt/caddy-ratelimit` (sin él, Caddy rechaza la directiva `rate_limit`):
+
+```bash
+# Requiere Go y git instalados (ver https://go.dev/dl/)
+go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
+"$(go env GOPATH)/bin/xcaddy" build --with github.com/mholt/caddy-ratelimit
+sudo install -m 0755 ./caddy /usr/bin/caddy
+caddy version
+caddy list-modules | grep http.handlers.rate_limit
+```
+
+Copia los archivos de entorno y genera el hash bcrypt:
 
 ```bash
 sudo cp /srv/gestion-rutas/deploy/caddy.env.example /etc/caddy/caddy.env
@@ -85,10 +110,10 @@ sudo chown root:caddy /etc/caddy/caddy.env
 sudo chmod 640 /etc/caddy/caddy.env
 ```
 
-Genera el hash bcrypt de la contraseña del único conductor:
+Genera el hash bcrypt de la contraseña del único conductor con costo 10 (el costo 14 por defecto es demasiado caro para verificar en cada request):
 
 ```bash
-caddy hash-password --plaintext 'TU_CONTRASENA_LARGA'
+caddy hash-password --plaintext 'TU_CONTRASENA_LARGA' --bcrypt-cost 10
 ```
 
 Copia el resultado (`$2a$...` o `$2b$...`) en `BASIC_AUTH_HASH` dentro de `/etc/caddy/caddy.env` y define `APP_DOMAIN` con el dominio DuckDNS. No guardes la contraseña en texto plano ni el hash real en el repositorio. Las variables del `Caddyfile` son:
@@ -97,7 +122,7 @@ Copia el resultado (`$2a$...` o `$2b$...`) en `BASIC_AUTH_HASH` dentro de `/etc/
 | --- | --- |
 | `APP_DOMAIN` | Dirección del sitio; Caddy obtiene el certificado HTTPS automáticamente (DuckDNS debe resolver al IP público). |
 | `BASIC_AUTH_USER` | Usuario de Basic Auth en el borde. |
-| `BASIC_AUTH_HASH` | Hash bcrypt generado con `caddy hash-password`. |
+| `BASIC_AUTH_HASH` | Hash bcrypt de costo 10 generado con `caddy hash-password --bcrypt-cost 10`. |
 
 Instala el `Caddyfile` y asegúrate de que el servicio Caddy cargue `/etc/caddy/caddy.env`:
 
@@ -119,10 +144,11 @@ sudo systemctl reload caddy
 Si tu paquete de Caddy no acepta `--envfile`, exporta las tres variables en la shell antes de `caddy validate` o confía en el `EnvironmentFile` del drop-in y recarga el servicio. El borde aplica:
 
 - HTTPS automático y cabeceras HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` y CSP compatible con los assets de Vite/React/PrimeReact.
+- `rate_limit` antes de `basic_auth`: máximo 60 eventos por minuto por IP (IPv6 agrupado por `/64`), para que un cliente hostil no pueda agotar CPU con verificaciones bcrypt repetidas.
 - Basic Auth y `header_up -Authorization`, por lo que la API nunca recibe la credencial Basic.
 - Proxy solo para `/trips`, `/trips/*`, `/expenses`, `/expenses/*`, `/health` y `/ready` hacia `127.0.0.1:3000`; el puerto 3000 no se publica.
 - Límite de cuerpo de `100kb`, igual que `express.json`.
-- SPA fallback (`try_files {path} /index.html`), `encode zstd gzip`, caché inmutable para `/assets/*`, caché moderada para `/fonts/*` y favicon, y `no-cache` para `index.html` (incluido el fallback SPA).
+- SPA fallback (`try_files {path} /index.html`), `encode zstd gzip`, caché inmutable para `/assets/*`, caché moderada para `/fonts/*` y favicon, y `no-cache` para `index.html` (incluido el fallback SPA). El matcher `@html` excluye explícitamente las rutas de API (`/trips`, `/expenses`, `/health`, `/ready`) para que nunca les aplique la política `no-cache` del SPA.
 
 ## 6. Instalar y operar el servicio systemd
 
@@ -166,7 +192,7 @@ Aplica siempre este orden:
 
 1. **Backup** de la base antes de tocar el esquema (ver sección 10).
 2. **Build** de frontend y backend (`npm ci && npm run build`).
-3. **Migración** con el runner SQL idempotente de Drizzle (`db:migrate` aplica solo pendientes; repetirlo no rompe nada).
+3. **Migración** con el runner SQL idempotente de Drizzle (`db:migrate` aplica solo pendientes; repetirlo no rompe nada). Las migraciones con `CREATE INDEX CONCURRENTLY` se ejecutan fuera de transacción y se registran en `drizzle.__drizzle_migrations` solo al completar todas sus sentencias; si una falla a mitad, revisa y elimina el índice inválido antes de reintentar. Las demás migraciones se aplican en lote transaccional.
 4. **Reiniciar** el servicio de API.
 5. **Verificar** `/health` y `/ready`.
 
@@ -228,7 +254,7 @@ Drill de restauración (siempre sobre una base temporal/staging, nunca pisando p
 
 ```bash
 # Crear una base temporal en el proveedor y definir su URL de conexión directa
-export RESTORE_URL='postgresql://USUARIO:CONTRASENA@HOST:5432/gestion_rutas_restore?sslmode=require'
+export RESTORE_URL='postgresql://USUARIO:CONTRASENA@HOST:5432/gestion_rutas_restore?sslmode=verify-full'
 
 pg_restore --clean --if-exists --no-owner --no-privileges \
   -d "$RESTORE_URL" /var/backups/gestion-rutas/backup-FECHA-HORA.dump
@@ -268,9 +294,9 @@ Las migraciones Drizzle son **forward-only**: no edites migraciones ya aplicadas
 
 ## 13. Decisiones y tradeoffs aceptados
 
-- **Sin rate limiter en Express**: el despliegue es privado de un solo conductor detrás de Caddy con TLS y Basic Auth, y el backend no está expuesto. Si el servicio se vuelve público, agrega limitación de tasa en Caddy o en OCI WAF antes de abrirlo; no se añade dependencia de rate limiting en la API.
+- **Rate limit en Caddy con plugin**: el paquete estándar no trae limitación de tasa; el runbook compila Caddy con `github.com/mholt/caddy-ratelimit` y aplica 60 eventos/minuto por IP antes de `basic_auth`. El hash bcrypt usa costo 10 para reducir el CPU por verificación y la contraseña debe ser larga y única. No se añade rate limiting en la API.
 - **Sin paginación en el servidor**: el volumen de un solo conductor es acotado; los índices por `(trip_id, position)` en `expenses`, `fuel_loads` y `advances`, además de `expenses(position)`, mantienen las consultas simples. Revisar si el volumen crece o aparece más de un usuario.
-- **TLS del pooler de Supabase**: producción exige `sslmode=require` o `verify-full`; `require` cifra la conexión sin validar el certificado. Antes de exigir `verify-full` en producción, pruébalo en staging con el certificado/CA correspondiente y confirma que el pooler lo soporta. El cliente usa `prepare:false` para compatibilidad con pooler.
+- **TLS del pooler de Supabase**: producción exige `sslmode=verify-full` para autenticar el certificado del servidor; `require` queda rechazado. El cliente usa `prepare:false` para compatibilidad con pooler.
 - **Una sola instancia**: el despliegue asume un único proceso Node y un único conductor; no hay coordinación multi-instancia ni colas externas.
 
 ## 14. CI

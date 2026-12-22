@@ -85,7 +85,7 @@ npm install
 npm run dev
 ```
 
-Otros comandos disponibles: `npm run typecheck`, `npm run build`, `npm run db:migrate`, `npm run db:check`, `npm test`, `npm run e2e:server`, `npm run e2e:drop` y `npm start`. En producción (`NODE_ENV=production`) `DATABASE_URL` debe incluir `sslmode=require` o `sslmode=verify-full`; el pool y los timeouts tienen valores acotados con overrides `DB_*` documentados en `deploy/backend.env.example`. El servidor maneja `SIGTERM`/`SIGINT` con drenaje y cierre de conexiones, y `npm run db:migrate` aplica las migraciones Drizzle de forma idempotente (usar conexión directa/sesión, no el pooler de transacciones, y hacer backup antes en producción).
+Otros comandos disponibles: `npm run typecheck`, `npm run build`, `npm run db:migrate`, `npm run db:check`, `npm test`, `npm run e2e:server`, `npm run e2e:drop` y `npm start`. En producción (`NODE_ENV=production`) `DATABASE_URL` debe incluir `sslmode=verify-full` (se rechaza `require`); el pool y los timeouts tienen valores acotados con overrides `DB_*` documentados en `deploy/backend.env.example`. Para Supabase, define además `DB_SSL_CA_PATH` apuntando a su CA pública (`prod-ca-2021.crt`). El servidor maneja `SIGTERM`/`SIGINT` con drenaje y cierre de conexiones, y `npm run db:migrate` aplica las migraciones Drizzle de forma idempotente, ejecutando `CREATE INDEX CONCURRENTLY` fuera de transacción para no bloquear escrituras (usar conexión directa/sesión, no el pooler de transacciones, y hacer backup antes en producción).
 
 La conexión a PostgreSQL (Supabase) se configura con `DATABASE_URL` en `Backend/.env`, que está ignorado por Git; `.env.example` muestra los nombres de variables sin secretos. Para comprobar la conexión antes de levantar la API:
 
