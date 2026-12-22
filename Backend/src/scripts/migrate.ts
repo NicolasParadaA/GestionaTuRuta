@@ -21,6 +21,52 @@ function isConcurrentStatement(statement: string): boolean {
   )
 }
 
+interface ConcurrentIndexCreate {
+  name: string
+  schema?: string
+}
+
+function parseConcurrentIndexCreate(statement: string): ConcurrentIndexCreate | null {
+  const match = statement.match(
+    /^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:(?:"([^"]+)"|([A-Za-z_][\w$]*))\.)?(?:"([^"]+)"|([A-Za-z_][\w$]*))\s+ON\b/i,
+  )
+  if (match === null) return null
+  const schema = match[1] ?? match[2]
+  const name = match[3] ?? match[4]
+  if (name === undefined) return null
+  return schema === undefined ? { name } : { schema, name }
+}
+
+/**
+ * Makes partial concurrent index creation retry-safe: a valid index left by an
+ * earlier run is skipped, and an INVALID index left by a failed CONCURRENTLY
+ * build is dropped before retrying the statement.
+ */
+async function prepareConcurrentIndex(
+  executor: Pick<postgres.Sql, 'unsafe'>,
+  statement: string,
+): Promise<boolean> {
+  const target = parseConcurrentIndexCreate(statement)
+  if (target === null) return true
+  const rows = (await executor.unsafe(
+    `select i.indisvalid
+       from pg_index i
+       join pg_class c on c.oid = i.indexrelid
+       join pg_namespace n on n.oid = c.relnamespace
+      where c.relname = $1 and n.nspname = coalesce($2::text, current_schema())`,
+    [target.name, target.schema ?? null],
+  )) as unknown as Array<{ indisvalid?: boolean }>
+  const existing = rows[0]
+  if (existing === undefined) return true
+  if (existing.indisvalid === true) return false
+  const qualified =
+    target.schema === undefined
+      ? quoteIdentifier(target.name)
+      : `${quoteIdentifier(target.schema)}.${quoteIdentifier(target.name)}`
+  await executor.unsafe(`drop index concurrently if exists ${qualified}`)
+  return true
+}
+
 function hasConcurrentStatement(migration: MigrationMeta): boolean {
   return migration.sql.some((statement) => isConcurrentStatement(statement))
 }
@@ -77,7 +123,11 @@ export async function runMigrations(
   ): Promise<void> => {
     for (const statement of migration.sql) {
       const trimmed = statement.trim()
-      if (trimmed !== '') await executor.unsafe(trimmed)
+      if (trimmed === '') continue
+      if (isConcurrentStatement(trimmed) && !(await prepareConcurrentIndex(executor, trimmed))) {
+        continue
+      }
+      await executor.unsafe(trimmed)
     }
   }
 

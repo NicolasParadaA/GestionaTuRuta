@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { sql } from 'drizzle-orm'
 import type postgres from 'postgres'
@@ -91,4 +94,65 @@ test('las migraciones crean los índices aditivos no únicos de fletes y gastos'
   assert.match(byName.get('fuel_loads_trip_id_position_idx') ?? '', /\(trip_id, "?position"?\)/)
   assert.match(byName.get('advances_trip_id_position_idx') ?? '', /\(trip_id, "?position"?\)/)
   assert.match(byName.get('expenses_position_idx') ?? '', /\("?position"?\)/)
+})
+
+test('runMigrations recupera índices concurrentes ya creados o inválidos tras un fallo parcial', async (t: TestContext) => {
+  loadLocalEnv()
+  const databaseEnv = parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' })
+  const schema = `test_concurrent_recovery_${randomUUID().replaceAll('-', '')}`
+  const client = createDatabaseClient(databaseEnv, { max: 1, onnotice: () => {} })
+  const folder = mkdtempSync(join(tmpdir(), 'gestion-rutas-migrations-'))
+  t.after(async () => {
+    rmSync(folder, { recursive: true, force: true })
+    try {
+      await client.unsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`)
+    } finally {
+      await client.end({ timeout: 5 })
+    }
+  })
+
+  mkdirSync(join(folder, 'meta'), { recursive: true })
+  writeFileSync(
+    join(folder, 'meta', '_journal.json'),
+    JSON.stringify({
+      version: '7',
+      dialect: 'postgresql',
+      entries: [
+        {
+          idx: 0,
+          version: '7',
+          when: 1797900000000,
+          tag: '0000_concurrent_recovery',
+          breakpoints: true,
+        },
+      ],
+    }),
+  )
+  writeFileSync(
+    join(folder, '0000_concurrent_recovery.sql'),
+    'CREATE UNIQUE INDEX CONCURRENTLY "recovery_unique_idx" ON "recovery_table" ("value");',
+  )
+
+  await client.unsafe(`CREATE SCHEMA "${schema}"`)
+  await client.unsafe(`SET search_path TO "${schema}"`)
+  await client.unsafe('CREATE TABLE "recovery_table" ("value" integer NOT NULL)')
+  await client.unsafe('INSERT INTO "recovery_table" ("value") VALUES (1), (1)')
+
+  await assert.rejects(() => runMigrations(client, folder, schema))
+  await client.unsafe('DELETE FROM "recovery_table" WHERE ctid = (SELECT max(ctid) FROM "recovery_table")')
+  await runMigrations(client, folder, schema)
+
+  const rows = (await client.unsafe(
+    `select i.indisvalid from pg_index i
+       join pg_class c on c.oid = i.indexrelid
+       join pg_namespace n on n.oid = c.relnamespace
+      where c.relname = 'recovery_unique_idx' and n.nspname = $1`,
+    [schema],
+  )) as unknown as Array<{ indisvalid?: boolean }>
+  assert.equal(rows[0]?.indisvalid, true)
+  assert.equal(await migrationCount(client, schema), 1)
+
+  await client.unsafe(`DELETE FROM "${schema}"."__drizzle_migrations"`)
+  await runMigrations(client, folder, schema)
+  assert.equal(await migrationCount(client, schema), 1)
 })
