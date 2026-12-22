@@ -249,7 +249,7 @@ interface ReadinessQueryClient {
 
 function isReadinessQueryClient(value: unknown): value is ReadinessQueryClient {
   return (
-    typeof value === 'object' &&
+    (typeof value === 'object' || typeof value === 'function') &&
     value !== null &&
     typeof (value as { unsafe?: unknown }).unsafe === 'function'
   );

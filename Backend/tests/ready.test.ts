@@ -115,13 +115,14 @@ test('GET /ready responde 503 cuando la consulta supera READINESS_TIMEOUT_MS, la
       return pendingQuery
     },
   })
-  const database = {
-    $client: {
-      unsafe: (query: string) => {
-        assert.equal(query, 'select 1')
-        return pendingQuery
-      },
+  const fakeClient = Object.assign(function fakePostgresClient() {}, {
+    unsafe: (query: string) => {
+      assert.equal(query, 'select 1')
+      return pendingQuery
     },
+  })
+  const database = {
+    $client: fakeClient,
   } as unknown as Parameters<typeof createApp>[0]
 
   let app: ReturnType<typeof createApp>

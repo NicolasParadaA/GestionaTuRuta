@@ -192,7 +192,7 @@ Aplica siempre este orden:
 
 1. **Backup** de la base antes de tocar el esquema (ver sección 10).
 2. **Build** de frontend y backend (`npm ci && npm run build`).
-3. **Migración** con el runner SQL idempotente de Drizzle (`db:migrate` aplica solo pendientes; repetirlo no rompe nada). Las migraciones con `CREATE INDEX CONCURRENTLY` se ejecutan fuera de transacción y se registran en `drizzle.__drizzle_migrations` solo al completar todas sus sentencias; si una falla a mitad, revisa y elimina el índice inválido antes de reintentar. Las demás migraciones se aplican en lote transaccional.
+3. **Migración** con el runner SQL idempotente de Drizzle (`db:migrate` aplica solo pendientes; repetirlo no rompe nada). Las migraciones con `CREATE INDEX CONCURRENTLY` se ejecutan fuera de transacción y se registran en `drizzle.__drizzle_migrations` solo al completar todas sus sentencias; el runner omite índices válidos ya creados y elimina índices inválidos antes de reintentar. Las demás migraciones se aplican en lote transaccional.
 4. **Reiniciar** el servicio de API.
 5. **Verificar** `/health` y `/ready`.
 

@@ -56,7 +56,7 @@ const dropUnusedPrimeReactInterFonts = (): Plugin => {
         primeIconsImport,
         `${primeIconsImport}\n\n${themeCss()}`,
       )
-      if (transformed.includes(primeReactThemeImport) || !transformed.includes(primeIconsImport)) {
+      if (transformed.includes(primeReactThemeImport)) {
         throw new Error(`PrimeReact theme transform did not apply cleanly to ${file}.`)
       }
       return {

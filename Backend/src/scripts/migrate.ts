@@ -76,8 +76,9 @@ function hasConcurrentStatement(migration: MigrationMeta): boolean {
  *
  * Ordinary migrations keep Drizzle's transactional batching. Migrations containing
  * `CONCURRENTLY` statements run outside a transaction (PostgreSQL forbids them inside
- * one) and are recorded only after every statement succeeds, so a partial failure is
- * retried on the next run.
+ * one) and are recorded only after every statement succeeds. A partial failure is
+ * recovered on the next run: already-created valid indexes are skipped and invalid
+ * concurrent indexes are dropped before retrying the statement.
  */
 export async function runMigrations(
   client: postgres.Sql,
