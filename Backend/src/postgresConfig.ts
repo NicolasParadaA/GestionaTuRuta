@@ -19,6 +19,7 @@ export interface PostgresClientOverrides {
   max?: number | undefined
   onnotice?: false | ((notice: Notice) => void) | undefined
   ssl?: DatabaseSslMode | false | undefined
+  query_timeout?: number | undefined
 }
 
 function isParsedDatabaseEnv(env: NodeJS.ProcessEnv | DatabaseEnv): env is DatabaseEnv {
@@ -55,7 +56,9 @@ export function createPostgresOptions(
     idle_timeout:
       parsed.DB_IDLE_TIMEOUT_SECONDS ?? DEFAULT_DATABASE_CLIENT_OPTIONS.idle_timeout,
     query_timeout:
-      parsed.DB_QUERY_TIMEOUT_SECONDS ?? DEFAULT_DATABASE_CLIENT_OPTIONS.query_timeout,
+      overrides.query_timeout ??
+      parsed.DB_QUERY_TIMEOUT_SECONDS ??
+      DEFAULT_DATABASE_CLIENT_OPTIONS.query_timeout,
     max_lifetime:
       parsed.DB_MAX_LIFETIME_SECONDS ?? DEFAULT_DATABASE_CLIENT_OPTIONS.max_lifetime,
     keep_alive: DEFAULT_DATABASE_CLIENT_OPTIONS.keep_alive,

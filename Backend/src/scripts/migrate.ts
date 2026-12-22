@@ -1,4 +1,4 @@
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { migrate } from 'drizzle-orm/postgres-js/migrator'
 import type postgres from 'postgres'
@@ -23,7 +23,11 @@ export async function runMigrations(
 async function main(): Promise<void> {
   loadLocalEnv()
   const databaseEnv = parseDatabaseEnv(process.env)
-  const client = createDatabaseClient(databaseEnv, { max: 1, onnotice: () => {} })
+  const client = createDatabaseClient(databaseEnv, {
+    max: 1,
+    query_timeout: 0,
+    onnotice: () => {},
+  })
 
   try {
     await runMigrations(client)
@@ -33,7 +37,12 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error: unknown) => {
-  console.error('[db] migration failed:', error instanceof Error ? error.message : String(error))
-  process.exitCode = 1
-})
+const isMain =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
+
+if (isMain) {
+  main().catch((error: unknown) => {
+    console.error('[db] migration failed:', error instanceof Error ? error.message : String(error))
+    process.exitCode = 1
+  })
+}
