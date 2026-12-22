@@ -201,6 +201,38 @@ export interface CreateTripResult {
 
 type TripCoreInput = Omit<SaveTripInput, 'fuelLoads' | 'advances'>
 
+type IncomingTripRecord = TripCoreInput & {
+  fuelLoads: readonly FuelLoadRecord[]
+  advances: readonly AdvanceRecord[]
+}
+
+type TripFieldMatchers = {
+  [K in Exclude<keyof TripRecord, 'finished'>]: (
+    existing: TripRecord[K],
+    incoming: IncomingTripRecord[K],
+  ) => boolean
+} & {
+  finished: null
+}
+
+function scalarEqual<T>(left: T, right: T): boolean {
+  return left === right
+}
+
+const FUEL_LOAD_FIELDS = {
+  id: true,
+  odometer: true,
+  liters: true,
+  amount: true,
+} as const satisfies Record<keyof FuelLoadRecord, true>
+
+function sameFuelLoad(left: FuelLoadRecord, right: FuelLoadRecord): boolean {
+  for (const key of Object.keys(FUEL_LOAD_FIELDS) as Array<keyof FuelLoadRecord>) {
+    if (left[key] !== right[key]) return false
+  }
+  return true
+}
+
 function sameFuelLoads(
   left: readonly FuelLoadRecord[],
   right: readonly FuelLoadRecord[],
@@ -208,14 +240,22 @@ function sameFuelLoads(
   if (left.length !== right.length) return false
   return left.every((load, index) => {
     const other = right[index]
-    return (
-      other !== undefined &&
-      load.id === other.id &&
-      load.odometer === other.odometer &&
-      load.liters === other.liters &&
-      load.amount === other.amount
-    )
+    return other !== undefined && sameFuelLoad(load, other)
   })
+}
+
+const ADVANCE_FIELDS = {
+  id: true,
+  date: true,
+  concept: true,
+  amount: true,
+} as const satisfies Record<keyof AdvanceRecord, true>
+
+function sameAdvance(left: AdvanceRecord, right: AdvanceRecord): boolean {
+  for (const key of Object.keys(ADVANCE_FIELDS) as Array<keyof AdvanceRecord>) {
+    if (left[key] !== right[key]) return false
+  }
+  return true
 }
 
 function sameAdvances(
@@ -225,14 +265,29 @@ function sameAdvances(
   if (left.length !== right.length) return false
   return left.every((advance, index) => {
     const other = right[index]
-    return (
-      other !== undefined &&
-      advance.id === other.id &&
-      advance.date === other.date &&
-      advance.concept === other.concept &&
-      advance.amount === other.amount
-    )
+    return other !== undefined && sameAdvance(advance, other)
   })
+}
+
+const TRIP_FIELD_MATCHERS: TripFieldMatchers = {
+  id: scalarEqual,
+  updatedAt: scalarEqual,
+  date: scalarEqual,
+  guide: scalarEqual,
+  origin: scalarEqual,
+  destination: scalarEqual,
+  product: scalarEqual,
+  weight: scalarEqual,
+  startOdometer: scalarEqual,
+  endOdometer: scalarEqual,
+  departure: scalarEqual,
+  arrival: scalarEqual,
+  notes: scalarEqual,
+  fuelLoads: sameFuelLoads,
+  advances: sameAdvances,
+  // `finished` is server-controlled and not part of the create payload, so a
+  // retry remains compatible with an already finished trip.
+  finished: null,
 }
 
 function matchesExistingTrip(
@@ -241,25 +296,25 @@ function matchesExistingTrip(
   loads: readonly FuelLoadRecord[],
   advanceRows: readonly AdvanceRecord[],
 ): boolean {
-  // `finished` is server-controlled and not part of the create payload, so a
-  // retry remains compatible with an already finished trip.
-  return (
-    existing.id === core.id &&
-    existing.updatedAt === core.updatedAt &&
-    existing.date === core.date &&
-    existing.guide === core.guide &&
-    existing.origin === core.origin &&
-    existing.destination === core.destination &&
-    existing.product === core.product &&
-    existing.weight === core.weight &&
-    existing.startOdometer === core.startOdometer &&
-    existing.endOdometer === core.endOdometer &&
-    existing.departure === core.departure &&
-    existing.arrival === core.arrival &&
-    existing.notes === core.notes &&
-    sameFuelLoads(existing.fuelLoads, loads) &&
-    sameAdvances(existing.advances, advanceRows)
-  )
+  const incoming: IncomingTripRecord = {
+    ...core,
+    fuelLoads: loads,
+    advances: advanceRows,
+  }
+
+  for (const key of Object.keys(TRIP_FIELD_MATCHERS) as Array<keyof TripRecord>) {
+    const matcher = TRIP_FIELD_MATCHERS[key]
+    if (matcher === null) continue
+    const compare = matcher as unknown as (
+      existingValue: unknown,
+      incomingValue: unknown,
+    ) => boolean
+    if (!compare(existing[key], incoming[key as keyof IncomingTripRecord])) {
+      return false
+    }
+  }
+
+  return true
 }
 
 /**

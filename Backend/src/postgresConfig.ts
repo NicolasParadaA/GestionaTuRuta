@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
 import postgres, { type Notice, type Options as PostgresOptions } from 'postgres'
 import {
+  isParsedDatabaseEnv,
   parseDatabaseEnv,
+  validateNumericOverride,
   type DatabaseEnv,
   type DatabaseSslMode,
 } from './env.js'
@@ -22,17 +25,23 @@ export interface PostgresClientOverrides {
   query_timeout?: number | undefined
 }
 
-function isParsedDatabaseEnv(env: NodeJS.ProcessEnv | DatabaseEnv): env is DatabaseEnv {
-  const candidate = env as Partial<DatabaseEnv>
-  return (
-    Object.prototype.hasOwnProperty.call(env, 'DATABASE_SSL_MODE') &&
-    (candidate.DATABASE_SSL_MODE === null ||
-      typeof candidate.DATABASE_SSL_MODE === 'string')
-  )
-}
-
-function toPostgresSsl(mode: DatabaseSslMode | null): PostgresOptions['ssl'] {
+function toPostgresSsl(
+  mode: DatabaseSslMode | null,
+  caPath: string | undefined,
+): PostgresOptions['ssl'] {
   if (mode === null || mode === 'disable') return false
+  if (mode === 'verify-full' && caPath !== undefined) {
+    let ca: string
+    try {
+      ca = readFileSync(caPath, 'utf8')
+    } catch {
+      throw new Error('DB_SSL_CA_PATH: could not read CA certificate file')
+    }
+    if (ca.trim() === '') {
+      throw new Error('DB_SSL_CA_PATH: CA certificate file is empty')
+    }
+    return { ca, rejectUnauthorized: true } as PostgresOptions['ssl']
+  }
   return mode
 }
 
@@ -43,9 +52,9 @@ export function createPostgresOptions(
 ): PostgresOptions {
   const parsed = isParsedDatabaseEnv(env) ? env : parseDatabaseEnv(env)
   const max = overrides.max ?? parsed.DB_POOL_MAX ?? DEFAULT_DATABASE_CLIENT_OPTIONS.max
-
-  if (!Number.isInteger(max) || max < 1 || max > 50) {
-    throw new Error('DB_POOL_MAX: must be an integer between 1 and 50')
+  const maxIssue = validateNumericOverride('DB_POOL_MAX', max)
+  if (maxIssue !== undefined) {
+    throw new Error(maxIssue)
   }
 
   const options: PostgresOptions = {
@@ -62,7 +71,10 @@ export function createPostgresOptions(
     max_lifetime:
       parsed.DB_MAX_LIFETIME_SECONDS ?? DEFAULT_DATABASE_CLIENT_OPTIONS.max_lifetime,
     keep_alive: DEFAULT_DATABASE_CLIENT_OPTIONS.keep_alive,
-    ssl: overrides.ssl !== undefined ? overrides.ssl : toPostgresSsl(parsed.DATABASE_SSL_MODE),
+    ssl:
+      overrides.ssl !== undefined
+        ? overrides.ssl
+        : toPostgresSsl(parsed.DATABASE_SSL_MODE, parsed.DB_SSL_CA_PATH),
   }
 
   if (overrides.onnotice !== undefined) {

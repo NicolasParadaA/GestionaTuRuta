@@ -369,8 +369,10 @@ test('createTrip es idempotente con el mismo contenido y rechaza distinto sin es
   assert.deepStrictEqual(retry.trip, expected)
 
   const differentCases = [
+    { ...input, updatedAt: '2026-03-14T10:00:00.001Z' },
     { ...input, notes: 'Contenido distinto' },
     { ...input, fuelLoads: [...fuelLoads].reverse() },
+    { ...input, fuelLoads: [{ ...fuelLoads[0], odometer: 104301 }, fuelLoads[1]] },
     { ...input, advances: [{ ...advances[0], amount: 46000 }] },
   ]
   for (const different of differentCases) {

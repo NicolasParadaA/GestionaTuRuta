@@ -30,21 +30,19 @@ function assertRedactedError(
   })
 }
 
-test('en producción acepta sslmode=require y sslmode=verify-full', () => {
-  for (const mode of ['require', 'verify-full']) {
-    const url = urlWithMode(mode)
-    const parsed = parseDatabaseEnv({ NODE_ENV: 'production', DATABASE_URL: url })
-    assert.equal(parsed.DATABASE_URL, url)
-    assert.equal(parsed.DATABASE_SSL_MODE, mode)
-  }
+test('en producción acepta solo sslmode=verify-full', () => {
+  const url = urlWithMode('verify-full')
+  const parsed = parseDatabaseEnv({ NODE_ENV: 'production', DATABASE_URL: url })
+  assert.equal(parsed.DATABASE_URL, url)
+  assert.equal(parsed.DATABASE_SSL_MODE, 'verify-full')
 })
 
-test('en producción rechaza sslmode ausente, local o desconocido sin filtrar la URL', () => {
-  for (const mode of [null, 'disable', 'prefer', 'allow', 'verify-ca', 'unknown']) {
+test('en producción rechaza sslmode ausente, inseguro o desconocido sin filtrar la URL', () => {
+  for (const mode of [null, 'disable', 'prefer', 'allow', 'require', 'verify-ca', 'unknown']) {
     const url = urlWithMode(mode)
     assertRedactedError(
       () => parseDatabaseEnv({ NODE_ENV: 'production', DATABASE_URL: url }),
-      /sslmode|production/i,
+      /sslmode must be "verify-full" in production$/,
     )
   }
 })

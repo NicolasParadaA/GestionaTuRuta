@@ -151,3 +151,20 @@ export function logUnhandledRequestError(input: UnhandledRequestErrorLogInput): 
 
   console.error(JSON.stringify(entry))
 }
+
+export interface ReadinessFailureLogInput {
+  error: unknown
+}
+
+/** Emits one structured, allowlisted JSON line for a failed readiness probe. */
+export function logReadinessFailure(input: ReadinessFailureLogInput): void {
+  console.error(
+    JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: 'error',
+      event: 'readiness_failed',
+      status: 503,
+      error: summarizeError(input.error),
+    }),
+  )
+}

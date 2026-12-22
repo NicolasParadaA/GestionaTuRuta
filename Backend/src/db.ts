@@ -7,10 +7,6 @@ loadLocalEnv()
 
 const databaseEnv = parseDatabaseEnv(process.env)
 
-export { createPostgresOptions } from './postgresConfig.js'
-export { createDatabaseClient }
-export type { PostgresClientOverrides } from './postgresConfig.js'
-
 /** Driver client; reuse it for the lifetime of the process. */
 export const client = createDatabaseClient(databaseEnv)
 

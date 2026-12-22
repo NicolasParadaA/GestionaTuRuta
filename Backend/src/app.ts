@@ -10,7 +10,7 @@ import express, {
 import { sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { resolveReadinessTimeoutMs } from './config.js';
-import { logUnhandledRequestError } from './logging.js';
+import { logReadinessFailure, logUnhandledRequestError } from './logging.js';
 import {
   ExpenseTripConflictError,
   TripAlreadyExistsError,
@@ -238,25 +238,105 @@ const errorHandler: ErrorRequestHandler = (
   res.status(500).json(INTERNAL_ERROR_BODY);
 };
 
-/** Runs `select 1` with a bounded timeout; failures and timeouts report not ready. */
+interface ReadinessPendingQuery extends PromiseLike<unknown> {
+  signal?(signal: AbortSignal | null | undefined): unknown;
+  cancel?(): Promise<void>;
+}
+
+interface ReadinessQueryClient {
+  unsafe(query: string): ReadinessPendingQuery;
+}
+
+function isReadinessQueryClient(value: unknown): value is ReadinessQueryClient {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { unsafe?: unknown }).unsafe === 'function'
+  );
+}
+
+/** Resolves Drizzle's underlying postgres.js client so the probe query can be cancelled. */
+function resolveReadinessClient(database: PostgresJsDatabase): ReadinessQueryClient | null {
+  const candidate = database as unknown as {
+    $client?: unknown;
+    _?: { session?: { client?: unknown } };
+  };
+  if (isReadinessQueryClient(candidate.$client)) return candidate.$client;
+  const sessionClient = candidate._?.session?.client;
+  if (isReadinessQueryClient(sessionClient)) return sessionClient;
+  return null;
+}
+
+async function executeReadinessQuery(
+  database: PostgresJsDatabase,
+  signal: AbortSignal,
+): Promise<void> {
+  const client = resolveReadinessClient(database);
+  if (client !== null) {
+    const query = client.unsafe('select 1');
+    if (typeof query.signal === 'function') {
+      query.signal(signal);
+    } else if (typeof query.cancel === 'function') {
+      const cancelQuery = query.cancel;
+      const cancel = () => {
+        void cancelQuery.call(query).catch(() => undefined);
+      };
+      if (signal.aborted) {
+        cancel();
+      } else {
+        signal.addEventListener('abort', cancel, { once: true });
+      }
+      try {
+        await query;
+      } finally {
+        signal.removeEventListener('abort', cancel);
+      }
+      return;
+    }
+    await query;
+    return;
+  }
+  await database.execute(sql`select 1`);
+}
+
+function createReadinessTimeoutError(): Error {
+  return Object.assign(new Error('Readiness probe timed out'), {
+    name: 'TimeoutError',
+    code: 'ETIMEDOUT',
+  });
+}
+
+/** Runs `select 1` with a bounded timeout and cancels it; failures report not ready. */
 async function checkDatabaseReady(
   database: PostgresJsDatabase,
   timeoutMs: number,
 ): Promise<boolean> {
+  const controller = new AbortController();
+  let timedOut = false;
   let timer: NodeJS.Timeout | undefined;
-  const query = Promise.resolve()
-    .then(() => database.execute(sql`select 1`))
-    .then(
-      () => true,
-      () => false,
-    );
+
+  const queryResult = executeReadinessQuery(database, controller.signal).then(
+    () => true,
+    (error: unknown) => {
+      if (!timedOut) {
+        logReadinessFailure({ error });
+      }
+      return false;
+    },
+  );
+
   const timeout = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => resolve(false), timeoutMs);
+    timer = setTimeout(() => {
+      timedOut = true;
+      logReadinessFailure({ error: createReadinessTimeoutError() });
+      controller.abort();
+      resolve(false);
+    }, timeoutMs);
     timer.unref?.();
   });
 
   try {
-    return await Promise.race([query, timeout]);
+    return await Promise.race([queryResult, timeout]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }

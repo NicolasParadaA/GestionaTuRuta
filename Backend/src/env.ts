@@ -38,6 +38,7 @@ export type NumericOverrideName = keyof typeof OVERRIDE_LIMITS
 export interface DatabaseEnv {
   DATABASE_URL: string
   DATABASE_SSL_MODE: DatabaseSslMode | null
+  DB_SSL_CA_PATH?: string
   DB_POOL_MAX?: number
   DB_CONNECT_TIMEOUT_SECONDS?: number
   DB_IDLE_TIMEOUT_SECONDS?: number
@@ -45,13 +46,45 @@ export interface DatabaseEnv {
   DB_MAX_LIFETIME_SECONDS?: number
 }
 
+const parsedDatabaseEnvs = new WeakSet<object>()
+
+/** True only for objects returned by `parseDatabaseEnv`, not raw process.env. */
+export function isParsedDatabaseEnv(value: unknown): value is DatabaseEnv {
+  return typeof value === 'object' && value !== null && parsedDatabaseEnvs.has(value)
+}
+
+function numericOverrideIssue(name: NumericOverrideName): string {
+  const limits = OVERRIDE_LIMITS[name]
+  const rangeDescription = limits.integer
+    ? `an integer between ${limits.min} and ${limits.max}`
+    : `a number between ${limits.min} and ${limits.max}`
+  return `${name}: must be ${rangeDescription}`
+}
+
+/** Shared numeric override range/integer validation and error wording. */
+export function validateNumericOverride(
+  name: NumericOverrideName,
+  value: number,
+): string | undefined {
+  const limits = OVERRIDE_LIMITS[name]
+  if (
+    !Number.isFinite(value) ||
+    value < limits.min ||
+    value > limits.max ||
+    (limits.integer && !Number.isInteger(value))
+  ) {
+    return numericOverrideIssue(name)
+  }
+  return undefined
+}
+
 function sslModeValidationError(
   mode: string | null,
   nodeEnv: string | undefined,
 ): string | null {
   if (nodeEnv === 'production') {
-    if (mode !== 'require' && mode !== 'verify-full') {
-      return 'sslmode must be "require" or "verify-full" in production'
+    if (mode !== 'verify-full') {
+      return 'sslmode must be "verify-full" in production'
     }
     return null
   }
@@ -106,10 +139,7 @@ function readNumericOverride(
   if (raw === undefined) return {}
 
   const limits = OVERRIDE_LIMITS[name]
-  const rangeDescription = limits.integer
-    ? `an integer between ${limits.min} and ${limits.max}`
-    : `a number between ${limits.min} and ${limits.max}`
-  const invalidIssue = `${name}: must be ${rangeDescription}`
+  const invalidIssue = numericOverrideIssue(name)
 
   const text =
     typeof raw === 'string'
@@ -122,14 +152,8 @@ function readNumericOverride(
   if (!pattern.test(text)) return { issue: invalidIssue }
 
   const value = Number(text)
-  if (
-    !Number.isFinite(value) ||
-    value < limits.min ||
-    value > limits.max ||
-    (limits.integer && !Number.isInteger(value))
-  ) {
-    return { issue: invalidIssue }
-  }
+  const issue = validateNumericOverride(name, value)
+  if (issue !== undefined) return { issue }
 
   return { value }
 }
@@ -166,13 +190,29 @@ export function parseDatabaseEnv(env: NodeJS.ProcessEnv): DatabaseEnv {
     }
   }
 
+  let caPath: string | undefined
+  const rawCaPath: unknown = (env as Record<string, unknown>).DB_SSL_CA_PATH
+  if (rawCaPath !== undefined) {
+    if (typeof rawCaPath !== 'string' || rawCaPath.trim() === '') {
+      issues.push('DB_SSL_CA_PATH: must be a non-empty file path')
+    } else {
+      caPath = rawCaPath.trim()
+      if (sslMode !== null && sslMode !== 'verify-full') {
+        issues.push('DB_SSL_CA_PATH: requires sslmode=verify-full')
+      }
+    }
+  }
+
   if (issues.length > 0 || databaseUrl === null) {
     throw new Error(`Invalid database environment: ${issues.join('; ')}`)
   }
 
-  return {
+  const parsed: DatabaseEnv = {
     DATABASE_URL: databaseUrl,
     DATABASE_SSL_MODE: sslMode,
+    ...(caPath === undefined ? {} : { DB_SSL_CA_PATH: caPath }),
     ...numericValues,
   }
+  parsedDatabaseEnvs.add(parsed)
+  return parsed
 }
