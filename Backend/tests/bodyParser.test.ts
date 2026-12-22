@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { createApp } from '../src/app.js'
+import { installTestAuthEnv, installTestSession } from './support/auth.js'
 import { createTestDatabase } from './support/testDatabase.js'
 import { startTestServer } from './support/testServer.js'
+
+installTestAuthEnv()
 
 const FIXTURE = {
   id: 'flete-body-1',
@@ -26,6 +29,7 @@ const FIXTURE = {
 async function setupApi(t: TestContext): Promise<string> {
   const testDatabase = await createTestDatabase('test_body_parser')
   const server = await startTestServer(createApp(testDatabase.database))
+  await installTestSession(server.baseUrl)
 
   t.after(async () => {
     await server.close()
@@ -194,6 +198,7 @@ test('mapea errores body-parser allowlisted a 400/413/415 y deja los desconocido
       }),
     } as unknown as Parameters<typeof createApp>[0]
     const server = await startTestServer(createApp(database))
+    await installTestSession(server.baseUrl)
 
     try {
       await captureConsoleError(async (calls) => {
@@ -219,6 +224,7 @@ test('mapea errores body-parser allowlisted a 400/413/415 y deja los desconocido
     }),
   } as unknown as Parameters<typeof createApp>[0]
   const unknownServer = await startTestServer(createApp(unknownDatabase))
+  await installTestSession(unknownServer.baseUrl)
 
   try {
     await captureConsoleError(async (calls) => {

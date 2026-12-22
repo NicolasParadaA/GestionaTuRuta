@@ -2,8 +2,11 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { createApp } from '../../src/app.js'
 import type { ExpenseRecord } from '../../src/features/fletes/expenseRepository.js'
+import { installTestAuthEnv, installTestSession } from '../support/auth.js'
 import { createTestDatabase } from '../support/testDatabase.js'
 import { startTestServer } from '../support/testServer.js'
+
+installTestAuthEnv()
 
 const GENERAL: ExpenseRecord = {
   id: 'gasto-general-1',
@@ -50,6 +53,7 @@ const INVALID_EXPENSE_BODY = { error: { message: 'Invalid expense' } }
 async function setupApi(t: TestContext): Promise<string> {
   const testDatabase = await createTestDatabase('test_gastos_api')
   const server = await startTestServer(createApp(testDatabase.database))
+  await installTestSession(server.baseUrl)
 
   t.after(async () => {
     await server.close()

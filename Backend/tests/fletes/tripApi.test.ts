@@ -8,8 +8,11 @@ import {
   TripNotFoundError,
 } from '../../src/features/fletes/domainErrors.js'
 import type { TripRecord } from '../../src/features/fletes/tripRepository.js'
+import { installTestAuthEnv, installTestSession } from '../support/auth.js'
 import { createTestDatabase } from '../support/testDatabase.js'
 import { startTestServer } from '../support/testServer.js'
+
+installTestAuthEnv()
 
 const FIXTURE: TripRecord = {
   id: 'flete-api-1',
@@ -59,6 +62,7 @@ const SECOND_FIXTURE: TripRecord = {
 async function setupApi(t: TestContext): Promise<string> {
   const testDatabase = await createTestDatabase('test_fletes_api')
   const server = await startTestServer(createApp(testDatabase.database))
+  await installTestSession(server.baseUrl)
 
   t.after(async () => {
     await server.close()
@@ -732,6 +736,7 @@ test('el manejador central traduce conflictos de dominio a 409 con los cuerpos d
       },
     } as unknown as Parameters<typeof createApp>[0]
     const server = await startTestServer(createApp(database))
+    await installTestSession(server.baseUrl)
 
     try {
       const response = await fetch(`${server.baseUrl}${testCase.path}`, {
@@ -776,6 +781,7 @@ test('el manejador central traduce TripAlreadyExistsError a 409 y TripNotFoundEr
       },
     } as unknown as Parameters<typeof createApp>[0]
     const server = await startTestServer(createApp(database))
+    await installTestSession(server.baseUrl)
 
     try {
       const response = await fetch(`${server.baseUrl}${testCase.path}`, {
@@ -868,6 +874,7 @@ test('la API mantiene 500 para errores no JSON y no toca la base ante JSON malfo
     },
   } as unknown as Parameters<typeof createApp>[0]
   const server = await startTestServer(createApp(database))
+  await installTestSession(server.baseUrl)
   t.after(() => server.close())
   const baseUrl = server.baseUrl
 

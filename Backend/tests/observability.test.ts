@@ -2,8 +2,11 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { TripNotFoundError } from '../src/features/fletes/domainErrors.js'
 import { createApp } from '../src/app.js'
+import { installTestAuthEnv, installTestSession } from './support/auth.js'
 import { createTestDatabase } from './support/testDatabase.js'
 import { startTestServer } from './support/testServer.js'
+
+installTestAuthEnv()
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -11,6 +14,7 @@ const UUID_PATTERN =
 async function setupApi(t: TestContext): Promise<string> {
   const testDatabase = await createTestDatabase('test_observability')
   const server = await startTestServer(createApp(testDatabase.database))
+  await installTestSession(server.baseUrl)
 
   t.after(async () => {
     await server.close()
@@ -99,6 +103,7 @@ test('un error no manejado se registra como JSON estructurado allowlisted sin fi
     }),
   } as unknown as Parameters<typeof createApp>[0]
   const server = await startTestServer(createApp(database))
+  await installTestSession(server.baseUrl)
 
   try {
     await captureConsoleError(async (calls) => {
@@ -153,6 +158,7 @@ test('los errores de dominio y body-parser 4xx se mapean sin registrarse como no
     }),
   } as unknown as Parameters<typeof createApp>[0]
   const domainServer = await startTestServer(createApp(domainDatabase))
+  await installTestSession(domainServer.baseUrl)
 
   try {
     await captureConsoleError(async (calls) => {
@@ -172,6 +178,7 @@ test('los errores de dominio y body-parser 4xx se mapean sin registrarse como no
     execute: async () => [],
   } as unknown as Parameters<typeof createApp>[0]
   const bodyServer = await startTestServer(createApp(bodyDatabase))
+  await installTestSession(bodyServer.baseUrl)
 
   try {
     await captureConsoleError(async (calls) => {

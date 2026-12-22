@@ -9,6 +9,12 @@ import express, {
 } from 'express';
 import { sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { parseAuthEnv } from './auth/config.js';
+import {
+  createAuthRouter,
+  createRequireSession,
+  INVALID_CREDENTIALS_PAYLOAD_BODY,
+} from './auth/routes.js';
 import { resolveReadinessTimeoutMs } from './config.js';
 import { logReadinessFailure, logUnhandledRequestError } from './logging.js';
 import {
@@ -203,6 +209,10 @@ const errorHandler: ErrorRequestHandler = (
 
   const bodyParserError = mapBodyParserError(err);
   if (bodyParserError !== null) {
+    if (req.path === '/auth/login' && bodyParserError.status === 400) {
+      res.status(400).json(INVALID_CREDENTIALS_PAYLOAD_BODY);
+      return;
+    }
     res.status(bodyParserError.status).json(bodyParserError.body);
     return;
   }
@@ -346,6 +356,9 @@ async function checkDatabaseReady(
 export function createApp(database: PostgresJsDatabase): Express {
   const app = express();
   const readinessTimeoutMs = resolveReadinessTimeoutMs(process.env.READINESS_TIMEOUT_MS);
+  const auth = parseAuthEnv(process.env);
+  const requireSession = createRequireSession(auth);
+  const secureCookies = process.env.NODE_ENV === 'production';
 
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
@@ -356,6 +369,15 @@ export function createApp(database: PostgresJsDatabase): Express {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
+
+  for (const mountPath of ['/expenses', '/trips'] as const) {
+    app.use(mountPath, (_req, res, next) => {
+      res.locals.routeBase = mountPath;
+      next();
+    });
+    app.use(mountPath, requireSession);
+  }
+
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', (_req, res) => {
@@ -371,12 +393,7 @@ export function createApp(database: PostgresJsDatabase): Express {
     res.status(503).json(NOT_READY_BODY);
   });
 
-  for (const mountPath of ['/expenses', '/trips'] as const) {
-    app.use(mountPath, (_req, res, next) => {
-      res.locals.routeBase = mountPath;
-      next();
-    });
-  }
+  app.use('/auth', createAuthRouter(auth, { secureCookies }));
 
   app.use('/expenses', createExpenseRouter(database));
   app.use('/trips', createTripExpenseRouter(database));

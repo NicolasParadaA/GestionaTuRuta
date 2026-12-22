@@ -4,6 +4,7 @@ import express, { type Express, type Request } from 'express'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { createApp } from '../app.js'
+import { hashPassword } from '../auth/password.js'
 import { resolvePort } from '../config.js'
 import { parseDatabaseEnv, type DatabaseEnv } from '../env.js'
 import { loadLocalEnv } from '../loadEnv.js'
@@ -14,6 +15,33 @@ const DEFAULT_E2E_SCHEMA = E2E_SCHEMA_PREFIX
 const E2E_SCHEMA_HEADER = 'x-e2e-schema'
 const DEFAULT_E2E_API_PORT = 3210
 const MIGRATIONS_DIR = new URL('../../drizzle/', import.meta.url)
+const DEFAULT_E2E_AUTH_USERNAME = 'conductor'
+const DEFAULT_E2E_AUTH_PASSWORD = 'clave-de-prueba'
+const DEFAULT_E2E_AUTH_SESSION_SECRET =
+  'e2e-session-secret-with-at-least-32-characters'
+
+/**
+ * El servidor E2E usa la autenticación real de la app (sin bypass): si el entorno
+ * no define AUTH_*, completa credenciales de prueba conocidas por la suite.
+ */
+async function configureE2eAuthEnv(): Promise<void> {
+  if (process.env.AUTH_USERNAME === undefined || process.env.AUTH_USERNAME.trim() === '') {
+    process.env.AUTH_USERNAME = DEFAULT_E2E_AUTH_USERNAME
+  }
+  if (
+    process.env.AUTH_PASSWORD_HASH === undefined ||
+    process.env.AUTH_PASSWORD_HASH.trim() === ''
+  ) {
+    const password = process.env.E2E_AUTH_PASSWORD?.trim() || DEFAULT_E2E_AUTH_PASSWORD
+    process.env.AUTH_PASSWORD_HASH = await hashPassword(password)
+  }
+  if (
+    process.env.AUTH_SESSION_SECRET === undefined ||
+    process.env.AUTH_SESSION_SECRET.trim() === ''
+  ) {
+    process.env.AUTH_SESSION_SECRET = DEFAULT_E2E_AUTH_SESSION_SECRET
+  }
+}
 
 type WorkerContext = {
   client: postgres.Sql
@@ -180,6 +208,7 @@ async function runServer(client: postgres.Sql, databaseEnv: DatabaseEnv): Promis
 
 async function main(): Promise<void> {
   loadLocalEnv()
+  await configureE2eAuthEnv()
   const databaseEnv = parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' })
   const client = createDatabaseClient(databaseEnv, { max: 1, onnotice: () => {} })
 

@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { createApp } from '../src/app.js'
+import { installTestAuthEnv } from './support/auth.js'
 import { createTestDatabase } from './support/testDatabase.js'
 import { startTestServer } from './support/testServer.js'
+
+installTestAuthEnv()
 
 async function captureConsoleError<T>(
   action: (calls: unknown[][]) => Promise<T>,
