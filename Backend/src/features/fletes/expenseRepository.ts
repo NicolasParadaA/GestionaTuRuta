@@ -3,7 +3,8 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { ExpenseTripConflictError, TripNotFoundError } from './domainErrors.js'
 import type { ExpenseCategory, ExpenseInput, TripExpenseInput } from './expenseInput.js'
 import { expenses } from './expenseSchema.js'
-import { lockTripsForUpdate } from './tripLock.js'
+import { lockExpenseWrites, lockTripsForUpdate } from './tripLock.js'
+import { trips } from './tripSchema.js'
 
 /** Un gasto tal como lo expone la API, sin `position`. */
 export type ExpenseRecord = {
@@ -22,7 +23,7 @@ type ExpenseTransaction = Parameters<
   Parameters<PostgresJsDatabase['transaction']>[0]
 >[0]
 
-function toExpense(row: ExpenseRow): ExpenseRecord {
+export function toExpenseRecord(row: ExpenseRow): ExpenseRecord {
   return {
     id: row.id,
     tripId: row.tripId,
@@ -46,25 +47,34 @@ function normalizeExpense(expense: ExpenseInput | TripExpenseInput, tripId: stri
   }
 }
 
+/**
+ * Active expenses: not trashed and not belonging to a trashed trip. A general
+ * expense (`trip_id` null) is always active.
+ */
+function activeExpensesCondition() {
+  return sql`${expenses.deletedAt} is null and not exists (
+    select 1 from ${trips}
+    where ${trips.id} = ${expenses.tripId} and ${trips.deletedAt} is not null
+  )`
+}
+
 async function readOrderedExpenses(
   database: Pick<PostgresJsDatabase, 'select'>,
 ): Promise<ExpenseRecord[]> {
-  const rows = await database.select().from(expenses).orderBy(asc(expenses.position))
+  const rows = await database
+    .select()
+    .from(expenses)
+    .where(activeExpensesCondition())
+    .orderBy(asc(expenses.position))
 
-  return rows.map(toExpense)
-}
-
-async function lockExpenseWrites(transaction: ExpenseTransaction): Promise<void> {
-  await transaction.execute(
-    sql`select pg_advisory_xact_lock(hashtext('mi-cuaderno-de-ruta.expenses'))`,
-  )
+  return rows.map(toExpenseRecord)
 }
 
 async function rewriteExpenses(
   transaction: ExpenseTransaction,
   records: ExpenseRecord[],
 ): Promise<ExpenseRecord[]> {
-  await transaction.delete(expenses)
+  await transaction.delete(expenses).where(activeExpensesCondition())
 
   if (records.length === 0) return []
 
@@ -75,7 +85,7 @@ async function rewriteExpenses(
 
   return rows
     .sort((a, b) => a.position - b.position)
-    .map(toExpense)
+    .map(toExpenseRecord)
 }
 
 /** Lista todos los gastos en el orden guardado por `position`. */
@@ -161,7 +171,9 @@ export async function replaceForTripExpenses(
       if (conflict !== undefined) throw new ExpenseTripConflictError(conflict.id)
     }
 
-    await transaction.delete(expenses).where(eq(expenses.tripId, tripId))
+    await transaction
+      .delete(expenses)
+      .where(and(eq(expenses.tripId, tripId), isNull(expenses.deletedAt)))
 
     if (uniqueById.size > 0) {
       const [last] = await transaction

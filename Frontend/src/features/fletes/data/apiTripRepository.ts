@@ -1,6 +1,7 @@
 import type { Advance } from '../domain/advance'
 import type { FuelLoad } from '../domain/fuelLoad'
-import type { Trip } from '../domain/trip'
+import type { TrashedTrip, Trip } from '../domain/trip'
+import { asExpense } from './apiExpenseRepository'
 import {
   fetchRead,
   fetchWrite,
@@ -119,6 +120,22 @@ const asTrip = (value: unknown): Trip | null => {
     notes: readText(record, 'notes'),
     advances: readAdvances(record['advances']),
     expenses: [],
+  }
+}
+
+/** A trashed trip record from the API, or `null` when identity or deletion time is missing. */
+const asTrashedTrip = (value: unknown): TrashedTrip | null => {
+  const trip = asTrip(value)
+  if (trip === null) return null
+
+  const record = value as Record<string, unknown>
+  const deletedAt = record['deletedAt']
+  if (typeof deletedAt !== 'string' || deletedAt === '') return null
+
+  return {
+    ...trip,
+    deletedAt,
+    expenses: readList(record['expenses'], asExpense),
   }
 }
 
@@ -281,4 +298,95 @@ export async function updateTripInApi(trip: Trip): Promise<Trip> {
   }
 
   return updated
+}
+
+/** Lists trashed trips ordered by most recently deleted first with their preserved expenses. */
+export async function listTrashFromApi(): Promise<TrashedTrip[]> {
+  const endpoint = `${tripsEndpoint}/trash`
+  const response = await fetchRead(endpoint, { headers: { Accept: 'application/json' } })
+
+  if (!response.ok) {
+    throw httpRequestError(
+      `Failed to list trash trips: GET ${endpoint} responded ${response.status}`,
+      response.status,
+    )
+  }
+
+  const payload = await readJsonPayload(
+    response,
+    `Failed to list trash trips: GET ${endpoint} did not return an array`,
+  )
+  if (!Array.isArray(payload)) {
+    throw invalidPayloadError(
+      `Failed to list trash trips: GET ${endpoint} did not return an array`,
+    )
+  }
+
+  const trashed: TrashedTrip[] = []
+  for (const entry of payload) {
+    const trip = asTrashedTrip(entry)
+    if (trip !== null) trashed.push(trip)
+  }
+  return trashed
+}
+
+/** Soft-deletes a trip and its internal data to the trash (`DELETE /trips/:id`). */
+export async function trashTripInApi(id: string): Promise<void> {
+  const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}`
+  const response = await fetchWrite(endpoint, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+  })
+
+  if (!response.ok) {
+    throw httpRequestError(
+      `Failed to trash trip: DELETE ${endpoint} responded ${response.status}`,
+      response.status,
+    )
+  }
+}
+
+/** Restores a trashed trip with its internal data (`POST /trips/:id/restore`). */
+export async function restoreTripInApi(id: string): Promise<Trip> {
+  const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}/restore`
+  const response = await fetchWrite(endpoint, {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+  })
+
+  if (!response.ok) {
+    throw httpRequestError(
+      `Failed to restore trip: POST ${endpoint} responded ${response.status}`,
+      response.status,
+    )
+  }
+
+  const payload = await readJsonPayload(
+    response,
+    `Failed to restore trip: POST ${endpoint} did not return a trip`,
+  )
+  const restored = asTrip(payload)
+  if (restored === null) {
+    throw invalidPayloadError(
+      `Failed to restore trip: POST ${endpoint} did not return a trip`,
+    )
+  }
+
+  return restored
+}
+
+/** Permanently deletes a trashed trip (`DELETE /trips/:id/permanent`). */
+export async function permanentlyDeleteTripInApi(id: string): Promise<void> {
+  const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}/permanent`
+  const response = await fetchWrite(endpoint, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+  })
+
+  if (!response.ok) {
+    throw httpRequestError(
+      `Failed to permanently delete trip: DELETE ${endpoint} responded ${response.status}`,
+      response.status,
+    )
+  }
 }

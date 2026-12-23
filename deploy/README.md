@@ -233,11 +233,11 @@ El backend compilado queda en la imagen; `config/backend.conf` se inyecta como e
 
 ### Migraciones
 
-Las migraciones Drizzle están versionadas en `app/Backend/drizzle/` y se registran en `drizzle.__drizzle_migrations`. El procedimiento seguro es:
+Las migraciones Drizzle están versionadas en `app/Backend/drizzle/` y se registran en `drizzle.__drizzle_migrations`. La migración `0006_add_trash_deleted_at` agrega las columnas nullable `deleted_at` a `trips` y `expenses` para la papelera con retención de 30 días. El procedimiento seguro es:
 
 1. Backup manual y verificación del dump.
 2. Aplicar `npm run db:migrate` con la `DATABASE_URL` de `config/backend.conf` usando conexión directa o session/direct (5432), ya sea desde una copia con dependencias instaladas o dentro del contenedor si la imagen conserva `tsx`.
-3. Recrear la API con Compose y verificar `/health` y `/ready`.
+3. Recrear la API con Compose y verificar `/health` y `/ready`. Al arrancar, la API purga los fletes eliminados hace 30 días o más y repite la purga cada hora; los fallos se registran de forma segura sin datos sensibles.
 
 El runner es idempotente y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción. No edites migraciones ya aplicadas.
 

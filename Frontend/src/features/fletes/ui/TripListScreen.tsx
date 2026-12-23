@@ -7,6 +7,7 @@ import { formatMonthYearLower, isInMonth } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
 import { useExpensesQuery, useTripsQuery } from '../data/queries'
 import { useLoadErrorState } from '../data/useLoadErrorState'
+import { useTrashCommands } from '../data/useTrashCommands'
 import { balanceOf } from '../domain/tripBalance'
 import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
@@ -18,6 +19,7 @@ import {
   type TripFilter,
 } from '../domain/tripStatus'
 import { BackButton } from './BackButton'
+import { ConfirmDialog } from './ConfirmDialog'
 import { FletesSectionTabs } from './FletesSectionTabs'
 import { TripRow } from './TripRow'
 import { countLabelOf } from './display'
@@ -53,6 +55,9 @@ export function TripListScreen() {
   const trips = tripsQuery.data ?? noTrips
   const expenses = expensesQuery.data ?? noExpenses
   const [filter, setFilter] = useState<TripFilter>('all')
+  const { trashTrip } = useTrashCommands()
+  const [deletingTripId, setDeletingTripId] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   // Los fletes y sus gastos llegan de la API después del primer render; la caché compartida los
   // reutiliza al volver. Un fallo requerido sin datos en caché muestra el aviso con reintento;
@@ -93,8 +98,29 @@ export function TripListScreen() {
         trip={trip}
         expenses={tripExpenses}
         balance={balanceOf(trip, tripExpenses)}
+        onDelete={() => {
+          setDeleteError(null)
+          setDeletingTripId(trip.id)
+        }}
       />
     )
+  }
+
+  const cancelDelete = () => {
+    setDeleteError(null)
+    setDeletingTripId(null)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (deletingTripId === null) return
+    setDeleteError(null)
+    const result = await trashTrip(deletingTripId)
+    if (result.ok) {
+      setDeleteError(null)
+      setDeletingTripId(null)
+      return
+    }
+    setDeleteError(result.error.message)
   }
 
   return (
@@ -117,6 +143,13 @@ export function TripListScreen() {
                 {countLabelOf(sortedTrips.length)}
               </span>
             )}
+            <Link
+              to="/fletes/papelera"
+              aria-label="Papelera"
+              className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-900 transition-colors hover:bg-gray-50"
+            >
+              <i aria-hidden="true" className="pi pi-trash" />
+            </Link>
             <LogoutButton compact />
           </div>
         </div>
@@ -132,13 +165,22 @@ export function TripListScreen() {
               <p className="text-sm text-gray-600">{desktopSubtitleOf(currentMonthCount)}</p>
             )}
           </div>
-          <Link
-            to="/fletes/nuevo"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
-          >
-            <i aria-hidden="true" className="pi pi-plus" />
-            <span>Nuevo flete</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/fletes/papelera"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50"
+            >
+              <i aria-hidden="true" className="pi pi-trash" />
+              <span>Papelera</span>
+            </Link>
+            <Link
+              to="/fletes/nuevo"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+            >
+              <i aria-hidden="true" className="pi pi-plus" />
+              <span>Nuevo flete</span>
+            </Link>
+          </div>
         </div>
 
         <div role="group" aria-label="Filtrar fletes" className="flex items-center gap-2 overflow-x-auto">
@@ -233,6 +275,16 @@ export function TripListScreen() {
           <span>Nuevo flete</span>
         </Link>
       </footer>
+
+      <ConfirmDialog
+        open={deletingTripId !== null}
+        title="¿Eliminar este flete?"
+        description="El flete, sus gastos, cargas de combustible y abonos se moverán a la Papelera y se borrarán definitivamente después de 30 días."
+        confirmLabel="Sí, eliminar flete"
+        errorMessage={deleteError}
+        onConfirm={handleConfirmDelete}
+        onCancel={cancelDelete}
+      />
     </section>
   )
 }

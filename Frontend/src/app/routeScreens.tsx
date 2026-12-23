@@ -27,6 +27,11 @@ const LazyExpensesScreen = lazy(async () => {
   return { default: ExpensesScreen }
 })
 
+const LazyTrashScreen = lazy(async () => {
+  const { TrashScreen } = await import('../features/fletes/ui/TrashScreen')
+  return { default: TrashScreen }
+})
+
 /** Respaldo accesible de una ruta perezosa, con el mismo margen que el contenido de las pantallas. */
 function RouteFallback({ label }: { label: string }) {
   return (
@@ -107,6 +112,14 @@ export function ExpensesRoute() {
   return (
     <RouteFrame label="Cargando gastos">
       <LazyExpensesScreen />
+    </RouteFrame>
+  )
+}
+
+export function TrashRoute() {
+  return (
+    <RouteFrame label="Cargando papelera">
+      <LazyTrashScreen />
     </RouteFrame>
   )
 }

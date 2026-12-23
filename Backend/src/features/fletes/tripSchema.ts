@@ -22,6 +22,7 @@ export const trips = pgTable('trips', {
   arrival: text('arrival').notNull(),
   notes: text('notes').notNull(),
   finished: boolean('finished').notNull().default(false),
+  deletedAt: text('deleted_at'),
 })
 
 /**

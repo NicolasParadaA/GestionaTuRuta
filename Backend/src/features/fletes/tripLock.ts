@@ -1,4 +1,4 @@
-import { asc, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { TripFinishedError } from './domainErrors.js'
 import { trips } from './tripSchema.js'
@@ -6,8 +6,20 @@ import { trips } from './tripSchema.js'
 type TripLockDatabase = Pick<PostgresJsDatabase, 'select'>
 
 /**
- * Lockea los fletes existentes indicados en orden estable y lanza
- * `TripFinishedError` si alguno está terminado. Los ids inexistentes se ignoran.
+ * Shared advisory lock for every expense write, including trash/restore/permanent
+ * operations that move or delete expense rows with a trip.
+ */
+export async function lockExpenseWrites(
+  transaction: Pick<PostgresJsDatabase, 'execute'>,
+): Promise<void> {
+  await transaction.execute(
+    sql`select pg_advisory_xact_lock(hashtext('mi-cuaderno-de-ruta.expenses'))`,
+  )
+}
+
+/**
+ * Locks the existing active trips in stable order and throws `TripFinishedError`
+ * when any is finished. Missing or trashed ids are ignored.
  */
 export async function lockTripsForUpdate(
   transaction: TripLockDatabase,
@@ -22,11 +34,28 @@ export async function lockTripsForUpdate(
   const rows = await transaction
     .select()
     .from(trips)
-    .where(inArray(trips.id, ids))
+    .where(and(inArray(trips.id, ids), isNull(trips.deletedAt)))
     .orderBy(asc(trips.id))
     .for('update')
 
   if (rows.some((row) => row.finished)) throw new TripFinishedError()
 
   return rows
+}
+
+/**
+ * Locks a single trip by id regardless of whether it is active or trashed, so
+ * trash/restore/permanent operations act on the current state without races.
+ */
+export async function lockTripByIdForUpdate(
+  transaction: TripLockDatabase,
+  id: string,
+): Promise<(typeof trips.$inferSelect) | undefined> {
+  const [row] = await transaction
+    .select()
+    .from(trips)
+    .where(eq(trips.id, id))
+    .for('update')
+
+  return row
 }

@@ -5,6 +5,17 @@ import type { APIRequestContext } from '@playwright/test'
  * y persiste el núcleo del flete junto con sus cargas de combustible (`fuelLoads`) y sus abonos
  * (`advances`).
  */
+/** Soft-deletes a seeded trip through the API so it appears in the trash. */
+export async function trashTripViaApi(
+  request: APIRequestContext,
+  id: string,
+): Promise<void> {
+  const response = await request.delete(`/trips/${encodeURIComponent(id)}`)
+  if (response.status() !== 204) {
+    throw new Error(`E2E API trip trash failed with status ${response.status()}`)
+  }
+}
+
 export async function seedTripsViaApi(
   request: APIRequestContext,
   trips: readonly Record<string, unknown>[],

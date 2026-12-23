@@ -14,7 +14,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/config.test.ts tests/env.test.ts tests/db.test.ts tests/bodyParser.test.ts tests/ready.test.ts tests/httpServer.test.ts tests/migrations.test.ts tests/observability.test.ts tests/fletes/tripRepository.test.ts tests/fletes/tripApi.test.ts tests/fletes/tripInput.test.ts tests/fletes/expenseRepository.test.ts tests/fletes/expenseApi.test.ts tests/fletes/expenseInput.test.ts tests/auth/authPrimitives.test.ts tests/auth/authApi.test.ts tests/auth/authTestSupport.test.ts",
+    "test": "tsx --test tests/config.test.ts tests/env.test.ts tests/db.test.ts tests/bodyParser.test.ts tests/ready.test.ts tests/httpServer.test.ts tests/migrations.test.ts tests/observability.test.ts tests/fletes/tripRepository.test.ts tests/fletes/tripApi.test.ts tests/fletes/tripInput.test.ts tests/fletes/expenseRepository.test.ts tests/fletes/expenseApi.test.ts tests/fletes/expenseInput.test.ts tests/fletes/trashApi.test.ts tests/auth/authPrimitives.test.ts tests/auth/authApi.test.ts tests/auth/authTestSupport.test.ts",
     "db:migrate": "tsx src/scripts/migrate.ts",
     "db:check": "tsx src/scripts/check-db.ts",
     "e2e:server": "tsx src/scripts/e2e-server.ts",

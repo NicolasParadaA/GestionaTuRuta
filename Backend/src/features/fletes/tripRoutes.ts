@@ -8,13 +8,18 @@ import {
 import {
   createTrip,
   getTripById,
+  listTrashTrips,
   listTrips,
+  permanentlyDeleteTrip,
+  restoreTrip,
   setTripFinished,
+  trashTrip,
   updateTrip,
 } from './tripRepository.js'
 
 const INVALID_TRIP_BODY = { error: { message: 'Invalid trip' } }
 const TRIP_NOT_FOUND_BODY = { error: { message: 'Trip not found' } }
+const TRIP_NOT_IN_TRASH_BODY = { error: { message: 'Trip is not in trash' } }
 
 /**
  * Router de fletes montado en `/trips`: lista los guardados y crea uno nuevo
@@ -26,6 +31,10 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
 
   router.get('/', async (_req, res) => {
     res.status(200).json(await listTrips(database))
+  })
+
+  router.get('/trash', async (_req, res) => {
+    res.status(200).json(await listTrashTrips(database))
   })
 
   router.post('/', async (req, res) => {
@@ -49,6 +58,43 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
     }
 
     res.status(200).json(trip)
+  })
+
+  router.post('/:id/restore', async (req, res) => {
+    const trip = await restoreTrip(database, req.params.id)
+
+    if (trip === null) {
+      res.status(404).json(TRIP_NOT_FOUND_BODY)
+      return
+    }
+
+    res.status(200).json(trip)
+  })
+
+  router.delete('/:id/permanent', async (req, res) => {
+    const result = await permanentlyDeleteTrip(database, req.params.id)
+
+    if (result === 'not_found') {
+      res.status(404).json(TRIP_NOT_FOUND_BODY)
+      return
+    }
+    if (result === 'not_in_trash') {
+      res.status(409).json(TRIP_NOT_IN_TRASH_BODY)
+      return
+    }
+
+    res.status(204).end()
+  })
+
+  router.delete('/:id', async (req, res) => {
+    const trashed = await trashTrip(database, req.params.id)
+
+    if (!trashed) {
+      res.status(404).json(TRIP_NOT_FOUND_BODY)
+      return
+    }
+
+    res.status(204).end()
   })
 
   router.put('/:id/finished', async (req, res) => {

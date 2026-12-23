@@ -33,8 +33,8 @@ const readAmount = (record: Record<string, unknown>): number | null => {
   return amount !== null && amount >= 0 ? amount : null
 }
 
-/** Un registro de la API como `Expense`, o `null` cuando no tiene una identidad válida. */
-const asExpense = (value: unknown): Expense | null => {
+/** A record from the API as `Expense`, or `null` when it does not have a valid identity. */
+export const asExpense = (value: unknown): Expense | null => {
   if (typeof value !== 'object' || value === null) return null
 
   const record = value as Record<string, unknown>

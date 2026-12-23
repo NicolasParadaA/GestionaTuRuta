@@ -26,10 +26,12 @@ export function TripRow({
   trip,
   expenses,
   balance,
+  onDelete,
 }: {
   trip: Trip
   expenses: readonly Expense[]
   balance: number
+  onDelete: () => void
 }) {
   const status = tripStatusOf(trip)
   const locked = isTripLocked(trip)
@@ -155,6 +157,16 @@ export function TripRow({
             <div className="min-w-0">
               <TripFuelSummary summary={fuelSummary} showEfficiency />
             </div>
+          </div>
+
+          <div className="flex justify-end border-t border-gray-100 pt-2">
+            <button
+              type="button"
+              onClick={onDelete}
+              className="inline-flex min-h-12 items-center justify-center rounded-md border border-red-200 bg-white px-3 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
+            >
+              Eliminar
+            </button>
           </div>
         </div>
       </article>

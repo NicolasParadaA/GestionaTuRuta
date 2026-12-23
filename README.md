@@ -5,6 +5,7 @@ Aplicación web mobile-first para que un camionero registre sus fletes, abonos, 
 ## Qué hace
 
 - **Fletes:** alta y edición progresiva (se puede guardar un flete incompleto y completarlo después), con estado terminado.
+- **Papelera:** eliminar un flete lo guarda 30 días junto con sus gastos, cargas de combustible y abonos; se puede restaurar o borrar definitivamente, y los fletes con 30 días se purgan automáticamente.
 - **Abonos:** pagos parciales de un flete, con fecha, monto y concepto opcionales.
 - **Gastos:** gastos por flete y gastos generales, con categorías, resumen mensual y lista de movimientos.
 - **Combustible:** cargas con litros y kilómetros para calcular el rendimiento en km/L.
@@ -124,7 +125,7 @@ PRODUCT.md                 definición del producto
 
 El frontend es una SPA estática que se sirve por separado de la API. **La API es la única fuente de datos de negocio:** fletes, combustible, abonos y gastos se leen y guardan con `fetch` a través de los adaptadores de `Frontend/src/features/fletes/data/`. Al iniciar, la app elimina las claves antiguas de `localStorage` (`fletes.v1`, `gastos.v1`, `migracion.json`, `fletes-anidados.v1`); ninguna pantalla lee ni escribe datos de negocio en el navegador. Los datos viejos que queden no se migran ni se muestran.
 
-La API Express usa Drizzle sobre PostgreSQL. Las lecturas son `GET`; las listas de gastos se reemplazan con `PUT /expenses` y `PUT /trips/:tripId/expenses`; el estado terminado se cambia con `PUT /trips/:id/finished`. Los errores usan el sobre `{"error":{"message":"..."}}` y los cuerpos JSON tienen un límite de `100kb` (`400`/`413`/`415`). Cada respuesta incluye `X-Request-Id`, `X-Content-Type-Options: nosniff` y `Cache-Control: no-store`; los errores no controlados se registran como JSON con campos permitidos (sin PII ni SQL). El servidor maneja `SIGTERM`/`SIGINT` con drenado de peticiones y cierre de conexiones.
+La API Express usa Drizzle sobre PostgreSQL. Las lecturas son `GET`; las listas de gastos se reemplazan con `PUT /expenses` y `PUT /trips/:tripId/expenses`; el estado terminado se cambia con `PUT /trips/:id/finished`. Eliminar un flete lo mueve a la papelera con `DELETE /trips/:id`, y desde `GET /trips/trash` se restaura con `POST /trips/:id/restore` o se borra definitivamente con `DELETE /trips/:id/permanent`. Los errores usan el sobre `{"error":{"message":"..."}}` y los cuerpos JSON tienen un límite de `100kb` (`400`/`413`/`415`). Cada respuesta incluye `X-Request-Id`, `X-Content-Type-Options: nosniff` y `Cache-Control: no-store`; los errores no controlados se registran como JSON con campos permitidos (sin PII ni SQL). El servidor maneja `SIGTERM`/`SIGINT` con drenado de peticiones y cierre de conexiones.
 
 ### Caché y estados de carga
 
@@ -138,6 +139,12 @@ Cada flete guarda un estado `finished` (falso por defecto). En «Mis fletes» la
 
 La API expone `PUT /trips/:id/finished` con `{ "finished": boolean }` y, mientras el flete está terminado, responde `409 {"error":{"message":"Trip is finished"}}` ante cambios en el flete o en sus gastos (incluidos los cambios desde «Mis gastos», donde además se deshabilitan los controles de gastos de un flete terminado).
 
+### Papelera y retención de 30 días
+
+Eliminar un flete desde «Mis fletes» pide confirmación y lo mueve a la papelera junto con sus gastos, cargas de combustible y abonos; nada se borra físicamente en ese momento. Las lecturas y escrituras activas (`GET /trips`, `GET /trips/:id`, `PUT /trips/:id`, `PUT /trips/:id/finished`, `PUT /trips/:id/expenses` y `GET /expenses`) ocultan los fletes en papelera y sus gastos, y `POST /trips` con el id de un flete en papelera responde `409` sin resucitarlo. `PUT /expenses` conserva los gastos en papelera y solo reescribe los activos.
+
+`GET /trips/trash` lista los fletes eliminados, del más reciente al más antiguo, con `deletedAt` y sus gastos. «Papelera» (`/fletes/papelera`) muestra cada flete con su resumen interno y permite «Restaurar» o «Eliminar definitivamente»; ambas acciones actualizan la caché compartida de «Mis fletes» y «Mis gastos» sin recargar. La pantalla indica que los fletes eliminados se guardan 30 días y después se borran definitivamente. Un proceso de purga borra los fletes con `deletedAt <= ahora - 30 días` (con sus gastos y los hijos en cascada) al arrancar el servidor y cada hora con un temporizador `unref`; los fallos se registran sin datos sensibles.
+
 ### Endpoints de la API
 
 | Método y ruta | Acceso | Comportamiento |
@@ -147,14 +154,18 @@ La API expone `PUT /trips/:id/finished` con `{ "finished": boolean }` y, mientra
 | `POST /auth/login` | Público | Body `{username, password}`; `200 {"user":{"username":"..."}}` con cookie de sesión; body malformado `400 {"error":{"message":"Invalid credentials payload"}}`; credenciales incorrectas `401 {"error":{"message":"Invalid credentials"}}`. |
 | `GET /auth/me` | Público (según cookie) | `200 {"user":{"username":"..."}}` con sesión válida; si no, `401 {"error":{"message":"Not authenticated"}}`. |
 | `POST /auth/logout` | Público | `200 {"ok":true}` y limpia la cookie de sesión. |
-| `GET /trips` | Sesión | Lista los fletes guardados. |
-| `GET /trips/:id` | Sesión | Devuelve un flete o `404 {"error":{"message":"Trip not found"}}`. |
-| `POST /trips` | Sesión | Crea un flete; es idempotente: mismo contenido con el mismo `id` devuelve `200`, contenido distinto `409`. |
-| `PUT /trips/:id` | Sesión | Actualiza un flete; `404` si no existe y `409` si está terminado. |
-| `PUT /trips/:id/finished` | Sesión | Cambia `{finished: boolean}`; `409` si intenta editar datos de un flete terminado. |
-| `PUT /trips/:tripId/expenses` | Sesión | Reemplaza los gastos de un flete; `404` si el flete no existe y `409` si está terminado. |
-| `GET /expenses` | Sesión | Lista todos los gastos. |
-| `PUT /expenses` | Sesión | Reemplaza la lista completa de gastos (con merge/removidos). |
+| `GET /trips` | Sesión | Lista los fletes activos (excluye la papelera). |
+| `GET /trips/trash` | Sesión | Lista los fletes en papelera por borrado más reciente, con `deletedAt` y sus gastos. |
+| `GET /trips/:id` | Sesión | Devuelve un flete activo o `404 {"error":{"message":"Trip not found"}}`. |
+| `POST /trips` | Sesión | Crea un flete; es idempotente: mismo contenido con el mismo `id` devuelve `200`, contenido distinto o id en papelera `409`. |
+| `PUT /trips/:id` | Sesión | Actualiza un flete activo; `404` si no existe o está en papelera y `409` si está terminado. |
+| `PUT /trips/:id/finished` | Sesión | Cambia `{finished: boolean}` de un flete activo; `409` si intenta editar datos de un flete terminado. |
+| `DELETE /trips/:id` | Sesión | Mueve el flete y sus gastos a la papelera; `204` o `404` si no existe o ya está en papelera. |
+| `POST /trips/:id/restore` | Sesión | Restaura un flete en papelera con sus datos; `200` con el flete o `404`. |
+| `DELETE /trips/:id/permanent` | Sesión | Borra definitivamente un flete en papelera; `204`, `404` si falta y `409 {"error":{"message":"Trip is not in trash"}}` si está activo. |
+| `PUT /trips/:tripId/expenses` | Sesión | Reemplaza los gastos de un flete activo; `404` si no existe o está en papelera y `409` si está terminado. |
+| `GET /expenses` | Sesión | Lista los gastos activos (excluye los de fletes en papelera). |
+| `PUT /expenses` | Sesión | Reemplaza los gastos activos (con merge/removidos) y conserva los de la papelera. |
 
 Las rutas `/trips`, `/trips/*`, `/expenses` y `/expenses/*` exigen una cookie de sesión válida; sin ella o con un token manipulado o expirado responden `401 {"error":{"message":"Not authenticated"}}`. `/health`, `/ready` y `/auth/*` quedan públicos.
 
@@ -165,16 +176,16 @@ La autenticación la implementa la propia aplicación, no Caddy: no hay Basic Au
 - **Configuración obligatoria del backend:** `AUTH_USERNAME` (no vacío, máximo 100 caracteres), `AUTH_PASSWORD_HASH` con formato `scrypt$<salt_base64url>$<hash_base64url>` (scrypt N=16384, r=8, p=1, keylen 64) y `AUTH_SESSION_SECRET` de al menos 32 caracteres. La validación del entorno nunca imprime valores de secretos ni hashes.
 - **Contraseña y comparación:** `verifyPassword` usa scrypt y comparación en tiempo constante (`timingSafeEqual`); el login ejecuta el mismo trabajo aunque el usuario no exista o la contraseña sea incorrecta.
 - **Cookie de sesión:** nombre `gestion_rutas_session`, token stateless firmado con HMAC-SHA256, expiración de 7 días, `HttpOnly; SameSite=Lax; Path=/` y `Secure` cuando `NODE_ENV=production`.
-- **Frontend:** la ruta pública `/login` muestra la pantalla «Iniciar sesión» con «Usuario», «Contraseña», botón «Entrar» y el error «Usuario o contraseña incorrectos». Las rutas de la app (`/`, `/fletes`, `/fletes/nuevo`, `/fletes/:tripId/editar`, `/gastos`) pasan por `RequireAuth`: mientras consulta `/auth/me` muestra «Cargando sesión»; si no hay sesión redirige a `/login` guardando la ruta original; si ya hay sesión, `/login` redirige a esa ruta o a Inicio. Un `401` de una API protegida devuelve a `/login` con el aviso «Tu sesión expiró. Inicia sesión nuevamente.». El control «Cerrar sesión» está en la barra de escritorio y en las cabeceras móviles; cierra la sesión en la API, limpia la caché de consultas y vuelve a `/login`.
+- **Frontend:** la ruta pública `/login` muestra la pantalla «Iniciar sesión» con «Usuario», «Contraseña», botón «Entrar» y el error «Usuario o contraseña incorrectos». Las rutas de la app (`/`, `/fletes`, `/fletes/nuevo`, `/fletes/:tripId/editar`, `/fletes/papelera`, `/gastos`) pasan por `RequireAuth`: mientras consulta `/auth/me` muestra «Cargando sesión»; si no hay sesión redirige a `/login` guardando la ruta original; si ya hay sesión, `/login` redirige a esa ruta o a Inicio. Un `401` de una API protegida devuelve a `/login` con el aviso «Tu sesión expiró. Inicia sesión nuevamente.». El control «Cerrar sesión» está en la barra de escritorio y en las cabeceras móviles; cierra la sesión en la API, limpia la caché de consultas y vuelve a `/login`.
 - **Generación de secretos y rotación:** el procedimiento de producción, con `hashPassword`, `openssl rand -base64 48` y la invalidación de sesiones al rotar `AUTH_SESSION_SECRET`, está en [deploy/README.md](deploy/README.md).
 
 ## Pruebas
 
 | Suite | Comando | Cobertura actual |
 | --- | --- | --- |
-| Backend | `cd Backend && npm test` | **154 pruebas** de configuración, entorno, base de datos, HTTP, observabilidad, migraciones, fletes, gastos y autenticación, contra esquemas temporales de PostgreSQL. |
+| Backend | `cd Backend && npm test` | **161 pruebas** de configuración, entorno, base de datos, HTTP, observabilidad, migraciones, fletes, gastos, papelera y autenticación, contra esquemas temporales de PostgreSQL. |
 | Frontend unitario | `cd Frontend && npm run test:unit` | **97 pruebas** de dominio puro y helpers (estados, saldo, rendimiento, resumen mensual, orden, categorías, movimientos, fechas, números, sesión y logout). |
-| Frontend E2E | `cd Frontend && npm run test:e2e` | **166 pruebas en 46 archivos de spec** con Playwright/Chromium: login y sesión, logout con reintento, caché, estados de carga, fletes terminados, gastos, combustible, abonos, navegación y layouts. |
+| Frontend E2E | `cd Frontend && npm run test:e2e` | **173 pruebas en 47 archivos de spec** con Playwright/Chromium: login y sesión, logout con reintento, caché, estados de carga, fletes terminados, papelera y retención, gastos, combustible, abonos, navegación y layouts. |
 
 Las pruebas del backend usan conexiones y esquemas temporales propios y no tocan los datos reales. La suite E2E levanta la API Express y un esquema PostgreSQL aislado por worker (`gestion_rutas_e2e_w<N>`) que se crea, migra y borra por corrida; cada prueba se autentica con el login real (`POST /auth/login`) usando un fixture, sin bypass de producción. La ejecución local, puertos y variables de la suite están en [Frontend/e2e/README.md](Frontend/e2e/README.md).
 
@@ -200,7 +211,7 @@ cd Backend
 npm run db:migrate
 ```
 
-El runner es idempotente: aplica solo pendientes, registra lo aplicado en `drizzle.__drizzle_migrations` y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción (omite índices válidos y elimina índices inválidos antes de reintentar). En producción, usa una conexión directa o session/direct (puerto 5432), no el transaction pooler (6543), y haz un backup antes de migrar. Para comprobar la conectividad antes de levantar la API está `npm run db:check`. El procedimiento de producción y rollback está en [deploy/README.md](deploy/README.md).
+El runner es idempotente: aplica solo pendientes, registra lo aplicado en `drizzle.__drizzle_migrations` y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción (omite índices válidos y elimina índices inválidos antes de reintentar). La migración `0006_add_trash_deleted_at` agrega `deleted_at` nullable a `trips` y `expenses`; en producción, respalda primero, aplícala con `npm run db:migrate` usando conexión directa o session/direct (puerto 5432, no el transaction pooler 6543) y luego recrea la API. La purga de la papelera corre al arrancar y cada hora. Para comprobar la conectividad antes de levantar la API está `npm run db:check`. El procedimiento de producción y rollback está en [deploy/README.md](deploy/README.md).
 
 ## Despliegue en producción
 

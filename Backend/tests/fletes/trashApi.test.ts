@@ -1,0 +1,457 @@
+import assert from 'node:assert/strict'
+import test, { type TestContext } from 'node:test'
+import { createApp } from '../../src/app.js'
+import type { ExpenseRecord } from '../../src/features/fletes/expenseRepository.js'
+import {
+  listExpenses,
+  replaceAllExpenses,
+} from '../../src/features/fletes/expenseRepository.js'
+import { expenses } from '../../src/features/fletes/expenseSchema.js'
+import { advances, fuelLoads, trips } from '../../src/features/fletes/tripSchema.js'
+import type { TripRecord } from '../../src/features/fletes/tripRepository.js'
+import {
+  listTrashTrips,
+  purgeExpiredTrash,
+  saveTrip,
+  trashTrip,
+} from '../../src/features/fletes/tripRepository.js'
+import { installTestAuthEnv, installTestSession } from '../support/auth.js'
+import { createTestDatabase } from '../support/testDatabase.js'
+import { startTestServer } from '../support/testServer.js'
+
+installTestAuthEnv()
+
+const FIXTURE: TripRecord = {
+  id: 'flete-papelera-1',
+  updatedAt: '2026-03-14T10:00:00.000Z',
+  date: '2026-03-14',
+  guide: 'GR-4821',
+  origin: 'Rosario',
+  destination: 'Cordoba',
+  product: 'Soja',
+  weight: 1250.5,
+  startOdometer: 104200.25,
+  endOdometer: 104518.75,
+  finished: false,
+  fuelLoads: [{ id: 'carga-1', odometer: 104300, liters: 35, amount: 48000 }],
+  advances: [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }],
+  departure: '08:15',
+  arrival: '13:40',
+  notes: 'Descarga en playa 3',
+}
+
+const TRIP_EXPENSE: ExpenseRecord = {
+  id: 'gasto-papelera-1',
+  tripId: FIXTURE.id,
+  date: '2026-03-14',
+  concept: 'Peaje',
+  amount: 1500.5,
+  category: 'toll',
+  needsReview: false,
+}
+
+const GENERAL_EXPENSE: ExpenseRecord = {
+  id: 'gasto-general-1',
+  tripId: null,
+  date: '2026-03-14',
+  concept: 'Almuerzo',
+  amount: 1200,
+  category: 'other',
+  needsReview: false,
+}
+
+async function setupApi(t: TestContext) {
+  const testDatabase = await createTestDatabase('test_trash_api')
+  const server = await startTestServer(createApp(testDatabase.database))
+  await installTestSession(t, server.baseUrl)
+
+  t.after(async () => {
+    await server.close()
+    await testDatabase.drop()
+  })
+
+  return { baseUrl: server.baseUrl, database: testDatabase.database }
+}
+
+async function postTrip(baseUrl: string, trip: TripRecord): Promise<Response> {
+  return fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(trip),
+  })
+}
+
+async function putExpenses(baseUrl: string, body: unknown): Promise<Response> {
+  return fetch(`${baseUrl}/expenses`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+test('DELETE /trips/:id oculta el flete y sus gastos de las APIs activas y los conserva en la papelera', async (t) => {
+  const { baseUrl } = await setupApi(t)
+
+  const created = await postTrip(baseUrl, FIXTURE)
+  assert.equal(created.status, 201)
+  const createdBody = (await created.json()) as Record<string, unknown>
+  assert.equal('deletedAt' in createdBody, false)
+
+  const seededExpenses = await putExpenses(baseUrl, {
+    expenses: [GENERAL_EXPENSE, TRIP_EXPENSE],
+  })
+  assert.equal(seededExpenses.status, 200)
+
+  const missingDelete = await fetch(`${baseUrl}/trips/flete-inexistente`, { method: 'DELETE' })
+  assert.equal(missingDelete.status, 404)
+  assert.deepStrictEqual(await missingDelete.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  const deleted = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, { method: 'DELETE' })
+  assert.equal(deleted.status, 204)
+  assert.equal(await deleted.text(), '')
+
+  const deletedAgain = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, { method: 'DELETE' })
+  assert.equal(deletedAgain.status, 404)
+  assert.deepStrictEqual(await deletedAgain.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  const listedTrips = await fetch(`${baseUrl}/trips`)
+  assert.equal(listedTrips.status, 200)
+  assert.deepStrictEqual(await listedTrips.json(), [])
+
+  const fetchedTrip = await fetch(`${baseUrl}/trips/${FIXTURE.id}`)
+  assert.equal(fetchedTrip.status, 404)
+  assert.deepStrictEqual(await fetchedTrip.json(), { error: { message: 'Trip not found' } })
+
+  const updateTripResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...FIXTURE, notes: 'No debe guardarse' }),
+  })
+  assert.equal(updateTripResponse.status, 404)
+
+  const finishedTripResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}/finished`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finished: true }),
+  })
+  assert.equal(finishedTripResponse.status, 404)
+
+  const tripExpensesResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}/expenses`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expenses: [] }),
+  })
+  assert.equal(tripExpensesResponse.status, 404)
+
+  const listedExpenses = await fetch(`${baseUrl}/expenses`)
+  assert.equal(listedExpenses.status, 200)
+  assert.deepStrictEqual(await listedExpenses.json(), [GENERAL_EXPENSE])
+
+  const trashResponse = await fetch(`${baseUrl}/trips/trash`)
+  assert.equal(trashResponse.status, 200)
+  const trash = (await trashResponse.json()) as Array<Record<string, unknown>>
+  assert.equal(trash.length, 1)
+  const trashed = trash[0]
+  assert.ok(trashed !== undefined)
+  assert.equal(typeof trashed['deletedAt'], 'string')
+  assert.equal(Number.isNaN(Date.parse(trashed['deletedAt'] as string)), false)
+  assert.deepStrictEqual(trashed, {
+    ...FIXTURE,
+    deletedAt: trashed['deletedAt'],
+    expenses: [TRIP_EXPENSE],
+  })
+})
+
+test('POST /trips con el id de un flete en papelera responde 409 sin restaurarlo ni sobrescribirlo', async (t) => {
+  const { baseUrl } = await setupApi(t)
+
+  assert.equal((await postTrip(baseUrl, FIXTURE)).status, 201)
+  assert.equal((await fetch(`${baseUrl}/trips/${FIXTURE.id}`, { method: 'DELETE' })).status, 204)
+
+  const response = await postTrip(baseUrl, FIXTURE)
+  assert.equal(response.status, 409)
+  assert.deepStrictEqual(await response.json(), {
+    error: { message: 'Trip already exists' },
+  })
+
+  const trashResponse = await fetch(`${baseUrl}/trips/trash`)
+  const trash = (await trashResponse.json()) as Array<Record<string, unknown>>
+  assert.equal(trash.length, 1)
+  assert.equal(trash[0]?.['id'], FIXTURE.id)
+})
+
+test('GET /trips/trash ordena los fletes por borrado más reciente primero', async (t) => {
+  const { baseUrl, database } = await setupApi(t)
+
+  for (const id of ['flete-viejo', 'flete-nuevo']) {
+    const core = { ...FIXTURE_CORE, id, updatedAt: '2026-03-14T10:00:00.000Z' }
+    const saved = await saveTrip(database, core)
+    assert.equal(saved.id, id)
+  }
+
+  assert.equal(
+    await trashTrip(database, 'flete-viejo', '2026-03-14T10:00:00.000Z'),
+    true,
+  )
+  assert.equal(
+    await trashTrip(database, 'flete-nuevo', '2026-03-15T10:00:00.000Z'),
+    true,
+  )
+
+  const response = await fetch(`${baseUrl}/trips/trash`)
+  assert.equal(response.status, 200)
+  const trash = (await response.json()) as Array<{ id: string }>
+  assert.deepStrictEqual(
+    trash.map((trip) => trip.id),
+    ['flete-nuevo', 'flete-viejo'],
+  )
+})
+
+test('POST /trips/:id/restore devuelve el flete activo con sus gastos, cargas y abonos', async (t) => {
+  const { baseUrl } = await setupApi(t)
+
+  assert.equal((await postTrip(baseUrl, FIXTURE)).status, 201)
+  assert.equal(
+    (await putExpenses(baseUrl, { expenses: [GENERAL_EXPENSE, TRIP_EXPENSE] })).status,
+    200,
+  )
+  assert.equal((await fetch(`${baseUrl}/trips/${FIXTURE.id}`, { method: 'DELETE' })).status, 204)
+
+  const restoreResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}/restore`, {
+    method: 'POST',
+  })
+  assert.equal(restoreResponse.status, 200)
+  const restored = (await restoreResponse.json()) as Record<string, unknown>
+  assert.deepStrictEqual(restored, FIXTURE)
+  assert.equal('deletedAt' in restored, false)
+
+  const listedTrips = await fetch(`${baseUrl}/trips`)
+  assert.deepStrictEqual(await listedTrips.json(), [FIXTURE])
+
+  const listedExpenses = await fetch(`${baseUrl}/expenses`)
+  assert.deepStrictEqual(await listedExpenses.json(), [GENERAL_EXPENSE, TRIP_EXPENSE])
+
+  const trashResponse = await fetch(`${baseUrl}/trips/trash`)
+  assert.deepStrictEqual(await trashResponse.json(), [])
+
+  const restoreAgain = await fetch(`${baseUrl}/trips/${FIXTURE.id}/restore`, {
+    method: 'POST',
+  })
+  assert.equal(restoreAgain.status, 404)
+  assert.deepStrictEqual(await restoreAgain.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  const restoreMissing = await fetch(`${baseUrl}/trips/flete-inexistente/restore`, {
+    method: 'POST',
+  })
+  assert.equal(restoreMissing.status, 404)
+  assert.deepStrictEqual(await restoreMissing.json(), {
+    error: { message: 'Trip not found' },
+  })
+})
+
+test('DELETE /trips/:id/permanent solo borra fletes en papelera con sus gastos, cargas y abonos', async (t) => {
+  const { baseUrl, database } = await setupApi(t)
+
+  assert.equal((await postTrip(baseUrl, FIXTURE)).status, 201)
+  assert.equal(
+    (await putExpenses(baseUrl, { expenses: [GENERAL_EXPENSE, TRIP_EXPENSE] })).status,
+    200,
+  )
+
+  const activePermanent = await fetch(`${baseUrl}/trips/${FIXTURE.id}/permanent`, {
+    method: 'DELETE',
+  })
+  assert.equal(activePermanent.status, 409)
+  assert.deepStrictEqual(await activePermanent.json(), {
+    error: { message: 'Trip is not in trash' },
+  })
+
+  const activeStillThere = await fetch(`${baseUrl}/trips/${FIXTURE.id}`)
+  assert.equal(activeStillThere.status, 200)
+
+  const missingPermanent = await fetch(`${baseUrl}/trips/flete-inexistente/permanent`, {
+    method: 'DELETE',
+  })
+  assert.equal(missingPermanent.status, 404)
+  assert.deepStrictEqual(await missingPermanent.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  assert.equal((await fetch(`${baseUrl}/trips/${FIXTURE.id}`, { method: 'DELETE' })).status, 204)
+
+  const purged = await fetch(`${baseUrl}/trips/${FIXTURE.id}/permanent`, {
+    method: 'DELETE',
+  })
+  assert.equal(purged.status, 204)
+  assert.equal(await purged.text(), '')
+
+  const trashResponse = await fetch(`${baseUrl}/trips/trash`)
+  assert.deepStrictEqual(await trashResponse.json(), [])
+  const listedExpenses = await fetch(`${baseUrl}/expenses`)
+  assert.deepStrictEqual(await listedExpenses.json(), [GENERAL_EXPENSE])
+
+  const remainingTrips = await database.select().from(trips)
+  const remainingLoads = await database.select().from(fuelLoads)
+  const remainingAdvances = await database.select().from(advances)
+  const remainingExpenses = await database.select().from(expenses)
+  assert.deepStrictEqual(remainingTrips, [])
+  assert.deepStrictEqual(remainingLoads, [])
+  assert.deepStrictEqual(remainingAdvances, [])
+  assert.deepStrictEqual(
+    remainingExpenses.map((expense) => expense.id),
+    [GENERAL_EXPENSE.id],
+  )
+
+  const missingAfterPurge = await fetch(`${baseUrl}/trips/${FIXTURE.id}/permanent`, {
+    method: 'DELETE',
+  })
+  assert.equal(missingAfterPurge.status, 404)
+})
+
+test('PUT /expenses preserva los gastos de fletes en papelera y solo reescribe los activos', async (t) => {
+  const { baseUrl } = await setupApi(t)
+
+  const otherTrip: TripRecord = { ...FIXTURE, id: 'flete-activo-2' }
+  assert.equal((await postTrip(baseUrl, FIXTURE)).status, 201)
+  assert.equal((await postTrip(baseUrl, otherTrip)).status, 201)
+
+  const otherExpense: ExpenseRecord = {
+    ...TRIP_EXPENSE,
+    id: 'gasto-activo-2',
+    tripId: otherTrip.id,
+    concept: 'Estacionamiento',
+  }
+  assert.equal(
+    (
+      await putExpenses(baseUrl, {
+        expenses: [GENERAL_EXPENSE, TRIP_EXPENSE, otherExpense],
+      })
+    ).status,
+    200,
+  )
+
+  assert.equal((await fetch(`${baseUrl}/trips/${FIXTURE.id}`, { method: 'DELETE' })).status, 204)
+
+  const updatedGeneral: ExpenseRecord = { ...GENERAL_EXPENSE, concept: 'Almuerzo editado' }
+  const newGeneral: ExpenseRecord = {
+    ...GENERAL_EXPENSE,
+    id: 'gasto-general-2',
+    concept: 'Lavado',
+  }
+  const replaceResponse = await putExpenses(baseUrl, {
+    expenses: [updatedGeneral, newGeneral],
+    removed: [TRIP_EXPENSE.id],
+  })
+  assert.equal(replaceResponse.status, 200)
+  assert.deepStrictEqual(await replaceResponse.json(), [
+    updatedGeneral,
+    otherExpense,
+    newGeneral,
+  ])
+
+  const listed = await fetch(`${baseUrl}/expenses`)
+  assert.deepStrictEqual(await listed.json(), [updatedGeneral, otherExpense, newGeneral])
+
+  const trashResponse = await fetch(`${baseUrl}/trips/trash`)
+  const trash = (await trashResponse.json()) as Array<{ expenses: ExpenseRecord[] }>
+  assert.deepStrictEqual(trash[0]?.expenses, [TRIP_EXPENSE])
+
+  const restore = await fetch(`${baseUrl}/trips/${FIXTURE.id}/restore`, { method: 'POST' })
+  assert.equal(restore.status, 200)
+  const restoredExpenses = await fetch(`${baseUrl}/expenses`)
+  const restoredList = (await restoredExpenses.json()) as ExpenseRecord[]
+  assert.deepStrictEqual(
+    restoredList.filter((expense) => expense.id === TRIP_EXPENSE.id),
+    [TRIP_EXPENSE],
+  )
+})
+
+test('la purga automática conserva 29 días y borra 30 y 31 días con cascada de hijos', async (t) => {
+  const testDatabase = await createTestDatabase('test_trash_purge')
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+  const database = testDatabase.database
+  const now = new Date('2026-12-31T12:00:00.000Z')
+
+  const seedTrashedTrip = async (
+    id: string,
+    deletedAt: string,
+  ): Promise<ExpenseRecord> => {
+    await saveTrip(database, {
+      ...FIXTURE_CORE,
+      id,
+      fuelLoads: [{ id: `${id}-carga`, odometer: 100, liters: 10, amount: 1000 }],
+      advances: [{ id: `${id}-abono`, date: '2026-03-14', concept: 'Peaje', amount: 500 }],
+    })
+    const expense: ExpenseRecord = {
+      ...TRIP_EXPENSE,
+      id: `${id}-gasto`,
+      tripId: id,
+      concept: `Gasto ${id}`,
+    }
+    await replaceAllExpenses(database, [expense])
+    assert.equal(await trashTrip(database, id, deletedAt), true)
+    return expense
+  }
+
+  const keptExpense = await seedTrashedTrip('flete-29-dias', '2026-12-02T12:00:00.000Z')
+  await seedTrashedTrip('flete-30-dias', '2026-12-01T12:00:00.000Z')
+  await seedTrashedTrip('flete-31-dias', '2026-11-30T12:00:00.000Z')
+
+  const purgedCount = await purgeExpiredTrash(database, now)
+  assert.equal(purgedCount, 2)
+
+  const remainingTrash = await listTrashTrips(database)
+  assert.deepStrictEqual(
+    remainingTrash.map((trip) => trip.id),
+    ['flete-29-dias'],
+  )
+  assert.deepStrictEqual(remainingTrash[0]?.expenses, [keptExpense])
+
+  const remainingExpenses = await listExpenses(database)
+  assert.deepStrictEqual(remainingExpenses, [])
+
+  const storedTrips = await database.select().from(trips)
+  const storedLoads = await database.select().from(fuelLoads)
+  const storedAdvances = await database.select().from(advances)
+  const storedExpenses = await database.select().from(expenses)
+  assert.deepStrictEqual(
+    storedTrips.map((trip) => trip.id),
+    ['flete-29-dias'],
+  )
+  assert.deepStrictEqual(
+    storedLoads.map((load) => load.tripId),
+    ['flete-29-dias'],
+  )
+  assert.deepStrictEqual(
+    storedAdvances.map((advance) => advance.tripId),
+    ['flete-29-dias'],
+  )
+  assert.deepStrictEqual(
+    storedExpenses.map((expense) => expense.id),
+    [keptExpense.id],
+  )
+})
+
+const FIXTURE_CORE = {
+  id: 'flete-core',
+  updatedAt: '2026-03-14T10:00:00.000Z',
+  date: '2026-03-14',
+  guide: 'GR-4821',
+  origin: 'Rosario',
+  destination: 'Cordoba',
+  product: 'Soja',
+  weight: 1250.5,
+  startOdometer: 104200.25,
+  endOdometer: 104518.75,
+  departure: '08:15',
+  arrival: '13:40',
+  notes: 'Descarga en playa 3',
+}

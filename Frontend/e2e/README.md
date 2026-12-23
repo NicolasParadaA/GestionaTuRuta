@@ -53,7 +53,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **166 tests across 46 spec files**. Pure domain rules live separately
+The E2E suite currently has **173 tests across 47 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -62,7 +62,7 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   `apiTrips.ts` seeds trips with their fuel loads and advances through the API, and
   `apiExpenses.ts` seeds expenses through `PUT /expenses`. The shared `seedApiTripsWithExpenses`
   helper seeds trips first and, only when the expenses argument is supplied, expenses before
-  installing the fixed clock.
+  installing the fixed clock; `trashTripViaApi` soft-deletes a seeded trip for trash specs.
 - **Login and session (`auth/`)**: `auth.spec.ts` covers the unauthenticated redirect with return
   path, wrong credentials, pending spinner, successful login and reload persistence, logout
   clearing session and query cache on desktop and mobile, and the session-expired 401 redirect
@@ -86,6 +86,10 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   retry without zero/empty flashes, cached data preserved when a background refetch fails, and
   offline/network timeout copy with recovery, and a rejected lazy route chunk showing the
   «No pudimos cargar la pantalla» error with retry/reload recovery.
+- **Trash and 30-day retention (`trash.spec.ts`)**: cancel/confirm deleting a trip from «Mis fletes»,
+  immediate removal from «Mis fletes» and «Mis gastos», the «Papelera» screen with retained summary,
+  deletion time and 30-day retention notice, restore returning the trip and its expense, permanent
+  delete with confirmation, mobile/desktop access and 48 px touch targets.
 - **Finished trips (`finished/`) and expense protection**: `list.spec.ts` covers the red «Sin terminar» / green «Terminado» indicators, the «Sin terminar» and «Terminados» sections with date ordering inside each group, «Seguir editando» on every unfinished trip and its absence on finished ones; `editor.spec.ts` covers finish/reopen confirmations, read-only finished editing, cache refresh and API 409 lock; `expenses/protection.spec.ts` covers blocked editing/deleting of expenses assigned to finished trips while general and unfinished-trip expenses stay editable.
 - **Shell, navigation and original trip flows**: `navigation.spec.ts` and `desktop-layout.spec.ts`
   cover the desktop top bar, skip link, mobile/desktop headers, responsive editor columns and

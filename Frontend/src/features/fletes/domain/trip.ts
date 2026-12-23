@@ -75,3 +75,9 @@ export type Trip = {
    */
   expenses: Expense[]
 }
+
+/** A trashed trip as returned by `GET /trips/trash`, with its deletion time and preserved expenses. */
+export type TrashedTrip = Trip & {
+  deletedAt: string
+  expenses: Expense[]
+}

@@ -19,6 +19,7 @@ export const expenses = pgTable(
     amount: doublePrecision('amount'),
     category: text('category').$type<'fuel' | 'toll' | 'other'>().notNull(),
     needsReview: boolean('needs_review').notNull(),
+    deletedAt: text('deleted_at'),
   },
   (table) => [
     index('expenses_trip_id_position_idx').on(table.tripId, table.position),

@@ -1,14 +1,15 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import type { Expense } from '../domain/expense'
-import type { Trip } from '../domain/trip'
+import type { TrashedTrip, Trip } from '../domain/trip'
 import { listExpensesFromApi } from './apiExpenseRepository'
-import { getTripFromApi, listTripsFromApi } from './apiTripRepository'
+import { getTripFromApi, listTrashFromApi, listTripsFromApi } from './apiTripRepository'
 
-/** Claves compartidas de la caché de fletes, gastos y el detalle de un flete. */
+/** Shared cache keys for trips, expenses, a single trip detail and the trash list. */
 export const queryKeys = {
   trips: ['trips'] as const,
   trip: (id: string) => ['trips', id] as const,
   expenses: ['expenses'] as const,
+  trash: ['trips-trash'] as const,
 }
 
 export function useTripsQuery() {
@@ -25,6 +26,10 @@ export function useTripQuery(tripId: string) {
     queryFn: () => getTripFromApi(tripId),
     enabled: tripId !== '',
   })
+}
+
+export function useTrashQuery() {
+  return useQuery({ queryKey: queryKeys.trash, queryFn: listTrashFromApi })
 }
 
 /** Espera una lectura en vuelo de la lista para que su respuesta vieja no pise el cambio. */
@@ -112,4 +117,79 @@ export async function storeAllExpensesInCache(
   if (query?.state.fetchStatus !== 'fetching') return
   await settleExpensesQuery(client)
   client.setQueryData<Expense[]>(queryKeys.expenses, [...expenses])
+}
+
+/** Waits for an in-flight trash read so an older response cannot overwrite a mutation. */
+async function settleTrashQuery(client: QueryClient): Promise<void> {
+  const query = client.getQueryCache().find({ queryKey: queryKeys.trash, exact: true })
+  if (query?.state.fetchStatus !== 'fetching') return
+  await client
+    .query({ queryKey: queryKeys.trash, queryFn: listTrashFromApi })
+    .catch(() => undefined)
+}
+
+/** Removes a soft-deleted trip and its expenses from the active caches. */
+export async function storeTripTrashedInCache(
+  client: QueryClient,
+  tripId: string,
+): Promise<void> {
+  await Promise.all([settleTripsQuery(client), settleExpensesQuery(client)])
+
+  client.setQueryData<Trip[]>(queryKeys.trips, (trips) =>
+    trips === undefined ? trips : trips.filter((trip) => trip.id !== tripId),
+  )
+  client.setQueryData<Expense[]>(queryKeys.expenses, (expenses) =>
+    expenses === undefined
+      ? expenses
+      : expenses.filter((expense) => expense.tripId !== tripId),
+  )
+  client.removeQueries({ queryKey: queryKeys.trip(tripId), exact: true })
+  client.removeQueries({ queryKey: queryKeys.trash, exact: true })
+}
+
+/** Returns a restored trip and its preserved expenses to the active caches and removes it from trash. */
+export async function storeTripRestoredInCache(
+  client: QueryClient,
+  restored: Trip,
+  trashed: TrashedTrip,
+): Promise<void> {
+  await Promise.all([
+    settleTripsQuery(client),
+    settleExpensesQuery(client),
+    settleTrashQuery(client),
+  ])
+
+  const trips = client.getQueryData<Trip[]>(queryKeys.trips)
+  if (trips !== undefined) {
+    const exists = trips.some((trip) => trip.id === restored.id)
+    client.setQueryData<Trip[]>(
+      queryKeys.trips,
+      exists
+        ? trips.map((trip) => (trip.id === restored.id ? restored : trip))
+        : [...trips, restored],
+    )
+  }
+
+  const expenses = client.getQueryData<Expense[]>(queryKeys.expenses)
+  if (expenses !== undefined) {
+    const existingIds = new Set(expenses.map((expense) => expense.id))
+    const additions = trashed.expenses.filter((expense) => !existingIds.has(expense.id))
+    client.setQueryData<Expense[]>(queryKeys.expenses, [...expenses, ...additions])
+  }
+
+  client.setQueryData<Trip | null>(queryKeys.trip(restored.id), restored)
+  client.setQueryData<TrashedTrip[]>(queryKeys.trash, (trash) =>
+    trash === undefined ? trash : trash.filter((trip) => trip.id !== restored.id),
+  )
+}
+
+/** Removes a permanently deleted trip from the trash cache. */
+export async function storeTripPermanentlyDeletedFromCache(
+  client: QueryClient,
+  tripId: string,
+): Promise<void> {
+  await settleTrashQuery(client)
+  client.setQueryData<TrashedTrip[]>(queryKeys.trash, (trash) =>
+    trash === undefined ? trash : trash.filter((trip) => trip.id !== tripId),
+  )
 }

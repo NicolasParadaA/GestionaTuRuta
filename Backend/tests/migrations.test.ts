@@ -39,7 +39,21 @@ test('runMigrations aplica las migraciones Drizzle de forma idempotente en un es
 
   await runMigrations(client, undefined, schema)
   const firstCount = await migrationCount(client, schema)
-  assert.ok(firstCount >= 6)
+  assert.ok(firstCount >= 7)
+
+  const deletedAtColumns = [
+    ...((await client.unsafe(
+      `SELECT table_name, is_nullable FROM information_schema.columns
+        WHERE table_schema = $1 AND column_name = 'deleted_at'
+          AND table_name IN ('trips', 'expenses')
+        ORDER BY table_name`,
+      [schema],
+    )) as unknown as Array<{ table_name: string; is_nullable: string }>),
+  ]
+  assert.deepStrictEqual(deletedAtColumns, [
+    { table_name: 'expenses', is_nullable: 'YES' },
+    { table_name: 'trips', is_nullable: 'YES' },
+  ])
 
   const expectedIndexes = [
     'expenses_trip_id_position_idx',

@@ -40,6 +40,9 @@ export const actionMessages = {
   saveTrip: 'No pudimos guardar el flete. Tus datos siguen en pantalla; inténtalo de nuevo.',
   saveTripExpenses:
     'El flete quedó guardado, pero no pudimos guardar sus gastos. Inténtalo de nuevo.',
+  deleteTrip: 'No pudimos eliminar el flete. Inténtalo de nuevo.',
+  restoreTrip: 'No pudimos restaurar el flete. Inténtalo de nuevo.',
+  permanentDeleteTrip: 'No pudimos eliminar definitivamente el flete. Inténtalo de nuevo.',
   saveExpense: 'No pudimos guardar el gasto. Tus datos siguen en pantalla; inténtalo de nuevo.',
   deleteExpense: 'No pudimos eliminar el gasto. Inténtalo de nuevo.',
   finishTrip: 'No pudimos terminar el flete. Inténtalo de nuevo.',
