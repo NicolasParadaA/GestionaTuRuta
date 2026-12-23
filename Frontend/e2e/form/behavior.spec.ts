@@ -112,7 +112,7 @@ test('al editar el badge se deriva del flete y «Ver mis fletes» queda activa',
     main(page).getByText('Escribe lo que tengas a mano. El resto puede esperar.', {
       exact: true,
     }),
-  ).toBeVisible()
+  ).toHaveCount(0)
 
   const tabs = main(page).getByRole('navigation', { name: 'Navegación principal' })
   const newTab = tabs.getByRole('link', { name: 'Nuevo flete', exact: true })

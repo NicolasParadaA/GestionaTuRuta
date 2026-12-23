@@ -34,7 +34,7 @@ test('en móvil la cabecera fija, el volver, las pestañas, el badge y Guardar a
     main(page).getByText('Escribe lo que tengas a mano. El resto puede esperar.', {
       exact: true,
     }),
-  ).toBeVisible()
+  ).toHaveCount(0)
 
   const back = main(page).getByRole('button', { name: 'Volver atrás' })
   await expect(back).toBeVisible()
@@ -84,7 +84,7 @@ test('en escritorio el estado vacío muestra Datos a la izquierda, el acordeón 
     main(page).getByText('Escribe lo que tengas a mano. El resto puede esperar.', {
       exact: true,
     }),
-  ).toBeVisible()
+  ).toHaveCount(0)
 
   const dataHeading = main(page).getByRole('heading', { level: 2, name: 'Datos del flete' })
   const sideHeading = main(page).getByRole('heading', {
@@ -99,10 +99,18 @@ test('en escritorio el estado vacío muestra Datos a la izquierda, el acordeón 
 
   await expect(main(page).getByText('Paso 1 de 4', { exact: true })).toBeVisible()
 
-  const newTab = main(page).getByRole('link', { name: 'Nuevo flete', exact: true })
-  const listTab = main(page).getByRole('link', { name: 'Ver mis fletes', exact: true })
-  await expect(newTab).toHaveAttribute('aria-current', 'page')
-  expect(await listTab.getAttribute('aria-current')).toBeNull()
+  const topBarTabs = page
+    .getByRole('banner')
+    .getByRole('navigation', { name: 'Navegación principal' })
+  await expect(topBarTabs.getByRole('link', { name: 'Nuevo flete', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await expect(
+    topBarTabs.getByRole('link', { name: 'Ver mis fletes', exact: true }),
+  ).not.toHaveAttribute('aria-current', 'page')
+  // En escritorio la navegación vive solo en la barra superior, sin pestañas duplicadas en el main.
+  await expect(main(page).getByRole('navigation')).toHaveCount(0)
 
   const save = main(page).getByRole('button', { name: 'Guardar avance' })
   await expect(save).toBeVisible()

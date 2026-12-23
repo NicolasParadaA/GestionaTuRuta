@@ -106,7 +106,6 @@ export function TripForm({
   const stepLabel = tripFormStepLabelOf(sectionContent)
   const status: TripStatus = trip === null ? 'draft' : tripStatusOf(trip)
   const title = editing ? 'Editar flete' : 'Nuevo flete'
-  const subtitle = 'Escribe lo que tengas a mano. El resto puede esperar.'
 
   const expandSection = (key: TripFormSectionKey) => {
     if (readOnly) return
@@ -282,7 +281,6 @@ export function TripForm({
                 </span>
                 {trip !== null && <TripFinishedIndicator finished={trip.finished} />}
               </div>
-              <p className="text-sm text-gray-600">{subtitle}</p>
             </div>
             <LogoutButton compact className="lg:hidden" />
           </div>
@@ -303,7 +301,6 @@ export function TripForm({
                 Guardar avance
               </button>
             )}
-            {!hasRecords && <FletesSectionTabs ariaLabel="Secciones de fletes" />}
             {renderStatusAction()}
           </div>
         </header>

@@ -271,6 +271,7 @@ test('un 401 de una API protegida por sesión vencida vuelve a /login con aviso 
   page,
 }) => {
   await loginThroughUi(page)
+  await expect(page.getByRole('main').getByText(/fletes? · \d+ en borrador/)).toBeVisible()
 
   // Simula la expiración de la cookie mientras la pantalla sigue abierta.
   await page.context().clearCookies()

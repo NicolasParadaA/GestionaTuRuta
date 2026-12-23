@@ -28,9 +28,7 @@ test('desde Inicio, «Nuevo flete» vuelve atrás a Inicio y no pasa por Mis fle
   await expect(page).toHaveURL('/')
 })
 
-test('la flecha retrocede paso a paso: Inicio → Mis fletes → Nuevo flete y de vuelta', async ({
-  page,
-}) => {
+test('alternar pestañas no apila historial: la flecha vuelve directo al menú', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await seedEmpty(page)
   await page.goto('/')
@@ -38,14 +36,17 @@ test('la flecha retrocede paso a paso: Inicio → Mis fletes → Nuevo flete y d
   await main(page).getByRole('link', { name: 'Ver mis fletes', exact: true }).click()
   await expect(page).toHaveURL('/fletes')
 
-  await page
-    .getByRole('navigation', { name: 'Navegación principal' })
-    .getByRole('link', { name: 'Nuevo flete', exact: true })
-    .click()
-  await expect(page).toHaveURL('/fletes/nuevo')
-
-  await backButton(page).click()
-  await expect(page).toHaveURL('/fletes')
+  const tabs = page.getByRole('navigation', { name: 'Navegación principal' })
+  for (const destination of [
+    ['Nuevo flete', '/fletes/nuevo'],
+    ['Ver mis fletes', '/fletes'],
+    ['Nuevo flete', '/fletes/nuevo'],
+    ['Ver mis fletes', '/fletes'],
+    ['Nuevo flete', '/fletes/nuevo'],
+  ] as const) {
+    await tabs.getByRole('link', { name: destination[0], exact: true }).click()
+    await expect(page).toHaveURL(destination[1])
+  }
 
   await backButton(page).click()
   await expect(page).toHaveURL('/')

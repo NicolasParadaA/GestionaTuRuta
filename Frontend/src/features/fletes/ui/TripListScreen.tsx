@@ -121,7 +121,9 @@ export function TripListScreen() {
           </div>
         </div>
 
-        <FletesSectionTabs className="lg:hidden" />
+        <div className="lg:hidden">
+          <FletesSectionTabs />
+        </div>
 
         <div className="hidden items-end justify-between gap-4 lg:flex">
           <div className="flex flex-col gap-1">

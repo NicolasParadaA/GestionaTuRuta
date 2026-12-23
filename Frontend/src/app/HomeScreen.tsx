@@ -122,9 +122,6 @@ export function HomeScreen() {
                   <span className="text-sm text-blue-100 lg:hidden">
                     Anota los datos que tengas a mano
                   </span>
-                  <span className="hidden text-sm text-blue-100 lg:inline">
-                    Escribe lo que tengas a mano. El resto puede esperar.
-                  </span>
                 </span>
               </span>
               <i aria-hidden="true" className="pi pi-angle-right shrink-0 text-xl lg:text-2xl" />

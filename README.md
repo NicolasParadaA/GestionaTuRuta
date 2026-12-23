@@ -174,7 +174,7 @@ La autenticación la implementa la propia aplicación, no Caddy: no hay Basic Au
 | --- | --- | --- |
 | Backend | `cd Backend && npm test` | **154 pruebas** de configuración, entorno, base de datos, HTTP, observabilidad, migraciones, fletes, gastos y autenticación, contra esquemas temporales de PostgreSQL. |
 | Frontend unitario | `cd Frontend && npm run test:unit` | **97 pruebas** de dominio puro y helpers (estados, saldo, rendimiento, resumen mensual, orden, categorías, movimientos, fechas, números, sesión y logout). |
-| Frontend E2E | `cd Frontend && npm run test:e2e` | **165 pruebas en 46 archivos de spec** con Playwright/Chromium: login y sesión, logout con reintento, caché, estados de carga, fletes terminados, gastos, combustible, abonos, navegación y layouts. |
+| Frontend E2E | `cd Frontend && npm run test:e2e` | **166 pruebas en 46 archivos de spec** con Playwright/Chromium: login y sesión, logout con reintento, caché, estados de carga, fletes terminados, gastos, combustible, abonos, navegación y layouts. |
 
 Las pruebas del backend usan conexiones y esquemas temporales propios y no tocan los datos reales. La suite E2E levanta la API Express y un esquema PostgreSQL aislado por worker (`gestion_rutas_e2e_w<N>`) que se crea, migra y borra por corrida; cada prueba se autentica con el login real (`POST /auth/login`) usando un fixture, sin bypass de producción. La ejecución local, puertos y variables de la suite están en [Frontend/e2e/README.md](Frontend/e2e/README.md).
 

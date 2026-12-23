@@ -3,7 +3,7 @@ import { cn } from '../../../lib/utils'
 
 const tabClass = (active: boolean): string =>
   cn(
-    'flex min-h-12 items-center justify-center rounded-md px-3 py-2 text-xs font-medium transition-colors',
+    'flex h-12 min-h-12 w-full min-w-0 items-center justify-center rounded-md px-3 text-xs font-medium transition-colors',
     active ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-gray-900',
   )
 
@@ -12,15 +12,14 @@ const tabClass = (active: boolean): string =>
  *
  * La activa se deriva de la ruta actual: en el alta `/fletes/nuevo` lo está «Nuevo flete» y en la
  * lista o en el editor de un flete (`/fletes/:id/editar`) lo está «Ver mis fletes». Se reutilizan
- * en la lista y en el formulario del flete; ambas pestañas mantienen objetivos táctiles de 48 px
- * (`min-h-12`).
+ * en la lista y en el formulario del flete con el mismo ancho, alto y posición móvil; ambas
+ * pestañas mantienen objetivos táctiles de 48 px (`h-12`) y usan `replace` para alternar sin
+ * apilar entradas en el historial del navegador.
  */
 export function FletesSectionTabs({
-  className,
   ariaLabel = 'Navegación principal',
 }: {
-  className?: string
-  /** Rótulo accesible del `<nav>`; el editor de escritorio usa «Secciones de fletes». */
+  /** Rótulo accesible del `<nav>`. */
   ariaLabel?: string
 }) {
   const { pathname } = useLocation()
@@ -30,13 +29,11 @@ export function FletesSectionTabs({
   return (
     <nav
       aria-label={ariaLabel}
-      className={cn(
-        'grid grid-cols-2 gap-1 rounded-md border border-gray-300 bg-gray-100 p-1',
-        className,
-      )}
+      className="grid w-full grid-cols-2 gap-1 rounded-md border border-gray-300 bg-gray-100 p-1"
     >
       <Link
         to="/fletes/nuevo"
+        replace
         aria-current={newActive ? 'page' : undefined}
         className={tabClass(newActive)}
       >
@@ -44,6 +41,7 @@ export function FletesSectionTabs({
       </Link>
       <Link
         to="/fletes"
+        replace
         aria-current={listActive ? 'page' : undefined}
         className={tabClass(listActive)}
       >

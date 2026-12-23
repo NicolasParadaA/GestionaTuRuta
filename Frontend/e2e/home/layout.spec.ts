@@ -132,7 +132,7 @@ test('el inicio de escritorio con fletes de la API muestra contadores, el borrad
       'Escribe lo que tengas a mano. El resto puede esperar.',
       { exact: true },
     ),
-  ).toBeVisible()
+  ).toHaveCount(0)
   await expect(
     page.getByRole('main').getByText('Anota los datos que tengas a mano', { exact: true }),
   ).toBeHidden()

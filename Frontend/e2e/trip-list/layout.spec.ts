@@ -40,6 +40,41 @@ test('el encabezado de escritorio muestra el período dinámico y la acción pri
   await expect(page.getByRole('button', { name: 'Volver atrás' })).toBeHidden()
 })
 
+test('en móvil las pestañas mantienen tamaño y posición al alternar entre Mis fletes y Nuevo flete', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: 't1', date: '2026-06-14', origin: 'Maipú' }),
+  ])
+  await page.goto('/fletes')
+
+  const tabsInList = page.getByRole('navigation', { name: 'Navegación principal' })
+  await expect(tabsInList).toBeVisible()
+  const listBox = await boxOf(tabsInList)
+  const listNewTab = await boxOf(tabsInList.getByRole('link', { name: 'Nuevo flete', exact: true }))
+  const listListTab = await boxOf(
+    tabsInList.getByRole('link', { name: 'Ver mis fletes', exact: true }),
+  )
+
+  await tabsInList.getByRole('link', { name: 'Nuevo flete', exact: true }).click()
+  await expect(page).toHaveURL('/fletes/nuevo')
+  const tabsInForm = page.getByRole('navigation', { name: 'Navegación principal' })
+  await expect(tabsInForm).toBeVisible()
+  const formBox = await boxOf(tabsInForm)
+  const formNewTab = await boxOf(tabsInForm.getByRole('link', { name: 'Nuevo flete', exact: true }))
+  const formListTab = await boxOf(
+    tabsInForm.getByRole('link', { name: 'Ver mis fletes', exact: true }),
+  )
+
+  expect(Math.abs(formBox.y - listBox.y)).toBeLessThanOrEqual(1)
+  expect(Math.abs(formBox.width - listBox.width)).toBeLessThanOrEqual(1)
+  expect(Math.abs(formBox.height - listBox.height)).toBeLessThanOrEqual(1)
+  expect(Math.abs(formNewTab.height - listNewTab.height)).toBeLessThanOrEqual(1)
+  expect(Math.abs(formListTab.height - listListTab.height)).toBeLessThanOrEqual(1)
+})
+
 test('en móvil la cabecera fija, el volver, las pestañas y «Nuevo flete» cumplen 48 px', async ({
   page,
   request,
