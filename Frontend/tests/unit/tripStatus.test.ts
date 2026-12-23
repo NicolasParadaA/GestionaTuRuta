@@ -50,6 +50,17 @@ test('matchesTripFilter acepta solo los fletes del estado del chip', () => {
   }
 })
 
+test('matchesTripFilter incluye un flete Terminado en Completados y lo excluye de borrador y ruta', () => {
+  const finishedWithoutFields = sampleTrip({ origin: '', finished: true })
+  const finishedWithoutArrival = sampleTrip({ arrival: '', finished: true })
+
+  for (const trip of [finishedWithoutFields, finishedWithoutArrival]) {
+    strictEqual(matchesTripFilter(trip, 'completed'), true)
+    strictEqual(matchesTripFilter(trip, 'draft'), false)
+    strictEqual(matchesTripFilter(trip, 'in_route'), false)
+  }
+})
+
 test('draftMissingOf devuelve fuel-and-expenses sin combustible ni gasto con contenido', () => {
   const trip = sampleTrip({ id: 'flete-1', fuelLoads: [sampleFuelLoad()] })
   strictEqual(draftMissingOf(trip, [sampleExpense({ tripId: 'flete-1' })]), 'fuel-and-expenses')

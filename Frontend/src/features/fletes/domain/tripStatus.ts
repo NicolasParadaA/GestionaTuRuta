@@ -26,6 +26,7 @@ export const tripFilterLabels: Record<TripFilter, string> = {
 export const tripFilters: readonly TripFilter[] = ['all', 'draft', 'in_route', 'completed']
 
 type TripStatusInput = Pick<Trip, 'origin' | 'destination' | 'product' | 'arrival'>
+type TripFilterInput = TripStatusInput & Pick<Trip, 'finished'>
 
 /**
  * Estado del flete según su contenido (S7): falta origen, destino o producto es un borrador; con
@@ -36,9 +37,15 @@ export function tripStatusOf(trip: TripStatusInput): TripStatus {
   return trip.arrival !== '' ? 'completed' : 'in_route'
 }
 
-/** Si el flete pertenece al filtro elegido; `all` deja pasar a todos. */
-export function matchesTripFilter(trip: TripStatusInput, filter: TripFilter): boolean {
-  return filter === 'all' || tripStatusOf(trip) === filter
+/**
+ * Si el flete pertenece al filtro elegido; `all` deja pasar a todos. Un flete marcado como
+ * «Terminado» (`finished`) cuenta como Completado aunque su contenido no tenga todos los campos,
+ * y no se duplica en los filtros En borrador ni En ruta.
+ */
+export function matchesTripFilter(trip: TripFilterInput, filter: TripFilter): boolean {
+  if (filter === 'all') return true
+  if (trip.finished) return filter === 'completed'
+  return tripStatusOf(trip) === filter
 }
 
 /** Qué le falta a un borrador dentro de las secciones que la tarjeta resume. */

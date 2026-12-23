@@ -134,7 +134,7 @@ Las mutaciones (crear o editar un flete, reemplazar gastos de un flete y crear, 
 
 ### Fletes terminados
 
-Cada flete guarda un estado `finished` (falso por defecto). En «Mis fletes» la lista se separa en «Sin terminar» (arriba) y «Terminados» (al final), y dentro de cada sección los fletes van por fecha de más reciente a más antigua; cada fila muestra un indicador rojo «Sin terminar» o verde «Terminado». El enlace «Seguir editando» aparece en los fletes sin terminar y desaparece en los terminados, que se abren en un editor de solo lectura. El editor permite «Terminar flete» con confirmación y, ya terminado, «Reabrir flete» también con confirmación; ambas acciones actualizan la caché compartida.
+Cada flete guarda un estado `finished` (falso por defecto). En «Mis fletes» la lista se separa en «Sin terminar» (arriba) y «Terminados» (al final), y dentro de cada sección los fletes van por fecha de más reciente a más antigua; cada fila muestra un indicador rojo «Sin terminar» o verde «Terminado». El filtro «Completados» incluye los fletes marcados como terminados aunque les falten datos, y los terminados no se duplican en «En borrador» ni «En ruta». El enlace «Seguir editando» aparece en los fletes sin terminar y desaparece en los terminados, que se abren en un editor de solo lectura. El editor permite «Terminar flete» con confirmación y, ya terminado, «Reabrir flete» también con confirmación; ambas acciones actualizan la caché compartida.
 
 La API expone `PUT /trips/:id/finished` con `{ "finished": boolean }` y, mientras el flete está terminado, responde `409 {"error":{"message":"Trip is finished"}}` ante cambios en el flete o en sus gastos (incluidos los cambios desde «Mis gastos», donde además se deshabilitan los controles de gastos de un flete terminado).
 
@@ -173,8 +173,8 @@ La autenticación la implementa la propia aplicación, no Caddy: no hay Basic Au
 | Suite | Comando | Cobertura actual |
 | --- | --- | --- |
 | Backend | `cd Backend && npm test` | **154 pruebas** de configuración, entorno, base de datos, HTTP, observabilidad, migraciones, fletes, gastos y autenticación, contra esquemas temporales de PostgreSQL. |
-| Frontend unitario | `cd Frontend && npm run test:unit` | **96 pruebas** de dominio puro y helpers (estados, saldo, rendimiento, resumen mensual, orden, categorías, movimientos, fechas, números, sesión y logout). |
-| Frontend E2E | `cd Frontend && npm run test:e2e` | **164 pruebas en 46 archivos de spec** con Playwright/Chromium: login y sesión, logout con reintento, caché, estados de carga, fletes terminados, gastos, combustible, abonos, navegación y layouts. |
+| Frontend unitario | `cd Frontend && npm run test:unit` | **97 pruebas** de dominio puro y helpers (estados, saldo, rendimiento, resumen mensual, orden, categorías, movimientos, fechas, números, sesión y logout). |
+| Frontend E2E | `cd Frontend && npm run test:e2e` | **165 pruebas en 46 archivos de spec** con Playwright/Chromium: login y sesión, logout con reintento, caché, estados de carga, fletes terminados, gastos, combustible, abonos, navegación y layouts. |
 
 Las pruebas del backend usan conexiones y esquemas temporales propios y no tocan los datos reales. La suite E2E levanta la API Express y un esquema PostgreSQL aislado por worker (`gestion_rutas_e2e_w<N>`) que se crea, migra y borra por corrida; cada prueba se autentica con el login real (`POST /auth/login`) usando un fixture, sin bypass de producción. La ejecución local, puertos y variables de la suite están en [Frontend/e2e/README.md](Frontend/e2e/README.md).
 

@@ -133,6 +133,45 @@ test('los cuatro chips filtran los fletes y marcan aria-pressed', async ({ page,
   await expect(allChip).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('un flete marcado Terminado aparece en Completados aunque le falten datos', async ({
+  page,
+  request,
+}) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: 'terminado-sin-datos', origin: 'TerminadoSinDatos', finished: true }),
+    seedTrip({
+      id: 'terminado-sin-llegada',
+      origin: 'TerminadoSinLlegada',
+      destination: 'Sur',
+      product: 'Asfalto',
+      finished: true,
+    }),
+    seedTrip({
+      id: 'abierto-en-ruta',
+      origin: 'AbiertoEnRuta',
+      destination: 'Sur',
+      product: 'Asfalto',
+    }),
+  ])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/fletes')
+
+  const filters = page.getByRole('group', { name: 'Filtrar fletes' })
+  await filters.getByRole('button', { name: 'Completados', exact: true }).click()
+  const rows = mainRows(page)
+  await expect(rows).toHaveCount(2)
+  await expect(rows.filter({ hasText: 'TerminadoSinDatos' })).toHaveCount(1)
+  await expect(rows.filter({ hasText: 'TerminadoSinLlegada' })).toHaveCount(1)
+  await expect(rows.filter({ hasText: 'AbiertoEnRuta' })).toHaveCount(0)
+
+  // Los terminados no se duplican en los filtros de estados abiertos.
+  await filters.getByRole('button', { name: 'En ruta', exact: true }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('AbiertoEnRuta')
+  await filters.getByRole('button', { name: 'En borrador', exact: true }).click()
+  await expect(rows).toHaveCount(0)
+})
+
 test('un filtro sin coincidencias muestra un estado vacío accesible', async ({ page, request }) => {
   await seedApiTripsWithExpenses(page, request, [seedTrip({ id: 'borrador', origin: 'SoloBorrador' })])
   await page.setViewportSize({ width: 390, height: 844 })
