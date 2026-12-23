@@ -39,7 +39,7 @@ Caddy interno: gestionaturuta-caddy (Caddy v2.11.9 + github.com/mholt/caddy-rate
 | Autenticación | Login propio de la app (scrypt + cookie de sesión HMAC). **Basic Auth fue eliminado de Caddy**; `config/caddy.conf` también fue eliminado. |
 | Protección de borde | Rate limit de 60 eventos por minuto por IP en el Caddy interno (antes del proxy/login), `forward_auth` contra `/auth/me` para `/trips*` y `/expenses*` (defensa en profundidad ante un rollback solo de la API) y cabeceras de seguridad/CSP. |
 | Backups | Timer systemd `gestionaturuta-backup.timer` diario a las 07:15 UTC, con prueba de restauración aislada. |
-| Monitoreo | Workflow de GitHub Actions cada 10 minutos contra `/`, `/health` y `/ready`. |
+| Monitoreo | Workflow de GitHub Actions cada 10 minutos contra `/`, `/health`, `/ready`, `/login` y `POST /auth/login`. |
 
 El Caddy interno expone:
 
@@ -319,7 +319,7 @@ El drill es correcto si `pg_restore` termina sin errores, existen las tablas `pu
 El repositorio incluye [`.github/workflows/uptime.yml`](../.github/workflows/uptime.yml), que corre **fuera de la instancia OCI** (runner `ubuntu-latest` de GitHub Actions), por lo que sigue funcionando aunque el host esté caído:
 
 - Se ejecuta cada **10 minutos** (`cron: '*/10 * * * *'`) y también se puede disparar a mano con `workflow_dispatch`.
-- Comprueba `https://gestionaturuta.duckdns.org/` (que responda el HTML de la app), `/health` (exactamente `{"status":"ok"}`) y `/ready` (exactamente `{"status":"ready"}`).
+- Comprueba `https://gestionaturuta.duckdns.org/` (que responda el HTML de la app), `/health` (exactamente `{"status":"ok"}`), `/ready` (exactamente `{"status":"ready"}`), `/login` (HTML con título y su asset JavaScript construido accesible) y `POST /auth/login` con credenciales de sonda inválidas (exactamente `401` con `{"error":{"message":"Invalid credentials"}}`, sin usar secretos reales).
 - Si cualquiera falla, el job termina en error y GitHub Actions envía el correo de workflow fallido al dueño/repositorio; ese es el canal de alerta acordado. Asegúrate de tener habilitadas las notificaciones de fallos de Actions.
 
 Los workflows programados solo se ejecutan desde la rama por defecto (`main`) y con el archivo presente en ella; hasta que el workflow esté en `main` no hay chequeo automático activo. Puedes probarlo con la ejecución manual desde la pestaña Actions → «Uptime check» → «Run workflow».

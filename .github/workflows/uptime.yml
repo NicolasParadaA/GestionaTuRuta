@@ -13,13 +13,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check public site and health endpoints
+      - name: Check public site, login and health endpoints
+        shell: bash
         run: |
           set -euo pipefail
           base="https://gestionaturuta.duckdns.org"
-          curl --fail --silent --show-error --max-time 15 "$base/" | grep -q '<title>Mi cuaderno de ruta</title>'
+
+          home="$(curl --fail --silent --show-error --max-time 15 "$base/")"
+          grep -q '<title>Mi cuaderno de ruta</title>' <<<"$home"
+
           health="$(curl --fail --silent --show-error --max-time 15 "$base/health")"
           test "$health" = '{"status":"ok"}'
           ready="$(curl --fail --silent --show-error --max-time 15 "$base/ready")"
           test "$ready" = '{"status":"ready"}'
-          echo "Site, /health and /ready are OK"
+
+          login_page="$(curl --fail --silent --show-error --max-time 15 "$base/login")"
+          grep -q '<title>Mi cuaderno de ruta</title>' <<<"$login_page"
+          if [[ "$login_page" =~ src=\"(/assets/[^\"]+\.js)\" ]]; then
+            asset_path="${BASH_REMATCH[1]}"
+          else
+            echo "Login page does not reference a built JavaScript asset" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 15 "$base$asset_path" > /dev/null
+
+          login_body="$(mktemp)"
+          trap 'rm -f "$login_body"' EXIT
+          login_status="$(curl --silent --show-error --max-time 15 -o "$login_body" -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{"username":"__uptime_probe__","password":"__uptime_probe__"}' "$base/auth/login")"
+          test "$login_status" = '401'
+          test "$(<"$login_body")" = '{"error":{"message":"Invalid credentials"}}'
+
+          echo "Site, /health, /ready, /login and POST /auth/login are OK"
