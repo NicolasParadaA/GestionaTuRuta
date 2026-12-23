@@ -1,4 +1,7 @@
-import { notifyUnauthorized } from '../../auth/data/sessionEvents'
+import {
+  currentSessionEpoch,
+  notifyUnauthorized,
+} from '../../auth/data/sessionEvents'
 import { RequestError, classifyError } from './errors'
 
 /** Tiempo máximo de una lectura (`GET`): holgado frente a la latencia del pooler remoto. */
@@ -46,6 +49,7 @@ export async function fetchWithTimeout(
   init: RequestInit,
   mode: RequestMode,
 ): Promise<Response> {
+  const requestEpoch = currentSessionEpoch()
   let response: Response
   try {
     response = await fetch(input, {
@@ -60,7 +64,7 @@ export async function fetchWithTimeout(
   }
 
   if (response.status === 401 && isProtectedApi(input)) {
-    notifyUnauthorized()
+    notifyUnauthorized(requestEpoch)
   }
   return response
 }

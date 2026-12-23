@@ -65,6 +65,40 @@ test('mientras verifica la sesión muestra carga y un error de /auth/me permite 
   expect(attempts).toBeGreaterThanOrEqual(2)
 })
 
+test('/login muestra la carga y el error compartidos al verificar la sesión y permite reintentar', async ({
+  page,
+}) => {
+  const gate = deferredGate()
+  let attempts = 0
+  await page.route('**/auth/me', async (route) => {
+    attempts += 1
+    if (attempts === 1) {
+      await gate.promise
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { message: 'fallo simulado' } }),
+      })
+      return
+    }
+    await route.continue()
+  })
+
+  await page.goto('/login')
+  const loading = page.getByRole('status').filter({ hasText: 'Cargando sesión' })
+  await expect(loading).toBeVisible()
+
+  gate.release()
+  const alert = page.getByRole('alert')
+  await expect(
+    alert.getByRole('heading', { level: 1, name: 'No pudimos verificar tu sesión' }),
+  ).toBeVisible()
+
+  await alert.getByRole('button', { name: 'Reintentar', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible()
+  expect(attempts).toBeGreaterThanOrEqual(2)
+})
+
 test('sin sesión una ruta protegida redirige a /login y tras entrar vuelve al destino original', async ({
   page,
 }) => {
@@ -175,6 +209,60 @@ test('cerrar sesión limpia la sesión y la caché, vuelve a /login y está acce
   const mobileLogout = page.getByRole('button', { name: 'Cerrar sesión' })
   await expect(mobileLogout).toBeVisible()
   await expectMinTouchTarget(mobileLogout)
+  await mobileLogout.click()
+  await expect(page).toHaveURL('/login')
+})
+
+test('si falla el cierre de sesión muestra error, conserva la sesión y permite reintentar', async ({
+  page,
+}) => {
+  await loginThroughUi(page)
+  let failLogout = true
+  await page.route('**/auth/logout', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue()
+      return
+    }
+    if (failLogout) {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { message: 'fallo simulado' } }),
+      })
+      return
+    }
+    await route.continue()
+  })
+
+  const desktopLogout = page.getByRole('banner').getByRole('button', { name: 'Cerrar sesión' })
+  await desktopLogout.click()
+  const alert = page.getByRole('alert')
+  await expect(alert).toHaveText('No pudimos cerrar sesión. Inténtalo de nuevo.')
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('heading', { level: 1, name: 'Hola, Conductor' })).toBeVisible()
+  expect(await page.evaluate(async () => (await fetch('/trips')).status)).toBe(200)
+
+  // Reintentar limpia el aviso y, ahora con éxito, vuelve a /login.
+  failLogout = false
+  await desktopLogout.click()
+  await expect(alert).toHaveCount(0)
+  await expect(page).toHaveURL('/login')
+
+  // El botón compacto móvil muestra el mismo aviso sin romper su cabecera.
+  await loginThroughUi(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  failLogout = true
+  const mobileLogout = page.getByRole('button', { name: 'Cerrar sesión' })
+  await expect(mobileLogout).toBeVisible()
+  await expectMinTouchTarget(mobileLogout)
+  await mobileLogout.click()
+  await expect(page.getByRole('alert')).toHaveText(
+    'No pudimos cerrar sesión. Inténtalo de nuevo.',
+  )
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('heading', { level: 1, name: 'Hola, Conductor' })).toBeVisible()
+
+  failLogout = false
   await mobileLogout.click()
   await expect(page).toHaveURL('/login')
 })

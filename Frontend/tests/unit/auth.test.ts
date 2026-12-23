@@ -5,6 +5,7 @@ import {
   invalidCredentialsMessage,
   loginErrorMessageOf,
   loginWithCredentials,
+  logoutErrorMessageOf,
   logoutSession,
 } from '../../src/features/auth/data/authApi'
 import {
@@ -23,6 +24,14 @@ function stubFetch(implementation: typeof fetch): void {
 function restoreFetch(): void {
   globalThis.fetch = realFetch
   setUnauthorizedHandler(null)
+}
+
+function deferred(): { promise: Promise<void>; release: () => void } {
+  let release = () => {}
+  const promise = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return { promise, release }
 }
 
 test('fetchCurrentUser devuelve el usuario, null en 401 y falla en otros estados', async () => {
@@ -133,8 +142,111 @@ test('logoutSession llama POST /auth/logout y falla si la API no responde ok', a
       ok(error instanceof RequestError)
       strictEqual(error.kind, 'http')
       strictEqual(error.status, 500)
+      strictEqual(logoutErrorMessageOf(error), 'No pudimos cerrar sesión. Inténtalo de nuevo.')
       return true
     })
+    strictEqual(
+      logoutErrorMessageOf(new RequestError('timeout', 'timeout')),
+      'La API tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.',
+    )
+    strictEqual(
+      logoutErrorMessageOf(new RequestError('offline', 'offline')),
+      'Sin conexión. Revisa tu internet e inténtalo de nuevo.',
+    )
+  } finally {
+    restoreFetch()
+  }
+})
+
+test('un 401 iniciado antes de un nuevo login no expira la sesión nueva', async () => {
+  try {
+    let notifications = 0
+    setUnauthorizedHandler(() => {
+      notifications += 1
+    })
+    const gate = deferred()
+    let tripRequests = 0
+    stubFetch((async (input) => {
+      if (String(input) === '/auth/login') {
+        return new Response(JSON.stringify({ user: { username: 'conductor' } }), { status: 200 })
+      }
+      if (String(input) === '/trips') {
+        tripRequests += 1
+        if (tripRequests === 1) {
+          await gate.promise
+        }
+        return new Response(JSON.stringify({ error: { message: 'Not authenticated' } }), {
+          status: 401,
+        })
+      }
+      return new Response('', { status: 404 })
+    }) as typeof fetch)
+
+    const staleRequest = fetchRead('/trips')
+    await loginWithCredentials('conductor', 'clave-de-prueba')
+    gate.release()
+    strictEqual((await staleRequest).status, 401)
+    strictEqual(notifications, 0)
+
+    strictEqual((await fetchRead('/trips')).status, 401)
+    strictEqual(notifications, 1)
+  } finally {
+    restoreFetch()
+  }
+})
+
+test('un cierre de sesión exitoso también invalida 401 en vuelo anteriores', async () => {
+  try {
+    let notifications = 0
+    setUnauthorizedHandler(() => {
+      notifications += 1
+    })
+    const gate = deferred()
+    let tripRequests = 0
+    stubFetch((async (input) => {
+      if (String(input) === '/auth/logout') {
+        return new Response(JSON.stringify({ ok: true }), { status: 200 })
+      }
+      if (String(input) === '/trips') {
+        tripRequests += 1
+        if (tripRequests === 1) await gate.promise
+        return new Response('', { status: 401 })
+      }
+      return new Response('', { status: 404 })
+    }) as typeof fetch)
+
+    const staleRequest = fetchRead('/trips')
+    await logoutSession()
+    gate.release()
+    await staleRequest
+    strictEqual(notifications, 0)
+  } finally {
+    restoreFetch()
+  }
+})
+
+test('401 duplicados en vuelo de la misma sesión notifican una sola vez', async () => {
+  try {
+    let notifications = 0
+    setUnauthorizedHandler(() => {
+      notifications += 1
+    })
+    const firstGate = deferred()
+    const secondGate = deferred()
+    let tripRequests = 0
+    stubFetch((async () => {
+      tripRequests += 1
+      await (tripRequests === 1 ? firstGate.promise : secondGate.promise)
+      return new Response('', { status: 401 })
+    }) as typeof fetch)
+
+    const first = fetchRead('/trips')
+    const second = fetchRead('/expenses')
+    firstGate.release()
+    await first
+    secondGate.release()
+    await second
+    strictEqual(notifications, 1)
   } finally {
     restoreFetch()
   }

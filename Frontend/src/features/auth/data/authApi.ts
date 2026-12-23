@@ -6,6 +6,7 @@ import {
   invalidPayloadError,
   readJsonPayload,
 } from '../../fletes/data/http'
+import { advanceSessionEpoch } from './sessionEvents'
 
 /** Usuario autenticado tal como lo devuelve la API (`{ user: { username } }`). */
 export type AuthUser = {
@@ -85,6 +86,7 @@ export async function loginWithCredentials(
   const payload = await readJsonPayload(response, loginInvalidPayloadMessage)
   const user = asAuthUser(payload)
   if (user === null) throw invalidPayloadError(loginInvalidPayloadMessage)
+  advanceSessionEpoch()
   return user
 }
 
@@ -101,6 +103,8 @@ export async function logoutSession(): Promise<void> {
       response.status,
     )
   }
+
+  advanceSessionEpoch()
 }
 
 /** Copia en es-CL para el fallo del formulario de ingreso. */
@@ -119,4 +123,14 @@ export function loginErrorMessageOf(error: unknown): string {
     return 'La API tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.'
   }
   return 'No pudimos iniciar sesión. Inténtalo de nuevo.'
+}
+
+/** Copia en es-CL para el fallo del cierre de sesión. */
+export function logoutErrorMessageOf(error: unknown): string {
+  const kind = classifyError(error)
+  if (kind === 'offline') return 'Sin conexión. Revisa tu internet e inténtalo de nuevo.'
+  if (kind === 'timeout') {
+    return 'La API tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.'
+  }
+  return 'No pudimos cerrar sesión. Inténtalo de nuevo.'
 }
