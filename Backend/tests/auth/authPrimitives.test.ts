@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseAuthEnv } from '../../src/auth/config.js'
-import { hashPassword, verifyPassword } from '../../src/auth/password.js'
+import {
+  PASSWORD_HASH_FORMAT_ERROR,
+  hashPassword,
+  parsePasswordHash,
+  verifyPassword,
+} from '../../src/auth/password.js'
 import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
@@ -82,6 +87,23 @@ test('parseAuthEnv valida formato scrypt y longitud de clave sin filtrar el hash
       },
     )
   }
+})
+
+test('parseAuthEnv y parsePasswordHash comparten el mensaje canónico del formato scrypt', () => {
+  assert.throws(
+    () => parsePasswordHash('formato-invalido'),
+    (error: unknown) =>
+      error instanceof Error && error.message === PASSWORD_HASH_FORMAT_ERROR,
+  )
+  assert.throws(
+    () =>
+      parseAuthEnv({
+        ...VALID_AUTH_ENV,
+        AUTH_PASSWORD_HASH: 'formato-invalido',
+      }),
+    (error: unknown) =>
+      error instanceof Error && error.message.includes(PASSWORD_HASH_FORMAT_ERROR),
+  )
 })
 
 test('parseAuthEnv exige AUTH_SESSION_SECRET de al menos 32 caracteres sin filtrarlo', () => {

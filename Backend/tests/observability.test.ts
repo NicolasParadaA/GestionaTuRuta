@@ -14,7 +14,7 @@ const UUID_PATTERN =
 async function setupApi(t: TestContext): Promise<string> {
   const testDatabase = await createTestDatabase('test_observability')
   const server = await startTestServer(createApp(testDatabase.database))
-  await installTestSession(server.baseUrl)
+  await installTestSession(t, server.baseUrl)
 
   t.after(async () => {
     await server.close()
@@ -70,7 +70,7 @@ test('las respuestas de API incluyen request id único, nosniff y no-store sin C
   assertApiHeaders(missing)
 })
 
-test('un error no manejado se registra como JSON estructurado allowlisted sin filtrar secretos', async () => {
+test('un error no manejado se registra como JSON estructurado allowlisted sin filtrar secretos', async (t) => {
   const secretUrl = 'postgres://operador:super-secreta@db.interno:5432/gestion?sslmode=require'
   const privateNote = 'nota-privada-PII'
   const cause = Object.assign(
@@ -103,7 +103,7 @@ test('un error no manejado se registra como JSON estructurado allowlisted sin fi
     }),
   } as unknown as Parameters<typeof createApp>[0]
   const server = await startTestServer(createApp(database))
-  await installTestSession(server.baseUrl)
+  await installTestSession(t, server.baseUrl)
 
   try {
     await captureConsoleError(async (calls) => {
@@ -149,7 +149,7 @@ test('un error no manejado se registra como JSON estructurado allowlisted sin fi
   }
 })
 
-test('los errores de dominio y body-parser 4xx se mapean sin registrarse como no manejados', async () => {
+test('los errores de dominio y body-parser 4xx se mapean sin registrarse como no manejados', async (t) => {
   const domainDatabase = {
     select: () => ({
       from: () => {
@@ -158,7 +158,7 @@ test('los errores de dominio y body-parser 4xx se mapean sin registrarse como no
     }),
   } as unknown as Parameters<typeof createApp>[0]
   const domainServer = await startTestServer(createApp(domainDatabase))
-  await installTestSession(domainServer.baseUrl)
+  await installTestSession(t, domainServer.baseUrl)
 
   try {
     await captureConsoleError(async (calls) => {
@@ -178,7 +178,7 @@ test('los errores de dominio y body-parser 4xx se mapean sin registrarse como no
     execute: async () => [],
   } as unknown as Parameters<typeof createApp>[0]
   const bodyServer = await startTestServer(createApp(bodyDatabase))
-  await installTestSession(bodyServer.baseUrl)
+  await installTestSession(t, bodyServer.baseUrl)
 
   try {
     await captureConsoleError(async (calls) => {

@@ -14,8 +14,8 @@ export const SCRYPT_PARAMS = {
 
 const SCRYPT_MAXMEM = 64 * 1024 * 1024
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/
-const HASH_FORMAT_ERROR =
-  'AUTH_PASSWORD_HASH must use the format scrypt$<salt_base64url>$<hash_base64url> with scrypt N=16384, r=8, p=1 and a 64-byte key'
+export const PASSWORD_HASH_FORMAT_ERROR =
+  'AUTH_PASSWORD_HASH: must use the format scrypt$<salt_base64url>$<hash_base64url> with scrypt N=16384, r=8, p=1 and a 64-byte key'
 
 export interface ParsedPasswordHash {
   salt: Buffer
@@ -35,18 +35,18 @@ function decodeBase64Url(value: string): Buffer | null {
 export function parsePasswordHash(encoded: string): ParsedPasswordHash {
   const parts = encoded.split('$')
   if (parts.length !== 3 || parts[0] !== 'scrypt') {
-    throw new Error(HASH_FORMAT_ERROR)
+    throw new Error(PASSWORD_HASH_FORMAT_ERROR)
   }
   const saltPart = parts[1]
   const hashPart = parts[2]
   if (saltPart === undefined || hashPart === undefined) {
-    throw new Error(HASH_FORMAT_ERROR)
+    throw new Error(PASSWORD_HASH_FORMAT_ERROR)
   }
 
   const salt = decodeBase64Url(saltPart)
   const hash = decodeBase64Url(hashPart)
   if (salt === null || hash === null || hash.length !== SCRYPT_PARAMS.keylen) {
-    throw new Error(HASH_FORMAT_ERROR)
+    throw new Error(PASSWORD_HASH_FORMAT_ERROR)
   }
 
   return { salt, hash }

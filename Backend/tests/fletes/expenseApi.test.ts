@@ -53,7 +53,7 @@ const INVALID_EXPENSE_BODY = { error: { message: 'Invalid expense' } }
 async function setupApi(t: TestContext): Promise<string> {
   const testDatabase = await createTestDatabase('test_gastos_api')
   const server = await startTestServer(createApp(testDatabase.database))
-  await installTestSession(server.baseUrl)
+  await installTestSession(t, server.baseUrl)
 
   t.after(async () => {
     await server.close()

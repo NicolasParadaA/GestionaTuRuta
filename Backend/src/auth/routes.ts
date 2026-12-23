@@ -1,4 +1,9 @@
-import { Router, type Request, type RequestHandler } from 'express'
+import {
+  Router,
+  type ErrorRequestHandler,
+  type Request,
+  type RequestHandler,
+} from 'express'
 import { z } from 'zod'
 import type { AuthEnv } from './config.js'
 import { safeCompareStrings, verifyPassword } from './password.js'
@@ -47,6 +52,36 @@ export function createRequireSession(auth: AuthEnv): RequestHandler {
 
 export interface AuthRouterOptions {
   secureCookies: boolean
+}
+
+function isMalformedJsonBody(error: unknown): boolean {
+  return (
+    error instanceof SyntaxError &&
+    (error as SyntaxError & { type?: unknown }).type === 'entity.parse.failed'
+  )
+}
+
+/**
+ * Error handler mounted together with the auth router. Only malformed JSON sent to
+ * this router's login route gets the credentials-payload contract; every other error
+ * continues to the application-wide handler.
+ */
+export function createAuthErrorHandler(): ErrorRequestHandler {
+  return (error, req, res, next) => {
+    if (req.path === '/login' && isMalformedJsonBody(error)) {
+      res.status(400).json(INVALID_CREDENTIALS_PAYLOAD_BODY)
+      return
+    }
+    next(error)
+  }
+}
+
+/** Router and its route-owned error handler, mounted together under one auth path. */
+export function createAuthMiddleware(
+  auth: AuthEnv,
+  options: AuthRouterOptions,
+): [Router, ErrorRequestHandler] {
+  return [createAuthRouter(auth, options), createAuthErrorHandler()]
 }
 
 /** Router público de `/auth`: login, sesión actual y logout. */

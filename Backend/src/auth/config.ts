@@ -1,4 +1,4 @@
-import { parsePasswordHash } from './password.js'
+import { PASSWORD_HASH_FORMAT_ERROR, parsePasswordHash } from './password.js'
 
 export interface AuthEnv {
   AUTH_USERNAME: string
@@ -8,8 +8,6 @@ export interface AuthEnv {
 
 const USERNAME_MAX_LENGTH = 100
 const SESSION_SECRET_MIN_LENGTH = 32
-const PASSWORD_HASH_ERROR =
-  'AUTH_PASSWORD_HASH: must use the format scrypt$<salt_base64url>$<hash_base64url> with scrypt N=16384, r=8, p=1 and a 64-byte key'
 
 /** Valida el entorno de autenticación sin imprimir valores de secretos ni hashes. */
 export function parseAuthEnv(env: NodeJS.ProcessEnv): AuthEnv {
@@ -40,7 +38,7 @@ export function parseAuthEnv(env: NodeJS.ProcessEnv): AuthEnv {
       parsePasswordHash(trimmed)
       passwordHash = trimmed
     } catch {
-      issues.push(PASSWORD_HASH_ERROR)
+      issues.push(PASSWORD_HASH_FORMAT_ERROR)
     }
   }
 

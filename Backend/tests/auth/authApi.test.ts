@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
+import express from 'express'
 import { createApp } from '../../src/app.js'
+import { createAuthMiddleware } from '../../src/auth/routes.js'
 import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
@@ -200,6 +202,34 @@ test('POST /auth/login rechaza contraseña incorrecta o usuario desconocido con 
     })
     assert.equal(response.headers.get('set-cookie'), null)
   }
+})
+
+test('el router de auth conserva el contrato de login malformado en cualquier montaje', async (t) => {
+  const app = express()
+  app.use(express.json({ limit: '100kb' }))
+  app.use(
+    '/cualquier-montaje',
+    ...createAuthMiddleware(
+      {
+        AUTH_USERNAME: TEST_AUTH_USERNAME,
+        AUTH_PASSWORD_HASH: TEST_AUTH_PASSWORD_HASH,
+        AUTH_SESSION_SECRET: TEST_AUTH_SESSION_SECRET,
+      },
+      { secureCookies: false },
+    ),
+  )
+  const server = await startTestServer(app)
+  t.after(() => server.close())
+
+  const response = await fetch(`${server.baseUrl}/cualquier-montaje/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{"username": ',
+  })
+  assert.equal(response.status, 400)
+  assert.deepStrictEqual(await response.json(), {
+    error: { message: 'Invalid credentials payload' },
+  })
 })
 
 test('GET /auth/me devuelve el usuario con sesión válida y 401 sin sesión o con token inválido', async (t) => {

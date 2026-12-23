@@ -62,7 +62,7 @@ const SECOND_FIXTURE: TripRecord = {
 async function setupApi(t: TestContext): Promise<string> {
   const testDatabase = await createTestDatabase('test_fletes_api')
   const server = await startTestServer(createApp(testDatabase.database))
-  await installTestSession(server.baseUrl)
+  await installTestSession(t, server.baseUrl)
 
   t.after(async () => {
     await server.close()
@@ -700,7 +700,7 @@ test('la API rechaza abonos inválidos y fletes inexistentes sin modificar datos
   assert.deepStrictEqual(await listedAfterMissing.json(), [trip])
 })
 
-test('el manejador central traduce conflictos de dominio a 409 con los cuerpos de la API', async () => {
+test('el manejador central traduce conflictos de dominio a 409 con los cuerpos de la API', async (t) => {
   const { id: _id, ...updateBody } = FIXTURE
   const cases = [
     {
@@ -736,7 +736,7 @@ test('el manejador central traduce conflictos de dominio a 409 con los cuerpos d
       },
     } as unknown as Parameters<typeof createApp>[0]
     const server = await startTestServer(createApp(database))
-    await installTestSession(server.baseUrl)
+    await installTestSession(t, server.baseUrl)
 
     try {
       const response = await fetch(`${server.baseUrl}${testCase.path}`, {
@@ -754,7 +754,7 @@ test('el manejador central traduce conflictos de dominio a 409 con los cuerpos d
   }
 })
 
-test('el manejador central traduce TripAlreadyExistsError a 409 y TripNotFoundError a 404', async () => {
+test('el manejador central traduce TripAlreadyExistsError a 409 y TripNotFoundError a 404', async (t) => {
   const cases = [
     {
       method: 'POST',
@@ -781,7 +781,7 @@ test('el manejador central traduce TripAlreadyExistsError a 409 y TripNotFoundEr
       },
     } as unknown as Parameters<typeof createApp>[0]
     const server = await startTestServer(createApp(database))
-    await installTestSession(server.baseUrl)
+    await installTestSession(t, server.baseUrl)
 
     try {
       const response = await fetch(`${server.baseUrl}${testCase.path}`, {
@@ -874,7 +874,7 @@ test('la API mantiene 500 para errores no JSON y no toca la base ante JSON malfo
     },
   } as unknown as Parameters<typeof createApp>[0]
   const server = await startTestServer(createApp(database))
-  await installTestSession(server.baseUrl)
+  await installTestSession(t, server.baseUrl)
   t.after(() => server.close())
   const baseUrl = server.baseUrl
 

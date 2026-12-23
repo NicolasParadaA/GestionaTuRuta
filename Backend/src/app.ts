@@ -10,11 +10,7 @@ import express, {
 import { sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { parseAuthEnv } from './auth/config.js';
-import {
-  createAuthRouter,
-  createRequireSession,
-  INVALID_CREDENTIALS_PAYLOAD_BODY,
-} from './auth/routes.js';
+import { createAuthMiddleware, createRequireSession } from './auth/routes.js';
 import { resolveReadinessTimeoutMs } from './config.js';
 import { logReadinessFailure, logUnhandledRequestError } from './logging.js';
 import {
@@ -209,10 +205,6 @@ const errorHandler: ErrorRequestHandler = (
 
   const bodyParserError = mapBodyParserError(err);
   if (bodyParserError !== null) {
-    if (req.path === '/auth/login' && bodyParserError.status === 400) {
-      res.status(400).json(INVALID_CREDENTIALS_PAYLOAD_BODY);
-      return;
-    }
     res.status(bodyParserError.status).json(bodyParserError.body);
     return;
   }
@@ -393,7 +385,7 @@ export function createApp(database: PostgresJsDatabase): Express {
     res.status(503).json(NOT_READY_BODY);
   });
 
-  app.use('/auth', createAuthRouter(auth, { secureCookies }));
+  app.use('/auth', ...createAuthMiddleware(auth, { secureCookies }));
 
   app.use('/expenses', createExpenseRouter(database));
   app.use('/trips', createTripExpenseRouter(database));

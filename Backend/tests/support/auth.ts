@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import type { TestContext } from 'node:test'
 
 /**
  * Credenciales y entorno de autenticación exclusivos de pruebas.
@@ -11,8 +12,7 @@ export const TEST_AUTH_SESSION_SECRET =
 export const TEST_AUTH_PASSWORD_HASH =
   'scrypt$md1IVAb3cgRw0VkL4gqEqQ$jrSP4GWYSNxhIC_HNAyLl6hkFK1UJ4ASipTa2ejfrmKLQ_lM77k4mt1sIHU4gJHrkZB3poSpo3NaMPzXBxONQw'
 
-const originalFetch = globalThis.fetch.bind(globalThis)
-const sessionCookies = new Map<string, string>()
+const defaultFetch = globalThis.fetch.bind(globalThis)
 
 /** Configura el entorno AUTH_* para las apps creadas por las pruebas existentes. */
 export function installTestAuthEnv(
@@ -32,7 +32,7 @@ export async function loginTestUser(
   username = TEST_AUTH_USERNAME,
   password = TEST_AUTH_PASSWORD,
 ): Promise<string> {
-  const response = await originalFetch(`${baseUrl}/auth/login`, {
+  const response = await defaultFetch(`${baseUrl}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
@@ -46,34 +46,77 @@ export async function loginTestUser(
   return cookiePair
 }
 
-function matchingSessionCookie(url: string): string | undefined {
+interface TestSessionScope {
+  readonly cookies: Map<string, string>
+  restore: () => void
+}
+
+const scopes = new WeakMap<TestContext, TestSessionScope>()
+
+function matchingSessionCookie(
+  cookies: Map<string, string>,
+  url: string,
+): string | undefined {
   let matched: [string, string] | undefined
-  for (const entry of sessionCookies) {
-    if (!url.startsWith(entry[0])) continue
-    if (matched === undefined || entry[0].length > matched[0].length) matched = entry
+  for (const entry of cookies) {
+    const [baseUrl, cookie] = entry
+    if (url !== baseUrl && !url.startsWith(`${baseUrl}/`) && !url.startsWith(`${baseUrl}?`)) {
+      continue
+    }
+    if (matched === undefined || baseUrl.length > matched[0].length) matched = entry
   }
   return matched?.[1]
 }
 
-globalThis.fetch = (input, init) => {
-  const url =
-    typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-  const cookie = matchingSessionCookie(url)
-  if (cookie === undefined) return originalFetch(input, init)
+function createScopedFetch(
+  scope: TestSessionScope,
+  previousFetch: typeof fetch,
+): typeof fetch {
+  return (input, init) => {
+    const url =
+      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const cookie = matchingSessionCookie(scope.cookies, url)
+    if (cookie === undefined) return previousFetch(input, init)
 
-  const headers = new Headers(
-    init?.headers ?? (input instanceof Request ? input.headers : undefined),
-  )
-  if (headers.get('cookie') === null) headers.set('Cookie', cookie)
-  if (input instanceof Request) {
-    return originalFetch(new Request(input, { ...init, headers }))
+    const headers = new Headers(
+      init?.headers ?? (input instanceof Request ? input.headers : undefined),
+    )
+    if (headers.get('cookie') === null) headers.set('Cookie', cookie)
+    if (input instanceof Request) {
+      return previousFetch(new Request(input, { ...init, headers }))
+    }
+    return previousFetch(input, { ...init, headers })
   }
-  return originalFetch(input, { ...init, headers })
 }
 
-/** Inicia sesión con el usuario de prueba y adjunta la cookie a futuros fetch de ese servidor. */
-export async function installTestSession(baseUrl: string): Promise<string> {
+/**
+ * Inicia sesión con el usuario de prueba y adjunta la cookie a los futuros `fetch` de ese
+ * servidor solo mientras dure la prueba `t`: al terminar se restaura el `fetch` anterior y se
+ * descarta el mapa acotado de cookies. Un `Cookie` explícito en la solicitud nunca se reemplaza.
+ */
+export async function installTestSession(
+  t: TestContext,
+  baseUrl: string,
+): Promise<string> {
   const cookie = await loginTestUser(baseUrl)
-  sessionCookies.set(baseUrl, cookie)
+  const existing = scopes.get(t)
+  if (existing !== undefined) {
+    existing.cookies.set(baseUrl, cookie)
+    return cookie
+  }
+
+  const previousFetch = globalThis.fetch
+  const scope: TestSessionScope = {
+    cookies: new Map([[baseUrl, cookie]]),
+    restore: () => undefined,
+  }
+  const scopedFetch = createScopedFetch(scope, previousFetch)
+  globalThis.fetch = scopedFetch
+  scope.restore = () => {
+    scopes.delete(t)
+    if (globalThis.fetch === scopedFetch) globalThis.fetch = previousFetch
+  }
+  scopes.set(t, scope)
+  t.after(scope.restore)
   return cookie
 }
