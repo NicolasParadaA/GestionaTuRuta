@@ -43,8 +43,6 @@ const port = resolvePort(process.env.PORT);
 const host = resolveHost(process.env.HOST);
 const shutdownDrainMs = resolveShutdownDrainMs(process.env.SHUTDOWN_DRAIN_MS);
 
-await runTrashPurge();
-
 const server = await startHttpServer({
   app: createApp(db),
   databaseClient: client,
@@ -54,6 +52,7 @@ const server = await startHttpServer({
 });
 
 if (server !== null) {
+  void runTrashPurge();
   const purgeTimer = setInterval(() => {
     void runTrashPurge();
   }, TRASH_PURGE_INTERVAL_MS);

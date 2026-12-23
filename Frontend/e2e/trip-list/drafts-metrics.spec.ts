@@ -150,12 +150,18 @@ test('un flete en curso muestra Diésel, Gastos, Abonos, km y saldo con los gast
     },
   ]
 
-  await seedApiTripsWithExpenses(page, request, [trip], expenses)
+  const otroFlete = seedTrip({
+    id: 'otro-flete',
+    origin: 'Rancagua',
+    destination: 'Curicó',
+  })
+
+  await seedApiTripsWithExpenses(page, request, [trip, otroFlete], expenses)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/fletes')
 
-  const row = mainRows(page)
-  await expect(row).toHaveCount(1)
+  const row = rowWith(page, 'Santiago → Temuco')
+  await expect(mainRows(page)).toHaveCount(2)
   await expect(row).toContainText('ca-24 Asfalto · 18.500 kg · 412 km')
   await expect(row.getByText('En ruta', { exact: true })).toBeVisible()
 

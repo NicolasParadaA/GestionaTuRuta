@@ -18,6 +18,19 @@ export async function lockExpenseWrites(
 }
 
 /**
+ * Non-blocking variant of the shared expense advisory lock for background work
+ * that can skip a pass instead of waiting.
+ */
+export async function tryLockExpenseWrites(
+  transaction: Pick<PostgresJsDatabase, 'execute'>,
+): Promise<boolean> {
+  const rows = (await transaction.execute(
+    sql`select pg_try_advisory_xact_lock(hashtext('mi-cuaderno-de-ruta.expenses')) as locked`,
+  )) as unknown as Array<{ locked?: unknown }>
+  return rows[0]?.locked === true
+}
+
+/**
  * Locks the existing active trips in stable order and throws `TripFinishedError`
  * when any is finished. Missing or trashed ids are ignored.
  */

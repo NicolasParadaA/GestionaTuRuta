@@ -1,13 +1,18 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, max } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { TripAlreadyExistsError } from './domainErrors.js'
 import { expenses } from './expenseSchema.js'
-import { toExpenseRecord, type ExpenseRecord } from './expenseRepository.js'
+import {
+  activeExpensesCondition,
+  toExpenseRecord,
+  type ExpenseRecord,
+} from './expenseRepository.js'
 import type { TripUpdateInput } from './tripInput.js'
 import {
   lockExpenseWrites,
   lockTripByIdForUpdate,
   lockTripsForUpdate,
+  tryLockExpenseWrites,
 } from './tripLock.js'
 import { advances, fuelLoads, trips } from './tripSchema.js'
 
@@ -83,6 +88,13 @@ function toTripRecord(
     fuelLoads: tripFuelLoads,
     advances: tripAdvances,
   }
+}
+
+function requireDeletedAt(stored: TripRow): string {
+  if (stored.deletedAt === null) {
+    throw new Error(`Trashed trip ${stored.id} is missing deletedAt`)
+  }
+  return stored.deletedAt
 }
 
 async function insertFuelLoads(
@@ -406,40 +418,45 @@ export async function listTrips(database: PostgresJsDatabase): Promise<TripRecor
 export async function listTrashTrips(
   database: PostgresJsDatabase,
 ): Promise<TrashedTripRecord[]> {
-  const storedTrips = await database
-    .select()
-    .from(trips)
-    .where(isNotNull(trips.deletedAt))
-    .orderBy(desc(trips.deletedAt), asc(trips.id))
+  return database.transaction(
+    async (transaction) => {
+      const storedTrips = await transaction
+        .select()
+        .from(trips)
+        .where(isNotNull(trips.deletedAt))
+        .orderBy(desc(trips.deletedAt), asc(trips.id))
 
-  if (storedTrips.length === 0) return []
+      if (storedTrips.length === 0) return []
 
-  const tripIds = storedTrips.map((trip) => trip.id)
-  const loadsByTrip = await readAllFuelLoads(database)
-  const advancesByTrip = await readAllAdvances(database)
-  const expenseRows = await database
-    .select()
-    .from(expenses)
-    .where(and(inArray(expenses.tripId, tripIds), isNotNull(expenses.deletedAt)))
-    .orderBy(asc(expenses.position), asc(expenses.id))
-  const expensesByTrip = new Map<string, ExpenseRecord[]>()
+      const tripIds = storedTrips.map((trip) => trip.id)
+      const loadsByTrip = await readAllFuelLoads(transaction)
+      const advancesByTrip = await readAllAdvances(transaction)
+      const expenseRows = await transaction
+        .select()
+        .from(expenses)
+        .where(and(inArray(expenses.tripId, tripIds), isNotNull(expenses.deletedAt)))
+        .orderBy(asc(expenses.position), asc(expenses.id))
+      const expensesByTrip = new Map<string, ExpenseRecord[]>()
 
-  for (const row of expenseRows) {
-    if (row.tripId === null) continue
-    const list = expensesByTrip.get(row.tripId)
-    if (list === undefined) expensesByTrip.set(row.tripId, [toExpenseRecord(row)])
-    else list.push(toExpenseRecord(row))
-  }
+      for (const row of expenseRows) {
+        if (row.tripId === null) continue
+        const list = expensesByTrip.get(row.tripId)
+        if (list === undefined) expensesByTrip.set(row.tripId, [toExpenseRecord(row)])
+        else list.push(toExpenseRecord(row))
+      }
 
-  return storedTrips.map((stored) => ({
-    ...toTripRecord(
-      stored,
-      loadsByTrip.get(stored.id) ?? [],
-      advancesByTrip.get(stored.id) ?? [],
-    ),
-    deletedAt: stored.deletedAt ?? '',
-    expenses: expensesByTrip.get(stored.id) ?? [],
-  }))
+      return storedTrips.map((stored) => ({
+        ...toTripRecord(
+          stored,
+          loadsByTrip.get(stored.id) ?? [],
+          advancesByTrip.get(stored.id) ?? [],
+        ),
+        deletedAt: requireDeletedAt(stored),
+        expenses: expensesByTrip.get(stored.id) ?? [],
+      }))
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
+  )
 }
 
 async function readTripRecord(
@@ -580,6 +597,17 @@ export async function restoreTrip(
 
     if (existing === undefined || existing.deletedAt === null) return null
 
+    const restoredExpenses = await transaction
+      .select()
+      .from(expenses)
+      .where(eq(expenses.tripId, id))
+      .orderBy(asc(expenses.position), asc(expenses.id))
+    const [lastActive] = await transaction
+      .select({ maxPosition: max(expenses.position) })
+      .from(expenses)
+      .where(activeExpensesCondition())
+    const firstPosition = (lastActive?.maxPosition ?? -1) + 1
+
     const [updated] = await transaction
       .update(trips)
       .set({ deletedAt: null })
@@ -590,10 +618,12 @@ export async function restoreTrip(
       throw new Error('PostgreSQL did not return the restored trip')
     }
 
-    await transaction
-      .update(expenses)
-      .set({ deletedAt: null })
-      .where(eq(expenses.tripId, id))
+    for (const [index, expense] of restoredExpenses.entries()) {
+      await transaction
+        .update(expenses)
+        .set({ deletedAt: null, position: firstPosition + index })
+        .where(eq(expenses.id, expense.id))
+    }
 
     return toTripRecord(
       updated,
@@ -633,7 +663,7 @@ export async function purgeExpiredTrash(
   const cutoff = new Date(now.getTime() - TRASH_RETENTION_DAYS * DAY_MS).toISOString()
 
   return database.transaction(async (transaction) => {
-    await lockExpenseWrites(transaction)
+    if (!(await tryLockExpenseWrites(transaction))) return 0
     const expired = await transaction
       .select({ id: trips.id })
       .from(trips)

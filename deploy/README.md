@@ -237,7 +237,7 @@ Las migraciones Drizzle están versionadas en `app/Backend/drizzle/` y se regist
 
 1. Backup manual y verificación del dump.
 2. Aplicar `npm run db:migrate` con la `DATABASE_URL` de `config/backend.conf` usando conexión directa o session/direct (5432), ya sea desde una copia con dependencias instaladas o dentro del contenedor si la imagen conserva `tsx`.
-3. Recrear la API con Compose y verificar `/health` y `/ready`. Al arrancar, la API purga los fletes eliminados hace 30 días o más y repite la purga cada hora; los fallos se registran de forma segura sin datos sensibles.
+3. Recrear la API con Compose y verificar `/health` y `/ready`. Después de quedar escuchando, la API purga en segundo plano los fletes eliminados hace 30 días o más sin bloquear el arranque y repite la purga cada hora; si otra transacción retiene el lock de gastos, esa pasada se omite mediante un try-lock no bloqueante, y los fallos se registran de forma segura sin datos sensibles.
 
 El runner es idempotente y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción. No edites migraciones ya aplicadas.
 

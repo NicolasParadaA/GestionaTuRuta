@@ -10,7 +10,9 @@ import {
 import {
   saveTrip,
   setTripFinished,
+  trashTrip,
 } from '../../src/features/fletes/tripRepository.js'
+import { expenses } from '../../src/features/fletes/expenseSchema.js'
 import { createTestDatabase } from '../support/testDatabase.js'
 
 async function seedTrip(
@@ -88,12 +90,15 @@ test('el repositorio lista gastos vacío y guarda la lista completa en orden', a
     await testDatabase.drop()
   })
 
+  await seedTrip(testDatabase.database, 'flete-a', false)
+  await seedTrip(testDatabase.database, 'flete-b', false)
+
   assert.deepStrictEqual(await listExpenses(testDatabase.database), [])
 
-  const expenses = [TRIP_A_1, GENERAL, TRIP_B_1]
-  const saved = await replaceAllExpenses(testDatabase.database, expenses)
-  assert.deepStrictEqual(saved, expenses)
-  assert.deepStrictEqual(await listExpenses(testDatabase.database), expenses)
+  const storedExpenses = [TRIP_A_1, GENERAL, TRIP_B_1]
+  const saved = await replaceAllExpenses(testDatabase.database, storedExpenses)
+  assert.deepStrictEqual(saved, storedExpenses)
+  assert.deepStrictEqual(await listExpenses(testDatabase.database), storedExpenses)
 })
 
 test('replaceAll conserva el orden, reemplaza por id, agrega al final y quita removed', async (t) => {
@@ -103,6 +108,8 @@ test('replaceAll conserva el orden, reemplaza por id, agrega al final y quita re
     await testDatabase.drop()
   })
 
+  await seedTrip(testDatabase.database, 'flete-a', false)
+  await seedTrip(testDatabase.database, 'flete-b', false)
   const initial = [GENERAL, TRIP_A_1, TRIP_A_2, TRIP_B_1]
   await replaceAllExpenses(testDatabase.database, initial)
 
@@ -209,6 +216,7 @@ test('replaceForTrip con lista vacía borra solo los gastos de ese flete', async
   })
 
   await seedTrip(testDatabase.database, 'flete-a', false)
+  await seedTrip(testDatabase.database, 'flete-b', false)
   await replaceAllExpenses(testDatabase.database, [GENERAL, TRIP_A_1, TRIP_B_1])
 
   const result = await replaceForTripExpenses(testDatabase.database, 'flete-a', [])
@@ -223,6 +231,8 @@ test('replaceForTrip rechaza un flete inexistente con TripNotFoundError sin modi
     await testDatabase.drop()
   })
 
+  await seedTrip(testDatabase.database, 'flete-a', false)
+  await seedTrip(testDatabase.database, 'flete-b', false)
   await replaceAllExpenses(testDatabase.database, [GENERAL, TRIP_A_1, TRIP_B_1])
 
   await assert.rejects(
@@ -250,6 +260,7 @@ test('replaceForTrip rechaza un flete terminado y reabrir restaura la edición',
   })
 
   await seedTrip(testDatabase.database, 'flete-a', false)
+  await seedTrip(testDatabase.database, 'flete-b', false)
   await replaceAllExpenses(testDatabase.database, [GENERAL, TRIP_A_1, TRIP_B_1])
   await setTripFinished(testDatabase.database, 'flete-a', true)
 
@@ -363,4 +374,110 @@ test('replaceAll rechaza gastos que tocan un flete terminado y reabrir habilita 
     updatedTripB,
   ])
   assert.deepStrictEqual(await listExpenses(testDatabase.database), reopened)
+})
+
+test('replaceAll rechaza tripIds inactivos en la lista resultante sin modificar gastos', async (t) => {
+  const testDatabase = await createTestDatabase('test_gastos')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const database = testDatabase.database
+  await seedTrip(database, 'flete-a', false)
+  await seedTrip(database, 'flete-b', false)
+  await replaceAllExpenses(database, [GENERAL, TRIP_A_1])
+  await trashTrip(database, 'flete-a', '2026-03-15T10:00:00.000Z')
+
+  for (const incoming of [
+    { ...TRIP_A_2, id: 'gasto-a-nuevo', tripId: 'flete-a' },
+    { ...TRIP_A_2, id: 'gasto-huerfano', tripId: 'flete-inexistente' },
+  ]) {
+    await assert.rejects(
+      replaceAllExpenses(database, [GENERAL, incoming]),
+      (error: unknown) => error instanceof TripNotFoundError && error.message === 'Trip not found',
+    )
+    assert.deepStrictEqual(await listExpenses(database), [GENERAL])
+  }
+
+  const legacy: ExpenseRecord = {
+    ...TRIP_A_2,
+    id: 'gasto-legacy',
+    tripId: 'flete-ausente',
+  }
+  await database.insert(expenses).values({ ...legacy, position: 2, deletedAt: null })
+  assert.deepStrictEqual(
+    (await listExpenses(database)).map((expense) => expense.id),
+    [GENERAL.id, legacy.id],
+  )
+
+  await assert.rejects(
+    replaceAllExpenses(database, []),
+    (error: unknown) => error instanceof TripNotFoundError && error.message === 'Trip not found',
+  )
+  assert.deepStrictEqual(await replaceAllExpenses(database, [], [legacy.id]), [GENERAL])
+  assert.deepStrictEqual(await listExpenses(database), [GENERAL])
+})
+
+test('replaceAll rechaza un id de gasto oculto en papelera sin modificar filas', async (t) => {
+  const testDatabase = await createTestDatabase('test_gastos')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const database = testDatabase.database
+  await seedTrip(database, 'flete-a', false)
+  await seedTrip(database, 'flete-b', false)
+  await replaceAllExpenses(database, [GENERAL, TRIP_A_1])
+  await trashTrip(database, 'flete-a', '2026-03-15T10:00:00.000Z')
+
+  await assert.rejects(
+    replaceAllExpenses(database, [
+      { ...TRIP_A_1, tripId: 'flete-b', concept: 'Intento de mover' },
+    ]),
+    (error: unknown) =>
+      error instanceof ExpenseTripConflictError && error.expenseId === TRIP_A_1.id,
+  )
+
+  assert.deepStrictEqual(await listExpenses(database), [GENERAL])
+  const storedRows = await database.select().from(expenses)
+  assert.deepStrictEqual(
+    storedRows.map((row) => ({ id: row.id, concept: row.concept, deletedAt: row.deletedAt })),
+    [
+      { id: GENERAL.id, concept: GENERAL.concept, deletedAt: null },
+      { id: TRIP_A_1.id, concept: TRIP_A_1.concept, deletedAt: '2026-03-15T10:00:00.000Z' },
+    ],
+  )
+})
+
+test('listExpenses ordena por position y desempata por id de forma estable', async (t) => {
+  const testDatabase = await createTestDatabase('test_gastos')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const database = testDatabase.database
+  await database.insert(expenses).values([
+    {
+      ...TRIP_A_1,
+      id: 'gasto-b',
+      position: 1,
+      deletedAt: null,
+    },
+    {
+      ...TRIP_A_1,
+      id: 'gasto-a',
+      position: 1,
+      deletedAt: null,
+    },
+  ])
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    assert.deepStrictEqual(
+      (await listExpenses(database)).map((expense) => expense.id),
+      ['gasto-a', 'gasto-b'],
+    )
+  }
 })

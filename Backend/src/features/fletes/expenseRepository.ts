@@ -51,7 +51,7 @@ function normalizeExpense(expense: ExpenseInput | TripExpenseInput, tripId: stri
  * Active expenses: not trashed and not belonging to a trashed trip. A general
  * expense (`trip_id` null) is always active.
  */
-function activeExpensesCondition() {
+export function activeExpensesCondition() {
   return sql`${expenses.deletedAt} is null and not exists (
     select 1 from ${trips}
     where ${trips.id} = ${expenses.tripId} and ${trips.deletedAt} is not null
@@ -65,7 +65,7 @@ async function readOrderedExpenses(
     .select()
     .from(expenses)
     .where(activeExpensesCondition())
-    .orderBy(asc(expenses.position))
+    .orderBy(asc(expenses.position), asc(expenses.id))
 
   return rows.map(toExpenseRecord)
 }
@@ -106,6 +106,25 @@ export async function replaceAllExpenses(
     await lockExpenseWrites(transaction)
     const existing = await readOrderedExpenses(transaction)
     const existingById = new Map(existing.map((expense) => [expense.id, expense]))
+
+    const incomingIds = incoming.map((expense) => expense.id)
+    if (incomingIds.length > 0) {
+      const [hiddenConflict] = await transaction
+        .select({ id: expenses.id })
+        .from(expenses)
+        .where(
+          and(
+            inArray(expenses.id, incomingIds),
+            sql`not (${activeExpensesCondition()})`,
+          ),
+        )
+        .limit(1)
+
+      if (hiddenConflict !== undefined) {
+        throw new ExpenseTripConflictError(hiddenConflict.id)
+      }
+    }
+
     const touchedTripIds: (string | null)[] = []
 
     for (const removedId of removed) {
@@ -132,7 +151,26 @@ export async function replaceAllExpenses(
       byId.set(expense.id, normalizeExpense(expense, expense.tripId))
     }
 
-    return rewriteExpenses(transaction, [...byId.values()])
+    const records = [...byId.values()]
+    const resultTripIds = [
+      ...new Set(
+        records
+          .map((expense) => expense.tripId)
+          .filter((tripId): tripId is string => tripId !== null),
+      ),
+    ]
+    if (resultTripIds.length > 0) {
+      const activeTrips = await transaction
+        .select({ id: trips.id })
+        .from(trips)
+        .where(and(inArray(trips.id, resultTripIds), isNull(trips.deletedAt)))
+      const activeTripIds = new Set(activeTrips.map((trip) => trip.id))
+      if (resultTripIds.some((tripId) => !activeTripIds.has(tripId))) {
+        throw new TripNotFoundError()
+      }
+    }
+
+    return rewriteExpenses(transaction, records)
   })
 }
 

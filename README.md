@@ -141,9 +141,9 @@ La API expone `PUT /trips/:id/finished` con `{ "finished": boolean }` y, mientra
 
 ### Papelera y retención de 30 días
 
-Eliminar un flete desde «Mis fletes» pide confirmación y lo mueve a la papelera junto con sus gastos, cargas de combustible y abonos; nada se borra físicamente en ese momento. Las lecturas y escrituras activas (`GET /trips`, `GET /trips/:id`, `PUT /trips/:id`, `PUT /trips/:id/finished`, `PUT /trips/:id/expenses` y `GET /expenses`) ocultan los fletes en papelera y sus gastos, y `POST /trips` con el id de un flete en papelera responde `409` sin resucitarlo. `PUT /expenses` conserva los gastos en papelera y solo reescribe los activos.
+Eliminar un flete desde «Mis fletes» pide confirmación y lo mueve a la papelera junto con sus gastos, cargas de combustible y abonos; nada se borra físicamente en ese momento. Las lecturas y escrituras activas (`GET /trips`, `GET /trips/:id`, `PUT /trips/:id`, `PUT /trips/:id/finished`, `PUT /trips/:id/expenses` y `GET /expenses`) ocultan los fletes en papelera y sus gastos, y `POST /trips` con el id de un flete en papelera responde `409` sin resucitarlo. `PUT /expenses` conserva los gastos en papelera y solo reescribe los activos; rechaza con `404 {"error":{"message":"Trip not found"}}` cualquier gasto resultante cuyo `tripId` no sea un flete activo (inexistente o en papelera) y responde `409 {"error":{"message":"Expense id belongs to another trip"}}` si un id entrante coincide con un gasto oculto o en papelera, sin modificar datos en ambos casos.
 
-`GET /trips/trash` lista los fletes eliminados, del más reciente al más antiguo, con `deletedAt` y sus gastos. «Papelera» (`/fletes/papelera`) muestra cada flete con su resumen interno y permite «Restaurar» o «Eliminar definitivamente»; ambas acciones actualizan la caché compartida de «Mis fletes» y «Mis gastos» sin recargar. La pantalla indica que los fletes eliminados se guardan 30 días y después se borran definitivamente. Un proceso de purga borra los fletes con `deletedAt <= ahora - 30 días` (con sus gastos y los hijos en cascada) al arrancar el servidor y cada hora con un temporizador `unref`; los fallos se registran sin datos sensibles.
+`GET /trips/trash` lista los fletes eliminados, del más reciente al más antiguo, con `deletedAt` y sus gastos. «Papelera» (`/fletes/papelera`) muestra cada flete con su resumen interno y permite «Restaurar» o «Eliminar definitivamente»; ambas acciones actualizan la caché compartida de «Mis fletes» y «Mis gastos» sin recargar. `POST /trips/:id/restore` reubica los gastos restaurados después de todos los gastos activos conservando su orden relativo y sin colisionar `position`; `GET /expenses` ordena por `position` con desempate estable por `id`. La pantalla indica que los fletes eliminados se guardan 30 días y después se borran definitivamente. Un proceso de purga borra los fletes con `deletedAt <= ahora - 30 días` (con sus gastos y los hijos en cascada) en segundo plano después de que el servidor queda escuchando, sin bloquear el arranque, y cada hora con un temporizador `unref`; usa un try-lock no bloqueante del lock de gastos y omite la pasada si otra transacción lo retiene. Los fallos se registran sin datos sensibles.
 
 ### Endpoints de la API
 
@@ -161,11 +161,11 @@ Eliminar un flete desde «Mis fletes» pide confirmación y lo mueve a la papele
 | `PUT /trips/:id` | Sesión | Actualiza un flete activo; `404` si no existe o está en papelera y `409` si está terminado. |
 | `PUT /trips/:id/finished` | Sesión | Cambia `{finished: boolean}` de un flete activo; `409` si intenta editar datos de un flete terminado. |
 | `DELETE /trips/:id` | Sesión | Mueve el flete y sus gastos a la papelera; `204` o `404` si no existe o ya está en papelera. |
-| `POST /trips/:id/restore` | Sesión | Restaura un flete en papelera con sus datos; `200` con el flete o `404`. |
+| `POST /trips/:id/restore` | Sesión | Restaura un flete en papelera con sus datos y reubica sus gastos después de los activos; `200` con el flete o `404`. |
 | `DELETE /trips/:id/permanent` | Sesión | Borra definitivamente un flete en papelera; `204`, `404` si falta y `409 {"error":{"message":"Trip is not in trash"}}` si está activo. |
 | `PUT /trips/:tripId/expenses` | Sesión | Reemplaza los gastos de un flete activo; `404` si no existe o está en papelera y `409` si está terminado. |
 | `GET /expenses` | Sesión | Lista los gastos activos (excluye los de fletes en papelera). |
-| `PUT /expenses` | Sesión | Reemplaza los gastos activos (con merge/removidos) y conserva los de la papelera. |
+| `PUT /expenses` | Sesión | Reemplaza los gastos activos (con merge/removidos) y conserva los de la papelera; `404` si un `tripId` resultante no está activo y `409` si un id entrante coincide con un gasto oculto. |
 
 Las rutas `/trips`, `/trips/*`, `/expenses` y `/expenses/*` exigen una cookie de sesión válida; sin ella o con un token manipulado o expirado responden `401 {"error":{"message":"Not authenticated"}}`. `/health`, `/ready` y `/auth/*` quedan públicos.
 
@@ -183,7 +183,7 @@ La autenticación la implementa la propia aplicación, no Caddy: no hay Basic Au
 
 | Suite | Comando | Cobertura actual |
 | --- | --- | --- |
-| Backend | `cd Backend && npm test` | **161 pruebas** de configuración, entorno, base de datos, HTTP, observabilidad, migraciones, fletes, gastos, papelera y autenticación, contra esquemas temporales de PostgreSQL. |
+| Backend | `cd Backend && npm test` | **170 pruebas** de configuración, entorno, base de datos, HTTP, observabilidad, migraciones, fletes, gastos, papelera y autenticación, contra esquemas temporales de PostgreSQL. |
 | Frontend unitario | `cd Frontend && npm run test:unit` | **97 pruebas** de dominio puro y helpers (estados, saldo, rendimiento, resumen mensual, orden, categorías, movimientos, fechas, números, sesión y logout). |
 | Frontend E2E | `cd Frontend && npm run test:e2e` | **173 pruebas en 47 archivos de spec** con Playwright/Chromium: login y sesión, logout con reintento, caché, estados de carga, fletes terminados, papelera y retención, gastos, combustible, abonos, navegación y layouts. |
 
@@ -211,7 +211,7 @@ cd Backend
 npm run db:migrate
 ```
 
-El runner es idempotente: aplica solo pendientes, registra lo aplicado en `drizzle.__drizzle_migrations` y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción (omite índices válidos y elimina índices inválidos antes de reintentar). La migración `0006_add_trash_deleted_at` agrega `deleted_at` nullable a `trips` y `expenses`; en producción, respalda primero, aplícala con `npm run db:migrate` usando conexión directa o session/direct (puerto 5432, no el transaction pooler 6543) y luego recrea la API. La purga de la papelera corre al arrancar y cada hora. Para comprobar la conectividad antes de levantar la API está `npm run db:check`. El procedimiento de producción y rollback está en [deploy/README.md](deploy/README.md).
+El runner es idempotente: aplica solo pendientes, registra lo aplicado en `drizzle.__drizzle_migrations` y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción (omite índices válidos y elimina índices inválidos antes de reintentar). La migración `0006_add_trash_deleted_at` agrega `deleted_at` nullable a `trips` y `expenses`; en producción, respalda primero, aplícala con `npm run db:migrate` usando conexión directa o session/direct (puerto 5432, no el transaction pooler 6543) y luego recrea la API. La purga de la papelera corre en segundo plano después del arranque y cada hora con un try-lock no bloqueante. Para comprobar la conectividad antes de levantar la API está `npm run db:check`. El procedimiento de producción y rollback está en [deploy/README.md](deploy/README.md).
 
 ## Despliegue en producción
 

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
+import { sql } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/postgres-js'
 import { createApp } from '../../src/app.js'
+import { parseDatabaseEnv } from '../../src/env.js'
+import { createDatabaseClient } from '../../src/postgresConfig.js'
 import type { ExpenseRecord } from '../../src/features/fletes/expenseRepository.js'
 import {
   listExpenses,
@@ -9,9 +13,11 @@ import {
 import { expenses } from '../../src/features/fletes/expenseSchema.js'
 import { advances, fuelLoads, trips } from '../../src/features/fletes/tripSchema.js'
 import type { TripRecord } from '../../src/features/fletes/tripRepository.js'
+import { lockExpenseWrites } from '../../src/features/fletes/tripLock.js'
 import {
   listTrashTrips,
   purgeExpiredTrash,
+  restoreTrip,
   saveTrip,
   trashTrip,
 } from '../../src/features/fletes/tripRepository.js'
@@ -370,6 +376,281 @@ test('PUT /expenses preserva los gastos de fletes en papelera y solo reescribe l
     restoredList.filter((expense) => expense.id === TRIP_EXPENSE.id),
     [TRIP_EXPENSE],
   )
+})
+
+test('PUT /expenses rechaza un gasto nuevo con tripId de flete en papelera sin modificar datos', async (t) => {
+  const { baseUrl } = await setupApi(t)
+
+  assert.equal((await postTrip(baseUrl, FIXTURE)).status, 201)
+  assert.equal(
+    (await putExpenses(baseUrl, { expenses: [GENERAL_EXPENSE, TRIP_EXPENSE] })).status,
+    200,
+  )
+  assert.equal((await fetch(`${baseUrl}/trips/${FIXTURE.id}`, { method: 'DELETE' })).status, 204)
+
+  const staleExpense: ExpenseRecord = {
+    ...TRIP_EXPENSE,
+    id: 'gasto-stale',
+    concept: 'Envio atrasado',
+  }
+  const response = await putExpenses(baseUrl, {
+    expenses: [GENERAL_EXPENSE, staleExpense],
+  })
+  assert.equal(response.status, 404)
+  assert.deepStrictEqual(await response.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  const listedExpenses = await fetch(`${baseUrl}/expenses`)
+  assert.deepStrictEqual(await listedExpenses.json(), [GENERAL_EXPENSE])
+  const trashResponse = await fetch(`${baseUrl}/trips/trash`)
+  const trash = (await trashResponse.json()) as Array<{ expenses: ExpenseRecord[] }>
+  assert.deepStrictEqual(trash[0]?.expenses, [TRIP_EXPENSE])
+})
+
+test('PUT /expenses rechaza con 409 un id de gasto en papelera sin modificar datos', async (t) => {
+  const { baseUrl } = await setupApi(t)
+
+  assert.equal((await postTrip(baseUrl, FIXTURE)).status, 201)
+  assert.equal(
+    (await putExpenses(baseUrl, { expenses: [GENERAL_EXPENSE, TRIP_EXPENSE] })).status,
+    200,
+  )
+  assert.equal((await fetch(`${baseUrl}/trips/${FIXTURE.id}`, { method: 'DELETE' })).status, 204)
+
+  const response = await putExpenses(baseUrl, {
+    expenses: [
+      {
+        ...TRIP_EXPENSE,
+        tripId: null,
+        concept: 'Reutilizar id en papelera',
+      },
+    ],
+  })
+  assert.equal(response.status, 409)
+  assert.deepStrictEqual(await response.json(), {
+    error: { message: 'Expense id belongs to another trip' },
+  })
+
+  const listedExpenses = await fetch(`${baseUrl}/expenses`)
+  assert.deepStrictEqual(await listedExpenses.json(), [GENERAL_EXPENSE])
+  const trashResponse = await fetch(`${baseUrl}/trips/trash`)
+  const trash = (await trashResponse.json()) as Array<{ expenses: ExpenseRecord[] }>
+  assert.deepStrictEqual(trash[0]?.expenses, [TRIP_EXPENSE])
+})
+
+test('POST /trips/:id/restore reubica sus gastos después de los activos sin colisionar posiciones', async (t) => {
+  const { baseUrl, database } = await setupApi(t)
+  const tripA = FIXTURE
+  const tripB: TripRecord = { ...FIXTURE, id: 'flete-activo-b' }
+  assert.equal((await postTrip(baseUrl, tripA)).status, 201)
+  assert.equal((await postTrip(baseUrl, tripB)).status, 201)
+
+  const a1: ExpenseRecord = { ...TRIP_EXPENSE, id: 'gasto-a-1', tripId: tripA.id }
+  const a2: ExpenseRecord = {
+    ...TRIP_EXPENSE,
+    id: 'gasto-a-2',
+    tripId: tripA.id,
+    concept: 'Combustible',
+    category: 'fuel',
+  }
+  const b1: ExpenseRecord = {
+    ...TRIP_EXPENSE,
+    id: 'gasto-b-1',
+    tripId: tripB.id,
+    concept: 'Estacionamiento',
+  }
+  assert.equal(
+    (
+      await putExpenses(baseUrl, {
+        expenses: [GENERAL_EXPENSE, a1, a2, b1],
+      })
+    ).status,
+    200,
+  )
+  assert.equal((await fetch(`${baseUrl}/trips/${tripA.id}`, { method: 'DELETE' })).status, 204)
+
+  const newGeneral: ExpenseRecord = {
+    ...GENERAL_EXPENSE,
+    id: 'gasto-general-2',
+    concept: 'Lavado',
+  }
+  const activeResponse = await putExpenses(baseUrl, {
+    expenses: [GENERAL_EXPENSE, b1, newGeneral],
+  })
+  assert.equal(activeResponse.status, 200)
+  assert.deepStrictEqual(await activeResponse.json(), [GENERAL_EXPENSE, b1, newGeneral])
+
+  const restoreResponse = await fetch(`${baseUrl}/trips/${tripA.id}/restore`, {
+    method: 'POST',
+  })
+  assert.equal(restoreResponse.status, 200)
+  assert.deepStrictEqual(await restoreResponse.json(), tripA)
+
+  const expected = [GENERAL_EXPENSE, b1, newGeneral, a1, a2]
+  const listedExpenses = await fetch(`${baseUrl}/expenses`)
+  assert.deepStrictEqual(await listedExpenses.json(), expected)
+
+  const positionRows = await database.select().from(expenses)
+  const positionsById = new Map(positionRows.map((row) => [row.id, row.position]))
+  assert.deepStrictEqual(
+    [...positionsById.entries()].sort(([left], [right]) => left.localeCompare(right)),
+    [
+      ['gasto-a-1', 3],
+      ['gasto-a-2', 4],
+      ['gasto-b-1', 1],
+      ['gasto-general-1', 0],
+      ['gasto-general-2', 2],
+    ],
+  )
+
+  assert.equal((await fetch(`${baseUrl}/trips/${tripA.id}`, { method: 'DELETE' })).status, 204)
+  const secondRestore = await fetch(`${baseUrl}/trips/${tripA.id}/restore`, {
+    method: 'POST',
+  })
+  assert.equal(secondRestore.status, 200)
+  assert.deepStrictEqual(await (await fetch(`${baseUrl}/expenses`)).json(), expected)
+
+  const secondPositionRows = await database.select().from(expenses)
+  assert.deepStrictEqual(
+    secondPositionRows.map((row) => row.position).sort((left, right) => left - right),
+    [0, 1, 2, 3, 4],
+  )
+})
+
+test('la purga omite el borrado cuando otra transacción retiene el lock de gastos', async (t) => {
+  const testDatabase = await createTestDatabase('test_trash_purge_lock')
+  const lockDatabase = await createTestDatabase('test_trash_purge_lock_holder')
+  t.after(async () => {
+    await testDatabase.drop()
+    await lockDatabase.drop()
+  })
+
+  const now = new Date('2026-12-31T12:00:00.000Z')
+  await saveTrip(testDatabase.database, { ...FIXTURE_CORE, id: 'flete-bloqueado' })
+  assert.equal(
+    await trashTrip(testDatabase.database, 'flete-bloqueado', '2026-11-30T12:00:00.000Z'),
+    true,
+  )
+
+  const skippedCount = await lockDatabase.database.transaction(async (transaction) => {
+    await lockExpenseWrites(transaction)
+    return purgeExpiredTrash(testDatabase.database, now)
+  })
+  assert.equal(skippedCount, 0)
+  assert.deepStrictEqual(
+    (await listTrashTrips(testDatabase.database)).map((trip) => trip.id),
+    ['flete-bloqueado'],
+  )
+
+  assert.equal(await purgeExpiredTrash(testDatabase.database, now), 1)
+  assert.deepStrictEqual(await listTrashTrips(testDatabase.database), [])
+})
+
+test('listTrashTrips lee fletes e hijos de una instantánea consistente ante un restore concurrente', async (t) => {
+  const testDatabase = await createTestDatabase('test_trash_snapshot')
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const database = testDatabase.database
+  const tripId = 'flete-snapshot'
+  await saveTrip(database, {
+    ...FIXTURE_CORE,
+    id: tripId,
+    fuelLoads: [{ id: 'carga-snapshot', odometer: 100, liters: 10, amount: 1000 }],
+    advances: [{ id: 'abono-snapshot', date: '2026-03-14', concept: 'Peaje', amount: 500 }],
+  })
+  const expense: ExpenseRecord = {
+    ...TRIP_EXPENSE,
+    id: 'gasto-snapshot',
+    tripId,
+  }
+  await replaceAllExpenses(database, [expense])
+  assert.equal(await trashTrip(database, tripId, '2026-03-15T10:00:00.000Z'), true)
+
+  const schemaRows = (await database.execute(
+    sql`select current_schema() as schema`,
+  )) as unknown as Array<{ schema?: unknown }>
+  const schema = schemaRows[0]?.schema
+  assert.ok(typeof schema === 'string' && schema !== '')
+
+  const secondClient = createDatabaseClient(
+    parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' }),
+    { max: 1, onnotice: () => {} },
+  )
+  t.after(async () => {
+    await secondClient.end({ timeout: 5 })
+  })
+  await secondClient.unsafe(`SET search_path TO "${schema.replaceAll('"', '""')}"`)
+  const secondDatabase = drizzle(secondClient)
+
+  let triggered = false
+  let restored = false
+  const triggerRestore = async (): Promise<void> => {
+    if (triggered) return
+    triggered = true
+    const restoredTrip = await restoreTrip(secondDatabase, tripId)
+    assert.notEqual(restoredTrip, null)
+    restored = true
+  }
+
+  const wrapBuilder = (builder: object): unknown =>
+    new Proxy(builder, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver)
+        if (property === 'then' && typeof value === 'function') {
+          const originalThen = value.bind(target) as (
+            onFulfilled?: (rows: unknown) => unknown,
+            onRejected?: (error: unknown) => unknown,
+          ) => unknown
+          return (
+            onFulfilled?: (rows: unknown) => unknown,
+            onRejected?: (error: unknown) => unknown,
+          ) =>
+            originalThen(async (rows) => {
+              await triggerRestore()
+              return onFulfilled === undefined ? rows : onFulfilled(rows)
+            }, onRejected)
+        }
+        if (typeof value === 'function') {
+          return (...args: unknown[]) => wrapBuilder(value.apply(target, args) as object)
+        }
+        return value
+      },
+    })
+
+  const wrapSession = <T extends object>(session: T): T =>
+    new Proxy(session, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver)
+        if (property === 'select' && typeof value === 'function') {
+          return (...args: unknown[]) => wrapBuilder(value.apply(target, args) as object)
+        }
+        if (property === 'transaction' && typeof value === 'function') {
+          return (
+            callback: (transaction: object) => Promise<unknown>,
+            config?: unknown,
+          ) =>
+            value.call(
+              target,
+              (transaction: object) => callback(wrapSession(transaction)),
+              config,
+            )
+        }
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+
+  const instrumented = wrapSession(database) as typeof database
+  const listed = await listTrashTrips(instrumented)
+
+  assert.equal(restored, true)
+  assert.deepStrictEqual(listed.map((trip) => trip.id), [tripId])
+  assert.deepStrictEqual(listed[0]?.expenses, [expense])
+  assert.equal(listed[0]?.fuelLoads.length, 1)
+  assert.equal(listed[0]?.advances.length, 1)
+  assert.deepStrictEqual(await listTrashTrips(database), [])
 })
 
 test('la purga automática conserva 29 días y borra 30 y 31 días con cascada de hijos', async (t) => {

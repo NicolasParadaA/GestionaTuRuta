@@ -1,10 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
 
-/**
- * Siembra fletes de prueba a través de la API real (proxy de Vite). El backend valida la entrada
- * y persiste el núcleo del flete junto con sus cargas de combustible (`fuelLoads`) y sus abonos
- * (`advances`).
- */
 /** Soft-deletes a seeded trip through the API so it appears in the trash. */
 export async function trashTripViaApi(
   request: APIRequestContext,
@@ -16,6 +11,11 @@ export async function trashTripViaApi(
   }
 }
 
+/**
+ * Siembra fletes de prueba a través de la API real (proxy de Vite). El backend valida la entrada
+ * y persiste el núcleo del flete junto con sus cargas de combustible (`fuelLoads`) y sus abonos
+ * (`advances`).
+ */
 export async function seedTripsViaApi(
   request: APIRequestContext,
   trips: readonly Record<string, unknown>[],
