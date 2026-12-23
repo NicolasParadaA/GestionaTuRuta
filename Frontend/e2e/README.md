@@ -53,7 +53,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **173 tests across 47 spec files**. Pure domain rules live separately
+The E2E suite currently has **175 tests across 47 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -64,9 +64,10 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   helper seeds trips first and, only when the expenses argument is supplied, expenses before
   installing the fixed clock; `trashTripViaApi` soft-deletes a seeded trip for trash specs.
 - **Login and session (`auth/`)**: `auth.spec.ts` covers the unauthenticated redirect with return
-  path, wrong credentials, pending spinner, successful login and reload persistence, logout
-  clearing session and query cache on desktop and mobile, and the session-expired 401 redirect
-  from a protected API.
+  path, wrong credentials, pending spinner, successful login and reload persistence, the Home
+  greeting using the `/auth/me` username, logout only on Inicio with confirmation/cancel and
+  clearing session/cache on desktop and mobile, retry after logout failure, and the
+  session-expired 401 redirect from a protected API.
 - **Browser startup cleanup**: `storage-cleanup.spec.ts` seeds the four old `localStorage` keys and
   an unrelated key before load, verifies the four are removed while the unrelated key stays, and
   that the API-backed «Mis fletes» keeps working. It also blocks `localStorage` before startup and
@@ -114,7 +115,8 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   balance), `validation.spec.ts` (completeness, limits, effective dates) and `layout.spec.ts`
   (mobile/desktop headers and 48 px).
 - **Home, form and records**: `home/summary.spec.ts` (counters, latest draft) and
-  `home/layout.spec.ts`; `form/behavior.spec.ts` (step transition, labels/placeholders,
+  `home/layout.spec.ts` (dynamic session greeting, no truck/plate placeholders, mobile/desktop
+  layout); `form/behavior.spec.ts` (step transition, labels/placeholders,
   derived badge, odometers/focus) and `form/layout.spec.ts` (mobile/desktop shell, 48 px, accordion
   and desktop layout); `records/behavior.spec.ts` (totals, readonly dates, edit/delete condensed
   rows) and `records/layout.spec.ts` (mobile cards, desktop rows, `matchMedia` fallback). Expense

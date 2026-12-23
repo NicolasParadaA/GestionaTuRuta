@@ -27,8 +27,12 @@ test('en escritorio la navegación vive en la barra superior y el editor se ve e
 
   const brand = page.getByRole('banner').getByRole('link', { name: 'GestionaTuRuta' })
   await expect(brand).toBeVisible()
+  await expect(page.getByRole('banner')).not.toContainText('Sin patente')
   await expect(
-    page.getByRole('banner').getByText('Conductor · Sin patente', { exact: true }),
+    page.getByRole('banner').getByRole('button', { name: 'Cerrar sesión' }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Cerrar sesión', exact: true }),
   ).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Para retomar' })).toHaveCount(0)
 
@@ -46,6 +50,7 @@ test('en escritorio la navegación vive en la barra superior y el editor se ve e
 
   await nav.getByRole('link', { name: 'Ver mis gastos' }).click()
   await expect(page).toHaveURL('/gastos')
+  await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toHaveCount(0)
   await expect(nav.getByRole('link', { name: 'Ver mis gastos' })).toHaveAttribute(
     'aria-current',
     'page',

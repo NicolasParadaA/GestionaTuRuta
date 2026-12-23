@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { LoadErrorState } from '../../../components/ui/LoadErrorState'
-import { LogoutButton } from '../../auth/ui/LogoutButton'
 import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { formatMonthYearLower, isInMonth } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
@@ -150,7 +149,6 @@ export function TripListScreen() {
             >
               <i aria-hidden="true" className="pi pi-trash" />
             </Link>
-            <LogoutButton compact />
           </div>
         </div>
 

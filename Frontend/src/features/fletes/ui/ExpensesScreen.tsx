@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { LoadErrorState } from '../../../components/ui/LoadErrorState'
 import { LoadingState } from '../../../components/ui/LoadingSpinner'
-import { LogoutButton } from '../../auth/ui/LogoutButton'
 import { formatMonthYear, formatMonthYearLower, formatShortDate } from '../../../lib/date'
 import { cn } from '../../../lib/utils'
 import { useExpenseCommands } from '../data/useExpenseCommands'
@@ -172,7 +171,6 @@ export function ExpensesScreen() {
               )}
               <span className="text-xs font-medium text-gray-500">{currentPeriod}</span>
             </div>
-            <LogoutButton compact />
           </div>
         </div>
 

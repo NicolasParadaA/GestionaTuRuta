@@ -8,6 +8,9 @@ import { expectMinTouchTarget } from '../support'
  */
 test.use({ autoLogin: false })
 
+/** Saludo esperado a partir del usuario real de las credenciales E2E. */
+const greeting = `Hola, ${E2E_AUTH_CREDENTIALS.username}`
+
 const usernameLabel = 'Usuario'
 const passwordLabel = 'Contraseña'
 const submitName = 'Entrar'
@@ -27,7 +30,7 @@ async function loginThroughUi(page: Page): Promise<void> {
   await page.goto('/login')
   await submitLogin(page)
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Hola, Conductor' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 
 test('mientras verifica la sesión muestra carga y un error de /auth/me permite reintentar', async ({
@@ -154,7 +157,7 @@ test('el envío deshabilita Entrar con spinner mientras responde la API', async 
 
   gate.release()
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Hola, Conductor' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 })
 
 test('iniciar sesión persiste tras recargar y /login redirige a inicio con sesión válida', async ({
@@ -164,13 +167,13 @@ test('iniciar sesión persiste tras recargar y /login redirige a inicio con sesi
 
   await page.reload()
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Hola, Conductor' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 
   await page.goto('/login')
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Hola, Conductor' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   await expect(
-    page.getByRole('banner').getByRole('button', { name: 'Cerrar sesión' }),
+    page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' }),
   ).toBeVisible()
 })
 
@@ -190,9 +193,12 @@ test('cerrar sesión limpia la sesión y la caché, vuelve a /login y está acce
   await loginThroughUi(page)
   await expect.poll(() => tripsGets).toBe(1)
 
-  const desktopLogout = page.getByRole('banner').getByRole('button', { name: 'Cerrar sesión' })
+  const desktopLogout = page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' })
   await expect(desktopLogout).toBeVisible()
   await desktopLogout.click()
+  const logoutDialog = page.getByRole('dialog', { name: '¿Cerrar sesión?' })
+  await expect(logoutDialog).toBeVisible()
+  await logoutDialog.getByRole('button', { name: 'Sí, cerrar sesión', exact: true }).click()
 
   await expect(page).toHaveURL('/login')
   await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible()
@@ -202,14 +208,17 @@ test('cerrar sesión limpia la sesión y la caché, vuelve a /login y está acce
   const tripsGetsBeforeRelogin = tripsGets
   await submitLogin(page)
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Hola, Conductor' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   await expect.poll(() => tripsGets).toBeGreaterThan(tripsGetsBeforeRelogin)
 
   await page.setViewportSize({ width: 390, height: 844 })
-  const mobileLogout = page.getByRole('button', { name: 'Cerrar sesión' })
+  const mobileLogout = page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' })
   await expect(mobileLogout).toBeVisible()
   await expectMinTouchTarget(mobileLogout)
   await mobileLogout.click()
+  const mobileDialog = page.getByRole('dialog', { name: '¿Cerrar sesión?' })
+  await expect(mobileDialog).toBeVisible()
+  await mobileDialog.getByRole('button', { name: 'Sí, cerrar sesión', exact: true }).click()
   await expect(page).toHaveURL('/login')
 })
 
@@ -234,36 +243,42 @@ test('si falla el cierre de sesión muestra error, conserva la sesión y permite
     await route.continue()
   })
 
-  const desktopLogout = page.getByRole('banner').getByRole('button', { name: 'Cerrar sesión' })
+  const desktopLogout = page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' })
   await desktopLogout.click()
-  const alert = page.getByRole('alert')
+  const logoutDialog = page.getByRole('dialog', { name: '¿Cerrar sesión?' })
+  const confirmLogout = logoutDialog.getByRole('button', { name: 'Sí, cerrar sesión', exact: true })
+  await confirmLogout.click()
+  const alert = logoutDialog.getByRole('alert')
   await expect(alert).toHaveText('No pudimos cerrar sesión. Inténtalo de nuevo.')
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Hola, Conductor' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   expect(await page.evaluate(async () => (await fetch('/trips')).status)).toBe(200)
 
   // Reintentar limpia el aviso y, ahora con éxito, vuelve a /login.
   failLogout = false
-  await desktopLogout.click()
-  await expect(alert).toHaveCount(0)
+  await confirmLogout.click()
   await expect(page).toHaveURL('/login')
+  await expect(page.getByRole('dialog', { name: '¿Cerrar sesión?' })).toHaveCount(0)
 
   // El botón compacto móvil muestra el mismo aviso sin romper su cabecera.
   await loginThroughUi(page)
   await page.setViewportSize({ width: 390, height: 844 })
   failLogout = true
-  const mobileLogout = page.getByRole('button', { name: 'Cerrar sesión' })
+  const mobileLogout = page.getByRole('main').getByRole('button', { name: 'Cerrar sesión' })
   await expect(mobileLogout).toBeVisible()
   await expectMinTouchTarget(mobileLogout)
   await mobileLogout.click()
-  await expect(page.getByRole('alert')).toHaveText(
+  const mobileDialog = page.getByRole('dialog', { name: '¿Cerrar sesión?' })
+  const mobileConfirm = mobileDialog.getByRole('button', { name: 'Sí, cerrar sesión', exact: true })
+  await mobileConfirm.click()
+  await expect(mobileDialog.getByRole('alert')).toHaveText(
     'No pudimos cerrar sesión. Inténtalo de nuevo.',
   )
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Hola, Conductor' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 
   failLogout = false
-  await mobileLogout.click()
+  await mobileConfirm.click()
   await expect(page).toHaveURL('/login')
 })
 
@@ -290,4 +305,43 @@ test('un 401 de una API protegida por sesión vencida vuelve a /login con aviso 
   await submitLogin(page)
   await expect(page).toHaveURL('/fletes/nuevo')
   await expect(page.getByRole('heading', { level: 1, name: 'Nuevo flete' })).toBeVisible()
+})
+
+
+test('el saludo de Inicio usa el username de la sesión', async ({ page }) => {
+  await loginThroughUi(page)
+  await page.route('**/auth/me', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ user: { username: 'maria-ruta' } }),
+    })
+  })
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: 'Hola, maria-ruta' })).toBeVisible()
+  await expect(page.locator('body')).not.toContainText('Sin patente')
+})
+
+test('el cierre de sesión solo aparece en Inicio y pide confirmación antes de cerrar', async ({
+  page,
+}) => {
+  await loginThroughUi(page)
+
+  for (const path of ['/fletes', '/fletes/nuevo', '/gastos', '/fletes/papelera']) {
+    await page.goto(path)
+    await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toHaveCount(0)
+  }
+
+  await page.goto('/')
+  const logout = page.getByRole('main').getByRole('button', { name: 'Cerrar sesión', exact: true })
+  await expect(logout).toBeVisible()
+  await logout.click()
+  const dialog = page.getByRole('dialog', { name: '¿Cerrar sesión?' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('Tendrás que iniciar sesión de nuevo para usar la aplicación.')
+  await expect(dialog.getByRole('button', { name: 'Sí, cerrar sesión', exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL('/')
+  expect(await page.evaluate(async () => (await fetch('/trips')).status)).toBe(200)
 })

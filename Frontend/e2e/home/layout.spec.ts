@@ -1,9 +1,8 @@
-import { expect, test, type Page } from '../fixtures'
+import { E2E_AUTH_CREDENTIALS, expect, test, type Page } from '../fixtures'
 import {
   boxOf,
   currentMonthDate,
   currentMonthName,
-  currentPeriod,
   installClock,
   money,
   seedApiTripsWithExpenses,
@@ -11,13 +10,15 @@ import {
   todayAt,
 } from '../support'
 
+const greeting = `Hola, ${E2E_AUTH_CREDENTIALS.username}`
+
 /**
  * T6 — Inicio: layout móvil y de escritorio (S6, S7, S9, S10).
  *
- * Cubre la identidad, el período, los accesos con tamaños nativos de Tailwind y el estado vacío
- * en móvil, y el encabezado de escritorio con navegación, subtítulos de escritorio y «Para
- * retomar» en dos columnas. La prueba móvil parte de la API vacía; la de escritorio siembra su
- * borrador por la API.
+ * Cubre el saludo con el usuario de la sesión, la ausencia de placeholders de camión o patente,
+ * los accesos con tamaños nativos de Tailwind y el estado vacío en móvil, y el encabezado de
+ * escritorio con navegación, subtítulos de escritorio y «Para retomar» en dos columnas. La prueba
+ * móvil parte de la API vacía; la de escritorio siembra su borrador por la API.
  *
  * El reloj se fija en diciembre de 2026 al mediodía local, antes de navegar en todas las pruebas.
  */
@@ -33,11 +34,10 @@ test('el inicio móvil con la API vacía muestra identidad, período, acciones c
   await installClock(page)
   await page.goto('/')
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hola, Conductor')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(greeting)
   await expect(page.getByRole('main').getByText('GestionaTuRuta', { exact: true })).toBeVisible()
-  await expect(
-    page.getByRole('main').getByText(`Camión Sin patente · ${currentPeriod}`, { exact: true }),
-  ).toBeVisible()
+  await expect(page.getByRole('main')).not.toContainText('Sin patente')
+  await expect(page.getByRole('main')).not.toContainText('Camión')
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('¿Qué quieres hacer hoy?')
 
   const newTrip = mainLink(page, 'Nuevo flete')
@@ -95,12 +95,13 @@ test('el inicio de escritorio con fletes de la API muestra contadores, el borrad
   // Barra superior: marca, navegación con las etiquetas del diseño y meta dinámica del perfil.
   await expect(page.getByRole('link', { name: 'GestionaTuRuta' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible()
+  await expect(page.getByRole('banner')).not.toContainText('Sin patente')
   await expect(
-    page.getByRole('banner').getByText('Conductor · Sin patente', { exact: true }),
+    page.getByRole('main').getByRole('button', { name: 'Cerrar sesión', exact: true }),
   ).toBeVisible()
 
   // Encabezado de página de escritorio; la cabecera móvil queda oculta.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hola, Conductor')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(greeting)
   await expect(
     page.getByText(
       'Gestiona tus fletes, cargas de combustible, gastos y abonos desde un solo lugar.',
@@ -110,9 +111,7 @@ test('el inicio de escritorio con fletes de la API muestra contadores, el borrad
   await expect(
     page.getByRole('main').getByText('GestionaTuRuta', { exact: true }),
   ).toBeHidden()
-  await expect(
-    page.getByRole('main').getByText(`Camión Sin patente · ${currentPeriod}`, { exact: true }),
-  ).toBeHidden()
+  await expect(page.locator('body')).not.toContainText('Sin patente')
 
   // Subtítulos de escritorio visibles y los de móvil ocultos.
   await expect(

@@ -1,10 +1,8 @@
 import { Link, NavLink } from 'react-router'
-import { LogoutButton } from '../features/auth/ui/LogoutButton'
-import { topBarMetaOf } from '../lib/profile'
 import { destinations } from './navigation'
 
 /**
- * Barra superior de escritorio: marca, navegación principal e identidad del conductor.
+ * Barra superior de escritorio: marca y navegación principal.
  * Visible desde `lg` (1024 px); en móvil cada pantalla muestra su propio encabezado.
  */
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -17,7 +15,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 export function TopBar() {
   return (
     <header className="hidden h-16 border-b border-gray-200 bg-white lg:block">
-      <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-6">
+      <div className="mx-auto flex h-full max-w-6xl items-center gap-6 px-6">
         <div className="flex items-center gap-8">
           <Link to="/" className="text-xl font-semibold text-gray-900">
             GestionaTuRuta
@@ -29,10 +27,6 @@ export function TopBar() {
               </NavLink>
             ))}
           </nav>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-medium text-gray-500">{topBarMetaOf()}</span>
-          <LogoutButton />
         </div>
       </div>
     </header>

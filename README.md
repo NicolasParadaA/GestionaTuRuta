@@ -13,6 +13,7 @@ Aplicación web mobile-first para que un camionero registre sus fletes, abonos, 
 - **«Terminar flete»:** los fletes se agrupan en «Sin terminar» y «Terminados»; un flete terminado se abre en solo lectura y protege sus datos y gastos hasta reabrirlo.
 - **Caché y datos solo por API:** las pantallas leen y escriben contra la API con TanStack Query; los datos antiguos de `localStorage` se eliminan al iniciar.
 - **Acceso propio:** login y sesión gestionados por la aplicación (sin Basic Auth en el borde), pensados para un único conductor/dispositivo.
+- **Inicio y sesión:** Inicio saluda con el usuario autenticado («Hola, {username}») sin placeholders de camión ni patente; «Cerrar sesión» aparece solo en Inicio y pide confirmación.
 
 ## Inicio rápido (desarrollo local)
 
@@ -97,7 +98,7 @@ Frontend/
   src/features/auth/       cliente de /auth, consultas de sesión, login, puerta de rutas y logout
   src/features/fletes/     dominio, datos y UI de fletes, abonos, gastos y combustible
   src/components/ui/       estados de carga y error compartidos
-  src/lib/                 fechas, identidad, números, limpieza de datos viejos y queryClient
+  src/lib/                 fechas, números, limpieza de datos viejos y queryClient
   e2e/                     pruebas end-to-end por funcionalidad + support/ compartido
   tests/unit/              pruebas unitarias de dominio puro y helpers
 Backend/
@@ -176,7 +177,7 @@ La autenticación la implementa la propia aplicación, no Caddy: no hay Basic Au
 - **Configuración obligatoria del backend:** `AUTH_USERNAME` (no vacío, máximo 100 caracteres), `AUTH_PASSWORD_HASH` con formato `scrypt$<salt_base64url>$<hash_base64url>` (scrypt N=16384, r=8, p=1, keylen 64) y `AUTH_SESSION_SECRET` de al menos 32 caracteres. La validación del entorno nunca imprime valores de secretos ni hashes.
 - **Contraseña y comparación:** `verifyPassword` usa scrypt y comparación en tiempo constante (`timingSafeEqual`); el login ejecuta el mismo trabajo aunque el usuario no exista o la contraseña sea incorrecta.
 - **Cookie de sesión:** nombre `gestion_rutas_session`, token stateless firmado con HMAC-SHA256, expiración de 7 días, `HttpOnly; SameSite=Lax; Path=/` y `Secure` cuando `NODE_ENV=production`.
-- **Frontend:** la ruta pública `/login` muestra la pantalla «Iniciar sesión» con «Usuario», «Contraseña», botón «Entrar» y el error «Usuario o contraseña incorrectos». Las rutas de la app (`/`, `/fletes`, `/fletes/nuevo`, `/fletes/:tripId/editar`, `/fletes/papelera`, `/gastos`) pasan por `RequireAuth`: mientras consulta `/auth/me` muestra «Cargando sesión»; si no hay sesión redirige a `/login` guardando la ruta original; si ya hay sesión, `/login` redirige a esa ruta o a Inicio. Un `401` de una API protegida devuelve a `/login` con el aviso «Tu sesión expiró. Inicia sesión nuevamente.». El control «Cerrar sesión» está en la barra de escritorio y en las cabeceras móviles; cierra la sesión en la API, limpia la caché de consultas y vuelve a `/login`.
+- **Frontend:** la ruta pública `/login` muestra la pantalla «Iniciar sesión» con «Usuario», «Contraseña», botón «Entrar» y el error «Usuario o contraseña incorrectos». Las rutas de la app (`/`, `/fletes`, `/fletes/nuevo`, `/fletes/:tripId/editar`, `/fletes/papelera`, `/gastos`) pasan por `RequireAuth`: mientras consulta `/auth/me` muestra «Cargando sesión»; si no hay sesión redirige a `/login` guardando la ruta original; si ya hay sesión, `/login` redirige a esa ruta o a Inicio. Un `401` de una API protegida devuelve a `/login` con el aviso «Tu sesión expiró. Inicia sesión nuevamente.». Inicio saluda con el `username` de la sesión («Hola, {username}»). El control «Cerrar sesión» aparece únicamente en Inicio (móvil y escritorio), pide confirmación antes de cerrar y, al confirmar, cierra la sesión en la API, limpia la caché de consultas y vuelve a `/login`.
 - **Generación de secretos y rotación:** el procedimiento de producción, con `hashPassword`, `openssl rand -base64 48` y la invalidación de sesiones al rotar `AUTH_SESSION_SECRET`, está en [deploy/README.md](deploy/README.md).
 
 ## Pruebas
@@ -185,7 +186,7 @@ La autenticación la implementa la propia aplicación, no Caddy: no hay Basic Au
 | --- | --- | --- |
 | Backend | `cd Backend && npm test` | **170 pruebas** de configuración, entorno, base de datos, HTTP, observabilidad, migraciones, fletes, gastos, papelera y autenticación, contra esquemas temporales de PostgreSQL. |
 | Frontend unitario | `cd Frontend && npm run test:unit` | **97 pruebas** de dominio puro y helpers (estados, saldo, rendimiento, resumen mensual, orden, categorías, movimientos, fechas, números, sesión y logout). |
-| Frontend E2E | `cd Frontend && npm run test:e2e` | **173 pruebas en 47 archivos de spec** con Playwright/Chromium: login y sesión, logout con reintento, caché, estados de carga, fletes terminados, papelera y retención, gastos, combustible, abonos, navegación y layouts. |
+| Frontend E2E | `cd Frontend && npm run test:e2e` | **175 pruebas en 47 archivos de spec** con Playwright/Chromium: login y sesión, logout con confirmación y reintento, saludo dinámico, caché, estados de carga, fletes terminados, papelera y retención, gastos, combustible, abonos, navegación y layouts. |
 
 Las pruebas del backend usan conexiones y esquemas temporales propios y no tocan los datos reales. La suite E2E levanta la API Express y un esquema PostgreSQL aislado por worker (`gestion_rutas_e2e_w<N>`) que se crea, migra y borra por corrida; cada prueba se autentica con el login real (`POST /auth/login`) usando un fixture, sin bypass de producción. La ejecución local, puertos y variables de la suite están en [Frontend/e2e/README.md](Frontend/e2e/README.md).
 

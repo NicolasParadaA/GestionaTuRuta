@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures'
+import { E2E_AUTH_CREDENTIALS, expect, test } from '../fixtures'
 import {
   boxOf,
   currentMonthDate,
@@ -16,6 +16,7 @@ import {
  * cabecera, los filtros, las acciones y la navegación siguen usables.
  */
 
+const greeting = `Hola, ${E2E_AUTH_CREDENTIALS.username}`
 const genericCopy = 'Revisa tu conexión e inténtalo de nuevo. Tus datos guardados siguen ahí.'
 const offlineCopy = 'Sin conexión. Revisa tu internet e inténtalo de nuevo.'
 
@@ -67,7 +68,7 @@ test('Inicio muestra el error de carga, conserva sus acciones y reintenta solo l
   expect(expensesGets).toBe(1)
 
   // La cabecera, las tres acciones y la navegación siguen disponibles.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hola, Conductor')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(greeting)
   await expect(
     page.getByRole('main').getByRole('link', { name: 'Nuevo flete', exact: true }),
   ).toHaveAttribute('href', '/fletes/nuevo')

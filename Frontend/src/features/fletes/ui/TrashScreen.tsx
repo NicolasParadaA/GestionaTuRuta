@@ -3,7 +3,6 @@ import { LoadErrorState } from '../../../components/ui/LoadErrorState'
 import { LoadingState } from '../../../components/ui/LoadingSpinner'
 import { formatSavedTime } from '../../../lib/date'
 import { formatMoney } from '../../../lib/number'
-import { LogoutButton } from '../../auth/ui/LogoutButton'
 import { useTrashQuery } from '../data/queries'
 import { useLoadErrorState } from '../data/useLoadErrorState'
 import { useTrashCommands } from '../data/useTrashCommands'
@@ -165,7 +164,6 @@ export function TrashScreen() {
             Papelera
           </h1>
         </div>
-        <LogoutButton compact className="lg:hidden" />
       </header>
 
       <div className="flex flex-col gap-4 px-4 pb-8 pt-4 lg:px-0 lg:pt-6">

@@ -4,7 +4,7 @@ La interfaz usa React 19, Tailwind CSS v4 y **PrimeReact 10** con el tema **Lara
 
 La referencia visual es la paridad con los diseños Penpot/Stitch: fondo gris claro, tarjetas blancas con borde, azul primario, tipografía Roboto, y barra superior horizontal en escritorio con encabezados locales por pantalla en móvil. Sin clases arbitrarias con corchetes (`[...]`), sin variables CSS crudas (`bg-(--...)`), sin tokens `--md-*` ni `@theme` personalizado, y sin dependencias nuevas.
 
-La identidad y el período son dinámicos: mientras no exista implementación de usuarios, la app muestra los placeholders `Conductor` y `Sin patente` (`Hola, Conductor`, `Camión Sin patente · Diciembre 2026`, `Conductor · Sin patente`) y calcula los nombres de mes/año con la fecha local.
+La identidad visible es el `username` de la sesión autenticada: Inicio saluda «Hola, {username}» y no muestra placeholders de conductor, camión ni patente. «Cerrar sesión» aparece únicamente en Inicio (móvil y escritorio) y pide confirmación en un diálogo antes de cerrar la sesión. El período local se sigue usando en los subtítulos de fletes y gastos.
 
 ## Color · clases nativas de Tailwind
 
@@ -65,7 +65,8 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 ### Escritorio (`lg`, 1024 px y más)
 
-- `TopBar` visible: marca «GestionaTuRuta», `<nav aria-label="Navegación principal">` con los cuatro destinos (`Inicio`, `Nuevo flete`, `Mis fletes`, `Gastos`) y la meta dinámica `Conductor · Sin patente` a la derecha.
+- `TopBar` visible: marca «GestionaTuRuta» y `<nav aria-label="Navegación principal">` con los cuatro destinos (`Inicio`, `Nuevo flete`, `Mis fletes`, `Gastos`); no muestra identidad ni patente.
+- «Cerrar sesión» vive únicamente en el encabezado de Inicio (botón compacto en móvil y botón con texto en escritorio) y pide confirmación antes de cerrar.
 - El destino activo usa `NavLink` con `aria-current="page"` y se pinta con `bg-blue-50 text-blue-700`.
 - No hay rail lateral ni barra inferior fija.
 - `Main` centra el contenido con `max-w-6xl` y padding de escritorio.

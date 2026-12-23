@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { useSessionQuery } from '../features/auth/data/authQueries'
 import { LogoutButton } from '../features/auth/ui/LogoutButton'
 import { useExpensesQuery, useTripsQuery } from '../features/fletes/data/queries'
 import { useLoadErrorState } from '../features/fletes/data/useLoadErrorState'
@@ -9,7 +10,6 @@ import { LoadErrorState } from '../components/ui/LoadErrorState'
 import { LoadingState } from '../components/ui/LoadingSpinner'
 import { formatMonthName, formatSavedTime } from '../lib/date'
 import { formatMoney } from '../lib/number'
-import { greetingOf, truckPeriodLineOf } from '../lib/profile'
 
 /** Texto con el que se nombra un dato que todavía falta en la ruta o el producto. */
 const pendingText = 'Por completar'
@@ -21,8 +21,8 @@ const pendingIfEmpty = (value: string): string => {
 }
 
 /**
- * Inicio: saludo e identidad dinámica (mientras no haya usuarios, «Conductor» y «Sin patente»),
- * período local y tres accesos a las tareas del cuaderno. En móvil cada tarjeta es un enlace
+ * Inicio: saludo con el `username` de la sesión, tres accesos a las tareas del cuaderno y
+ * «Cerrar sesión» con confirmación solo en esta pantalla. En móvil cada tarjeta es un enlace
  * local; en escritorio la grilla de 12 columnas deja los accesos en 8 y «Para retomar» en 4.
  *
  * Los contadores y el gasto del mes salen de los fletes y los gastos de la API con los helpers de
@@ -30,6 +30,7 @@ const pendingIfEmpty = (value: string): string => {
  * más recientemente y desaparece si no hay ninguno.
  */
 export function HomeScreen() {
+  const session = useSessionQuery()
   const tripsQuery = useTripsQuery()
   const expensesQuery = useExpensesQuery()
   const loadError = useLoadErrorState([tripsQuery, expensesQuery])
@@ -45,8 +46,8 @@ export function HomeScreen() {
   const latestDraft = latestDraftOf(trips)
   const summary = monthlySummaryOf(trips, expenses)
 
-  const greeting = greetingOf()
-  const truckPeriod = truckPeriodLineOf()
+  const greetingUsername = session.data?.username
+  const greeting = greetingUsername === undefined ? 'Hola' : `Hola, ${greetingUsername}`
   const monthName = formatMonthName()
   const totalSpent = formatMoney(summary.totalSpent)
 
@@ -82,9 +83,15 @@ export function HomeScreen() {
           <p className="hidden text-sm text-gray-600 lg:block">
             Gestiona tus fletes, cargas de combustible, gastos y abonos desde un solo lugar.
           </p>
-          <span className="text-xs font-medium text-gray-500 lg:hidden">{truckPeriod}</span>
         </div>
-        <LogoutButton compact className="lg:hidden" />
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="lg:hidden">
+            <LogoutButton compact />
+          </div>
+          <div className="hidden lg:block">
+            <LogoutButton />
+          </div>
+        </div>
       </header>
 
       <div className="px-4 pb-8 pt-6 lg:px-0 lg:pb-0">
