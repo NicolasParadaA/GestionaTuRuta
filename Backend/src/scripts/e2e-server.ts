@@ -98,37 +98,27 @@ function seedUsers(): readonly E2eSeedUser[] {
 }
 
 async function seedE2eUsers(client: postgres.Sql): Promise<void> {
-  const users = seedUsers()
-  const userValues: string[] = []
-  const userParams: unknown[] = []
-  const accountValues: string[] = []
-  const accountParams: unknown[] = []
-
-  for (const user of users) {
+  for (const user of seedUsers()) {
     const passwordHash = await e2ePasswordHash(user.password)
-    const userIndex = userParams.length
-    userValues.push(
-      `($${userIndex + 1}, $${userIndex + 2}, $${userIndex + 3}, $${userIndex + 4}, $${userIndex + 5}, false, null, null, now(), now())`,
-    )
-    userParams.push(user.id, user.name, user.email, user.emailVerified, user.role)
-
-    const accountIndex = accountParams.length
-    accountValues.push(
-      `($${accountIndex + 1}, $${accountIndex + 2}, 'credential', $${accountIndex + 3}, $${accountIndex + 4}, now(), now())`,
-    )
-    accountParams.push(`${user.id}-credential`, user.id, user.id, passwordHash)
+    await client`
+      INSERT INTO auth_users (
+        "id", "name", "email", "email_verified", "role",
+        "banned", "ban_reason", "ban_expires", "created_at", "updated_at"
+      ) VALUES (
+        ${user.id}, ${user.name}, ${user.email}, ${user.emailVerified}, ${user.role},
+        false, null, null, now(), now()
+      )
+    `
+    await client`
+      INSERT INTO auth_accounts (
+        "id", "account_id", "provider_id", "user_id", "password",
+        "created_at", "updated_at"
+      ) VALUES (
+        ${`${user.id}-credential`}, ${user.id}, 'credential', ${user.id}, ${passwordHash},
+        now(), now()
+      )
+    `
   }
-
-  await client.unsafe(
-    `INSERT INTO auth_users ("id", "name", "email", "email_verified", "role", "banned", "ban_reason", "ban_expires", "created_at", "updated_at")
-     VALUES ${userValues.join(', ')}`,
-    userParams as postgres.ParameterOrFragment<never>[],
-  )
-  await client.unsafe(
-    `INSERT INTO auth_accounts ("id", "account_id", "provider_id", "user_id", "password", "created_at", "updated_at")
-     VALUES ${accountValues.join(', ')}`,
-    accountParams as postgres.ParameterOrFragment<never>[],
-  )
 }
 
 interface CapturedMailMessage extends MailMessage {

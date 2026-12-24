@@ -2,6 +2,7 @@ import {
   E2E_AUTH_CREDENTIALS,
   E2E_DEFAULT_USER,
   expect,
+  submitLogin,
   test,
   type Page,
 } from '../fixtures'
@@ -20,16 +21,6 @@ const greeting = `Hola, ${E2E_DEFAULT_USER.name}`
 const emailLabel = 'Correo'
 const passwordLabel = 'Contraseña'
 const submitName = 'Entrar'
-
-/** Completa y envía el formulario de la pantalla `/login` actual, sin recargar. */
-async function submitLogin(
-  page: Page,
-  credentials: { email: string; password: string } = E2E_AUTH_CREDENTIALS,
-): Promise<void> {
-  await page.getByLabel(emailLabel, { exact: true }).fill(credentials.email)
-  await page.getByLabel(passwordLabel, { exact: true }).fill(credentials.password)
-  await page.getByRole('button', { name: submitName, exact: true }).click()
-}
 
 /** Abre `/login`, completa credenciales válidas y espera la entrada a Inicio. */
 async function loginThroughUi(page: Page): Promise<void> {

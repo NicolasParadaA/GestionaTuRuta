@@ -65,7 +65,7 @@ export async function loginViaApi(
 }
 
 /** Copia la cookie de sesión del contexto de solicitudes al contexto del navegador. */
-async function shareSessionCookie(
+export async function shareSessionCookie(
   request: APIRequestContext,
   context: BrowserContext,
 ): Promise<void> {
@@ -74,6 +74,7 @@ async function shareSessionCookie(
   if (sessionCookie === undefined) {
     throw new Error('E2E API login did not set the session cookie')
   }
+  await context.clearCookies({ name: SESSION_COOKIE_NAME })
   await context.addCookies([
     {
       name: sessionCookie.name,

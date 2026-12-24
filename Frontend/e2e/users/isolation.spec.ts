@@ -1,4 +1,10 @@
-import { E2E_ADMIN_USER, expect, loginViaApi, test } from '../fixtures'
+import {
+  E2E_ADMIN_USER,
+  expect,
+  loginViaApi,
+  shareSessionCookie,
+  test,
+} from '../fixtures'
 import { mainRows, seedTrip } from '../support'
 import { seedTripsViaApi } from '../apiTrips'
 
@@ -26,6 +32,11 @@ test('el administrador no ve los fletes de otro usuario y cada uno ve solo los p
   })
 
   await seedTripsViaApi(request, [conductorTrip])
+  const conductorTrips = (await (await request.get('/trips')).json()) as readonly {
+    id: string
+  }[]
+  expect(conductorTrips.map((trip) => trip.id)).toEqual([conductorTrip.id])
+
   await loginViaApi(request, E2E_ADMIN_USER)
   await seedTripsViaApi(request, [adminTrip])
 
@@ -34,9 +45,16 @@ test('el administrador no ve los fletes de otro usuario y cada uno ve solo los p
   }[]
   expect(adminTrips.map((trip) => trip.id)).toEqual([adminTrip.id])
 
+  // La UI debe verificarse con la sesión real del administrador, no con la del usuario por defecto.
+  await shareSessionCookie(request, page.context())
   await page.goto('/fletes')
   const rows = mainRows(page)
   await expect(rows).toHaveCount(1)
-  await expect(rows.first()).toContainText('Maipú → Rancagua')
-  await expect(page.getByRole('main')).not.toContainText('Valparaíso → Santiago')
+  await expect(rows.first()).toContainText('Valparaíso → Santiago')
+  await expect(page.getByRole('main')).not.toContainText('Maipú → Rancagua')
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Navegación principal' })
+      .getByRole('link', { name: 'Usuarios' }),
+  ).toBeVisible()
 })

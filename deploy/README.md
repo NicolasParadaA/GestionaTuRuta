@@ -242,10 +242,23 @@ El backend compilado queda en la imagen; `config/backend.conf` se inyecta como e
 
 1. Si el cambio incluye migraciones, haz primero un backup y revisa la sección de backups.
 2. Actualiza `app/` con `git archive HEAD` del commit deseado (el código no se edita a mano en el servidor).
-3. Aplica las migraciones pendientes con `npm run db:migrate` usando conexión directa o session/direct (5432).
-4. Reconstruye y recrea: `/usr/local/bin/docker-compose -f compose.yml up -d --build`.
-5. Si no existe un administrador, créalo con `createAdmin.ts` (sección 4).
-6. Verifica `/health`, `/ready`, `/login` (`200`), `/trips` y `/admin/users` sin sesión (`401`) y un login real en el navegador.
+3. Si el despliegue incluye cambios de Caddy, actualiza el `docker/Caddyfile` local del servidor: no viene de `git archive` y debe contener las reglas de `deploy/Caddyfile` del repo adaptadas al upstream de producción `gestionaturuta-api:3000`. En particular, `/admin` y `/admin/*` deben estar en `@protected` (con `forward_auth` a `/auth/me`) y en `@api` (proxy al backend); si faltan, esas rutas caen al fallback SPA y dejan de llegar a la API. Valídalo antes de reconstruir con la imagen actual y después dentro del contenedor nuevo (si el archivo usa variables de entorno, pásalas con `-e`):
+
+   ```bash
+   cd /home/ubuntu/gestionaturuta
+   docker run --rm --entrypoint caddy \
+     -v /home/ubuntu/gestionaturuta/docker/Caddyfile:/etc/caddy/Caddyfile:ro \
+     "$(docker inspect --format '{{.Config.Image}}' gestionaturuta-caddy)" \
+     validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+   # Tras reconstruir y recrear:
+   docker exec gestionaturuta-caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   ```
+
+4. Aplica las migraciones pendientes con `npm run db:migrate` usando conexión directa o session/direct (5432).
+5. Reconstruye y recrea: `/usr/local/bin/docker-compose -f compose.yml up -d --build`.
+6. Si no existe un administrador, créalo con `createAdmin.ts` (sección 4).
+7. Verifica `/health`, `/ready`, `/login` (`200`), `/trips` y `/admin/users` sin sesión (`401`) y un login real en el navegador. Comprueba además `/admin/users` con la sesión del administrador en el navegador: debe responder `200` con la API (la pantalla `/usuarios` lista las cuentas) y no `200` con el HTML del fallback SPA; si sin cookie devuelve HTML en lugar de `401`, falta actualizar el `docker/Caddyfile` del servidor.
 
 ### Migraciones
 
