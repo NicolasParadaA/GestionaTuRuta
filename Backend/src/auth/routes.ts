@@ -6,6 +6,8 @@ import {
   type Response,
 } from 'express'
 import { z } from 'zod'
+import { sql } from 'drizzle-orm'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { MailConfigError, isMailerConfigured, type Mailer } from './mailer.js'
 import type { AuthInstance } from './server.js'
 import {
@@ -224,16 +226,39 @@ export function createAuthErrorHandler(): ErrorRequestHandler {
   }
 }
 
+async function readCredentialPasswordHash(
+  database: PostgresJsDatabase,
+  email: string,
+): Promise<string | null> {
+  const rows = (await database.execute(sql`
+    select a.password
+    from auth_users u
+    join auth_accounts a
+      on a.user_id = u.id
+     and a.provider_id = 'credential'
+     and a.account_id = u.id
+    where u.email = ${email.toLowerCase()}
+    limit 1
+  `)) as unknown as Array<{ password?: unknown }>
+  const password = rows[0]?.password
+  return typeof password === 'string' ? password : null
+}
+
 /** Router and its route-owned error handler, mounted together under one auth path. */
 export function createAuthMiddleware(
   auth: AuthInstance,
   mailer: Mailer,
+  database: PostgresJsDatabase,
 ): [Router, ErrorRequestHandler] {
-  return [createAuthRouter(auth, mailer), createAuthErrorHandler()]
+  return [createAuthRouter(auth, mailer, database), createAuthErrorHandler()]
 }
 
 /** Public `/auth` facade backed by programmatic Better Auth API calls. */
-export function createAuthRouter(auth: AuthInstance, mailer: Mailer): Router {
+export function createAuthRouter(
+  auth: AuthInstance,
+  mailer: Mailer,
+  database: PostgresJsDatabase,
+): Router {
   const router = Router()
 
   router.post('/login', async (req, res, next) => {
@@ -244,6 +269,7 @@ export function createAuthRouter(auth: AuthInstance, mailer: Mailer): Router {
     }
 
     try {
+      const passwordSnapshot = await readCredentialPasswordHash(database, parsed.data.email)
       const result = await auth.api.signInEmail({
         body: {
           email: parsed.data.email,
@@ -252,8 +278,50 @@ export function createAuthRouter(auth: AuthInstance, mailer: Mailer): Router {
         headers: requestHeadersFromExpress(req),
         returnHeaders: true,
       })
+      const responseRecord = asRecord(result.response)
+      const rawToken = responseRecord?.['token']
+      const token = typeof rawToken === 'string' && rawToken !== '' ? rawToken : null
+      const user = toPublicUser(responseRecord?.['user'])
+      const revoked = await database.transaction(async (tx) => {
+        const locked = (await tx.execute(sql`
+          select id from auth_users where id = ${user.id} for update
+        `)) as unknown as Array<{ id: string }>
+        if (locked.length === 0) {
+          if (token !== null) {
+            await tx.execute(sql`delete from auth_sessions where token = ${token}`)
+          }
+          return true
+        }
+        const currentRows = (await tx.execute(sql`
+          select password from auth_accounts
+          where user_id = ${user.id}
+            and provider_id = 'credential'
+            and account_id = ${user.id}
+          limit 1
+        `)) as unknown as Array<{ password?: unknown }>
+        const currentPassword =
+          typeof currentRows[0]?.password === 'string' ? currentRows[0].password : null
+        if (
+          passwordSnapshot !== null &&
+          currentPassword !== null &&
+          currentPassword === passwordSnapshot
+        ) {
+          return false
+        }
+        if (token !== null) {
+          await tx.execute(sql`
+            delete from auth_sessions
+            where token = ${token} and user_id = ${user.id}
+          `)
+        }
+        return true
+      })
+      if (revoked) {
+        res.status(401).json(INVALID_CREDENTIALS_BODY)
+        return
+      }
       forwardAuthCookies(res, result.headers)
-      res.status(200).json({ user: toPublicUser(result.response.user) })
+      res.status(200).json({ user })
     } catch (error) {
       const authError = readAuthError(error)
       if (

@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { eq, sql } from 'drizzle-orm'
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import postgres from 'postgres'
 import { verifyPassword } from 'better-auth/crypto'
 import { createApp } from '../../src/app.js'
 import type { MailMessage, Mailer } from '../../src/auth/mailer.js'
 import { authUsers } from '../../src/auth/schema.js'
+import { parseDatabaseEnv } from '../../src/env.js'
+import { createDatabaseClient, createPostgresOptions } from '../../src/postgresConfig.js'
 import {
   TEST_AUTH_BASE_URL,
   TEST_AUTH_EMAIL,
@@ -773,6 +776,97 @@ test('reset-password no cambia la clave ni revoca sesiones si falla la actualiza
   } finally {
     await database.execute(sql`drop trigger if exists fail_account_update on auth_accounts`)
     await database.execute(sql`drop function if exists fail_account_update()`)
+  }
+})
+
+test('reset-password y un login en vuelo se serializan y el login no deja sesión viva', async (t) => {
+  const LOCK_A = 918273
+  const LOCK_B = 564738
+  const testDatabase = await createTestDatabase('test_admin_reset_login_race')
+  const schemaRows = (await testDatabase.database.execute(
+    sql`select current_schema() as schema`,
+  )) as unknown as Array<{ schema?: unknown }>
+  const schema = schemaRows[0]?.schema
+  assert.ok(typeof schema === 'string' && schema !== '')
+  const dbEnv = parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' })
+  const appClient = postgres(dbEnv.DATABASE_URL, {
+    ...createPostgresOptions(dbEnv, { max: 4, onnotice: () => {} }),
+    connection: { search_path: `"${schema.replaceAll('"', '""')}"` },
+  })
+  const appDatabase = drizzle(appClient)
+  await seedTestUser(appDatabase, {
+    id: ADMIN_ID,
+    name: ADMIN_NAME,
+    email: ADMIN_EMAIL,
+    password: ADMIN_PASSWORD,
+    role: 'admin',
+  })
+  const app = createApp(appDatabase, { env: testEnv() })
+  const server = await startTestServer(app)
+  const locker = createDatabaseClient(dbEnv, { max: 1, onnotice: () => {} })
+  t.after(async () => {
+    await server.close()
+    await locker.end({ timeout: 5 })
+    await appClient.end({ timeout: 5 })
+    await testDatabase.drop()
+  })
+  const adminCookie = await loginTestUser(server.baseUrl, ADMIN_EMAIL, ADMIN_PASSWORD)
+
+  let loginPromise: Promise<Response> | undefined
+  try {
+    await testDatabase.database.execute(sql`
+      create or replace function block_admin_session_insert() returns trigger
+      language plpgsql as $$ begin perform pg_advisory_xact_lock(918273, 564738); return new; end $$
+    `)
+    await testDatabase.database.execute(sql`
+      create trigger block_admin_session_insert before insert on auth_sessions
+      for each row execute function block_admin_session_insert()
+    `)
+    await locker.unsafe('select pg_advisory_lock(918273, 564738)')
+    loginPromise = login(server.baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+
+    const deadline = Date.now() + 5000
+    let blocked = false
+    while (!blocked && Date.now() < deadline) {
+      const rows = (await testDatabase.database.execute(sql`
+        select count(*)::int as count from pg_locks
+        where locktype = 'advisory' and not granted
+          and classid = ${LOCK_A} and objid = ${LOCK_B}
+      `)) as unknown as Array<{ count?: unknown }>
+      blocked = Number(rows[0]?.count ?? 0) > 0
+      if (!blocked) await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    assert.equal(blocked, true, 'el login quedó bloqueado antes de insertar la sesión')
+
+    const newPassword = 'nueva-clave-race-123'
+    const reset = await postJson(
+      server.baseUrl,
+      `/admin/users/${TEST_AUTH_USER_ID}/reset-password`,
+      { password: newPassword },
+      adminCookie,
+    )
+    assert.equal(reset.status, 200)
+    assert.deepStrictEqual(await reset.json(), { ok: true })
+
+    await locker.unsafe('select pg_advisory_unlock(918273, 564738)')
+    const racedLogin = await loginPromise
+    loginPromise = undefined
+    assert.equal(racedLogin.status, 401)
+    assert.deepStrictEqual(await racedLogin.json(), {
+      error: { message: 'Invalid credentials' },
+    })
+    assert.equal(racedLogin.headers.get('set-cookie'), null)
+    assert.equal(await countSessions(testDatabase.database, TEST_AUTH_USER_ID), 0)
+
+    const oldLogin = await login(server.baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+    assert.equal(oldLogin.status, 401)
+    const newLogin = await login(server.baseUrl, TEST_AUTH_EMAIL, newPassword)
+    assert.equal(newLogin.status, 200)
+  } finally {
+    await locker.unsafe('select pg_advisory_unlock(918273, 564738)').catch(() => undefined)
+    if (loginPromise !== undefined) await loginPromise.catch(() => undefined)
+    await testDatabase.database.execute(sql`drop trigger if exists block_admin_session_insert on auth_sessions`)
+    await testDatabase.database.execute(sql`drop function if exists block_admin_session_insert()`)
   }
 })
 

@@ -402,7 +402,7 @@ export function createApp(
     res.status(503).json(NOT_READY_BODY);
   });
 
-  app.use('/auth', ...createAuthMiddleware(auth, mailer));
+  app.use('/auth', ...createAuthMiddleware(auth, mailer, database));
 
   app.use('/expenses', createExpenseRouter(database));
   app.use('/trips', createTripExpenseRouter(database));
