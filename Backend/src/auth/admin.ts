@@ -33,9 +33,9 @@ function readErrorCode(error: unknown): string | undefined {
 }
 
 /**
- * Creates the first administrator without exposing a public signup route.
- * Uses the admin plugin's programmatic API and marks the account verified so it
- * can sign in immediately. Inputs are validated and never logged.
+ * Creates the first administrator without exposing a public signup route or
+ * requiring an authenticated admin session. Uses Better Auth's internal adapter
+ * directly, marking the account verified and storing a hashed credential.
  */
 export async function createAdminUser(
   auth: AuthInstance,
@@ -48,29 +48,44 @@ export async function createAdminUser(
     throw new AdminBootstrapError(`Invalid admin input: ${field}: ${issue?.message ?? 'invalid'}`)
   }
 
-  try {
-    const result = await auth.api.createUser({
-      body: {
-        name: parsed.data.name,
-        email: parsed.data.email.toLowerCase(),
-        password: parsed.data.password,
-        role: 'admin',
-        data: { emailVerified: true },
-      },
-    })
+  const email = parsed.data.email.toLowerCase()
 
-    let user: unknown = result.user
-    if (toPublicUser(user).emailVerified !== true) {
-      const context = await auth.$context
-      const updated = await context.internalAdapter.updateUser(
-        toPublicUser(user).id,
-        { emailVerified: true },
-      )
-      if (updated !== null && updated !== undefined) user = updated
+  try {
+    const context = await auth.$context
+    const existing = await context.internalAdapter.findUserByEmail(email)
+    if (existing !== null) {
+      throw new AdminBootstrapError('An account with this email already exists')
     }
 
-    return toPublicUser(user)
+    const hashedPassword = await context.password.hash(parsed.data.password)
+    const created = await context.internalAdapter.createUser(
+      {
+        name: parsed.data.name,
+        email,
+        emailVerified: true,
+        role: 'admin',
+      },
+      { method: 'admin' },
+    )
+    if (created === null || created === undefined) {
+      throw new AdminBootstrapError('Could not create admin account')
+    }
+
+    try {
+      await context.internalAdapter.linkAccount({
+        accountId: created.id,
+        providerId: 'credential',
+        password: hashedPassword,
+        userId: created.id,
+      })
+    } catch (error) {
+      await context.internalAdapter.deleteUser(created.id).catch(() => undefined)
+      throw error
+    }
+
+    return toPublicUser(created)
   } catch (error) {
+    if (error instanceof AdminBootstrapError) throw error
     const code = readErrorCode(error)
     if (
       code === 'USER_ALREADY_EXISTS' ||
@@ -78,7 +93,6 @@ export async function createAdminUser(
     ) {
       throw new AdminBootstrapError('An account with this email already exists')
     }
-    if (error instanceof AdminBootstrapError) throw error
     throw new AdminBootstrapError(
       `Could not create admin account${code === undefined ? '' : ` (${code})`}`,
     )
