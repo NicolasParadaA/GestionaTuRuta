@@ -95,6 +95,10 @@ test('runMigrations aplica las migraciones Drizzle de forma idempotente en un es
     { table_name: 'expenses', column_name: 'user_id', is_nullable: 'NO' },
     { table_name: 'trips', column_name: 'user_id', is_nullable: 'NO' },
   ])
+  const freshPlaceholders = (await client.unsafe(
+    `SELECT count(*)::int AS count FROM "${schema}"."auth_users" WHERE "id" = 'legacy-fleet-owner'`,
+  )) as unknown as Array<{ count?: unknown }>
+  assert.equal(freshPlaceholders[0]?.count, 0)
 
   const ownershipForeignKeys = [
     ...((await client.unsafe(
@@ -277,7 +281,7 @@ test('runMigrations recupera índices concurrentes ya creados o inválidos tras 
   assert.equal(await migrationCount(client, schema), 1)
 })
 
-test('la migración 0008 falla de forma segura con filas existentes y luego aplica en tablas vacías', async (t: TestContext) => {
+test('la migración 0008 adopta filas existentes con un dueño provisional y luego aplica en tablas vacías', async (t: TestContext) => {
   loadLocalEnv()
   const databaseEnv = parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' })
   const schema = `test_migrate_0008_${randomUUID().replaceAll('-', '')}`
@@ -300,7 +304,7 @@ test('la migración 0008 falla de forma segura con filas existentes y luego apli
     dialect: string
     entries: Array<{ idx: number; version: string; when: number; tag: string; breakpoints: boolean }>
   }
-  const legacyEntries = journal.entries.filter((entry) => entry.idx < 8)
+  const legacyEntries = journal.entries.filter((entry) => entry.idx < 7)
   mkdirSync(join(legacyFolder, 'meta'), { recursive: true })
   writeFileSync(
     join(legacyFolder, 'meta', '_journal.json'),
@@ -317,11 +321,11 @@ test('la migración 0008 falla de forma segura con filas existentes y luego apli
   await client.unsafe(`CREATE SCHEMA "${schema}"`)
   await client.unsafe(`SET search_path TO "${schema}"`)
   await runMigrations(client, legacyFolder, schema)
-  assert.equal(await migrationCount(client, schema), 8)
+  assert.equal(await migrationCount(client, schema), 7)
 
   const userIdColumn = async (table: string): Promise<unknown[]> => [
     ...((await client.unsafe(
-      `SELECT column_name FROM information_schema.columns
+      `SELECT column_name, is_nullable FROM information_schema.columns
         WHERE table_schema = $1 AND table_name = $2 AND column_name = 'user_id'`,
       [schema, table],
     )) as unknown as unknown[]),
@@ -332,43 +336,84 @@ test('la migración 0008 falla de forma segura con filas existentes y luego apli
     )) as unknown as Array<{ count?: unknown }>
     return Number(rows[0]?.count)
   }
-  const assertOwnershipMigrationFails = async (): Promise<void> => {
-    await assert.rejects(
-      () => runMigrations(client, undefined, schema),
-      (error: unknown) => {
-        assert.ok(error instanceof Error)
-        assert.match(
-          error.message,
-          /0008_add_user_ownership requires empty "trips" and "expenses" tables/,
-        )
-        return true
-      },
-    )
-    assert.equal(await migrationCount(client, schema), 8)
-  }
 
   await client.unsafe(
     `INSERT INTO "trips" ("id", "updated_at", "date", "guide", "origin", "destination", "product", "departure", "arrival", "notes")
      VALUES ('legacy-trip', '2026-01-01T00:00:00.000Z', '', '', '', '', '', '', '', '')`,
   )
-  await assertOwnershipMigrationFails()
-  assert.equal(await rowCount('trips'), 1)
-  assert.deepStrictEqual(await userIdColumn('trips'), [])
-  assert.deepStrictEqual(await userIdColumn('expenses'), [])
-
-  await client.unsafe(`DELETE FROM "trips"`)
+  await client.unsafe(
+    `INSERT INTO "fuel_loads" ("trip_id", "id", "position") VALUES ('legacy-trip', 'legacy-load', 0)`,
+  )
+  await client.unsafe(
+    `INSERT INTO "advances" ("trip_id", "id", "position", "date", "concept")
+     VALUES ('legacy-trip', 'legacy-advance', 0, '', '')`,
+  )
   await client.unsafe(
     `INSERT INTO "expenses" ("id", "trip_id", "position", "date", "concept", "amount", "category", "needs_review")
-     VALUES ('legacy-expense', NULL, 0, '', '', NULL, 'other', false)`,
+     VALUES ('legacy-expense', 'legacy-trip', 0, '', '', NULL, 'other', false)`,
   )
-  await assertOwnershipMigrationFails()
-  assert.equal(await rowCount('expenses'), 1)
-  assert.deepStrictEqual(await userIdColumn('trips'), [])
-  assert.deepStrictEqual(await userIdColumn('expenses'), [])
-
-  await client.unsafe(`DELETE FROM "expenses"`)
   await runMigrations(client, undefined, schema)
   assert.equal(await migrationCount(client, schema), 9)
-  assert.equal((await userIdColumn('trips')).length, 1)
-  assert.equal((await userIdColumn('expenses')).length, 1)
+  assert.equal(await rowCount('trips'), 1)
+  assert.equal(await rowCount('expenses'), 1)
+  assert.equal(await rowCount('fuel_loads'), 1)
+  assert.equal(await rowCount('advances'), 1)
+  assert.deepStrictEqual(await userIdColumn('trips'), [
+    { column_name: 'user_id', is_nullable: 'NO' },
+  ])
+  assert.deepStrictEqual(await userIdColumn('expenses'), [
+    { column_name: 'user_id', is_nullable: 'NO' },
+  ])
+  const tripRows = (await client.unsafe(
+    `SELECT id, user_id FROM "trips"`,
+  )) as unknown as Array<{ id: string; user_id: string }>
+  assert.deepStrictEqual([...tripRows], [{ id: 'legacy-trip', user_id: 'legacy-fleet-owner' }])
+  const expenseRows = (await client.unsafe(
+    `SELECT id, user_id FROM "expenses"`,
+  )) as unknown as Array<{ id: string; user_id: string }>
+  assert.deepStrictEqual([...expenseRows], [{ id: 'legacy-expense', user_id: 'legacy-fleet-owner' }])
+  const owners = (await client.unsafe(
+    `SELECT id, name, email, email_verified, role, banned, ban_reason FROM "auth_users"`,
+  )) as unknown as Array<Record<string, unknown>>
+  assert.deepStrictEqual([...owners], [
+    {
+      id: 'legacy-fleet-owner',
+      name: 'Datos anteriores',
+      email: 'legacy-fleet-owner@legacy.invalid',
+      email_verified: true,
+      role: 'user',
+      banned: true,
+      ban_reason: 'Pending assignment to initial administrator',
+    },
+  ])
+
+  await client.unsafe(
+    `INSERT INTO "auth_users" ("id", "name", "email", "email_verified", "role")
+     VALUES ('admin-test', 'Administrador', 'admin-test@example.test', true, 'admin')`,
+  )
+  await client.unsafe(
+    `INSERT INTO "auth_accounts" ("id", "account_id", "provider_id", "user_id")
+     VALUES ('account-admin-test', 'admin-test', 'credential', 'admin-test')`,
+  )
+
+  const remainingPlaceholders = (await client.unsafe(
+    `SELECT count(*)::int AS count FROM "auth_users" WHERE "id" = 'legacy-fleet-owner'`,
+  )) as unknown as Array<{ count?: unknown }>
+  assert.equal(Number(remainingPlaceholders[0]?.count), 0)
+  const transferredTrips = (await client.unsafe(
+    `SELECT id, user_id FROM "trips"`,
+  )) as unknown as Array<{ id: string; user_id: string }>
+  assert.deepStrictEqual([...transferredTrips], [{ id: 'legacy-trip', user_id: 'admin-test' }])
+  const transferredExpenses = (await client.unsafe(
+    `SELECT id, user_id FROM "expenses"`,
+  )) as unknown as Array<{ id: string; user_id: string }>
+  assert.deepStrictEqual([...transferredExpenses], [
+    { id: 'legacy-expense', user_id: 'admin-test' },
+  ])
+  const childRows = (await client.unsafe(
+    `SELECT
+       (SELECT count(*)::int FROM "fuel_loads" WHERE "trip_id" = 'legacy-trip') AS fuel_loads,
+       (SELECT count(*)::int FROM "advances" WHERE "trip_id" = 'legacy-trip') AS advances`,
+  )) as unknown as Array<{ fuel_loads: number; advances: number }>
+  assert.deepStrictEqual([...childRows], [{ fuel_loads: 1, advances: 1 }])
 })
