@@ -1,115 +1,66 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseAuthEnv } from '../../src/auth/config.js'
+import { DEFAULT_AUTH_BASE_URL, parseAuthEnv } from '../../src/auth/config.js'
 import {
-  PASSWORD_HASH_FORMAT_ERROR,
-  hashPassword,
-  parsePasswordHash,
-  verifyPassword,
-} from '../../src/auth/password.js'
+  MailConfigError,
+  UnconfiguredMailer,
+  createMailer,
+  isMailerConfigured,
+} from '../../src/auth/mailer.js'
 import {
-  SESSION_COOKIE_NAME,
-  SESSION_TTL_SECONDS,
-  createSessionToken,
-  readSessionCookie,
-  serializeClearedSessionCookie,
-  serializeSessionCookie,
-  verifySessionToken,
-} from '../../src/auth/session.js'
-import {
+  TEST_AUTH_BASE_URL,
   TEST_AUTH_PASSWORD,
-  TEST_AUTH_PASSWORD_HASH,
   TEST_AUTH_SESSION_SECRET,
-  TEST_AUTH_USERNAME,
 } from '../support/auth.js'
+import { hashPassword, verifyPassword } from '../../src/auth/password.js'
 
-const VALID_AUTH_ENV = {
-  AUTH_USERNAME: TEST_AUTH_USERNAME,
-  AUTH_PASSWORD_HASH: TEST_AUTH_PASSWORD_HASH,
+const VALID_ENV = {
   AUTH_SESSION_SECRET: TEST_AUTH_SESSION_SECRET,
+  AUTH_BASE_URL: TEST_AUTH_BASE_URL,
 }
 
-test('parseAuthEnv acepta el entorno válido y recorta espacios exteriores', () => {
+test('parseAuthEnv acepta el entorno Better Auth sin exigir las variables antiguas', () => {
   const parsed = parseAuthEnv({
-    AUTH_USERNAME: ` ${TEST_AUTH_USERNAME} `,
-    AUTH_PASSWORD_HASH: ` ${TEST_AUTH_PASSWORD_HASH} `,
     AUTH_SESSION_SECRET: ` ${TEST_AUTH_SESSION_SECRET} `,
+    AUTH_BASE_URL: ' https://rutas.example.test/ ',
   })
 
-  assert.equal(parsed.AUTH_USERNAME, TEST_AUTH_USERNAME)
-  assert.equal(parsed.AUTH_PASSWORD_HASH, TEST_AUTH_PASSWORD_HASH)
   assert.equal(parsed.AUTH_SESSION_SECRET, TEST_AUTH_SESSION_SECRET)
+  assert.equal(parsed.AUTH_BASE_URL, 'https://rutas.example.test')
+  assert.equal(parsed.SMTP, null)
+
+  const legacyEnv = parseAuthEnv({
+    ...VALID_ENV,
+    NODE_ENV: 'test',
+  })
+  assert.equal(legacyEnv.AUTH_BASE_URL, TEST_AUTH_BASE_URL)
 })
 
-test('parseAuthEnv exige AUTH_USERNAME no vacío de hasta 100 caracteres', () => {
-  for (const username of [undefined, '', '   ', 'a'.repeat(101)]) {
+test('parseAuthEnv usa una URL local por defecto y valida protocolo http/https', () => {
+  const parsed = parseAuthEnv({ AUTH_SESSION_SECRET: TEST_AUTH_SESSION_SECRET })
+  assert.equal(parsed.AUTH_BASE_URL, DEFAULT_AUTH_BASE_URL)
+  assert.match(parsed.AUTH_BASE_URL, /^http:\/\/localhost:\d+$/)
+
+  for (const invalid of ['no-es-url', 'ftp://app.example.test', 'file:///tmp/app']) {
     assert.throws(
-      () => parseAuthEnv({ ...VALID_AUTH_ENV, AUTH_USERNAME: username }),
+      () => parseAuthEnv({ ...VALID_ENV, AUTH_BASE_URL: invalid }),
       (error: unknown) => {
         assert.ok(error instanceof Error)
-        assert.match(error.message, /AUTH_USERNAME/)
-        if (typeof username === 'string' && username !== '') {
-          assert.equal(error.message.includes(username), false)
-        }
+        assert.match(error.message, /AUTH_BASE_URL/)
         return true
       },
     )
   }
-
-  const maxLength = parseAuthEnv({ ...VALID_AUTH_ENV, AUTH_USERNAME: 'a'.repeat(100) })
-  assert.equal(maxLength.AUTH_USERNAME.length, 100)
-})
-
-test('parseAuthEnv valida formato scrypt y longitud de clave sin filtrar el hash', () => {
-  const invalidHashes = [
-    undefined,
-    '',
-    'texto-plano',
-    'bcrypt$c2FsdA$',
-    'scrypt$c2FsdA',
-    'scrypt$$AAAA',
-    'scrypt$c2FsdA$AAAA',
-    'scrypt$sa!t$' + 'A'.repeat(86),
-    'scrypt$c2FsdA$' + 'A'.repeat(85),
-    'scrypt$c2FsdA$' + 'A'.repeat(87),
-  ]
-
-  for (const candidate of invalidHashes) {
-    assert.throws(
-      () => parseAuthEnv({ ...VALID_AUTH_ENV, AUTH_PASSWORD_HASH: candidate }),
-      (error: unknown) => {
-        assert.ok(error instanceof Error)
-        assert.match(error.message, /AUTH_PASSWORD_HASH/)
-        if (typeof candidate === 'string' && candidate.length > 6) {
-          assert.equal(error.message.includes(candidate), false)
-        }
-        return true
-      },
-    )
-  }
-})
-
-test('parseAuthEnv y parsePasswordHash comparten el mensaje canónico del formato scrypt', () => {
-  assert.throws(
-    () => parsePasswordHash('formato-invalido'),
-    (error: unknown) =>
-      error instanceof Error && error.message === PASSWORD_HASH_FORMAT_ERROR,
-  )
-  assert.throws(
-    () =>
-      parseAuthEnv({
-        ...VALID_AUTH_ENV,
-        AUTH_PASSWORD_HASH: 'formato-invalido',
-      }),
-    (error: unknown) =>
-      error instanceof Error && error.message.includes(PASSWORD_HASH_FORMAT_ERROR),
-  )
 })
 
 test('parseAuthEnv exige AUTH_SESSION_SECRET de al menos 32 caracteres sin filtrarlo', () => {
   for (const secret of [undefined, '', 'corto', 'x'.repeat(31), ' '.repeat(32)]) {
     assert.throws(
-      () => parseAuthEnv({ ...VALID_AUTH_ENV, AUTH_SESSION_SECRET: secret }),
+      () =>
+        parseAuthEnv({
+          ...VALID_ENV,
+          AUTH_SESSION_SECRET: secret,
+        }),
       (error: unknown) => {
         assert.ok(error instanceof Error)
         assert.match(error.message, /AUTH_SESSION_SECRET/)
@@ -121,116 +72,112 @@ test('parseAuthEnv exige AUTH_SESSION_SECRET de al menos 32 caracteres sin filtr
     )
   }
 
-  const minLength = parseAuthEnv({ ...VALID_AUTH_ENV, AUTH_SESSION_SECRET: 's'.repeat(32) })
+  const minLength = parseAuthEnv({
+    ...VALID_ENV,
+    AUTH_SESSION_SECRET: 's'.repeat(32),
+  })
   assert.equal(minLength.AUTH_SESSION_SECRET, 's'.repeat(32))
 })
 
-test('hashPassword y verifyPassword usan scrypt con formato base64url y comparan claves de 64 bytes', async () => {
-  const encoded = await hashPassword(TEST_AUTH_PASSWORD)
-  assert.match(encoded, /^scrypt\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$/)
-
-  const [, saltPart, hashPart] = encoded.split('$')
-  assert.ok(saltPart !== undefined && hashPart !== undefined)
-  assert.equal(Buffer.from(saltPart, 'base64url').length > 0, true)
-  assert.equal(Buffer.from(hashPart, 'base64url').length, 64)
-  assert.equal(encoded.includes(TEST_AUTH_PASSWORD), false)
-
-  const second = await hashPassword(TEST_AUTH_PASSWORD)
-  assert.notEqual(second, encoded)
-
-  assert.equal(await verifyPassword(TEST_AUTH_PASSWORD, encoded), true)
-  assert.equal(await verifyPassword('otra-clave', encoded), false)
-  assert.equal(await verifyPassword(TEST_AUTH_PASSWORD, 'formato-invalido'), false)
-  assert.equal(await verifyPassword(TEST_AUTH_PASSWORD, TEST_AUTH_PASSWORD_HASH), true)
-})
-
-test('createSessionToken y verifySessionToken aceptan tokens válidos y rechazan manipulados, expirados o de otro usuario', () => {
-  const now = Date.UTC(2026, 11, 22, 12, 0, 0)
-  const token = createSessionToken(TEST_AUTH_USERNAME, TEST_AUTH_SESSION_SECRET, now)
-
-  const verified = verifySessionToken(
-    token,
-    TEST_AUTH_SESSION_SECRET,
-    TEST_AUTH_USERNAME,
-    now,
-  )
-  assert.deepStrictEqual(verified, {
-    username: TEST_AUTH_USERNAME,
-    expiresAt: now + SESSION_TTL_SECONDS * 1000,
+test('parseAuthEnv parsea SMTP opcional y rechaza configuración inválida sin filtrar secretos', () => {
+  const parsed = parseAuthEnv({
+    ...VALID_ENV,
+    SMTP_HOST: 'smtp.example.test',
+    SMTP_PORT: '465',
+    SMTP_SECURE: 'true',
+    SMTP_USER: 'correo',
+    SMTP_PASS: 'super-secreta-smtp',
+    SMTP_FROM: 'Gestiona Tu Ruta <no-reply@example.test>',
+  })
+  assert.deepStrictEqual(parsed.SMTP, {
+    host: 'smtp.example.test',
+    port: 465,
+    secure: true,
+    user: 'correo',
+    pass: 'super-secreta-smtp',
+    from: 'Gestiona Tu Ruta <no-reply@example.test>',
   })
 
-  const tamperedChar = token.endsWith('A') ? 'B' : 'A'
-  const tampered = token.slice(0, -1) + tamperedChar
-  assert.equal(
-    verifySessionToken(tampered, TEST_AUTH_SESSION_SECRET, TEST_AUTH_USERNAME, now),
-    null,
-  )
-  assert.equal(
-    verifySessionToken(token, TEST_AUTH_SESSION_SECRET, 'otro-usuario', now),
-    null,
-  )
-  assert.equal(
-    verifySessionToken(token, 'otro-secreto-de-al-menos-32-caracteres', TEST_AUTH_USERNAME, now),
-    null,
-  )
-  assert.equal(
-    verifySessionToken(
-      token,
-      TEST_AUTH_SESSION_SECRET,
-      TEST_AUTH_USERNAME,
-      now + SESSION_TTL_SECONDS * 1000 + 1,
-    ),
-    null,
-  )
-  assert.equal(
-    verifySessionToken(token, TEST_AUTH_SESSION_SECRET, TEST_AUTH_USERNAME, now + SESSION_TTL_SECONDS * 1000),
-    null,
-  )
+  const defaults = parseAuthEnv({
+    ...VALID_ENV,
+    SMTP_HOST: 'smtp.example.test',
+    SMTP_FROM: 'no-reply@example.test',
+  })
+  assert.deepStrictEqual(defaults.SMTP, {
+    host: 'smtp.example.test',
+    port: 587,
+    secure: false,
+    user: null,
+    pass: null,
+    from: 'no-reply@example.test',
+  })
 
-  for (const malformed of ['', 'sin-punto', 'a.b.c', '.', 'e30.', '.e30']) {
-    assert.equal(
-      verifySessionToken(malformed, TEST_AUTH_SESSION_SECRET, TEST_AUTH_USERNAME, now),
-      null,
+  const invalidCases: Array<Record<string, string>> = [
+    { SMTP_HOST: 'smtp.example.test' },
+    { SMTP_FROM: 'no-reply@example.test' },
+    { SMTP_HOST: 'smtp.example.test', SMTP_FROM: 'no-reply@example.test', SMTP_PORT: '0' },
+    { SMTP_HOST: 'smtp.example.test', SMTP_FROM: 'no-reply@example.test', SMTP_PORT: '70000' },
+    { SMTP_HOST: 'smtp.example.test', SMTP_FROM: 'no-reply@example.test', SMTP_SECURE: 'quizas' },
+    {
+      SMTP_HOST: 'smtp.example.test',
+      SMTP_FROM: 'no-reply@example.test',
+      SMTP_USER: 'solo-usuario',
+    },
+    {
+      SMTP_HOST: 'smtp.example.test',
+      SMTP_FROM: 'no-reply@example.test',
+      SMTP_PASS: 'solo-password-secreta',
+    },
+  ]
+
+  for (const smtpEnv of invalidCases) {
+    assert.throws(
+      () => parseAuthEnv({ ...VALID_ENV, ...smtpEnv }),
+      (error: unknown) => {
+        assert.ok(error instanceof Error)
+        assert.match(error.message, /SMTP_/)
+        assert.equal(error.message.includes('solo-password-secreta'), false)
+        assert.equal(error.message.includes('super-secreta-smtp'), false)
+        return true
+      },
     )
   }
 })
 
-test('las cookies de sesión incluyen HttpOnly, SameSite=Lax, Path=/, 7 días y Secure solo en producción', () => {
-  const token = createSessionToken(
-    TEST_AUTH_USERNAME,
-    TEST_AUTH_SESSION_SECRET,
-    Date.UTC(2026, 11, 22, 12, 0, 0),
+test('el mailer no configurado falla con un error tipado seguro', async () => {
+  const mailer = createMailer(null)
+  assert.ok(mailer instanceof UnconfiguredMailer)
+  assert.equal(isMailerConfigured(mailer), false)
+
+  await assert.rejects(
+    () =>
+      mailer.send({
+        to: 'conductor@example.test',
+        subject: 'Prueba',
+        text: 'Contenido',
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof MailConfigError)
+      assert.equal(error.name, 'MailConfigError')
+      assert.equal(error.code, 'MAIL_NOT_CONFIGURED')
+      return true
+    },
   )
 
-  const devCookie = serializeSessionCookie(token, { secure: false })
-  assert.ok(devCookie.startsWith(`${SESSION_COOKIE_NAME}=${token};`))
-  assert.match(devCookie, /Max-Age=604800/)
-  assert.match(devCookie, /Path=\//)
-  assert.match(devCookie, /HttpOnly/)
-  assert.match(devCookie, /SameSite=Lax/)
-  assert.match(devCookie, /Expires=/)
-  assert.equal(devCookie.includes('Secure'), false)
-
-  const prodCookie = serializeSessionCookie(token, { secure: true })
-  assert.match(prodCookie, /; Secure$/)
-
-  const cleared = serializeClearedSessionCookie({ secure: false })
-  assert.ok(cleared.startsWith(`${SESSION_COOKIE_NAME}=;`))
-  assert.match(cleared, /Max-Age=0/)
-  assert.match(cleared, /Expires=Thu, 01 Jan 1970 00:00:00 GMT/)
-  assert.match(cleared, /Path=\//)
-  assert.match(cleared, /HttpOnly/)
-  assert.match(cleared, /SameSite=Lax/)
-  assert.equal(cleared.includes('Secure'), false)
-  assert.match(serializeClearedSessionCookie({ secure: true }), /; Secure$/)
+  const smtpMailer = createMailer({
+    host: 'smtp.example.test',
+    port: 587,
+    secure: false,
+    user: null,
+    pass: null,
+    from: 'no-reply@example.test',
+  })
+  assert.equal(isMailerConfigured(smtpMailer), true)
 })
 
-test('readSessionCookie extrae la cookie de sesión entre otras cookies', () => {
-  assert.equal(
-    readSessionCookie(`otra=1; ${SESSION_COOKIE_NAME}=abc.def; final=2`),
-    'abc.def',
-  )
-  assert.equal(readSessionCookie(undefined), null)
-  assert.equal(readSessionCookie('otra=1; final=2'), null)
-  assert.equal(readSessionCookie(`${SESSION_COOKIE_NAME}=`), null)
+test('password helpers reexportan el hash por defecto de Better Auth', async () => {
+  const hash = await hashPassword(TEST_AUTH_PASSWORD)
+  assert.equal(hash.includes(TEST_AUTH_PASSWORD), false)
+  assert.equal(await verifyPassword({ hash, password: TEST_AUTH_PASSWORD }), true)
+  assert.equal(await verifyPassword({ hash, password: 'otra-clave' }), false)
 })

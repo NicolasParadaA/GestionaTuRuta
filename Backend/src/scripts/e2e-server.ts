@@ -15,32 +15,63 @@ const DEFAULT_E2E_SCHEMA = E2E_SCHEMA_PREFIX
 const E2E_SCHEMA_HEADER = 'x-e2e-schema'
 const DEFAULT_E2E_API_PORT = 3210
 const MIGRATIONS_DIR = new URL('../../drizzle/', import.meta.url)
-const DEFAULT_E2E_AUTH_USERNAME = 'conductor'
+const DEFAULT_E2E_AUTH_EMAIL = 'conductor@example.test'
+const DEFAULT_E2E_AUTH_NAME = 'Conductor'
 const DEFAULT_E2E_AUTH_PASSWORD = 'clave-de-prueba'
 const DEFAULT_E2E_AUTH_SESSION_SECRET =
   'e2e-session-secret-with-at-least-32-characters'
+const DEFAULT_E2E_AUTH_BASE_URL = 'http://127.0.0.1:5199'
 
 /**
  * El servidor E2E usa la autenticación real de la app (sin bypass): si el entorno
- * no define AUTH_*, completa credenciales de prueba conocidas por la suite.
+ * no define la configuración Better Auth, completa valores de prueba locales.
  */
-async function configureE2eAuthEnv(): Promise<void> {
-  if (process.env.AUTH_USERNAME === undefined || process.env.AUTH_USERNAME.trim() === '') {
-    process.env.AUTH_USERNAME = DEFAULT_E2E_AUTH_USERNAME
-  }
-  if (
-    process.env.AUTH_PASSWORD_HASH === undefined ||
-    process.env.AUTH_PASSWORD_HASH.trim() === ''
-  ) {
-    const password = process.env.E2E_AUTH_PASSWORD?.trim() || DEFAULT_E2E_AUTH_PASSWORD
-    process.env.AUTH_PASSWORD_HASH = await hashPassword(password)
-  }
+function configureE2eAuthEnv(): void {
   if (
     process.env.AUTH_SESSION_SECRET === undefined ||
     process.env.AUTH_SESSION_SECRET.trim() === ''
   ) {
     process.env.AUTH_SESSION_SECRET = DEFAULT_E2E_AUTH_SESSION_SECRET
   }
+  if (
+    process.env.AUTH_BASE_URL === undefined ||
+    process.env.AUTH_BASE_URL.trim() === ''
+  ) {
+    process.env.AUTH_BASE_URL = DEFAULT_E2E_AUTH_BASE_URL
+  }
+}
+
+let cachedE2ePasswordHash: Promise<string> | undefined
+
+function e2ePasswordHash(): Promise<string> {
+  if (cachedE2ePasswordHash === undefined) {
+    const password = process.env.E2E_AUTH_PASSWORD?.trim() || DEFAULT_E2E_AUTH_PASSWORD
+    cachedE2ePasswordHash = hashPassword(password)
+  }
+  return cachedE2ePasswordHash
+}
+
+async function seedDefaultE2eUser(client: postgres.Sql): Promise<void> {
+  const passwordHash = await e2ePasswordHash()
+  const userId = 'e2e-default-user'
+  await client.unsafe(
+    `INSERT INTO auth_users ("id", "name", "email", "email_verified", "role", "banned", "created_at", "updated_at")
+     VALUES ($1, $2, $3, true, 'user', false, now(), now())
+     ON CONFLICT ("email") DO NOTHING`,
+    [userId, DEFAULT_E2E_AUTH_NAME, DEFAULT_E2E_AUTH_EMAIL],
+  )
+  const rows = await client.unsafe(
+    `SELECT id FROM auth_users WHERE email = $1`,
+    [DEFAULT_E2E_AUTH_EMAIL],
+  )
+  const resolvedId = typeof rows[0]?.id === 'string' ? rows[0].id : userId
+  const accountRowId = `${resolvedId}-credential`
+  await client.unsafe(
+    `INSERT INTO auth_accounts ("id", "account_id", "provider_id", "user_id", "password", "created_at", "updated_at")
+     VALUES ($1, $2, 'credential', $3, $4, now(), now())
+     ON CONFLICT ("id") DO UPDATE SET "password" = EXCLUDED."password"`,
+    [accountRowId, resolvedId, resolvedId, passwordHash],
+  )
 }
 
 type WorkerContext = {
@@ -118,6 +149,7 @@ async function runServer(client: postgres.Sql, databaseEnv: DatabaseEnv): Promis
       for (const statement of migrationStatements) {
         await workerClient.unsafe(statement)
       }
+      await seedDefaultE2eUser(workerClient)
     } catch (error) {
       await workerClient.end({ timeout: 5 }).catch(() => {})
       throw error
@@ -142,6 +174,7 @@ async function runServer(client: postgres.Sql, databaseEnv: DatabaseEnv): Promis
       await context.client.unsafe(`DELETE FROM "${schema}".advances`)
       await context.client.unsafe(`DELETE FROM "${schema}".fuel_loads`)
       await context.client.unsafe(`DELETE FROM "${schema}".trips`)
+      await context.client.unsafe(`DELETE FROM "${schema}".auth_sessions`)
       response.status(204).end()
     })().catch(next)
   })
@@ -208,7 +241,7 @@ async function runServer(client: postgres.Sql, databaseEnv: DatabaseEnv): Promis
 
 async function main(): Promise<void> {
   loadLocalEnv()
-  await configureE2eAuthEnv()
+  configureE2eAuthEnv()
   const databaseEnv = parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' })
   const client = createDatabaseClient(databaseEnv, { max: 1, onnotice: () => {} })
 

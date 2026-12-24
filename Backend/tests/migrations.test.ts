@@ -39,7 +39,47 @@ test('runMigrations aplica las migraciones Drizzle de forma idempotente en un es
 
   await runMigrations(client, undefined, schema)
   const firstCount = await migrationCount(client, schema)
-  assert.ok(firstCount >= 7)
+  assert.ok(firstCount >= 8)
+
+  const authColumns = (await client.unsafe(
+    `SELECT table_name, column_name, is_nullable FROM information_schema.columns
+      WHERE table_schema = $1
+        AND table_name IN ('auth_users', 'auth_sessions', 'auth_accounts', 'auth_verifications')
+      ORDER BY table_name, column_name`,
+    [schema],
+  )) as unknown as Array<{ table_name: string; column_name: string; is_nullable: string }>
+  const authColumnsByTable = new Map<string, Map<string, string>>()
+  for (const row of authColumns) {
+    let table = authColumnsByTable.get(row.table_name)
+    if (table === undefined) {
+      table = new Map()
+      authColumnsByTable.set(row.table_name, table)
+    }
+    table.set(row.column_name, row.is_nullable)
+  }
+  assert.deepStrictEqual([...authColumnsByTable.keys()], [
+    'auth_accounts',
+    'auth_sessions',
+    'auth_users',
+    'auth_verifications',
+  ])
+  for (const column of [
+    'id',
+    'name',
+    'email',
+    'email_verified',
+    'role',
+    'banned',
+    'ban_reason',
+    'ban_expires',
+    'created_at',
+    'updated_at',
+  ]) {
+    assert.ok(authColumnsByTable.get('auth_users')?.has(column), `missing auth_users.${column}`)
+  }
+  assert.equal(authColumnsByTable.get('auth_sessions')?.has('impersonated_by'), true)
+  assert.equal(authColumnsByTable.get('auth_accounts')?.has('password'), true)
+  assert.equal(authColumnsByTable.get('auth_verifications')?.has('identifier'), true)
 
   const deletedAtColumns = [
     ...((await client.unsafe(

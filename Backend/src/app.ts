@@ -10,7 +10,9 @@ import express, {
 import { sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { parseAuthEnv } from './auth/config.js';
-import { createAuthMiddleware, createRequireSession } from './auth/routes.js';
+import { createMailer, type Mailer } from './auth/mailer.js';
+import { createAuthMiddleware, createRequireAuth } from './auth/routes.js';
+import { createAuth } from './auth/server.js';
 import { resolveReadinessTimeoutMs } from './config.js';
 import { logReadinessFailure, logUnhandledRequestError } from './logging.js';
 import {
@@ -344,13 +346,23 @@ async function checkDatabaseReady(
   }
 }
 
+export interface CreateAppOptions {
+  mailer?: Mailer | undefined;
+  env?: NodeJS.ProcessEnv | undefined;
+}
+
 /** Builds the configured Express application without opening a socket. */
-export function createApp(database: PostgresJsDatabase): Express {
+export function createApp(
+  database: PostgresJsDatabase,
+  options: CreateAppOptions = {},
+): Express {
   const app = express();
-  const readinessTimeoutMs = resolveReadinessTimeoutMs(process.env.READINESS_TIMEOUT_MS);
-  const auth = parseAuthEnv(process.env);
-  const requireSession = createRequireSession(auth);
-  const secureCookies = process.env.NODE_ENV === 'production';
+  const env = options.env ?? process.env;
+  const readinessTimeoutMs = resolveReadinessTimeoutMs(env.READINESS_TIMEOUT_MS);
+  const authEnv = parseAuthEnv(env);
+  const mailer = options.mailer ?? createMailer(authEnv.SMTP);
+  const auth = createAuth(database, authEnv, { mailer, nodeEnv: env.NODE_ENV });
+  const requireSession = createRequireAuth(auth);
 
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
@@ -385,7 +397,7 @@ export function createApp(database: PostgresJsDatabase): Express {
     res.status(503).json(NOT_READY_BODY);
   });
 
-  app.use('/auth', ...createAuthMiddleware(auth, { secureCookies }));
+  app.use('/auth', ...createAuthMiddleware(auth, mailer));
 
   app.use('/expenses', createExpenseRouter(database));
   app.use('/trips', createTripExpenseRouter(database));

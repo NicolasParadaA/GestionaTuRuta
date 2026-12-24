@@ -9,7 +9,7 @@ import {
 } from '../../src/features/fletes/domainErrors.js'
 import type { TripRecord } from '../../src/features/fletes/tripRepository.js'
 import { installTestAuthEnv, installTestSession } from '../support/auth.js'
-import { createTestDatabase } from '../support/testDatabase.js'
+import { createTestDatabase, createTestDatabaseProxy } from '../support/testDatabase.js'
 import { startTestServer } from '../support/testServer.js'
 
 installTestAuthEnv()
@@ -701,6 +701,10 @@ test('la API rechaza abonos inválidos y fletes inexistentes sin modificar datos
 })
 
 test('el manejador central traduce conflictos de dominio a 409 con los cuerpos de la API', async (t) => {
+  const testDatabase = await createTestDatabase('test_trip_conflicts')
+  t.after(async () => {
+    await testDatabase.drop()
+  })
   const { id: _id, ...updateBody } = FIXTURE
   const cases = [
     {
@@ -730,11 +734,9 @@ test('el manejador central traduce conflictos de dominio a 409 con los cuerpos d
   ]
 
   for (const testCase of cases) {
-    const database = {
-      transaction: async () => {
-        throw testCase.error
-      },
-    } as unknown as Parameters<typeof createApp>[0]
+    const database = createTestDatabaseProxy(testDatabase.database, ({ operation }) =>
+      operation === 'transaction' ? testCase.error : undefined,
+    )
     const server = await startTestServer(createApp(database))
     await installTestSession(t, server.baseUrl)
 
@@ -755,6 +757,10 @@ test('el manejador central traduce conflictos de dominio a 409 con los cuerpos d
 })
 
 test('el manejador central traduce TripAlreadyExistsError a 409 y TripNotFoundError a 404', async (t) => {
+  const testDatabase = await createTestDatabase('test_trip_domain_errors')
+  t.after(async () => {
+    await testDatabase.drop()
+  })
   const cases = [
     {
       method: 'POST',
@@ -775,11 +781,9 @@ test('el manejador central traduce TripAlreadyExistsError a 409 y TripNotFoundEr
   ]
 
   for (const testCase of cases) {
-    const database = {
-      transaction: async () => {
-        throw testCase.error
-      },
-    } as unknown as Parameters<typeof createApp>[0]
+    const database = createTestDatabaseProxy(testDatabase.database, ({ operation }) =>
+      operation === 'transaction' ? testCase.error : undefined,
+    )
     const server = await startTestServer(createApp(database))
     await installTestSession(t, server.baseUrl)
 
@@ -859,20 +863,16 @@ test('la API rechaza ids duplicados en fuelLoads y advances con 400 sin modifica
 
 
 test('la API mantiene 500 para errores no JSON y no toca la base ante JSON malformado', async (t) => {
+  const testDatabase = await createTestDatabase('test_trip_unexpected_errors')
+  t.after(async () => {
+    await testDatabase.drop()
+  })
   let dbCalls = 0
   let failure: unknown = new Error('boom')
-  const database = {
-    select: () => ({
-      from: () => {
-        dbCalls += 1
-        throw failure
-      },
-    }),
-    insert: () => {
-      dbCalls += 1
-      throw new Error('unexpected insert')
-    },
-  } as unknown as Parameters<typeof createApp>[0]
+  const database = createTestDatabaseProxy(testDatabase.database, () => {
+    dbCalls += 1
+    return failure
+  })
   const server = await startTestServer(createApp(database))
   await installTestSession(t, server.baseUrl)
   t.after(() => server.close())

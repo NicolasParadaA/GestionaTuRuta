@@ -3,23 +3,23 @@ import {
   type ErrorRequestHandler,
   type Request,
   type RequestHandler,
+  type Response,
 } from 'express'
 import { z } from 'zod'
-import type { AuthEnv } from './config.js'
-import { safeCompareStrings, verifyPassword } from './password.js'
+import { MailConfigError, isMailerConfigured, type Mailer } from './mailer.js'
+import type { AuthInstance } from './server.js'
 import {
-  createSessionToken,
-  readSessionCookie,
-  serializeClearedSessionCookie,
-  serializeSessionCookie,
-  verifySessionToken,
-  type SessionPayload,
+  forwardAuthCookies,
+  requestHeadersFromExpress,
 } from './session.js'
 
-const credentialsSchema = z.object({
-  username: z.string(),
-  password: z.string(),
-})
+export interface PublicUser {
+  id: string
+  name: string
+  email: string
+  role: string
+  emailVerified: boolean
+}
 
 export const INVALID_CREDENTIALS_PAYLOAD_BODY = {
   error: { message: 'Invalid credentials payload' },
@@ -33,25 +33,163 @@ const NOT_AUTHENTICATED_BODY = {
   error: { message: 'Not authenticated' },
 }
 
-function resolveSession(req: Request, auth: AuthEnv): SessionPayload | null {
-  const token = readSessionCookie(req.headers.cookie)
-  if (token === null) return null
-  return verifySessionToken(token, auth.AUTH_SESSION_SECRET, auth.AUTH_USERNAME)
+const EMAIL_NOT_VERIFIED_BODY = {
+  error: { message: 'Email not verified' },
 }
 
-/** Middleware que exige una cookie de sesión válida para las rutas protegidas. */
-export function createRequireSession(auth: AuthEnv): RequestHandler {
-  return (req, res, next) => {
-    if (resolveSession(req, auth) === null) {
-      res.status(401).json(NOT_AUTHENTICATED_BODY)
-      return
-    }
-    next()
+const USER_DISABLED_BODY = {
+  error: { message: 'User is disabled' },
+}
+
+const INVALID_EMAIL_PAYLOAD_BODY = {
+  error: { message: 'Invalid email payload' },
+}
+
+const INVALID_RESET_PAYLOAD_BODY = {
+  error: { message: 'Invalid reset payload' },
+}
+
+const INVALID_RESET_TOKEN_BODY = {
+  error: { message: 'Invalid or expired reset token' },
+}
+
+const INVALID_PASSWORD_BODY = {
+  error: { message: 'Password must be between 8 and 128 characters' },
+}
+
+const INVALID_VERIFICATION_TOKEN_BODY = {
+  error: { message: 'Invalid or expired verification token' },
+}
+
+const EMAIL_NOT_CONFIGURED_BODY = {
+  error: { message: 'Email service is not configured' },
+}
+
+const loginSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(1).max(128),
+})
+
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email(),
+})
+
+const resetPasswordShapeSchema = z.object({
+  token: z.string(),
+  password: z.string(),
+})
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+export function toPublicUser(user: unknown): PublicUser {
+  const record = asRecord(user) ?? {}
+  const id = typeof record['id'] === 'string' ? record['id'] : ''
+  const name = typeof record['name'] === 'string' ? record['name'] : ''
+  const email = typeof record['email'] === 'string' ? record['email'] : ''
+  const rawRole = record['role']
+  const role =
+    typeof rawRole === 'string' && rawRole.trim() !== '' ? rawRole : 'user'
+  const emailVerified = record['emailVerified'] === true
+  return { id, name, email, role, emailVerified }
+}
+
+export function isUserDisabled(user: unknown, nowMs: number = Date.now()): boolean {
+  const record = asRecord(user)
+  if (record === null || record['banned'] !== true) return false
+  const banExpires = record['banExpires']
+  if (banExpires instanceof Date && banExpires.getTime() <= nowMs) return false
+  if (typeof banExpires === 'string') {
+    const parsed = Date.parse(banExpires)
+    if (!Number.isNaN(parsed) && parsed <= nowMs) return false
+  }
+  return true
+}
+
+interface AuthErrorShape {
+  statusCode?: number
+  code?: string
+  message?: string
+}
+
+function readAuthError(error: unknown): AuthErrorShape {
+  const record = asRecord(error)
+  if (record === null) return {}
+  const body = asRecord(record['body'])
+  const statusCode =
+    typeof record['statusCode'] === 'number'
+      ? record['statusCode']
+      : typeof record['status'] === 'number'
+        ? record['status']
+        : undefined
+  const code =
+    typeof body?.['code'] === 'string'
+      ? body['code']
+      : typeof record['code'] === 'string'
+        ? record['code']
+        : undefined
+  const message =
+    typeof body?.['message'] === 'string'
+      ? body['message']
+      : typeof record['message'] === 'string'
+        ? record['message']
+        : undefined
+  return {
+    ...(statusCode === undefined ? {} : { statusCode }),
+    ...(code === undefined ? {} : { code }),
+    ...(message === undefined ? {} : { message }),
   }
 }
 
-export interface AuthRouterOptions {
-  secureCookies: boolean
+function isMailConfigError(error: unknown): boolean {
+  if (error instanceof MailConfigError) return true
+  const record = asRecord(error)
+  return record !== null && record['name'] === 'MailConfigError'
+}
+
+interface AuthSessionResult {
+  user: unknown
+}
+
+async function resolveActiveSession(
+  auth: AuthInstance,
+  req: Request,
+  res: Response,
+): Promise<AuthSessionResult | null> {
+  const result = await auth.api.getSession({
+    headers: requestHeadersFromExpress(req),
+    returnHeaders: true,
+  })
+  forwardAuthCookies(res, result.headers)
+  const session = result.response
+  if (session === null || session === undefined) return null
+  const candidate = session as unknown as AuthSessionResult
+  if (isUserDisabled(candidate.user)) return null
+  return candidate
+}
+
+/** Middleware que exige una sesión de base de datos válida para rutas protegidas. */
+export function createRequireAuth(auth: AuthInstance): RequestHandler {
+  return (req, res, next) => {
+    void resolveActiveSession(auth, req, res).then(
+      (session) => {
+        if (session === null) {
+          res.status(401).json(NOT_AUTHENTICATED_BODY)
+          return
+        }
+        const user = toPublicUser(session.user)
+        res.locals['authUser'] = user
+        res.locals['user'] = user
+        next()
+      },
+      (error: unknown) => {
+        next(error)
+      },
+    )
+  }
 }
 
 function isMalformedJsonBody(error: unknown): boolean {
@@ -78,61 +216,198 @@ export function createAuthErrorHandler(): ErrorRequestHandler {
 
 /** Router and its route-owned error handler, mounted together under one auth path. */
 export function createAuthMiddleware(
-  auth: AuthEnv,
-  options: AuthRouterOptions,
+  auth: AuthInstance,
+  mailer: Mailer,
 ): [Router, ErrorRequestHandler] {
-  return [createAuthRouter(auth, options), createAuthErrorHandler()]
+  return [createAuthRouter(auth, mailer), createAuthErrorHandler()]
 }
 
-/** Router público de `/auth`: login, sesión actual y logout. */
-export function createAuthRouter(auth: AuthEnv, options: AuthRouterOptions): Router {
+/** Public `/auth` facade backed by programmatic Better Auth API calls. */
+export function createAuthRouter(auth: AuthInstance, mailer: Mailer): Router {
   const router = Router()
 
-  router.post('/login', async (req, res) => {
-    const parsed = credentialsSchema.safeParse(req.body)
+  router.post('/login', async (req, res, next) => {
+    const parsed = loginSchema.safeParse(req.body)
     if (!parsed.success) {
       res.status(400).json(INVALID_CREDENTIALS_PAYLOAD_BODY)
       return
     }
 
-    // Se ejecuta scrypt siempre, aun con usuario desconocido, para no distinguir casos.
-    const passwordMatches = await verifyPassword(
-      parsed.data.password,
-      auth.AUTH_PASSWORD_HASH,
-    )
-    const usernameMatches = safeCompareStrings(
-      parsed.data.username,
-      auth.AUTH_USERNAME,
-    )
+    try {
+      const result = await auth.api.signInEmail({
+        body: {
+          email: parsed.data.email,
+          password: parsed.data.password,
+        },
+        headers: requestHeadersFromExpress(req),
+        returnHeaders: true,
+      })
+      forwardAuthCookies(res, result.headers)
+      res.status(200).json({ user: toPublicUser(result.response.user) })
+    } catch (error) {
+      const authError = readAuthError(error)
+      if (
+        authError.code === 'EMAIL_NOT_VERIFIED' ||
+        authError.message === 'Email not verified'
+      ) {
+        res.status(403).json(EMAIL_NOT_VERIFIED_BODY)
+        return
+      }
+      if (
+        authError.code === 'BANNED_USER' ||
+        authError.message?.includes('banned') === true
+      ) {
+        res.status(403).json(USER_DISABLED_BODY)
+        return
+      }
+      if (
+        authError.statusCode === 401 ||
+        authError.statusCode === 400 ||
+        authError.code === 'INVALID_EMAIL_OR_PASSWORD' ||
+        authError.code === 'INVALID_EMAIL' ||
+        authError.message === 'Invalid email or password'
+      ) {
+        res.status(401).json(INVALID_CREDENTIALS_BODY)
+        return
+      }
+      next(error)
+    }
+  })
 
-    if (!passwordMatches || !usernameMatches) {
-      res.status(401).json(INVALID_CREDENTIALS_BODY)
+  router.get('/me', async (req, res, next) => {
+    try {
+      const session = await resolveActiveSession(auth, req, res)
+      if (session === null) {
+        res.status(401).json(NOT_AUTHENTICATED_BODY)
+        return
+      }
+      res.status(200).json({ user: toPublicUser(session.user) })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/logout', async (req, res, next) => {
+    try {
+      const result = await auth.api.signOut({
+        headers: requestHeadersFromExpress(req),
+        returnHeaders: true,
+      })
+      forwardAuthCookies(res, result.headers)
+      res.status(200).json({ ok: true })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/forgot-password', async (req, res, next) => {
+    const parsed = forgotPasswordSchema.safeParse(req.body)
+    if (!parsed.success) {
+      res.status(400).json(INVALID_EMAIL_PAYLOAD_BODY)
+      return
+    }
+    if (!isMailerConfigured(mailer)) {
+      res.status(503).json(EMAIL_NOT_CONFIGURED_BODY)
       return
     }
 
-    const token = createSessionToken(auth.AUTH_USERNAME, auth.AUTH_SESSION_SECRET)
-    res.setHeader(
-      'Set-Cookie',
-      serializeSessionCookie(token, { secure: options.secureCookies }),
-    )
-    res.status(200).json({ user: { username: auth.AUTH_USERNAME } })
+    try {
+      await auth.api.requestPasswordReset({
+        body: { email: parsed.data.email },
+        headers: requestHeadersFromExpress(req),
+      })
+      res.status(200).json({ ok: true })
+    } catch (error) {
+      if (isMailConfigError(error)) {
+        res.status(503).json(EMAIL_NOT_CONFIGURED_BODY)
+        return
+      }
+      const authError = readAuthError(error)
+      if (authError.statusCode === 400) {
+        res.status(400).json(INVALID_EMAIL_PAYLOAD_BODY)
+        return
+      }
+      next(error)
+    }
   })
 
-  router.get('/me', (req, res) => {
-    const session = resolveSession(req, auth)
-    if (session === null) {
-      res.status(401).json(NOT_AUTHENTICATED_BODY)
+  router.post('/reset-password', async (req, res, next) => {
+    const parsed = resetPasswordShapeSchema.safeParse(req.body)
+    if (!parsed.success) {
+      res.status(400).json(INVALID_RESET_PAYLOAD_BODY)
       return
     }
-    res.status(200).json({ user: { username: session.username } })
+    const { password } = parsed.data
+    const token = parsed.data.token.trim()
+    if (password.length < 8 || password.length > 128) {
+      res.status(400).json(INVALID_PASSWORD_BODY)
+      return
+    }
+    if (token === '') {
+      res.status(400).json(INVALID_RESET_TOKEN_BODY)
+      return
+    }
+
+    try {
+      await auth.api.resetPassword({
+        body: { newPassword: password, token },
+        headers: requestHeadersFromExpress(req),
+      })
+      res.status(200).json({ ok: true })
+    } catch (error) {
+      const authError = readAuthError(error)
+      if (
+        authError.code === 'PASSWORD_TOO_SHORT' ||
+        authError.code === 'PASSWORD_TOO_LONG'
+      ) {
+        res.status(400).json(INVALID_PASSWORD_BODY)
+        return
+      }
+      if (
+        authError.statusCode === 400 ||
+        authError.code === 'INVALID_TOKEN' ||
+        authError.code === 'TOKEN_EXPIRED' ||
+        authError.code === 'USER_NOT_FOUND'
+      ) {
+        res.status(400).json(INVALID_RESET_TOKEN_BODY)
+        return
+      }
+      next(error)
+    }
   })
 
-  router.post('/logout', (_req, res) => {
-    res.setHeader(
-      'Set-Cookie',
-      serializeClearedSessionCookie({ secure: options.secureCookies }),
-    )
-    res.status(200).json({ ok: true })
+  router.post('/verify-email', async (req, res, next) => {
+    const body = asRecord(req.body)
+    const rawToken = body?.['token']
+    const token = typeof rawToken === 'string' ? rawToken.trim() : ''
+    if (token === '') {
+      res.status(400).json(INVALID_VERIFICATION_TOKEN_BODY)
+      return
+    }
+
+    try {
+      const result = await auth.api.verifyEmail({
+        query: { token },
+        headers: requestHeadersFromExpress(req),
+        returnHeaders: true,
+      })
+      forwardAuthCookies(res, result.headers)
+      res.status(200).json({ ok: true })
+    } catch (error) {
+      const authError = readAuthError(error)
+      if (
+        authError.statusCode === 400 ||
+        authError.statusCode === 401 ||
+        authError.statusCode === 404 ||
+        authError.code === 'INVALID_TOKEN' ||
+        authError.code === 'TOKEN_EXPIRED' ||
+        authError.code === 'USER_NOT_FOUND'
+      ) {
+        res.status(400).json(INVALID_VERIFICATION_TOKEN_BODY)
+        return
+      }
+      next(error)
+    }
   })
 
   return router

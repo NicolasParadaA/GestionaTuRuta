@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { createApp } from '../src/app.js'
 import { installTestAuthEnv, installTestSession } from './support/auth.js'
-import { createTestDatabase } from './support/testDatabase.js'
+import { createTestDatabase, createTestDatabaseProxy } from './support/testDatabase.js'
 import { startTestServer } from './support/testServer.js'
 
 installTestAuthEnv()
@@ -189,14 +189,13 @@ test('mapea errores body-parser allowlisted a 400/413/415 y deja los desconocido
     },
   ]
 
+  const testDatabase = await createTestDatabase('test_body_parser_errors')
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
   for (const testCase of cases) {
-    const database = {
-      select: () => ({
-        from: () => {
-          throw testCase.error
-        },
-      }),
-    } as unknown as Parameters<typeof createApp>[0]
+    const database = createTestDatabaseProxy(testDatabase.database, () => testCase.error)
     const server = await startTestServer(createApp(database))
     await installTestSession(t, server.baseUrl)
 
@@ -216,13 +215,7 @@ test('mapea errores body-parser allowlisted a 400/413/415 y deja los desconocido
     status: 400,
     expose: true,
   })
-  const unknownDatabase = {
-    select: () => ({
-      from: () => {
-        throw unknownError
-      },
-    }),
-  } as unknown as Parameters<typeof createApp>[0]
+  const unknownDatabase = createTestDatabaseProxy(testDatabase.database, () => unknownError)
   const unknownServer = await startTestServer(createApp(unknownDatabase))
   await installTestSession(t, unknownServer.baseUrl)
 

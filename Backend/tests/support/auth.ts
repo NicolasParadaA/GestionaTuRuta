@@ -1,41 +1,141 @@
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
+import { hashPassword } from 'better-auth/crypto'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import { authAccounts, authUsers } from '../../src/auth/schema.js'
+import type { MailMessage, Mailer } from '../../src/auth/mailer.js'
 
 /**
  * Credenciales y entorno de autenticación exclusivos de pruebas.
  * No se usan en producción: cada app de prueba valida su propio entorno AUTH_*.
  */
-export const TEST_AUTH_USERNAME = 'conductor'
+export const TEST_AUTH_USER_ID = 'test-user-conductor'
+export const TEST_AUTH_USER_NAME = 'Conductor'
+export const TEST_AUTH_EMAIL = 'conductor@example.test'
 export const TEST_AUTH_PASSWORD = 'clave-de-prueba'
 export const TEST_AUTH_SESSION_SECRET =
   'test-session-secret-with-at-least-32-characters'
-export const TEST_AUTH_PASSWORD_HASH =
-  'scrypt$md1IVAb3cgRw0VkL4gqEqQ$jrSP4GWYSNxhIC_HNAyLl6hkFK1UJ4ASipTa2ejfrmKLQ_lM77k4mt1sIHU4gJHrkZB3poSpo3NaMPzXBxONQw'
+export const TEST_AUTH_BASE_URL = 'http://localhost:5173'
 
-const defaultFetch = globalThis.fetch.bind(globalThis)
+const SMTP_ENV_KEYS = [
+  'SMTP_HOST',
+  'SMTP_PORT',
+  'SMTP_SECURE',
+  'SMTP_USER',
+  'SMTP_PASS',
+  'SMTP_FROM',
+] as const
+
+export interface TestAuthEnvOverrides {
+  AUTH_SESSION_SECRET?: string | undefined
+  AUTH_BASE_URL?: string | undefined
+}
 
 /** Configura el entorno AUTH_* para las apps creadas por las pruebas existentes. */
-export function installTestAuthEnv(
-  overrides: Partial<
-    Record<'AUTH_USERNAME' | 'AUTH_PASSWORD_HASH' | 'AUTH_SESSION_SECRET', string>
-  > = {},
-): void {
-  process.env.AUTH_USERNAME = overrides.AUTH_USERNAME ?? TEST_AUTH_USERNAME
-  process.env.AUTH_PASSWORD_HASH = overrides.AUTH_PASSWORD_HASH ?? TEST_AUTH_PASSWORD_HASH
+export function installTestAuthEnv(overrides: TestAuthEnvOverrides = {}): void {
   process.env.AUTH_SESSION_SECRET =
     overrides.AUTH_SESSION_SECRET ?? TEST_AUTH_SESSION_SECRET
+  process.env.AUTH_BASE_URL = overrides.AUTH_BASE_URL ?? TEST_AUTH_BASE_URL
+  delete process.env.AUTH_USERNAME
+  delete process.env.AUTH_PASSWORD_HASH
+  for (const key of SMTP_ENV_KEYS) {
+    delete process.env[key]
+  }
 }
+
+export interface SeedTestUserOptions {
+  id?: string | undefined
+  name?: string | undefined
+  email?: string | undefined
+  password?: string | undefined
+  role?: string | undefined
+  emailVerified?: boolean | undefined
+  banned?: boolean | undefined
+  banReason?: string | null | undefined
+  banExpires?: Date | null | undefined
+}
+
+let cachedDefaultPasswordHash: Promise<string> | undefined
+
+function defaultPasswordHash(): Promise<string> {
+  cachedDefaultPasswordHash ??= hashPassword(TEST_AUTH_PASSWORD)
+  return cachedDefaultPasswordHash
+}
+
+export async function seedTestUser(
+  database: PostgresJsDatabase,
+  options: SeedTestUserOptions = {},
+): Promise<{ id: string; email: string; password: string }> {
+  const id = options.id ?? TEST_AUTH_USER_ID
+  const email = (options.email ?? TEST_AUTH_EMAIL).toLowerCase()
+  const password = options.password ?? TEST_AUTH_PASSWORD
+  const passwordHash =
+    options.password === undefined
+      ? await defaultPasswordHash()
+      : await hashPassword(options.password)
+  const now = new Date()
+
+  await database.insert(authUsers).values({
+    id,
+    name: options.name ?? TEST_AUTH_USER_NAME,
+    email,
+    emailVerified: options.emailVerified ?? true,
+    role: options.role ?? 'user',
+    banned: options.banned ?? false,
+    banReason: options.banReason ?? null,
+    banExpires: options.banExpires ?? null,
+    createdAt: now,
+    updatedAt: now,
+  })
+  await database.insert(authAccounts).values({
+    id: `${id}-credential`,
+    accountId: id,
+    providerId: 'credential',
+    userId: id,
+    password: passwordHash,
+    createdAt: now,
+    updatedAt: now,
+  })
+
+  return { id, email, password }
+}
+
+export async function seedDefaultTestUser(
+  database: PostgresJsDatabase,
+): Promise<void> {
+  await seedTestUser(database)
+}
+
+export interface CapturedMailer {
+  readonly mailer: Mailer
+  readonly messages: MailMessage[]
+}
+
+export function createCapturedMailer(): CapturedMailer {
+  const messages: MailMessage[] = []
+  return {
+    messages,
+    mailer: {
+      configured: true,
+      async send(message: MailMessage): Promise<void> {
+        messages.push(message)
+      },
+    },
+  }
+}
+
+const defaultFetch = globalThis.fetch.bind(globalThis)
 
 /** Realiza el login real contra el servidor de prueba y devuelve la cookie de sesión. */
 export async function loginTestUser(
   baseUrl: string,
-  username = TEST_AUTH_USERNAME,
+  email = TEST_AUTH_EMAIL,
   password = TEST_AUTH_PASSWORD,
 ): Promise<string> {
   const response = await defaultFetch(`${baseUrl}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ email, password }),
   })
   assert.equal(response.status, 200)
   const setCookies = response.headers.getSetCookie?.() ?? []

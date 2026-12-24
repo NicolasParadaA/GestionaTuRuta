@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
+import { getTableName } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { parseDatabaseEnv } from '../../src/env.js'
 import { loadLocalEnv } from '../../src/loadEnv.js'
 import { createDatabaseClient } from '../../src/postgresConfig.js'
+import { seedDefaultTestUser } from './auth.js'
 
 const MIGRATIONS_DIR = new URL('../../drizzle/', import.meta.url)
 
@@ -20,6 +22,100 @@ async function readMigrationStatements(): Promise<string[]> {
   }
 
   return statements
+}
+
+type DatabaseOperation = 'select' | 'insert' | 'update' | 'delete' | 'transaction'
+
+export interface DatabaseQueryContext {
+  operation: DatabaseOperation
+  tableName?: string | undefined
+}
+
+export type DatabaseQueryHandler = (
+  context: DatabaseQueryContext,
+) => unknown | undefined
+
+function tableNameOf(table: unknown): string | undefined {
+  try {
+    return getTableName(table as never)
+  } catch {
+    return undefined
+  }
+}
+
+function isAuthTable(table: unknown): boolean {
+  const name = tableNameOf(table)
+  return name !== undefined && (name.startsWith('auth_') || name === '__drizzle_migrations')
+}
+
+/**
+ * Test-only Drizzle proxy: auth table queries always reach the real database so
+ * Better Auth sessions keep working, while non-auth operations can be failed or
+ * counted to simulate fleet repository failures.
+ */
+export function createTestDatabaseProxy(
+  realDatabase: PostgresJsDatabase,
+  handler: DatabaseQueryHandler,
+): PostgresJsDatabase {
+  const maybeError = (context: DatabaseQueryContext): unknown | undefined =>
+    handler(context)
+
+  return new Proxy(realDatabase, {
+    get(target, prop, receiver) {
+      if (prop === 'select') {
+        return (...args: unknown[]) => {
+          const builder = (target.select as (...selectArgs: unknown[]) => object)(...args)
+          return new Proxy(builder, {
+            get(builderTarget, builderProp) {
+              if (builderProp === 'from') {
+                return (table: unknown) => {
+                  if (!isAuthTable(table)) {
+                    const error = maybeError({
+                      operation: 'select',
+                      ...(tableNameOf(table) === undefined
+                        ? {}
+                        : { tableName: tableNameOf(table) }),
+                    })
+                    if (error !== undefined) throw error
+                  }
+                  return (builderTarget as { from: (value: unknown) => unknown }).from(table)
+                }
+              }
+              const value = Reflect.get(builderTarget, builderProp, builderTarget)
+              return typeof value === 'function' ? value.bind(builderTarget) : value
+            },
+          })
+        }
+      }
+
+      if (prop === 'insert' || prop === 'update' || prop === 'delete') {
+        return (table: unknown, ...rest: unknown[]) => {
+          if (!isAuthTable(table)) {
+            const error = maybeError({
+              operation: prop,
+              ...(tableNameOf(table) === undefined
+                ? {}
+                : { tableName: tableNameOf(table) }),
+            })
+            if (error !== undefined) throw error
+          }
+          const method = (target as unknown as Record<string, (...args: unknown[]) => unknown>)[prop]
+          return method.bind(target)(table, ...rest)
+        }
+      }
+
+      if (prop === 'transaction') {
+        return (callback: unknown, ...rest: unknown[]) => {
+          const error = maybeError({ operation: 'transaction' })
+          if (error !== undefined) return Promise.reject(error)
+          return (target.transaction as (...args: unknown[]) => unknown)(callback, ...rest)
+        }
+      }
+
+      const value = Reflect.get(target, prop, receiver)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
 }
 
 export interface TestDatabase {
@@ -51,8 +147,20 @@ export async function createTestDatabase(prefix: string): Promise<TestDatabase> 
     throw error
   }
 
+  const database = drizzle(client)
+  try {
+    await seedDefaultTestUser(database)
+  } catch (error) {
+    try {
+      await client.unsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`)
+    } finally {
+      await client.end({ timeout: 5 })
+    }
+    throw error
+  }
+
   return {
-    database: drizzle(client),
+    database,
     async drop() {
       try {
         await client.unsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`)

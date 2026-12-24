@@ -3,7 +3,7 @@ import test, { type TestContext } from 'node:test'
 import { TripNotFoundError } from '../src/features/fletes/domainErrors.js'
 import { createApp } from '../src/app.js'
 import { installTestAuthEnv, installTestSession } from './support/auth.js'
-import { createTestDatabase } from './support/testDatabase.js'
+import { createTestDatabase, createTestDatabaseProxy } from './support/testDatabase.js'
 import { startTestServer } from './support/testServer.js'
 
 installTestAuthEnv()
@@ -95,13 +95,11 @@ test('un error no manejado se registra como JSON estructurado allowlisted sin fi
     },
   )
 
-  const database = {
-    select: () => ({
-      from: () => {
-        throw thrown
-      },
-    }),
-  } as unknown as Parameters<typeof createApp>[0]
+  const testDatabase = await createTestDatabase('test_observability_errors')
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+  const database = createTestDatabaseProxy(testDatabase.database, () => thrown)
   const server = await startTestServer(createApp(database))
   await installTestSession(t, server.baseUrl)
 
@@ -150,13 +148,12 @@ test('un error no manejado se registra como JSON estructurado allowlisted sin fi
 })
 
 test('los errores de dominio y body-parser 4xx se mapean sin registrarse como no manejados', async (t) => {
-  const domainDatabase = {
-    select: () => ({
-      from: () => {
-        throw new TripNotFoundError()
-      },
-    }),
-  } as unknown as Parameters<typeof createApp>[0]
+  const testDatabase = await createTestDatabase('test_observability_mapped')
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+  const domainError = new TripNotFoundError()
+  const domainDatabase = createTestDatabaseProxy(testDatabase.database, () => domainError)
   const domainServer = await startTestServer(createApp(domainDatabase))
   await installTestSession(t, domainServer.baseUrl)
 
@@ -174,10 +171,7 @@ test('los errores de dominio y body-parser 4xx se mapean sin registrarse como no
     await domainServer.close()
   }
 
-  const bodyDatabase = {
-    execute: async () => [],
-  } as unknown as Parameters<typeof createApp>[0]
-  const bodyServer = await startTestServer(createApp(bodyDatabase))
+  const bodyServer = await startTestServer(createApp(testDatabase.database))
   await installTestSession(t, bodyServer.baseUrl)
 
   try {

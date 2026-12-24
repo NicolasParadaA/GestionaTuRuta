@@ -1,100 +1,60 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
-import express from 'express'
+import { sql } from 'drizzle-orm'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { createApp } from '../../src/app.js'
-import { createAuthMiddleware } from '../../src/auth/routes.js'
+import { parseAuthEnv } from '../../src/auth/config.js'
+import { createAuth } from '../../src/auth/server.js'
+import type { Mailer } from '../../src/auth/mailer.js'
 import {
-  SESSION_COOKIE_NAME,
-  SESSION_TTL_SECONDS,
-  createSessionToken,
-} from '../../src/auth/session.js'
-import {
+  TEST_AUTH_BASE_URL,
+  TEST_AUTH_EMAIL,
   TEST_AUTH_PASSWORD,
-  TEST_AUTH_PASSWORD_HASH,
   TEST_AUTH_SESSION_SECRET,
-  TEST_AUTH_USERNAME,
+  TEST_AUTH_USER_ID,
+  TEST_AUTH_USER_NAME,
+  createCapturedMailer,
+  seedTestUser,
 } from '../support/auth.js'
+import { createTestDatabase } from '../support/testDatabase.js'
 import { startTestServer } from '../support/testServer.js'
 
-type AuthEnvOverrides = {
-  AUTH_USERNAME?: string | undefined
-  AUTH_PASSWORD_HASH?: string | undefined
-  AUTH_SESSION_SECRET?: string | undefined
-  NODE_ENV?: string | undefined
+const EXPECTED_USER = {
+  id: TEST_AUTH_USER_ID,
+  name: TEST_AUTH_USER_NAME,
+  email: TEST_AUTH_EMAIL,
+  role: 'user',
+  emailVerified: true,
 }
 
-function setAuthEnv(overrides: AuthEnvOverrides): () => void {
-  const keys = [
-    'AUTH_USERNAME',
-    'AUTH_PASSWORD_HASH',
-    'AUTH_SESSION_SECRET',
-    'NODE_ENV',
-  ] as const
-  const previous = new Map<string, string | undefined>()
-  for (const key of keys) previous.set(key, process.env[key])
-
-  process.env.AUTH_USERNAME = overrides.AUTH_USERNAME ?? TEST_AUTH_USERNAME
-  process.env.AUTH_PASSWORD_HASH =
-    overrides.AUTH_PASSWORD_HASH ?? TEST_AUTH_PASSWORD_HASH
-  process.env.AUTH_SESSION_SECRET =
-    overrides.AUTH_SESSION_SECRET ?? TEST_AUTH_SESSION_SECRET
-  if (overrides.NODE_ENV === undefined) {
-    process.env.NODE_ENV = 'test'
-  } else {
-    process.env.NODE_ENV = overrides.NODE_ENV
-  }
-
-  return () => {
-    for (const key of keys) {
-      const value = previous.get(key)
-      if (value === undefined) delete process.env[key]
-      else process.env[key] = value
-    }
-  }
-}
-
-function createUnusedDatabase(): Parameters<typeof createApp>[0] {
+function testEnv(
+  overrides: Record<string, string | undefined> = {},
+): NodeJS.ProcessEnv {
   return {
-    select: () => {
-      throw new Error('database should not be accessed')
-    },
-    insert: () => {
-      throw new Error('database should not be accessed')
-    },
-    transaction: async () => {
-      throw new Error('database should not be accessed')
-    },
-  } as unknown as Parameters<typeof createApp>[0]
-}
-
-function createPublicDatabase(): Parameters<typeof createApp>[0] {
-  return {
-    execute: async () => [],
-    select: () => {
-      throw new Error('database should not be accessed')
-    },
-  } as unknown as Parameters<typeof createApp>[0]
-}
-
-async function startAuthServer(
-  t: TestContext,
-  overrides: AuthEnvOverrides = {},
-  database: Parameters<typeof createApp>[0] = createUnusedDatabase(),
-): Promise<string> {
-  const restore = setAuthEnv(overrides)
-  let app: ReturnType<typeof createApp>
-  try {
-    app = createApp(database)
-  } finally {
-    restore()
+    AUTH_SESSION_SECRET: TEST_AUTH_SESSION_SECRET,
+    AUTH_BASE_URL: TEST_AUTH_BASE_URL,
+    NODE_ENV: 'test',
+    ...overrides,
   }
+}
+
+interface SetupOptions {
+  mailer?: Mailer | undefined
+  env?: NodeJS.ProcessEnv | undefined
+}
+
+async function setupApp(t: TestContext, options: SetupOptions = {}) {
+  const testDatabase = await createTestDatabase('test_auth_api')
+  const app = createApp(testDatabase.database, {
+    ...(options.mailer === undefined ? {} : { mailer: options.mailer }),
+    env: options.env ?? testEnv(),
+  })
   const server = await startTestServer(app)
-  t.after(() => server.close())
-  return server.baseUrl
-}
-
-function cookieHeader(token: string): { Cookie: string } {
-  return { Cookie: `${SESSION_COOKIE_NAME}=${token}` }
+  t.after(async () => {
+    await server.close()
+    await testDatabase.drop()
+  })
+  return { baseUrl: server.baseUrl, database: testDatabase.database }
 }
 
 function firstSetCookie(response: Response): string {
@@ -104,63 +64,170 @@ function firstSetCookie(response: Response): string {
   return value
 }
 
+function cookiePairFrom(response: Response): string {
+  const pair = firstSetCookie(response).split(';')[0]
+  assert.ok(pair)
+  return pair
+}
+
 async function login(
   baseUrl: string,
-  username: string = TEST_AUTH_USERNAME,
+  email: string = TEST_AUTH_EMAIL,
   password: string = TEST_AUTH_PASSWORD,
 ): Promise<Response> {
   return fetch(`${baseUrl}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ email, password }),
   })
 }
 
-test('POST /auth/login con credenciales válidas devuelve usuario y cookie de sesión', async (t) => {
-  const baseUrl = await startAuthServer(t)
-  const response = await login(baseUrl)
+async function postJson(
+  baseUrl: string,
+  path: string,
+  body: unknown,
+): Promise<Response> {
+  return fetch(`${baseUrl}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
 
-  assert.equal(response.status, 200)
-  assert.deepStrictEqual(await response.json(), {
-    user: { username: TEST_AUTH_USERNAME },
+async function countSessions(
+  database: PostgresJsDatabase,
+  userId: string = TEST_AUTH_USER_ID,
+): Promise<number> {
+  const result = (await database.execute(
+    sql`select count(*)::int as count from auth_sessions where user_id = ${userId}`,
+  )) as unknown as Array<{ count: number | string }>
+  return Number(result[0]?.count ?? 0)
+}
+
+async function myUser(database: PostgresJsDatabase, userId: string) {
+  const result = (await database.execute(
+    sql`select email_verified, role, banned from auth_users where id = ${userId}`,
+  )) as unknown as Array<{ email_verified: boolean; role: string | null; banned: boolean | null }>
+  return result[0]
+}
+
+function extractLinkToken(text: string, path: string): string {
+  const match = text.match(new RegExp(`${path}\\?token=([^\\s]+)`))
+  assert.ok(match, `missing link ${path} in mail: ${text}`)
+  return decodeURIComponent(match[1] ?? '')
+}
+
+test('login, /auth/me y logout revocan solo la sesión actual en la base de datos', async (t) => {
+  const { baseUrl, database } = await setupApp(t, {
+    mailer: createCapturedMailer().mailer,
   })
 
-  const setCookie = firstSetCookie(response)
-  assert.ok(setCookie.startsWith(`${SESSION_COOKIE_NAME}=`))
-  assert.match(setCookie, /Max-Age=604800/)
-  assert.match(setCookie, /Path=\//)
-  assert.match(setCookie, /HttpOnly/)
-  assert.match(setCookie, /SameSite=Lax/)
+  const loginResponse = await login(baseUrl)
+  assert.equal(loginResponse.status, 200)
+  assert.deepStrictEqual(await loginResponse.json(), { user: EXPECTED_USER })
+  const setCookie = firstSetCookie(loginResponse)
+  assert.match(setCookie, /HttpOnly/i)
+  assert.match(setCookie, /SameSite=Lax/i)
+  assert.match(setCookie, /Path=\//i)
   assert.equal(setCookie.includes('Secure'), false)
   assert.equal(setCookie.includes(TEST_AUTH_PASSWORD), false)
-})
+  const firstCookie = cookiePairFrom(loginResponse)
+  const cookieName = firstCookie.split('=')[0]
+  assert.ok(cookieName)
+  assert.equal(await countSessions(database), 1)
 
-test('POST /auth/login agrega Secure a la cookie cuando NODE_ENV=production', async (t) => {
-  const baseUrl = await startAuthServer(t, { NODE_ENV: 'production' })
-  const response = await login(baseUrl)
+  const me = await fetch(`${baseUrl}/auth/me`, {
+    headers: { Cookie: firstCookie },
+  })
+  assert.equal(me.status, 200)
+  assert.deepStrictEqual(await me.json(), { user: EXPECTED_USER })
 
-  assert.equal(response.status, 200)
-  assert.match(firstSetCookie(response), /; Secure$/)
-})
-
-test('POST /auth/login rechaza bodies malformados con 400 Invalid credentials payload', async (t) => {
-  const baseUrl = await startAuthServer(t)
-
-  const malformedBodies: unknown[] = [
+  for (const headers of [
     {},
-    { username: TEST_AUTH_USERNAME },
+    { Cookie: `${cookieName}=token-invalido` },
+    { Cookie: `${cookieName}=${firstCookie.slice(0, -1)}${firstCookie.endsWith('A') ? 'B' : 'A'}` },
+  ]) {
+    const response = await fetch(`${baseUrl}/auth/me`, { headers })
+    assert.equal(response.status, 401)
+    assert.deepStrictEqual(await response.json(), {
+      error: { message: 'Not authenticated' },
+    })
+  }
+
+  for (const request of [
+    { method: 'GET', path: '/trips' },
+    { method: 'POST', path: '/trips' },
+    { method: 'GET', path: '/expenses' },
+    { method: 'PUT', path: '/expenses' },
+  ]) {
+    const response = await fetch(`${baseUrl}${request.path}`, {
+      method: request.method,
+      headers: { 'Content-Type': 'application/json' },
+      ...(request.method === 'POST' || request.method === 'PUT'
+        ? { body: '{"invalido":' }
+        : {}),
+    })
+    assert.equal(response.status, 401, `${request.method} ${request.path}`)
+    assert.deepStrictEqual(await response.json(), {
+      error: { message: 'Not authenticated' },
+    })
+  }
+
+  const unaffected = await fetch(`${baseUrl}/trips`, {
+    headers: { Cookie: firstCookie },
+  })
+  assert.equal(unaffected.status, 200)
+  assert.deepStrictEqual(await unaffected.json(), [])
+
+  const secondLogin = await login(baseUrl)
+  assert.equal(secondLogin.status, 200)
+  const secondCookie = cookiePairFrom(secondLogin)
+  assert.equal(await countSessions(database), 2)
+
+  const logout = await fetch(`${baseUrl}/auth/logout`, {
+    method: 'POST',
+    headers: { Cookie: firstCookie },
+  })
+  assert.equal(logout.status, 200)
+  assert.deepStrictEqual(await logout.json(), { ok: true })
+  const clearedCookie = firstSetCookie(logout)
+  assert.ok(clearedCookie.startsWith(`${cookieName}=;`))
+  assert.match(clearedCookie, /Max-Age=0/)
+  assert.equal(await countSessions(database), 1)
+
+  const revokedMe = await fetch(`${baseUrl}/auth/me`, {
+    headers: { Cookie: firstCookie },
+  })
+  assert.equal(revokedMe.status, 401)
+  const stillValid = await fetch(`${baseUrl}/auth/me`, {
+    headers: { Cookie: secondCookie },
+  })
+  assert.equal(stillValid.status, 200)
+  assert.deepStrictEqual(await stillValid.json(), { user: EXPECTED_USER })
+
+  const logoutWithoutCookie = await fetch(`${baseUrl}/auth/logout`, {
+    method: 'POST',
+  })
+  assert.equal(logoutWithoutCookie.status, 200)
+  assert.deepStrictEqual(await logoutWithoutCookie.json(), { ok: true })
+  assert.equal(await countSessions(database), 1)
+})
+
+test('login rechaza payloads inválidos, credenciales incorrectas y no expone signup público', async (t) => {
+  const { baseUrl, database } = await setupApp(t)
+
+  const invalidBodies: unknown[] = [
+    {},
+    { email: TEST_AUTH_EMAIL },
     { password: TEST_AUTH_PASSWORD },
-    { username: 123, password: TEST_AUTH_PASSWORD },
-    { username: TEST_AUTH_USERNAME, password: null },
+    { email: 123, password: TEST_AUTH_PASSWORD },
+    { email: TEST_AUTH_EMAIL, password: null },
+    { email: 'no-es-correo', password: TEST_AUTH_PASSWORD },
     [],
   ]
 
-  for (const body of malformedBodies) {
-    const response = await fetch(`${baseUrl}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
+  for (const body of invalidBodies) {
+    const response = await postJson(baseUrl, '/auth/login', body)
     assert.equal(response.status, 400)
     assert.deepStrictEqual(await response.json(), {
       error: { message: 'Invalid credentials payload' },
@@ -168,202 +235,284 @@ test('POST /auth/login rechaza bodies malformados con 400 Invalid credentials pa
     assert.equal(response.headers.get('set-cookie'), null)
   }
 
-  const withoutJsonContentType = await fetch(`${baseUrl}/auth/login`, {
+  const withoutContentType = await fetch(`${baseUrl}/auth/login`, {
     method: 'POST',
-    body: JSON.stringify({ username: TEST_AUTH_USERNAME, password: TEST_AUTH_PASSWORD }),
+    body: JSON.stringify({ email: TEST_AUTH_EMAIL, password: TEST_AUTH_PASSWORD }),
   })
-  assert.equal(withoutJsonContentType.status, 400)
-  assert.deepStrictEqual(await withoutJsonContentType.json(), {
+  assert.equal(withoutContentType.status, 400)
+  assert.deepStrictEqual(await withoutContentType.json(), {
     error: { message: 'Invalid credentials payload' },
   })
 
   const malformedJson = await fetch(`${baseUrl}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: '{"username": ',
+    body: '{"email": ',
   })
   assert.equal(malformedJson.status, 400)
   assert.deepStrictEqual(await malformedJson.json(), {
     error: { message: 'Invalid credentials payload' },
   })
-  assert.equal(malformedJson.headers.get('set-cookie'), null)
-})
 
-test('POST /auth/login rechaza contraseña incorrecta o usuario desconocido con el mismo 401', async (t) => {
-  const baseUrl = await startAuthServer(t)
-
-  const wrongPassword = await login(baseUrl, TEST_AUTH_USERNAME, 'contrasena-incorrecta')
-  const unknownUser = await login(baseUrl, 'usuario-desconocido', TEST_AUTH_PASSWORD)
-
-  for (const response of [wrongPassword, unknownUser]) {
+  for (const response of [
+    await login(baseUrl, TEST_AUTH_EMAIL, 'contrasena-incorrecta'),
+    await login(baseUrl, 'desconocido@example.test', TEST_AUTH_PASSWORD),
+  ]) {
     assert.equal(response.status, 401)
     assert.deepStrictEqual(await response.json(), {
       error: { message: 'Invalid credentials' },
     })
     assert.equal(response.headers.get('set-cookie'), null)
   }
+
+  const signup = await postJson(baseUrl, '/auth/sign-up/email', {
+    email: 'nuevo@example.test',
+    password: 'clave-nueva-123',
+    name: 'Nuevo',
+  })
+  assert.equal(signup.status, 404)
+  assert.deepStrictEqual(await signup.json(), {
+    error: { message: 'Not Found' },
+  })
+  const nativeSignup = await postJson(baseUrl, '/api/auth/sign-up/email', {
+    email: 'nuevo@example.test',
+    password: 'clave-nueva-123',
+    name: 'Nuevo',
+  })
+  assert.equal(nativeSignup.status, 404)
+  assert.equal(await countSessions(database), 0)
 })
 
-test('el router de auth conserva el contrato de login malformado en cualquier montaje', async (t) => {
-  const app = express()
-  app.use(express.json({ limit: '100kb' }))
-  app.use(
-    '/cualquier-montaje',
-    ...createAuthMiddleware(
-      {
-        AUTH_USERNAME: TEST_AUTH_USERNAME,
-        AUTH_PASSWORD_HASH: TEST_AUTH_PASSWORD_HASH,
-        AUTH_SESSION_SECRET: TEST_AUTH_SESSION_SECRET,
-      },
-      { secureCookies: false },
-    ),
-  )
-  const server = await startTestServer(app)
-  t.after(() => server.close())
-
-  const response = await fetch(`${server.baseUrl}/cualquier-montaje/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{"username": ',
-  })
-  assert.equal(response.status, 400)
-  assert.deepStrictEqual(await response.json(), {
-    error: { message: 'Invalid credentials payload' },
-  })
-})
-
-test('GET /auth/me devuelve el usuario con sesión válida y 401 sin sesión o con token inválido', async (t) => {
-  const baseUrl = await startAuthServer(t)
-  const loginResponse = await login(baseUrl)
-  const setCookie = firstSetCookie(loginResponse)
-  const cookiePair = setCookie.split(';')[0]
-  assert.ok(cookiePair !== undefined)
-
-  const authenticated = await fetch(`${baseUrl}/auth/me`, {
-    headers: { Cookie: cookiePair },
-  })
-  assert.equal(authenticated.status, 200)
-  assert.deepStrictEqual(await authenticated.json(), {
-    user: { username: TEST_AUTH_USERNAME },
+test('una cuenta sin verificar no inicia sesión y el token de verificación activa la cuenta', async (t) => {
+  const captured = createCapturedMailer()
+  const { baseUrl, database } = await setupApp(t, { mailer: captured.mailer })
+  const email = 'nuevo@example.test'
+  const password = 'clave-nueva-123'
+  const userId = 'unverified-user'
+  await seedTestUser(database, {
+    id: userId,
+    name: 'Nuevo',
+    email,
+    password,
+    emailVerified: false,
   })
 
-  const unauthenticated = await fetch(`${baseUrl}/auth/me`)
-  assert.equal(unauthenticated.status, 401)
-  assert.deepStrictEqual(await unauthenticated.json(), {
-    error: { message: 'Not authenticated' },
+  const rejected = await login(baseUrl, email, password)
+  assert.equal(rejected.status, 403)
+  assert.deepStrictEqual(await rejected.json(), {
+    error: { message: 'Email not verified' },
   })
+  assert.equal(rejected.headers.get('set-cookie'), null)
+  assert.equal(await countSessions(database, userId), 0)
 
-  const now = Date.now()
-  const invalidCookies = [
-    `${SESSION_COOKIE_NAME}=${createSessionToken(TEST_AUTH_USERNAME, TEST_AUTH_SESSION_SECRET, now - (SESSION_TTL_SECONDS + 5) * 1000)}`,
-    `${SESSION_COOKIE_NAME}=${createSessionToken('otro-usuario', TEST_AUTH_SESSION_SECRET, now)}`,
-    `${SESSION_COOKIE_NAME}=${cookiePair.slice(0, -1)}${cookiePair.endsWith('A') ? 'B' : 'A'}`,
-    `${SESSION_COOKIE_NAME}=token-invalido`,
-  ]
+  const auth = createAuth(database, parseAuthEnv(testEnv()), {
+    mailer: captured.mailer,
+    nodeEnv: 'test',
+  })
+  await auth.api.sendVerificationEmail({
+    body: { email },
+    headers: new Headers(),
+  })
+  assert.equal(captured.messages.length, 1)
+  const message = captured.messages[0]
+  assert.ok(message)
+  assert.match(message.subject, /Verifica/i)
+  assert.equal(message.to, email)
+  assert.match(message.text, /Verifica tu correo/i)
+  assert.ok(message.text.includes(`${TEST_AUTH_BASE_URL}/verificar-correo?token=`))
+  const token = extractLinkToken(message.text, '/verificar-correo')
 
-  for (const cookie of invalidCookies) {
-    const response = await fetch(`${baseUrl}/auth/me`, { headers: { Cookie: cookie } })
-    assert.equal(response.status, 401)
-    assert.deepStrictEqual(await response.json(), {
-      error: { message: 'Not authenticated' },
+  for (const body of [{ token: 'token-invalido' }, {}, { token: '' }]) {
+    const invalid = await postJson(baseUrl, '/auth/verify-email', body)
+    assert.equal(invalid.status, 400)
+    assert.deepStrictEqual(await invalid.json(), {
+      error: { message: 'Invalid or expired verification token' },
     })
   }
+
+  const verified = await postJson(baseUrl, '/auth/verify-email', { token })
+  assert.equal(verified.status, 200)
+  assert.deepStrictEqual(await verified.json(), { ok: true })
+  assert.equal((await myUser(database, userId))?.email_verified, true)
+
+  const accepted = await login(baseUrl, email, password)
+  assert.equal(accepted.status, 200)
+  assert.deepStrictEqual(await accepted.json(), {
+    user: {
+      id: userId,
+      name: 'Nuevo',
+      email,
+      role: 'user',
+      emailVerified: true,
+    },
+  })
 })
 
-test('POST /auth/logout responde ok y limpia la cookie de sesión', async (t) => {
-  const baseUrl = await startAuthServer(t)
+test('forgot/reset password no enumera cuentas, captura el correo y revoca todas las sesiones', async (t) => {
+  const captured = createCapturedMailer()
+  const { baseUrl, database } = await setupApp(t, { mailer: captured.mailer })
 
-  for (const headers of [{}, cookieHeader(createSessionToken(TEST_AUTH_USERNAME, TEST_AUTH_SESSION_SECRET))]) {
-    const response = await fetch(`${baseUrl}/auth/logout`, { method: 'POST', headers })
-    assert.equal(response.status, 200)
-    assert.deepStrictEqual(await response.json(), { ok: true })
-    const setCookie = firstSetCookie(response)
-    assert.ok(setCookie.startsWith(`${SESSION_COOKIE_NAME}=;`))
-    assert.match(setCookie, /Max-Age=0/)
-    assert.match(setCookie, /HttpOnly/)
-    assert.match(setCookie, /SameSite=Lax/)
-    assert.match(setCookie, /Path=\//)
+  const sessionResponse = await login(baseUrl)
+  assert.equal(sessionResponse.status, 200)
+  const oldCookie = cookiePairFrom(sessionResponse)
+  assert.equal(await countSessions(database), 1)
+
+  const existingRequest = await postJson(baseUrl, '/auth/forgot-password', {
+    email: TEST_AUTH_EMAIL,
+  })
+  assert.equal(existingRequest.status, 200)
+  assert.deepStrictEqual(await existingRequest.json(), { ok: true })
+  assert.equal(captured.messages.length, 1)
+  const message = captured.messages[0]
+  assert.ok(message)
+  assert.match(message.subject, /Restablece/i)
+  assert.equal(message.to, TEST_AUTH_EMAIL)
+  assert.match(message.text, /restablecer tu contraseña/i)
+  assert.ok(message.text.includes(`${TEST_AUTH_BASE_URL}/restablecer?token=`))
+  const token = extractLinkToken(message.text, '/restablecer')
+
+  const unknownRequest = await postJson(baseUrl, '/auth/forgot-password', {
+    email: 'no-existe@example.test',
+  })
+  assert.equal(unknownRequest.status, 200)
+  assert.deepStrictEqual(await unknownRequest.json(), { ok: true })
+  assert.equal(captured.messages.length, 1)
+
+  const invalidEmail = await postJson(baseUrl, '/auth/forgot-password', {
+    email: 'no-es-correo',
+  })
+  assert.equal(invalidEmail.status, 400)
+  assert.deepStrictEqual(await invalidEmail.json(), {
+    error: { message: 'Invalid email payload' },
+  })
+
+  const tooShort = await postJson(baseUrl, '/auth/reset-password', {
+    token,
+    password: 'corta',
+  })
+  assert.equal(tooShort.status, 400)
+  assert.deepStrictEqual(await tooShort.json(), {
+    error: { message: 'Password must be between 8 and 128 characters' },
+  })
+
+  const tooLong = await postJson(baseUrl, '/auth/reset-password', {
+    token,
+    password: 'x'.repeat(129),
+  })
+  assert.equal(tooLong.status, 400)
+  assert.deepStrictEqual(await tooLong.json(), {
+    error: { message: 'Password must be between 8 and 128 characters' },
+  })
+
+  const invalidToken = await postJson(baseUrl, '/auth/reset-password', {
+    token: 'token-invalido',
+    password: 'nueva-clave-segura',
+  })
+  assert.equal(invalidToken.status, 400)
+  assert.deepStrictEqual(await invalidToken.json(), {
+    error: { message: 'Invalid or expired reset token' },
+  })
+  assert.equal(await countSessions(database), 1)
+
+  const newPassword = 'nueva-clave-segura'
+  const reset = await postJson(baseUrl, '/auth/reset-password', {
+    token,
+    password: newPassword,
+  })
+  assert.equal(reset.status, 200)
+  assert.deepStrictEqual(await reset.json(), { ok: true })
+  assert.equal(await countSessions(database), 0)
+
+  const oldSession = await fetch(`${baseUrl}/auth/me`, {
+    headers: { Cookie: oldCookie },
+  })
+  assert.equal(oldSession.status, 401)
+  const oldPassword = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+  assert.equal(oldPassword.status, 401)
+  const newLogin = await login(baseUrl, TEST_AUTH_EMAIL, newPassword)
+  assert.equal(newLogin.status, 200)
+
+  const reusedToken = await postJson(baseUrl, '/auth/reset-password', {
+    token,
+    password: 'otra-clave-segura',
+  })
+  assert.equal(reusedToken.status, 400)
+  assert.deepStrictEqual(await reusedToken.json(), {
+    error: { message: 'Invalid or expired reset token' },
+  })
+
+  const secondRequest = await postJson(baseUrl, '/auth/forgot-password', {
+    email: TEST_AUTH_EMAIL,
+  })
+  assert.equal(secondRequest.status, 200)
+  const secondMessage = captured.messages[1]
+  assert.ok(secondMessage)
+  const expiredToken = extractLinkToken(secondMessage.text, '/restablecer')
+  await database.execute(
+    sql`update auth_verifications
+           set expires_at = now() - interval '1 hour'
+         where identifier = ${`reset-password:${expiredToken}`}`,
+  )
+  const expired = await postJson(baseUrl, '/auth/reset-password', {
+    token: expiredToken,
+    password: 'otra-clave-segura',
+  })
+  assert.equal(expired.status, 400)
+  assert.deepStrictEqual(await expired.json(), {
+    error: { message: 'Invalid or expired reset token' },
+  })
+})
+
+test('sin SMTP configurado forgot-password responde 503 seguro y usuarios desactivados no inician sesión', async (t) => {
+  const { baseUrl, database } = await setupApp(t, { env: testEnv() })
+
+  for (const email of [TEST_AUTH_EMAIL, 'no-existe@example.test']) {
+    const response = await postJson(baseUrl, '/auth/forgot-password', { email })
+    assert.equal(response.status, 503)
+    assert.deepStrictEqual(await response.json(), {
+      error: { message: 'Email service is not configured' },
+    })
   }
-})
 
-test('las rutas /trips y /expenses requieren sesión válida y rechazan tokens manipulados, expirados o de otro usuario', async (t) => {
-  const baseUrl = await startAuthServer(t)
-  const now = Date.now()
-  const tokens = [
-    null,
-    'token-invalido',
-    createSessionToken('otro-usuario', TEST_AUTH_SESSION_SECRET, now),
-    createSessionToken(TEST_AUTH_USERNAME, TEST_AUTH_SESSION_SECRET, now - (SESSION_TTL_SECONDS + 5) * 1000),
-  ]
+  const disabledEmail = 'desactivado@example.test'
+  await seedTestUser(database, {
+    id: 'disabled-user',
+    email: disabledEmail,
+    emailVerified: true,
+    banned: true,
+    banReason: 'Desactivado por administrador',
+  })
+  const disabledLogin = await login(baseUrl, disabledEmail, TEST_AUTH_PASSWORD)
+  assert.equal(disabledLogin.status, 403)
+  assert.deepStrictEqual(await disabledLogin.json(), {
+    error: { message: 'User is disabled' },
+  })
+  assert.equal(disabledLogin.headers.get('set-cookie'), null)
+  assert.equal(await countSessions(database, 'disabled-user'), 0)
 
-  const protectedRequests: Array<{ method: string; path: string }> = [
-    { method: 'GET', path: '/trips' },
-    { method: 'POST', path: '/trips' },
-    { method: 'GET', path: '/trips/flete-1' },
-    { method: 'PUT', path: '/trips/flete-1' },
-    { method: 'PUT', path: '/trips/flete-1/finished' },
-    { method: 'PUT', path: '/trips/flete-1/expenses' },
-    { method: 'GET', path: '/expenses' },
-    { method: 'PUT', path: '/expenses' },
-  ]
-
-  for (const request of protectedRequests) {
-    for (const token of tokens) {
-      const headers: Record<string, string> = {}
-      if (token !== null) headers['Cookie'] = `${SESSION_COOKIE_NAME}=${token}`
-      if (request.method === 'POST' || request.method === 'PUT') {
-        headers['Content-Type'] = 'application/json'
-      }
-      const response = await fetch(`${baseUrl}${request.path}`, {
-        method: request.method,
-        headers,
-        ...(request.method === 'POST' || request.method === 'PUT'
-          ? { body: '{"invalido":' }
-          : {}),
-      })
-      assert.equal(response.status, 401, `${request.method} ${request.path}`)
-      assert.deepStrictEqual(await response.json(), {
-        error: { message: 'Not authenticated' },
-      })
-    }
-  }
-})
-
-test('las rutas públicas /health, /ready y /auth/* no exigen cookie y preservan su contrato', async (t) => {
-  const baseUrl = await startAuthServer(t, {}, createPublicDatabase())
-
-  const health = await fetch(`${baseUrl}/health`)
-  assert.equal(health.status, 200)
-  assert.deepStrictEqual(await health.json(), { status: 'ok' })
-
-  const ready = await fetch(`${baseUrl}/ready`)
-  assert.equal(ready.status, 200)
-  assert.deepStrictEqual(await ready.json(), { status: 'ready' })
-
-  const me = await fetch(`${baseUrl}/auth/me`)
+  const activeLogin = await login(baseUrl)
+  assert.equal(activeLogin.status, 200)
+  const cookie = cookiePairFrom(activeLogin)
+  await database.execute(
+    sql`update auth_users set banned = true where id = ${TEST_AUTH_USER_ID}`,
+  )
+  const me = await fetch(`${baseUrl}/auth/me`, { headers: { Cookie: cookie } })
   assert.equal(me.status, 401)
-  assert.deepStrictEqual(await me.json(), {
-    error: { message: 'Not authenticated' },
-  })
-
-  const logout = await fetch(`${baseUrl}/auth/logout`, { method: 'POST' })
-  assert.equal(logout.status, 200)
-  assert.deepStrictEqual(await logout.json(), { ok: true })
+  const trips = await fetch(`${baseUrl}/trips`, { headers: { Cookie: cookie } })
+  assert.equal(trips.status, 401)
 })
 
-test('con sesión válida una ruta protegida mantiene la convención de JSON malformado', async (t) => {
-  const baseUrl = await startAuthServer(t)
-  const loginResponse = await login(baseUrl)
-  const cookiePair = firstSetCookie(loginResponse).split(';')[0]
-  assert.ok(cookiePair !== undefined)
-
-  const response = await fetch(`${baseUrl}/trips`, {
-    method: 'POST',
-    headers: { Cookie: cookiePair, 'Content-Type': 'application/json' },
-    body: '{"id": ',
+test('en producción la cookie de sesión es Secure', async (t) => {
+  const { baseUrl } = await setupApp(t, {
+    env: testEnv({
+      NODE_ENV: 'production',
+      AUTH_BASE_URL: 'https://rutas.example.test',
+    }),
   })
-  assert.equal(response.status, 400)
-  assert.deepStrictEqual(await response.json(), {
-    error: { message: 'Invalid JSON' },
-  })
+  const response = await login(baseUrl)
+  assert.equal(response.status, 200)
+  const setCookie = firstSetCookie(response)
+  assert.match(setCookie, /;\s*Secure/i)
+  assert.match(setCookie, /HttpOnly/i)
+  assert.match(setCookie, /SameSite=Lax/i)
 })

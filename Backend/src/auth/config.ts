@@ -1,74 +1,156 @@
-import { PASSWORD_HASH_FORMAT_ERROR, parsePasswordHash } from './password.js'
+export const DEFAULT_AUTH_BASE_URL = 'http://localhost:5173'
 
-export interface AuthEnv {
-  AUTH_USERNAME: string
-  AUTH_PASSWORD_HASH: string
-  AUTH_SESSION_SECRET: string
+const SESSION_SECRET_MIN_LENGTH = 32
+const DEFAULT_SMTP_PORT = 587
+const MIN_PORT = 1
+const MAX_PORT = 65535
+
+export interface SmtpEnv {
+  host: string
+  port: number
+  secure: boolean
+  user: string | null
+  pass: string | null
+  from: string
 }
 
-const USERNAME_MAX_LENGTH = 100
-const SESSION_SECRET_MIN_LENGTH = 32
+export interface AuthEnv {
+  AUTH_SESSION_SECRET: string
+  AUTH_BASE_URL: string
+  SMTP: SmtpEnv | null
+}
 
-/** Valida el entorno de autenticación sin imprimir valores de secretos ni hashes. */
-export function parseAuthEnv(env: NodeJS.ProcessEnv): AuthEnv {
-  const issues: string[] = []
+function readTrimmed(env: NodeJS.ProcessEnv, name: string): string | undefined {
+  const value: unknown = (env as Record<string, unknown>)[name]
+  return typeof value === 'string' ? value.trim() : undefined
+}
 
-  let username: string | undefined
-  const rawUsername = env.AUTH_USERNAME
-  if (typeof rawUsername !== 'string' || rawUsername.trim() === '') {
-    issues.push('AUTH_USERNAME: must be a non-empty string')
-  } else {
-    const trimmed = rawUsername.trim()
-    if (trimmed.length > USERNAME_MAX_LENGTH) {
-      issues.push(
-        `AUTH_USERNAME: must be at most ${USERNAME_MAX_LENGTH} characters`,
-      )
+function parseBooleanFlag(value: string): boolean | null {
+  const normalized = value.toLowerCase()
+  if (normalized === 'true' || normalized === '1') return true
+  if (normalized === 'false' || normalized === '0') return false
+  return null
+}
+
+function parseBaseUrl(rawValue: string | undefined, issues: string[]): string | undefined {
+  if (rawValue === undefined || rawValue === '') {
+    return DEFAULT_AUTH_BASE_URL
+  }
+
+  let parsed: URL
+  try {
+    parsed = new URL(rawValue)
+  } catch {
+    issues.push('AUTH_BASE_URL: must be a valid http or https URL')
+    return undefined
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    issues.push('AUTH_BASE_URL: must be a valid http or https URL')
+    return undefined
+  }
+
+  return rawValue.replace(/\/+$/u, '')
+}
+
+function parseSmtpEnv(env: NodeJS.ProcessEnv, issues: string[]): SmtpEnv | null {
+  const host = readTrimmed(env, 'SMTP_HOST')
+  const portValue = readTrimmed(env, 'SMTP_PORT')
+  const secureValue = readTrimmed(env, 'SMTP_SECURE')
+  const user = readTrimmed(env, 'SMTP_USER')
+  const pass = readTrimmed(env, 'SMTP_PASS')
+  const from = readTrimmed(env, 'SMTP_FROM')
+
+  const hasAnyValue = [host, portValue, secureValue, user, pass, from].some(
+    (value) => value !== undefined && value !== '',
+  )
+  if (!hasAnyValue) return null
+
+  if (host === undefined || host === '') {
+    issues.push('SMTP_HOST: is required when SMTP is configured')
+  }
+  if (from === undefined || from === '') {
+    issues.push('SMTP_FROM: is required when SMTP is configured')
+  }
+
+  let port = DEFAULT_SMTP_PORT
+  if (portValue !== undefined && portValue !== '') {
+    if (!/^\d+$/u.test(portValue)) {
+      issues.push(`SMTP_PORT: must be an integer between ${MIN_PORT} and ${MAX_PORT}`)
     } else {
-      username = trimmed
+      const parsedPort = Number(portValue)
+      if (!Number.isInteger(parsedPort) || parsedPort < MIN_PORT || parsedPort > MAX_PORT) {
+        issues.push(`SMTP_PORT: must be an integer between ${MIN_PORT} and ${MAX_PORT}`)
+      } else {
+        port = parsedPort
+      }
     }
   }
 
-  let passwordHash: string | undefined
-  const rawPasswordHash = env.AUTH_PASSWORD_HASH
-  if (typeof rawPasswordHash !== 'string' || rawPasswordHash.trim() === '') {
-    issues.push('AUTH_PASSWORD_HASH: is required')
-  } else {
-    const trimmed = rawPasswordHash.trim()
-    try {
-      parsePasswordHash(trimmed)
-      passwordHash = trimmed
-    } catch {
-      issues.push(PASSWORD_HASH_FORMAT_ERROR)
+  let secure = false
+  if (secureValue !== undefined && secureValue !== '') {
+    const parsedSecure = parseBooleanFlag(secureValue)
+    if (parsedSecure === null) {
+      issues.push('SMTP_SECURE: must be true or false')
+    } else {
+      secure = parsedSecure
     }
   }
 
-  let sessionSecret: string | undefined
-  const rawSessionSecret = env.AUTH_SESSION_SECRET
-  if (typeof rawSessionSecret !== 'string' || rawSessionSecret.trim() === '') {
-    issues.push('AUTH_SESSION_SECRET: is required')
-  } else {
-    const trimmed = rawSessionSecret.trim()
-    if (trimmed.length < SESSION_SECRET_MIN_LENGTH) {
-      issues.push(
-        `AUTH_SESSION_SECRET: must be at least ${SESSION_SECRET_MIN_LENGTH} characters`,
-      )
-    } else {
-      sessionSecret = trimmed
-    }
+  const hasUser = user !== undefined && user !== ''
+  const hasPass = pass !== undefined && pass !== ''
+  if (hasUser !== hasPass) {
+    issues.push('SMTP_USER and SMTP_PASS: must be provided together')
   }
 
   if (
-    issues.length > 0 ||
-    username === undefined ||
-    passwordHash === undefined ||
-    sessionSecret === undefined
+    host === undefined ||
+    host === '' ||
+    from === undefined ||
+    from === ''
   ) {
+    return null
+  }
+
+  return {
+    host,
+    port,
+    secure,
+    user: hasUser ? (user as string) : null,
+    pass: hasPass ? (pass as string) : null,
+    from,
+  }
+}
+
+/**
+ * Validates the Better Auth and optional SMTP environment without printing secret
+ * values. Legacy AUTH_USERNAME/AUTH_PASSWORD_HASH variables are not required.
+ */
+export function parseAuthEnv(env: NodeJS.ProcessEnv): AuthEnv {
+  const issues: string[] = []
+
+  let sessionSecret: string | undefined
+  const rawSessionSecret = readTrimmed(env, 'AUTH_SESSION_SECRET')
+  if (rawSessionSecret === undefined || rawSessionSecret === '') {
+    issues.push('AUTH_SESSION_SECRET: is required')
+  } else if (rawSessionSecret.length < SESSION_SECRET_MIN_LENGTH) {
+    issues.push(
+      `AUTH_SESSION_SECRET: must be at least ${SESSION_SECRET_MIN_LENGTH} characters`,
+    )
+  } else {
+    sessionSecret = rawSessionSecret
+  }
+
+  const baseUrl = parseBaseUrl(readTrimmed(env, 'AUTH_BASE_URL'), issues)
+  const smtp = parseSmtpEnv(env, issues)
+
+  if (issues.length > 0 || sessionSecret === undefined || baseUrl === undefined) {
     throw new Error(`Invalid auth environment: ${issues.join('; ')}`)
   }
 
   return {
-    AUTH_USERNAME: username,
-    AUTH_PASSWORD_HASH: passwordHash,
     AUTH_SESSION_SECRET: sessionSecret,
+    AUTH_BASE_URL: baseUrl,
+    SMTP: smtp,
   }
 }
