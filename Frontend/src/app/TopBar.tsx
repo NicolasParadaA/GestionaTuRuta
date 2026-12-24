@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router'
-import { destinations } from './navigation'
+import { useSessionQuery } from '../features/auth/data/authQueries'
+import { destinationsForUser } from './navigation'
 
 /**
  * Barra superior de escritorio: marca y navegación principal.
@@ -13,6 +14,9 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
   }`
 
 export function TopBar() {
+  const session = useSessionQuery()
+  const destinations = destinationsForUser(session.data)
+
   return (
     <header className="hidden h-16 border-b border-gray-200 bg-white lg:block">
       <div className="mx-auto flex h-full max-w-6xl items-center gap-6 px-6">

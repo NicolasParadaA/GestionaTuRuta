@@ -7,6 +7,7 @@ import { VerifyEmailScreen } from '../features/auth/ui/VerifyEmailScreen'
 import { HomeScreen } from './HomeScreen'
 import { RootLayout } from './RootLayout'
 import {
+  AdminUsersRoute,
   EditTripRoute,
   ExpensesRoute,
   NewTripRoute,
@@ -47,6 +48,7 @@ export const router = createBrowserRouter([
           { path: 'fletes/papelera', Component: TrashRoute },
           { path: 'fletes/:tripId/editar', Component: EditTripRoute },
           { path: 'gastos', Component: ExpensesRoute },
+          { path: 'usuarios', Component: AdminUsersRoute },
         ],
       },
     ],

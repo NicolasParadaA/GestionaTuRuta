@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react'
 import { LoadErrorState } from '../components/ui/LoadErrorState'
 import { LoadingState } from '../components/ui/LoadingSpinner'
+import { RequireAdmin } from '../features/users/ui/RequireAdmin'
 
 /**
  * Pantallas cargadas bajo demanda: Inicio sigue en el paquete inicial y las demás rutas se piden
@@ -30,6 +31,11 @@ const LazyExpensesScreen = lazy(async () => {
 const LazyTrashScreen = lazy(async () => {
   const { TrashScreen } = await import('../features/fletes/ui/TrashScreen')
   return { default: TrashScreen }
+})
+
+const LazyAdminUsersScreen = lazy(async () => {
+  const { AdminUsersScreen } = await import('../features/users/ui/AdminUsersScreen')
+  return { default: AdminUsersScreen }
 })
 
 /** Respaldo accesible de una ruta perezosa, con el mismo margen que el contenido de las pantallas. */
@@ -121,5 +127,15 @@ export function TrashRoute() {
     <RouteFrame label="Cargando papelera">
       <LazyTrashScreen />
     </RouteFrame>
+  )
+}
+
+export function AdminUsersRoute() {
+  return (
+    <RequireAdmin>
+      <RouteFrame label="Cargando usuarios">
+        <LazyAdminUsersScreen />
+      </RouteFrame>
+    </RequireAdmin>
   )
 }

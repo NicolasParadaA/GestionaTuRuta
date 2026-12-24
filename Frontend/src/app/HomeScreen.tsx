@@ -6,6 +6,7 @@ import { useLoadErrorState } from '../features/fletes/data/useLoadErrorState'
 import { monthlySummaryOf } from '../features/fletes/domain/monthlySummary'
 import { latestDraftOf, tripCountsOf } from '../features/fletes/domain/tripStatus'
 import { countLabelOf } from '../features/fletes/ui/display'
+import { canAccessAdminUsers } from '../features/users/domain/adminUsers'
 import { LoadErrorState } from '../components/ui/LoadErrorState'
 import { LoadingState } from '../components/ui/LoadingSpinner'
 import { formatMonthName, formatSavedTime } from '../lib/date'
@@ -203,6 +204,25 @@ export function HomeScreen() {
                 />
               </Link>
             </div>
+
+            {canAccessAdminUsers(session.data) && (
+              <Link
+                to="/usuarios"
+                aria-labelledby="inicio-accion-usuarios"
+                className="flex min-h-20 items-center justify-between gap-3 rounded-md border border-gray-200 bg-white p-4 transition-colors hover:bg-gray-50 lg:hidden"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <i aria-hidden="true" className="pi pi-users shrink-0 text-2xl text-blue-600" />
+                  <span id="inicio-accion-usuarios" className="text-base font-semibold text-gray-900">
+                    Usuarios
+                  </span>
+                </span>
+                <i
+                  aria-hidden="true"
+                  className="pi pi-angle-right shrink-0 text-xl text-gray-500"
+                />
+              </Link>
+            )}
           </section>
 
           {latestDraft !== null && (

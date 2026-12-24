@@ -1,0 +1,455 @@
+import { deepStrictEqual, match, ok, rejects, strictEqual } from 'node:assert'
+import { test } from 'node:test'
+import {
+  destinations,
+  destinationsForUser,
+} from '../../src/app/navigation'
+import {
+  adminUsersEndpoints,
+  createAdminUser,
+  deactivateAdminUser,
+  listAdminUsersFromApi,
+  reactivateAdminUser,
+  resendAdminUserVerification,
+  resetAdminUserPassword,
+} from '../../src/features/users/data/adminUsersApi'
+import {
+  adminUsersErrorMessageOf,
+  adminUsersSuccessMessages,
+} from '../../src/features/users/data/adminUsersErrors'
+import {
+  actionsForUser,
+  canAccessAdminUsers,
+  formatCreatedAt,
+  invalidEmailMessage,
+  invalidNameMessage,
+  invalidPasswordMessage,
+  isAdminRole,
+  longNameMessage,
+  roleLabelOf,
+  userStatusOf,
+  validateNewUserInput,
+  validatePassword,
+  type AdminUser,
+} from '../../src/features/users/domain/adminUsers'
+import { RequestError } from '../../src/features/fletes/data/errors'
+import {
+  setUnauthorizedHandler,
+  type UnauthorizedHandler,
+} from '../../src/features/auth/data/sessionEvents'
+
+const realFetch = globalThis.fetch
+
+const adminUser: AdminUser = {
+  id: 'user-admin',
+  name: 'Administradora',
+  email: 'admin@example.test',
+  role: 'admin',
+  emailVerified: true,
+  disabled: false,
+  createdAt: '2026-05-14T12:00:00.000Z',
+}
+
+const regularUser: AdminUser = {
+  id: 'user-regular',
+  name: 'Conductor',
+  email: 'conductor@example.test',
+  role: 'user',
+  emailVerified: false,
+  disabled: false,
+  createdAt: '2026-05-15T12:00:00.000Z',
+}
+
+function stubFetch(implementation: typeof fetch): void {
+  globalThis.fetch = implementation
+}
+
+function restoreFetch(): void {
+  globalThis.fetch = realFetch
+  setUnauthorizedHandler(null)
+}
+
+const httpError = (status: number, message = 'fallo'): RequestError =>
+  new RequestError('http', message, { status })
+
+test('el guard admin y las etiquetas de rol y estado derivan de la sesión y del usuario', () => {
+  ok(isAdminRole('admin'))
+  strictEqual(isAdminRole('user'), false)
+  strictEqual(isAdminRole(undefined), false)
+
+  ok(canAccessAdminUsers({ role: 'admin' }))
+  strictEqual(canAccessAdminUsers({ role: 'user' }), false)
+  strictEqual(canAccessAdminUsers(null), false)
+
+  strictEqual(roleLabelOf('admin'), 'Administrador')
+  strictEqual(roleLabelOf('user'), 'Usuario')
+
+  deepStrictEqual(userStatusOf({ disabled: false, emailVerified: true }), {
+    label: 'Activo',
+    pendingVerification: false,
+  })
+  deepStrictEqual(userStatusOf({ disabled: true, emailVerified: false }), {
+    label: 'Inactivo',
+    pendingVerification: true,
+  })
+})
+
+test('actionsForUser bloquea acciones peligrosas sobre la fila propia y muestra las que aplican', () => {
+  deepStrictEqual(actionsForUser(adminUser, adminUser.id), {
+    isSelf: true,
+    statusAction: null,
+    canResetPassword: false,
+    canResendVerification: false,
+  })
+
+  deepStrictEqual(actionsForUser(regularUser, adminUser.id), {
+    isSelf: false,
+    statusAction: 'deactivate',
+    canResetPassword: true,
+    canResendVerification: true,
+  })
+
+  deepStrictEqual(
+    actionsForUser({ ...regularUser, disabled: true, emailVerified: true }, adminUser.id),
+    {
+      isSelf: false,
+      statusAction: 'reactivate',
+      canResetPassword: true,
+      canResendVerification: false,
+    },
+  )
+})
+
+test('validateNewUserInput valida nombre, correo y contraseña con mensajes es-CL', () => {
+  strictEqual(invalidNameMessage, 'Ingresa el nombre del usuario.')
+  strictEqual(longNameMessage, 'El nombre no puede superar los 100 caracteres.')
+  strictEqual(invalidEmailMessage, 'Ingresa un correo válido.')
+  strictEqual(
+    invalidPasswordMessage,
+    'La contraseña debe tener entre 8 y 128 caracteres.',
+  )
+
+  deepStrictEqual(
+    validateNewUserInput({
+      name: '  Ana  ',
+      email: ' ana@example.test ',
+      password: '12345678',
+    }),
+    {
+      ok: true,
+      value: { name: 'Ana', email: 'ana@example.test', password: '12345678' },
+    },
+  )
+  deepStrictEqual(
+    validateNewUserInput({ name: '   ', email: 'ana@example.test', password: '12345678' }),
+    { ok: false, message: invalidNameMessage },
+  )
+  deepStrictEqual(
+    validateNewUserInput({
+      name: 'a'.repeat(101),
+      email: 'ana@example.test',
+      password: '12345678',
+    }),
+    { ok: false, message: longNameMessage },
+  )
+  deepStrictEqual(
+    validateNewUserInput({ name: 'Ana', email: 'ana', password: '12345678' }),
+    { ok: false, message: invalidEmailMessage },
+  )
+  deepStrictEqual(
+    validateNewUserInput({ name: 'Ana', email: 'ana@example.test', password: '1234567' }),
+    { ok: false, message: invalidPasswordMessage },
+  )
+  deepStrictEqual(
+    validateNewUserInput({
+      name: 'Ana',
+      email: 'ana@example.test',
+      password: 'a'.repeat(129),
+    }),
+    { ok: false, message: invalidPasswordMessage },
+  )
+
+  deepStrictEqual(validatePassword('12345678'), { ok: true, value: '12345678' })
+  strictEqual(validatePassword('a'.repeat(128)).ok, true)
+  strictEqual(validatePassword('1234567').ok, false)
+  strictEqual(validatePassword('a'.repeat(129)).ok, false)
+})
+
+test('formatCreatedAt muestra una fecha es-CL legible o vacío si es inválida', () => {
+  strictEqual(formatCreatedAt('no-es-fecha'), '')
+  const label = formatCreatedAt('2026-05-14T12:00:00.000Z')
+  match(label, /2026/u)
+  match(label, /mayo/u)
+})
+
+test('destinationsForUser agrega Usuarios solo a la navegación del administrador', () => {
+  const adminDestinations = destinationsForUser({ role: 'admin' })
+  strictEqual(adminDestinations.length, destinations.length + 1)
+  deepStrictEqual(adminDestinations[adminDestinations.length - 1], {
+    to: '/usuarios',
+    label: 'Usuarios',
+  })
+  deepStrictEqual(destinationsForUser({ role: 'user' }), destinations)
+  deepStrictEqual(destinationsForUser(null), destinations)
+})
+
+test('adminUsersErrorMessageOf traduce los errores HTTP y de conexión a copias es-CL', () => {
+  strictEqual(adminUsersSuccessMessages.created, 'Usuario creado. Se envió un correo de verificación.')
+  strictEqual(
+    adminUsersSuccessMessages.passwordReset,
+    'Contraseña restablecida. Se cerraron las sesiones del usuario.',
+  )
+
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(409), 'create'),
+    'Ya existe una cuenta con este correo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(503), 'create'),
+    'El servicio de correo no está configurado. Inténtalo más tarde.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(502), 'create'),
+    'No pudimos enviar el correo de verificación. Inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(400), 'create'),
+    'Revisa los datos ingresados e inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(403), 'create'),
+    'No tienes permisos para administrar usuarios.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(401), 'deactivate'),
+    'Tu sesión expiró. Inicia sesión nuevamente.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(
+      httpError(400, 'Failed: Cannot deactivate your own account'),
+      'deactivate',
+    ),
+    'No puedes desactivar tu propia cuenta.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(404), 'reactivate'),
+    'El usuario ya no existe. Recarga la lista.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(400), 'resetPassword'),
+    'La contraseña debe tener entre 8 y 128 caracteres.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(400, 'Failed: Email is already verified'), 'resendVerification'),
+    'El correo de este usuario ya está verificado.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(502), 'resendVerification'),
+    'No pudimos enviar el correo de verificación. Inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(503), 'resendVerification'),
+    'El servicio de correo no está configurado. Inténtalo más tarde.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(new RequestError('offline', 'x'), 'create'),
+    'Sin conexión. Revisa tu internet e inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(new RequestError('timeout', 'x'), 'create'),
+    'La API tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(new Error('boom'), 'create'),
+    'No pudimos crear el usuario. Inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(new Error('boom'), 'deactivate'),
+    'No pudimos desactivar al usuario. Inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(new Error('boom'), 'reactivate'),
+    'No pudimos reactivar al usuario. Inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(new Error('boom'), 'resetPassword'),
+    'No pudimos restablecer la contraseña. Inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(new Error('boom'), 'resendVerification'),
+    'No pudimos reenviar la verificación. Inténtalo de nuevo.',
+  )
+})
+
+test('listAdminUsersFromApi lee GET /admin/users con cookies same-origin', async () => {
+  try {
+    let capturedUrl = ''
+    let capturedInit: RequestInit | undefined
+    stubFetch((async (input, init) => {
+      capturedUrl = String(input)
+      capturedInit = init
+      return new Response(JSON.stringify({ users: [adminUser, regularUser] }), {
+        status: 200,
+      })
+    }) as typeof fetch)
+
+    deepStrictEqual(await listAdminUsersFromApi(), [adminUser, regularUser])
+    strictEqual(capturedUrl, adminUsersEndpoints.list)
+    strictEqual(capturedInit?.credentials, 'same-origin')
+    strictEqual(new Headers(capturedInit?.headers).get('Accept'), 'application/json')
+
+    stubFetch((async () =>
+      new Response(JSON.stringify({ users: 'no-es-lista' }), { status: 200 })) as typeof fetch)
+    await rejects(listAdminUsersFromApi(), (error: unknown) => {
+      ok(error instanceof RequestError)
+      strictEqual(error.kind, 'invalid')
+      return true
+    })
+  } finally {
+    restoreFetch()
+  }
+})
+
+test('createAdminUser envía nombre, correo y contraseña y lee el usuario creado', async () => {
+  try {
+    let capturedUrl = ''
+    let capturedInit: RequestInit | undefined
+    const createdUser = { ...regularUser, id: 'user-new' }
+    stubFetch((async (input, init) => {
+      capturedUrl = String(input)
+      capturedInit = init
+      return new Response(JSON.stringify({ user: createdUser }), { status: 201 })
+    }) as typeof fetch)
+
+    deepStrictEqual(
+      await createAdminUser({
+        name: '  Ana ',
+        email: ' ana@example.test ',
+        password: 'secreta123',
+      }),
+      createdUser,
+    )
+    strictEqual(capturedUrl, adminUsersEndpoints.create)
+    strictEqual(capturedInit?.method, 'POST')
+    strictEqual(capturedInit?.credentials, 'same-origin')
+    strictEqual(
+      new Headers(capturedInit?.headers).get('Content-Type'),
+      'application/json',
+    )
+    strictEqual(
+      capturedInit?.body,
+      JSON.stringify({
+        name: 'Ana',
+        email: 'ana@example.test',
+        password: 'secreta123',
+      }),
+    )
+
+    stubFetch((async () =>
+      new Response(JSON.stringify({ error: { message: 'An account with this email already exists' } }), {
+        status: 409,
+      })) as typeof fetch)
+    await rejects(
+      createAdminUser({ name: 'Ana', email: 'ana@example.test', password: 'secreta123' }),
+      (error: unknown) => {
+        ok(error instanceof RequestError)
+        strictEqual(error.kind, 'http')
+        strictEqual(error.status, 409)
+        ok(error.message.includes('An account with this email already exists'))
+        return true
+      },
+    )
+  } finally {
+    restoreFetch()
+  }
+})
+
+test('deactivate y reactivate llaman al endpoint del usuario y leen {user}', async () => {
+  try {
+    const cases = [
+      [deactivateAdminUser, 'deactivate'],
+      [reactivateAdminUser, 'reactivate'],
+    ] as const
+    for (const [call, suffix] of cases) {
+      let capturedUrl = ''
+      let capturedInit: RequestInit | undefined
+      stubFetch((async (input, init) => {
+        capturedUrl = String(input)
+        capturedInit = init
+        return new Response(JSON.stringify({ user: regularUser }), { status: 200 })
+      }) as typeof fetch)
+
+      deepStrictEqual(await call('user/1'), regularUser)
+      strictEqual(capturedUrl, `/admin/users/user%2F1/${suffix}`)
+      strictEqual(capturedInit?.method, 'POST')
+      strictEqual(capturedInit?.credentials, 'same-origin')
+      strictEqual(capturedInit?.body, undefined)
+    }
+  } finally {
+    restoreFetch()
+  }
+})
+
+test('resetAdminUserPassword y resendAdminUserVerification usan sus endpoints y validan {ok:true}', async () => {
+  try {
+    let capturedUrl = ''
+    let capturedInit: RequestInit | undefined
+    stubFetch((async (input, init) => {
+      capturedUrl = String(input)
+      capturedInit = init
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    }) as typeof fetch)
+
+    strictEqual(await resetAdminUserPassword('user-2', 'nueva1234'), undefined)
+    strictEqual(capturedUrl, '/admin/users/user-2/reset-password')
+    strictEqual(capturedInit?.method, 'POST')
+    strictEqual(capturedInit?.credentials, 'same-origin')
+    strictEqual(capturedInit?.body, JSON.stringify({ password: 'nueva1234' }))
+
+    stubFetch((async (input, init) => {
+      capturedUrl = String(input)
+      capturedInit = init
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    }) as typeof fetch)
+
+    strictEqual(await resendAdminUserVerification('user-2'), undefined)
+    strictEqual(capturedUrl, '/admin/users/user-2/resend-verification')
+    strictEqual(capturedInit?.method, 'POST')
+    strictEqual(capturedInit?.credentials, 'same-origin')
+    strictEqual(capturedInit?.body, undefined)
+
+    stubFetch((async () =>
+      new Response(JSON.stringify({ ok: false }), { status: 200 })) as typeof fetch)
+    await rejects(resetAdminUserPassword('user-2', 'nueva1234'), (error: unknown) => {
+      ok(error instanceof RequestError)
+      strictEqual(error.kind, 'invalid')
+      return true
+    })
+  } finally {
+    restoreFetch()
+  }
+})
+
+test('un 401 de /admin/users notifica la sesión vencida una sola vez', async () => {
+  try {
+    let calls = 0
+    const handler: UnauthorizedHandler = () => {
+      calls += 1
+    }
+    setUnauthorizedHandler(handler)
+    stubFetch((async () =>
+      new Response(JSON.stringify({ error: { message: 'Not authenticated' } }), {
+        status: 401,
+      })) as typeof fetch)
+
+    await rejects(listAdminUsersFromApi(), (error: unknown) => {
+      ok(error instanceof RequestError)
+      strictEqual(error.kind, 'http')
+      strictEqual(error.status, 401)
+      return true
+    })
+    strictEqual(calls, 1)
+  } finally {
+    restoreFetch()
+  }
+})

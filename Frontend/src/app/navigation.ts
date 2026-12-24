@@ -8,6 +8,8 @@
  * a los mismos destinos desde sus encabezados, pestañas y acciones locales.
  */
 
+import { isAdminRole } from '../features/users/domain/adminUsers'
+
 /** Un destino de la navegación: ruta y rótulo. */
 export type Destination = {
   to: string
@@ -20,3 +22,16 @@ export const destinations: readonly Destination[] = [
   { to: '/fletes', label: 'Ver mis fletes' },
   { to: '/gastos', label: 'Ver mis gastos' },
 ]
+
+/** Admin-only destination appended to the desktop navigation for administrator sessions. */
+export const adminDestination: Destination = { to: '/usuarios', label: 'Usuarios' }
+
+/**
+ * Destinations visible for the current session. «Usuarios» is only offered to the admin role;
+ * every other session sees the same four destinations as before.
+ */
+export function destinationsForUser(
+  user: { role: string } | null | undefined,
+): readonly Destination[] {
+  return isAdminRole(user?.role) ? [...destinations, adminDestination] : destinations
+}
