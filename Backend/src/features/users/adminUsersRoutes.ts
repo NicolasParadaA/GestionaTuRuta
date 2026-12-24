@@ -257,12 +257,12 @@ export function createAdminUsersRouter(
     const targetId = req.params.id
     const headers = requestHeadersFromExpress(req)
     try {
-      await auth.api.setUserPassword({
-        body: { userId: targetId, newPassword: parsed.data.password },
-        headers,
-      })
       await auth.api.revokeUserSessions({
         body: { userId: targetId },
+        headers,
+      })
+      await auth.api.setUserPassword({
+        body: { userId: targetId, newPassword: parsed.data.password },
         headers,
       })
       res.status(200).json({ ok: true })

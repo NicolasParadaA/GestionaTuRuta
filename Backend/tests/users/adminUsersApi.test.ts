@@ -691,6 +691,43 @@ test('reset-password valida payload, cambia la clave y revoca todas las sesiones
   })
 })
 
+test('reset-password no cambia la clave si falla la revocación de sesiones', async (t) => {
+  const { baseUrl, database, adminCookie } = await setupAdminApp(t)
+  const targetLogin = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+  assert.equal(targetLogin.status, 200)
+  const oldCookie = cookiePairFrom(targetLogin)
+  await database.execute(sql`
+    create or replace function fail_session_delete() returns trigger
+    language plpgsql as $$ begin raise exception 'session revocation failed'; end $$
+  `)
+  await database.execute(sql`
+    create trigger fail_session_delete before delete on auth_sessions
+    for each row execute function fail_session_delete()
+  `)
+
+  const newPassword = 'nueva-clave-123'
+  const reset = await postJson(
+    baseUrl,
+    `/admin/users/${TEST_AUTH_USER_ID}/reset-password`,
+    { password: newPassword },
+    adminCookie,
+  )
+  assert.equal(reset.status, 500)
+  assert.deepStrictEqual(await reset.json(), {
+    error: { message: 'Internal Server Error' },
+  })
+  assert.equal(await countSessions(database, TEST_AUTH_USER_ID), 1)
+  assert.equal((await getJson(baseUrl, '/trips', oldCookie)).status, 200)
+
+  const oldPasswordLogin = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+  assert.equal(oldPasswordLogin.status, 200)
+  const newPasswordLogin = await login(baseUrl, TEST_AUTH_EMAIL, newPassword)
+  assert.equal(newPasswordLogin.status, 401)
+  assert.deepStrictEqual(await newPasswordLogin.json(), {
+    error: { message: 'Invalid credentials' },
+  })
+})
+
 test('resend-verification maneja desconocidos, verificados y envía un token que completa la verificación', async (t) => {
   const unverifiedEmail = 'pendiente@example.test'
   const unverifiedId = 'unverified-resend'
