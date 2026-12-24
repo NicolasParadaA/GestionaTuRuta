@@ -45,7 +45,10 @@ export default defineConfig({
     : { workers: Number(process.env['PLAYWRIGHT_WORKERS']) }),
   globalTeardown: './e2e/global-teardown.ts',
   // Las escrituras hacen dos transacciones contra el PostgreSQL remoto de Supabase; 5 s por defecto
-  // vencen cuando el pooler responde lento bajo carga, aunque la operación termine bien.
+  // vencen cuando el pooler responde lento bajo carga, aunque la operación termine bien. Cada
+  // lectura protegida consulta además la sesión en PostgreSQL; el total de un flujo largo supera
+  // el límite global de 30 s aunque cada expectativa individual siga dentro de 15 s.
+  timeout: 60_000,
   expect: { timeout: 15_000 },
   use: {
     baseURL,

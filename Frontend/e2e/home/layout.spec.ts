@@ -1,4 +1,4 @@
-import { E2E_AUTH_CREDENTIALS, expect, test, type Page } from '../fixtures'
+import { E2E_DEFAULT_USER, expect, test, type Page } from '../fixtures'
 import {
   boxOf,
   currentMonthDate,
@@ -10,7 +10,7 @@ import {
   todayAt,
 } from '../support'
 
-const greeting = `Hola, ${E2E_AUTH_CREDENTIALS.username}`
+const greeting = `Hola, ${E2E_DEFAULT_USER.name}`
 
 /**
  * T6 — Inicio: layout móvil y de escritorio (S6, S7, S9, S10).

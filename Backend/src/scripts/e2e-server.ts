@@ -4,11 +4,12 @@ import express, { type Express, type Request } from 'express'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { createApp } from '../app.js'
+import type { MailMessage, Mailer } from '../auth/mailer.js'
 import { hashPassword } from '../auth/password.js'
 import { resolvePort } from '../config.js'
 import { parseDatabaseEnv, type DatabaseEnv } from '../env.js'
 import { loadLocalEnv } from '../loadEnv.js'
-import { createDatabaseClient } from '../postgresConfig.js'
+import { createDatabaseClient, createPostgresOptions } from '../postgresConfig.js'
 
 const E2E_SCHEMA_PREFIX = 'gestion_rutas_e2e'
 const DEFAULT_E2E_SCHEMA = E2E_SCHEMA_PREFIX
@@ -18,6 +19,12 @@ const MIGRATIONS_DIR = new URL('../../drizzle/', import.meta.url)
 const DEFAULT_E2E_AUTH_EMAIL = 'conductor@example.test'
 const DEFAULT_E2E_AUTH_NAME = 'Conductor'
 const DEFAULT_E2E_AUTH_PASSWORD = 'clave-de-prueba'
+const DEFAULT_E2E_ADMIN_EMAIL = 'admin@example.test'
+const DEFAULT_E2E_ADMIN_NAME = 'Administrador'
+const DEFAULT_E2E_ADMIN_PASSWORD = 'clave-admin-prueba'
+const DEFAULT_E2E_UNVERIFIED_EMAIL = 'pendiente@example.test'
+const DEFAULT_E2E_UNVERIFIED_NAME = 'Pendiente'
+const DEFAULT_E2E_UNVERIFIED_PASSWORD = 'clave-pendiente'
 const DEFAULT_E2E_AUTH_SESSION_SECRET =
   'e2e-session-secret-with-at-least-32-characters'
 const DEFAULT_E2E_AUTH_BASE_URL = 'http://127.0.0.1:5199'
@@ -41,42 +48,133 @@ function configureE2eAuthEnv(): void {
   }
 }
 
-let cachedE2ePasswordHash: Promise<string> | undefined
-
-function e2ePasswordHash(): Promise<string> {
-  if (cachedE2ePasswordHash === undefined) {
-    const password = process.env.E2E_AUTH_PASSWORD?.trim() || DEFAULT_E2E_AUTH_PASSWORD
-    cachedE2ePasswordHash = hashPassword(password)
-  }
-  return cachedE2ePasswordHash
+interface E2eSeedUser {
+  id: string
+  name: string
+  email: string
+  password: string
+  role: 'user' | 'admin'
+  emailVerified: boolean
 }
 
-async function seedDefaultE2eUser(client: postgres.Sql): Promise<void> {
-  const passwordHash = await e2ePasswordHash()
-  const userId = 'e2e-default-user'
+const passwordHashes = new Map<string, Promise<string>>()
+
+function e2ePasswordHash(password: string): Promise<string> {
+  let hash = passwordHashes.get(password)
+  if (hash === undefined) {
+    hash = hashPassword(password)
+    passwordHashes.set(password, hash)
+  }
+  return hash
+}
+
+function seedUsers(): readonly E2eSeedUser[] {
+  return [
+    {
+      id: 'e2e-default-user',
+      name: DEFAULT_E2E_AUTH_NAME,
+      email: DEFAULT_E2E_AUTH_EMAIL,
+      password: process.env.E2E_AUTH_PASSWORD?.trim() || DEFAULT_E2E_AUTH_PASSWORD,
+      role: 'user',
+      emailVerified: true,
+    },
+    {
+      id: 'e2e-admin-user',
+      name: DEFAULT_E2E_ADMIN_NAME,
+      email: DEFAULT_E2E_ADMIN_EMAIL,
+      password: DEFAULT_E2E_ADMIN_PASSWORD,
+      role: 'admin',
+      emailVerified: true,
+    },
+    {
+      id: 'e2e-unverified-user',
+      name: DEFAULT_E2E_UNVERIFIED_NAME,
+      email: DEFAULT_E2E_UNVERIFIED_EMAIL,
+      password: DEFAULT_E2E_UNVERIFIED_PASSWORD,
+      role: 'user',
+      emailVerified: false,
+    },
+  ]
+}
+
+async function seedE2eUsers(client: postgres.Sql): Promise<void> {
+  const users = seedUsers()
+  const userValues: string[] = []
+  const userParams: unknown[] = []
+  const accountValues: string[] = []
+  const accountParams: unknown[] = []
+
+  for (const user of users) {
+    const passwordHash = await e2ePasswordHash(user.password)
+    const userIndex = userParams.length
+    userValues.push(
+      `($${userIndex + 1}, $${userIndex + 2}, $${userIndex + 3}, $${userIndex + 4}, $${userIndex + 5}, false, null, null, now(), now())`,
+    )
+    userParams.push(user.id, user.name, user.email, user.emailVerified, user.role)
+
+    const accountIndex = accountParams.length
+    accountValues.push(
+      `($${accountIndex + 1}, $${accountIndex + 2}, 'credential', $${accountIndex + 3}, $${accountIndex + 4}, now(), now())`,
+    )
+    accountParams.push(`${user.id}-credential`, user.id, user.id, passwordHash)
+  }
+
   await client.unsafe(
-    `INSERT INTO auth_users ("id", "name", "email", "email_verified", "role", "banned", "created_at", "updated_at")
-     VALUES ($1, $2, $3, true, 'user', false, now(), now())
-     ON CONFLICT ("email") DO NOTHING`,
-    [userId, DEFAULT_E2E_AUTH_NAME, DEFAULT_E2E_AUTH_EMAIL],
+    `INSERT INTO auth_users ("id", "name", "email", "email_verified", "role", "banned", "ban_reason", "ban_expires", "created_at", "updated_at")
+     VALUES ${userValues.join(', ')}`,
+    userParams as postgres.ParameterOrFragment<never>[],
   )
-  const rows = await client.unsafe(
-    `SELECT id FROM auth_users WHERE email = $1`,
-    [DEFAULT_E2E_AUTH_EMAIL],
-  )
-  const resolvedId = typeof rows[0]?.id === 'string' ? rows[0].id : userId
-  const accountRowId = `${resolvedId}-credential`
   await client.unsafe(
     `INSERT INTO auth_accounts ("id", "account_id", "provider_id", "user_id", "password", "created_at", "updated_at")
-     VALUES ($1, $2, 'credential', $3, $4, now(), now())
-     ON CONFLICT ("id") DO UPDATE SET "password" = EXCLUDED."password"`,
-    [accountRowId, resolvedId, resolvedId, passwordHash],
+     VALUES ${accountValues.join(', ')}`,
+    accountParams as postgres.ParameterOrFragment<never>[],
   )
+}
+
+interface CapturedMailMessage extends MailMessage {
+  links: string[]
+  sentAt: string
+}
+
+function linksFromMessage(message: MailMessage): string[] {
+  const content = `${message.text}\n${message.html ?? ''}`
+  const matches = content.match(/https?:\/\/[^\s"'<>]+/gu) ?? []
+  const links = new Set<string>()
+  for (const raw of matches) {
+    const candidate = raw.replace(/[),.;]+$/u, '')
+    try {
+      links.add(new URL(candidate).toString())
+    } catch {
+      // Ignore fragments that are not valid URLs.
+    }
+  }
+  return [...links]
+}
+
+function createCapturedMailer(): {
+  mailer: Mailer
+  messages: CapturedMailMessage[]
+} {
+  const messages: CapturedMailMessage[] = []
+  return {
+    messages,
+    mailer: {
+      configured: true,
+      async send(message: MailMessage): Promise<void> {
+        messages.push({
+          ...message,
+          links: linksFromMessage(message),
+          sentAt: new Date().toISOString(),
+        })
+      },
+    },
+  }
 }
 
 type WorkerContext = {
   client: postgres.Sql
   app: Express
+  mail: CapturedMailMessage[]
 }
 
 async function readMigrationStatements(): Promise<string[]> {
@@ -139,9 +237,9 @@ async function runServer(client: postgres.Sql, databaseEnv: DatabaseEnv): Promis
     const existing = contexts.get(schema)
     if (existing !== undefined) return existing
 
-    const workerClient = createDatabaseClient(databaseEnv, {
-      max: 1,
-      onnotice: () => {},
+    const workerClient = postgres(databaseEnv.DATABASE_URL, {
+      ...createPostgresOptions(databaseEnv, { max: 1, onnotice: () => {} }),
+      connection: { search_path: schema },
     })
     try {
       await workerClient.unsafe(`CREATE SCHEMA "${schema}"`)
@@ -149,15 +247,17 @@ async function runServer(client: postgres.Sql, databaseEnv: DatabaseEnv): Promis
       for (const statement of migrationStatements) {
         await workerClient.unsafe(statement)
       }
-      await seedDefaultE2eUser(workerClient)
+      await seedE2eUsers(workerClient)
     } catch (error) {
       await workerClient.end({ timeout: 5 }).catch(() => {})
       throw error
     }
 
+    const capturedMail = createCapturedMailer()
     const context: WorkerContext = {
       client: workerClient,
-      app: createApp(drizzle(workerClient)),
+      app: createApp(drizzle(workerClient), { mailer: capturedMail.mailer }),
+      mail: capturedMail.messages,
     }
     contexts.set(schema, context)
     return context
@@ -165,6 +265,14 @@ async function runServer(client: postgres.Sql, databaseEnv: DatabaseEnv): Promis
 
   const port = resolvePort(process.env.E2E_API_PORT?.trim() || String(DEFAULT_E2E_API_PORT))
   const app = express()
+
+  app.get('/__e2e/mail', (request, response, next) => {
+    void (async () => {
+      const schema = schemaFromRequest(request)
+      const context = await contextFor(schema)
+      response.status(200).json({ messages: context.mail })
+    })().catch(next)
+  })
 
   app.post('/__e2e/reset', (request, response, next) => {
     void (async () => {
@@ -174,7 +282,10 @@ async function runServer(client: postgres.Sql, databaseEnv: DatabaseEnv): Promis
       await context.client.unsafe(`DELETE FROM "${schema}".advances`)
       await context.client.unsafe(`DELETE FROM "${schema}".fuel_loads`)
       await context.client.unsafe(`DELETE FROM "${schema}".trips`)
-      await context.client.unsafe(`DELETE FROM "${schema}".auth_sessions`)
+      await context.client.unsafe(`DELETE FROM "${schema}".auth_verifications`)
+      await context.client.unsafe(`DELETE FROM "${schema}".auth_users`)
+      await seedE2eUsers(context.client)
+      context.mail.length = 0
       response.status(204).end()
     })().catch(next)
   })

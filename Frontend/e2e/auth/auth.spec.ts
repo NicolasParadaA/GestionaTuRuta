@@ -1,4 +1,10 @@
-import { E2E_AUTH_CREDENTIALS, expect, test, type Page } from '../fixtures'
+import {
+  E2E_AUTH_CREDENTIALS,
+  E2E_DEFAULT_USER,
+  expect,
+  test,
+  type Page,
+} from '../fixtures'
 import { deferredGate } from '../loading/gates'
 import { expectMinTouchTarget } from '../support'
 
@@ -9,18 +15,18 @@ import { expectMinTouchTarget } from '../support'
 test.use({ autoLogin: false })
 
 /** Saludo esperado a partir del usuario real de las credenciales E2E. */
-const greeting = `Hola, ${E2E_AUTH_CREDENTIALS.username}`
+const greeting = `Hola, ${E2E_DEFAULT_USER.name}`
 
-const usernameLabel = 'Usuario'
+const emailLabel = 'Correo'
 const passwordLabel = 'Contraseña'
 const submitName = 'Entrar'
 
 /** Completa y envía el formulario de la pantalla `/login` actual, sin recargar. */
 async function submitLogin(
   page: Page,
-  credentials: { username: string; password: string } = E2E_AUTH_CREDENTIALS,
+  credentials: { email: string; password: string } = E2E_AUTH_CREDENTIALS,
 ): Promise<void> {
-  await page.getByLabel(usernameLabel, { exact: true }).fill(credentials.username)
+  await page.getByLabel(emailLabel, { exact: true }).fill(credentials.email)
   await page.getByLabel(passwordLabel, { exact: true }).fill(credentials.password)
   await page.getByRole('button', { name: submitName, exact: true }).click()
 }
@@ -109,7 +115,7 @@ test('sin sesión una ruta protegida redirige a /login y tras entrar vuelve al d
 
   await expect(page).toHaveURL('/login')
   await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible()
-  await expect(page.getByLabel(usernameLabel, { exact: true })).toBeVisible()
+  await expect(page.getByLabel(emailLabel, { exact: true })).toBeVisible()
   await expect(page.getByLabel(passwordLabel, { exact: true })).toBeVisible()
 
   await submitLogin(page)
@@ -120,11 +126,11 @@ test('sin sesión una ruta protegida redirige a /login y tras entrar vuelve al d
 
 test('credenciales incorrectas muestran el error exacto y no inician sesión', async ({ page }) => {
   await page.goto('/login')
-  await submitLogin(page, { username: E2E_AUTH_CREDENTIALS.username, password: 'incorrecta' })
+  await submitLogin(page, { email: E2E_AUTH_CREDENTIALS.email, password: 'incorrecta' })
 
   const alert = page.getByRole('alert')
   await expect(alert).toBeVisible()
-  await expect(alert).toHaveText('Usuario o contraseña incorrectos')
+  await expect(alert).toHaveText('Correo o contraseña incorrectos')
   await expect(page).toHaveURL('/login')
   await expect(page.getByRole('button', { name: submitName, exact: true })).toBeEnabled()
 
@@ -308,13 +314,21 @@ test('un 401 de una API protegida por sesión vencida vuelve a /login con aviso 
 })
 
 
-test('el saludo de Inicio usa el username de la sesión', async ({ page }) => {
+test('el saludo de Inicio usa el name de la sesión', async ({ page }) => {
   await loginThroughUi(page)
   await page.route('**/auth/me', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ user: { username: 'maria-ruta' } }),
+      body: JSON.stringify({
+        user: {
+          id: 'session-maria',
+          name: 'maria-ruta',
+          email: 'maria@example.test',
+          role: 'user',
+          emailVerified: true,
+        },
+      }),
     })
   })
   await page.reload()

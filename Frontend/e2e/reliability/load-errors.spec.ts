@@ -1,4 +1,4 @@
-import { E2E_AUTH_CREDENTIALS, expect, test } from '../fixtures'
+import { E2E_DEFAULT_USER, expect, test } from '../fixtures'
 import {
   boxOf,
   currentMonthDate,
@@ -16,7 +16,7 @@ import {
  * cabecera, los filtros, las acciones y la navegación siguen usables.
  */
 
-const greeting = `Hola, ${E2E_AUTH_CREDENTIALS.username}`
+const greeting = `Hola, ${E2E_DEFAULT_USER.name}`
 const genericCopy = 'Revisa tu conexión e inténtalo de nuevo. Tus datos guardados siguen ahí.'
 const offlineCopy = 'Sin conexión. Revisa tu internet e inténtalo de nuevo.'
 

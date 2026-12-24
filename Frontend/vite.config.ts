@@ -87,6 +87,10 @@ export default defineConfig({
         target: apiProxyTarget,
         changeOrigin: true,
       },
+      '/admin': {
+        target: apiProxyTarget,
+        changeOrigin: true,
+      },
     },
   },
 })
