@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import { authenticatedUserId } from '../../auth/routes.js'
 import {
   replaceAllExpensesInputSchema,
   replaceTripExpensesInputSchema,
@@ -17,7 +18,7 @@ export function createExpenseRouter(database: PostgresJsDatabase): Router {
   const router = Router()
 
   router.get('/', async (_req, res) => {
-    res.status(200).json(await listExpenses(database))
+    res.status(200).json(await listExpenses(database, authenticatedUserId(res)))
   })
 
   router.put('/', async (req, res) => {
@@ -30,6 +31,7 @@ export function createExpenseRouter(database: PostgresJsDatabase): Router {
 
     const expenses = await replaceAllExpenses(
       database,
+      authenticatedUserId(res),
       parsed.data.expenses,
       parsed.data.removed ?? [],
     )
@@ -53,6 +55,7 @@ export function createTripExpenseRouter(database: PostgresJsDatabase): Router {
 
     const expenses = await replaceForTripExpenses(
       database,
+      authenticatedUserId(res),
       req.params.tripId,
       parsed.data.expenses,
     )

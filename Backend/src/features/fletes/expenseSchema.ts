@@ -1,4 +1,5 @@
 import { boolean, doublePrecision, index, integer, pgTable, text } from 'drizzle-orm/pg-core'
+import { authUsers } from '../../auth/schema.js'
 
 /**
  * Gastos del conductor, de un flete o generales.
@@ -20,9 +21,13 @@ export const expenses = pgTable(
     category: text('category').$type<'fuel' | 'toll' | 'other'>().notNull(),
     needsReview: boolean('needs_review').notNull(),
     deletedAt: text('deleted_at'),
+    userId: text('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'restrict' }),
   },
   (table) => [
     index('expenses_trip_id_position_idx').on(table.tripId, table.position),
     index('expenses_position_idx').on(table.position),
+    index('expenses_user_id_idx').on(table.userId),
   ],
 )

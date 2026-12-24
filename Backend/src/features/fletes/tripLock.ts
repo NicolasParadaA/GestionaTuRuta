@@ -36,6 +36,7 @@ export async function tryLockExpenseWrites(
  */
 export async function lockTripsForUpdate(
   transaction: TripLockDatabase,
+  ownerId: string,
   tripIds: readonly (string | null)[],
 ): Promise<(typeof trips.$inferSelect)[]> {
   const ids = [
@@ -47,7 +48,7 @@ export async function lockTripsForUpdate(
   const rows = await transaction
     .select()
     .from(trips)
-    .where(and(inArray(trips.id, ids), isNull(trips.deletedAt)))
+    .where(and(inArray(trips.id, ids), eq(trips.userId, ownerId), isNull(trips.deletedAt)))
     .orderBy(asc(trips.id))
     .for('update')
 
@@ -57,17 +58,18 @@ export async function lockTripsForUpdate(
 }
 
 /**
- * Locks a single trip by id regardless of whether it is active or trashed, so
- * trash/restore/permanent operations act on the current state without races.
+ * Locks a single owned trip by id regardless of whether it is active or trashed,
+ * so trash/restore/permanent operations act on the current state without races.
  */
 export async function lockTripByIdForUpdate(
   transaction: TripLockDatabase,
+  ownerId: string,
   id: string,
 ): Promise<(typeof trips.$inferSelect) | undefined> {
   const [row] = await transaction
     .select()
     .from(trips)
-    .where(eq(trips.id, id))
+    .where(and(eq(trips.id, id), eq(trips.userId, ownerId)))
     .for('update')
 
   return row

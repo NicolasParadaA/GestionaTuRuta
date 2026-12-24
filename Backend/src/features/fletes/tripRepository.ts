@@ -33,7 +33,7 @@ export type AdvanceRecord = {
 }
 
 /** Un flete guardado con sus cargas de combustible y abonos en orden de `position`. */
-export type TripRecord = Omit<typeof trips.$inferSelect, 'deletedAt'> & {
+export type TripRecord = Omit<typeof trips.$inferSelect, 'deletedAt' | 'userId'> & {
   fuelLoads: FuelLoadRecord[]
   advances: AdvanceRecord[]
 }
@@ -45,7 +45,7 @@ export type TrashedTripRecord = TripRecord & {
 }
 
 /** Entrada para guardar un flete nuevo junto con sus cargas y abonos opcionales. */
-export type SaveTripInput = Omit<typeof trips.$inferInsert, 'finished' | 'deletedAt'> & {
+export type SaveTripInput = Omit<typeof trips.$inferInsert, 'finished' | 'deletedAt' | 'userId'> & {
   fuelLoads?: FuelLoadRecord[] | undefined
   advances?: AdvanceRecord[] | undefined
 }
@@ -59,7 +59,7 @@ type TripRow = typeof trips.$inferSelect
 type FuelLoadRow = typeof fuelLoads.$inferSelect
 type AdvanceRow = typeof advances.$inferSelect
 
-function toFuelLoad(row: FuelLoadRow): FuelLoadRecord {
+function toFuelLoad(row: Pick<FuelLoadRow, 'id' | 'odometer' | 'liters' | 'amount'>): FuelLoadRecord {
   return {
     id: row.id,
     odometer: row.odometer,
@@ -68,7 +68,7 @@ function toFuelLoad(row: FuelLoadRow): FuelLoadRecord {
   }
 }
 
-function toAdvance(row: AdvanceRow): AdvanceRecord {
+function toAdvance(row: Pick<AdvanceRow, 'id' | 'date' | 'concept' | 'amount'>): AdvanceRecord {
   return {
     id: row.id,
     date: row.date,
@@ -82,7 +82,7 @@ function toTripRecord(
   tripFuelLoads: FuelLoadRecord[],
   tripAdvances: AdvanceRecord[],
 ): TripRecord {
-  const { deletedAt: _deletedAt, ...core } = stored
+  const { deletedAt: _deletedAt, userId: _userId, ...core } = stored
   return {
     ...core,
     fuelLoads: tripFuelLoads,
@@ -116,12 +116,19 @@ async function insertFuelLoads(
 
 async function readTripFuelLoads(
   database: Pick<PostgresJsDatabase, 'select'>,
+  ownerId: string,
   tripId: string,
 ): Promise<FuelLoadRecord[]> {
   const rows = await database
-    .select()
+    .select({
+      id: fuelLoads.id,
+      odometer: fuelLoads.odometer,
+      liters: fuelLoads.liters,
+      amount: fuelLoads.amount,
+    })
     .from(fuelLoads)
-    .where(eq(fuelLoads.tripId, tripId))
+    .innerJoin(trips, eq(fuelLoads.tripId, trips.id))
+    .where(and(eq(fuelLoads.tripId, tripId), eq(trips.userId, ownerId)))
     .orderBy(asc(fuelLoads.position))
 
   return rows.map(toFuelLoad)
@@ -129,10 +136,19 @@ async function readTripFuelLoads(
 
 async function readAllFuelLoads(
   database: Pick<PostgresJsDatabase, 'select'>,
+  ownerId: string,
 ): Promise<Map<string, FuelLoadRecord[]>> {
   const rows = await database
-    .select()
+    .select({
+      tripId: fuelLoads.tripId,
+      id: fuelLoads.id,
+      odometer: fuelLoads.odometer,
+      liters: fuelLoads.liters,
+      amount: fuelLoads.amount,
+    })
     .from(fuelLoads)
+    .innerJoin(trips, eq(fuelLoads.tripId, trips.id))
+    .where(eq(trips.userId, ownerId))
     .orderBy(asc(fuelLoads.tripId), asc(fuelLoads.position))
   const loadsByTrip = new Map<string, FuelLoadRecord[]>()
 
@@ -167,12 +183,19 @@ async function insertAdvances(
 
 async function readTripAdvances(
   database: Pick<PostgresJsDatabase, 'select'>,
+  ownerId: string,
   tripId: string,
 ): Promise<AdvanceRecord[]> {
   const rows = await database
-    .select()
+    .select({
+      id: advances.id,
+      date: advances.date,
+      concept: advances.concept,
+      amount: advances.amount,
+    })
     .from(advances)
-    .where(eq(advances.tripId, tripId))
+    .innerJoin(trips, eq(advances.tripId, trips.id))
+    .where(and(eq(advances.tripId, tripId), eq(trips.userId, ownerId)))
     .orderBy(asc(advances.position))
 
   return rows.map(toAdvance)
@@ -180,10 +203,19 @@ async function readTripAdvances(
 
 async function readAllAdvances(
   database: Pick<PostgresJsDatabase, 'select'>,
+  ownerId: string,
 ): Promise<Map<string, AdvanceRecord[]>> {
   const rows = await database
-    .select()
+    .select({
+      tripId: advances.tripId,
+      id: advances.id,
+      date: advances.date,
+      concept: advances.concept,
+      amount: advances.amount,
+    })
     .from(advances)
+    .innerJoin(trips, eq(advances.tripId, trips.id))
+    .where(eq(trips.userId, ownerId))
     .orderBy(asc(advances.tripId), asc(advances.position))
   const advancesByTrip = new Map<string, AdvanceRecord[]>()
 
@@ -202,12 +234,16 @@ async function readAllAdvances(
 /** Guarda un flete, sus cargas y sus abonos en una transacción y lo devuelve. */
 export async function saveTrip(
   database: PostgresJsDatabase,
+  ownerId: string,
   trip: SaveTripInput,
 ): Promise<TripRecord> {
   const { fuelLoads: loads = [], advances: advanceRows = [], ...core } = trip
 
   return database.transaction(async (transaction) => {
-    const [stored] = await transaction.insert(trips).values(core).returning()
+    const [stored] = await transaction
+      .insert(trips)
+      .values({ ...core, userId: ownerId })
+      .returning()
 
     if (stored === undefined) {
       throw new Error('PostgreSQL did not return the saved trip')
@@ -351,6 +387,7 @@ function matchesExistingTrip(
  */
 export async function createTrip(
   database: PostgresJsDatabase,
+  ownerId: string,
   trip: SaveTripInput,
 ): Promise<CreateTripResult> {
   const { fuelLoads: loads = [], advances: advanceRows = [], ...core } = trip
@@ -358,7 +395,7 @@ export async function createTrip(
   return database.transaction(async (transaction) => {
     const [inserted] = await transaction
       .insert(trips)
-      .values(core)
+      .values({ ...core, userId: ownerId })
       .onConflictDoNothing({ target: trips.id })
       .returning()
 
@@ -380,13 +417,16 @@ export async function createTrip(
     if (existingRow === undefined) {
       throw new Error('Trip could not be loaded after id conflict')
     }
+    if (existingRow.userId !== ownerId) {
+      throw new TripAlreadyExistsError()
+    }
     if (existingRow.deletedAt !== null) {
       throw new TripAlreadyExistsError()
     }
     const existing = toTripRecord(
       existingRow,
-      await readTripFuelLoads(transaction, existingRow.id),
-      await readTripAdvances(transaction, existingRow.id),
+      await readTripFuelLoads(transaction, ownerId, existingRow.id),
+      await readTripAdvances(transaction, ownerId, existingRow.id),
     )
     if (!matchesExistingTrip(existing, core, loads, advanceRows)) {
       throw new TripAlreadyExistsError()
@@ -395,15 +435,19 @@ export async function createTrip(
   })
 }
 
-/** Lists all active trips with their ordered fuel loads and advances. */
-export async function listTrips(database: PostgresJsDatabase): Promise<TripRecord[]> {
+/** Lists all active trips of the owner with their ordered fuel loads and advances. */
+export async function listTrips(
+  database: PostgresJsDatabase,
+  ownerId: string,
+): Promise<TripRecord[]> {
   const storedTrips = await database
     .select()
     .from(trips)
-    .where(isNull(trips.deletedAt))
+    .where(and(eq(trips.userId, ownerId), isNull(trips.deletedAt)))
     .orderBy(desc(trips.updatedAt), asc(trips.id))
-  const loadsByTrip = await readAllFuelLoads(database)
-  const advancesByTrip = await readAllAdvances(database)
+  if (storedTrips.length === 0) return []
+  const loadsByTrip = await readAllFuelLoads(database, ownerId)
+  const advancesByTrip = await readAllAdvances(database, ownerId)
 
   return storedTrips.map((stored) =>
     toTripRecord(
@@ -414,27 +458,34 @@ export async function listTrips(database: PostgresJsDatabase): Promise<TripRecor
   )
 }
 
-/** Lists trashed trips most recently deleted first with their preserved expenses. */
+/** Lists the owner's trashed trips most recently deleted first with their preserved expenses. */
 export async function listTrashTrips(
   database: PostgresJsDatabase,
+  ownerId: string,
 ): Promise<TrashedTripRecord[]> {
   return database.transaction(
     async (transaction) => {
       const storedTrips = await transaction
         .select()
         .from(trips)
-        .where(isNotNull(trips.deletedAt))
+        .where(and(eq(trips.userId, ownerId), isNotNull(trips.deletedAt)))
         .orderBy(desc(trips.deletedAt), asc(trips.id))
 
       if (storedTrips.length === 0) return []
 
       const tripIds = storedTrips.map((trip) => trip.id)
-      const loadsByTrip = await readAllFuelLoads(transaction)
-      const advancesByTrip = await readAllAdvances(transaction)
+      const loadsByTrip = await readAllFuelLoads(transaction, ownerId)
+      const advancesByTrip = await readAllAdvances(transaction, ownerId)
       const expenseRows = await transaction
         .select()
         .from(expenses)
-        .where(and(inArray(expenses.tripId, tripIds), isNotNull(expenses.deletedAt)))
+        .where(
+          and(
+            eq(expenses.userId, ownerId),
+            inArray(expenses.tripId, tripIds),
+            isNotNull(expenses.deletedAt),
+          ),
+        )
         .orderBy(asc(expenses.position), asc(expenses.id))
       const expensesByTrip = new Map<string, ExpenseRecord[]>()
 
@@ -461,28 +512,30 @@ export async function listTrashTrips(
 
 async function readTripRecord(
   database: Pick<PostgresJsDatabase, 'select'>,
+  ownerId: string,
   id: string,
 ): Promise<TripRecord | null> {
   const [stored] = await database
     .select()
     .from(trips)
-    .where(and(eq(trips.id, id), isNull(trips.deletedAt)))
+    .where(and(eq(trips.id, id), eq(trips.userId, ownerId), isNull(trips.deletedAt)))
 
   if (stored === undefined) return null
 
   return toTripRecord(
     stored,
-    await readTripFuelLoads(database, stored.id),
-    await readTripAdvances(database, stored.id),
+    await readTripFuelLoads(database, ownerId, stored.id),
+    await readTripAdvances(database, ownerId, stored.id),
   )
 }
 
-/** Gets an active trip by id with its ordered fuel loads and advances, or null when absent. */
+/** Gets an active trip of the owner by id with its ordered fuel loads and advances, or null when absent. */
 export async function getTripById(
   database: PostgresJsDatabase,
+  ownerId: string,
   id: string,
 ): Promise<TripRecord | null> {
-  return readTripRecord(database, id)
+  return readTripRecord(database, ownerId, id)
 }
 
 /**
@@ -493,13 +546,14 @@ export async function getTripById(
  */
 export async function updateTrip(
   database: PostgresJsDatabase,
+  ownerId: string,
   id: string,
   input: TripUpdateInput,
 ): Promise<TripRecord | null> {
   const { fuelLoads: loads, advances: advanceRows, ...core } = input
 
   return database.transaction(async (transaction) => {
-    const [existing] = await lockTripsForUpdate(transaction, [id])
+    const [existing] = await lockTripsForUpdate(transaction, ownerId, [id])
 
     if (existing === undefined) return null
 
@@ -508,7 +562,7 @@ export async function updateTrip(
       const [stored] = await transaction
         .update(trips)
         .set(core)
-        .where(eq(trips.id, id))
+        .where(and(eq(trips.id, id), eq(trips.userId, ownerId)))
         .returning()
 
       if (stored === undefined) {
@@ -520,7 +574,7 @@ export async function updateTrip(
 
     let storedLoads: FuelLoadRecord[]
     if (loads === undefined) {
-      storedLoads = await readTripFuelLoads(transaction, id)
+      storedLoads = await readTripFuelLoads(transaction, ownerId, id)
     } else {
       await transaction.delete(fuelLoads).where(eq(fuelLoads.tripId, id))
       storedLoads = await insertFuelLoads(transaction, id, loads)
@@ -528,7 +582,7 @@ export async function updateTrip(
 
     let storedAdvances: AdvanceRecord[]
     if (advanceRows === undefined) {
-      storedAdvances = await readTripAdvances(transaction, id)
+      storedAdvances = await readTripAdvances(transaction, ownerId, id)
     } else {
       await transaction.delete(advances).where(eq(advances.tripId, id))
       storedAdvances = await insertAdvances(transaction, id, advanceRows)
@@ -538,9 +592,10 @@ export async function updateTrip(
   })
 }
 
-/** Marca o desmarca un flete como terminado y devuelve el flete con sus listas. */
+/** Marca o desmarca un flete del dueño como terminado y devuelve el flete con sus listas. */
 export async function setTripFinished(
   database: PostgresJsDatabase,
+  ownerId: string,
   id: string,
   finished: boolean,
 ): Promise<TripRecord | null> {
@@ -548,15 +603,15 @@ export async function setTripFinished(
     const [updated] = await transaction
       .update(trips)
       .set({ finished })
-      .where(and(eq(trips.id, id), isNull(trips.deletedAt)))
+      .where(and(eq(trips.id, id), eq(trips.userId, ownerId), isNull(trips.deletedAt)))
       .returning()
 
     if (updated === undefined) return null
 
     return toTripRecord(
       updated,
-      await readTripFuelLoads(transaction, id),
-      await readTripAdvances(transaction, id),
+      await readTripFuelLoads(transaction, ownerId, id),
+      await readTripAdvances(transaction, ownerId, id),
     )
   })
 }
@@ -567,51 +622,62 @@ export async function setTripFinished(
  */
 export async function trashTrip(
   database: PostgresJsDatabase,
+  ownerId: string,
   id: string,
   deletedAt = new Date().toISOString(),
 ): Promise<boolean> {
   return database.transaction(async (transaction) => {
     await lockExpenseWrites(transaction)
-    const existing = await lockTripByIdForUpdate(transaction, id)
+    const existing = await lockTripByIdForUpdate(transaction, ownerId, id)
 
     if (existing === undefined || existing.deletedAt !== null) return false
 
-    await transaction.update(trips).set({ deletedAt }).where(eq(trips.id, id))
+    await transaction
+      .update(trips)
+      .set({ deletedAt })
+      .where(and(eq(trips.id, id), eq(trips.userId, ownerId)))
     await transaction
       .update(expenses)
       .set({ deletedAt })
-      .where(and(eq(expenses.tripId, id), isNull(expenses.deletedAt)))
+      .where(
+        and(
+          eq(expenses.tripId, id),
+          eq(expenses.userId, ownerId),
+          isNull(expenses.deletedAt),
+        ),
+      )
 
     return true
   })
 }
 
-/** Restores a trashed trip with its expenses and returns the active trip record. */
+/** Restores an owned trashed trip with its expenses and returns the active trip record. */
 export async function restoreTrip(
   database: PostgresJsDatabase,
+  ownerId: string,
   id: string,
 ): Promise<TripRecord | null> {
   return database.transaction(async (transaction) => {
     await lockExpenseWrites(transaction)
-    const existing = await lockTripByIdForUpdate(transaction, id)
+    const existing = await lockTripByIdForUpdate(transaction, ownerId, id)
 
     if (existing === undefined || existing.deletedAt === null) return null
 
     const restoredExpenses = await transaction
       .select()
       .from(expenses)
-      .where(eq(expenses.tripId, id))
+      .where(and(eq(expenses.tripId, id), eq(expenses.userId, ownerId)))
       .orderBy(asc(expenses.position), asc(expenses.id))
     const [lastActive] = await transaction
       .select({ maxPosition: max(expenses.position) })
       .from(expenses)
-      .where(activeExpensesCondition())
+      .where(activeExpensesCondition(ownerId))
     const firstPosition = (lastActive?.maxPosition ?? -1) + 1
 
     const [updated] = await transaction
       .update(trips)
       .set({ deletedAt: null })
-      .where(eq(trips.id, id))
+      .where(and(eq(trips.id, id), eq(trips.userId, ownerId)))
       .returning()
 
     if (updated === undefined) {
@@ -622,31 +688,42 @@ export async function restoreTrip(
       await transaction
         .update(expenses)
         .set({ deletedAt: null, position: firstPosition + index })
-        .where(eq(expenses.id, expense.id))
+        .where(
+          and(
+            eq(expenses.id, expense.id),
+            eq(expenses.userId, ownerId),
+            eq(expenses.tripId, id),
+          ),
+        )
     }
 
     return toTripRecord(
       updated,
-      await readTripFuelLoads(transaction, id),
-      await readTripAdvances(transaction, id),
+      await readTripFuelLoads(transaction, ownerId, id),
+      await readTripAdvances(transaction, ownerId, id),
     )
   })
 }
 
-/** Permanently deletes a trashed trip with its expenses, fuel loads and advances. */
+/** Permanently deletes a trashed trip of the owner with its expenses, fuel loads and advances. */
 export async function permanentlyDeleteTrip(
   database: PostgresJsDatabase,
+  ownerId: string,
   id: string,
 ): Promise<PermanentDeleteTripResult> {
   return database.transaction(async (transaction) => {
     await lockExpenseWrites(transaction)
-    const existing = await lockTripByIdForUpdate(transaction, id)
+    const existing = await lockTripByIdForUpdate(transaction, ownerId, id)
 
     if (existing === undefined) return 'not_found'
     if (existing.deletedAt === null) return 'not_in_trash'
 
-    await transaction.delete(expenses).where(eq(expenses.tripId, id))
-    await transaction.delete(trips).where(eq(trips.id, id))
+    await transaction
+      .delete(expenses)
+      .where(and(eq(expenses.tripId, id), eq(expenses.userId, ownerId)))
+    await transaction
+      .delete(trips)
+      .where(and(eq(trips.id, id), eq(trips.userId, ownerId)))
 
     return 'deleted'
   })

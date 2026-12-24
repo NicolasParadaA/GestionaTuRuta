@@ -57,6 +57,13 @@
       "when": 1798065300000,
       "tag": "0007_create_auth_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798151700000,
+      "tag": "0008_add_user_ownership",
+      "breakpoints": true
     }
   ]
 }

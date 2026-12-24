@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, max, ne, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, max, ne, or, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { ExpenseTripConflictError, TripNotFoundError } from './domainErrors.js'
 import type { ExpenseCategory, ExpenseInput, TripExpenseInput } from './expenseInput.js'
@@ -48,23 +48,26 @@ function normalizeExpense(expense: ExpenseInput | TripExpenseInput, tripId: stri
 }
 
 /**
- * Active expenses: not trashed and not belonging to a trashed trip. A general
- * expense (`trip_id` null) is always active.
+ * Active expenses of one owner: owned, not trashed and not belonging to one of
+ * that owner's trashed trips. A general expense (`trip_id` null) is always active.
  */
-export function activeExpensesCondition() {
-  return sql`${expenses.deletedAt} is null and not exists (
+export function activeExpensesCondition(ownerId: string) {
+  return sql`${expenses.userId} = ${ownerId} and ${expenses.deletedAt} is null and not exists (
     select 1 from ${trips}
-    where ${trips.id} = ${expenses.tripId} and ${trips.deletedAt} is not null
+    where ${trips.id} = ${expenses.tripId}
+      and ${trips.userId} = ${ownerId}
+      and ${trips.deletedAt} is not null
   )`
 }
 
 async function readOrderedExpenses(
   database: Pick<PostgresJsDatabase, 'select'>,
+  ownerId: string,
 ): Promise<ExpenseRecord[]> {
   const rows = await database
     .select()
     .from(expenses)
-    .where(activeExpensesCondition())
+    .where(activeExpensesCondition(ownerId))
     .orderBy(asc(expenses.position), asc(expenses.id))
 
   return rows.map(toExpenseRecord)
@@ -72,15 +75,22 @@ async function readOrderedExpenses(
 
 async function rewriteExpenses(
   transaction: ExpenseTransaction,
+  ownerId: string,
   records: ExpenseRecord[],
 ): Promise<ExpenseRecord[]> {
-  await transaction.delete(expenses).where(activeExpensesCondition())
+  await transaction.delete(expenses).where(activeExpensesCondition(ownerId))
 
   if (records.length === 0) return []
 
   const rows = await transaction
     .insert(expenses)
-    .values(records.map((expense, position) => ({ ...expense, position })))
+    .values(
+      records.map((expense, position) => ({
+        ...expense,
+        userId: ownerId,
+        position,
+      })),
+    )
     .returning()
 
   return rows
@@ -88,23 +98,27 @@ async function rewriteExpenses(
     .map(toExpenseRecord)
 }
 
-/** Lista todos los gastos en el orden guardado por `position`. */
-export async function listExpenses(database: PostgresJsDatabase): Promise<ExpenseRecord[]> {
-  return readOrderedExpenses(database)
+/** Lista todos los gastos del dueño en el orden guardado por `position`. */
+export async function listExpenses(
+  database: PostgresJsDatabase,
+  ownerId: string,
+): Promise<ExpenseRecord[]> {
+  return readOrderedExpenses(database, ownerId)
 }
 
 /**
- * Guarda la lista completa: parte de lo existente, quita `removed`, reemplaza por id
- * conservando la posición y agrega al final los ids nuevos.
+ * Guarda la lista completa del dueño: parte de lo existente, quita `removed`,
+ * reemplaza por id conservando la posición y agrega al final los ids nuevos.
  */
 export async function replaceAllExpenses(
   database: PostgresJsDatabase,
+  ownerId: string,
   incoming: readonly ExpenseInput[],
   removed: readonly string[] = [],
 ): Promise<ExpenseRecord[]> {
   return database.transaction(async (transaction) => {
     await lockExpenseWrites(transaction)
-    const existing = await readOrderedExpenses(transaction)
+    const existing = await readOrderedExpenses(transaction, ownerId)
     const existingById = new Map(existing.map((expense) => [expense.id, expense]))
 
     const incomingIds = incoming.map((expense) => expense.id)
@@ -115,7 +129,7 @@ export async function replaceAllExpenses(
         .where(
           and(
             inArray(expenses.id, incomingIds),
-            sql`not (${activeExpensesCondition()})`,
+            sql`not (${activeExpensesCondition(ownerId)})`,
           ),
         )
         .limit(1)
@@ -138,7 +152,7 @@ export async function replaceAllExpenses(
       touchedTripIds.push(expense.tripId)
     }
 
-    await lockTripsForUpdate(transaction, touchedTripIds)
+    await lockTripsForUpdate(transaction, ownerId, touchedTripIds)
 
     const removedIds = new Set(removed)
     const byId = new Map<string, ExpenseRecord>()
@@ -163,29 +177,37 @@ export async function replaceAllExpenses(
       const activeTrips = await transaction
         .select({ id: trips.id })
         .from(trips)
-        .where(and(inArray(trips.id, resultTripIds), isNull(trips.deletedAt)))
+        .where(
+          and(
+            inArray(trips.id, resultTripIds),
+            eq(trips.userId, ownerId),
+            isNull(trips.deletedAt),
+          ),
+        )
       const activeTripIds = new Set(activeTrips.map((trip) => trip.id))
       if (resultTripIds.some((tripId) => !activeTripIds.has(tripId))) {
         throw new TripNotFoundError()
       }
     }
 
-    return rewriteExpenses(transaction, records)
+    return rewriteExpenses(transaction, ownerId, records)
   })
 }
 
 /**
- * Reemplaza los gastos del flete `tripId`: quita solo los de ese flete, conserva el
- * orden de los demás y aplica los entrantes con `tripId` forzado a la ruta.
+ * Reemplaza los gastos del flete `tripId` del dueño: quita solo los suyos de ese
+ * flete, conserva el orden de los demás y aplica los entrantes con `tripId` forzado
+ * a la ruta.
  */
 export async function replaceForTripExpenses(
   database: PostgresJsDatabase,
+  ownerId: string,
   tripId: string,
   incoming: readonly TripExpenseInput[],
 ): Promise<ExpenseRecord[]> {
   return database.transaction(async (transaction) => {
     await lockExpenseWrites(transaction)
-    const lockedTrips = await lockTripsForUpdate(transaction, [tripId])
+    const lockedTrips = await lockTripsForUpdate(transaction, ownerId, [tripId])
     if (lockedTrips.length === 0) throw new TripNotFoundError()
 
     const uniqueById = new Map<string, ExpenseRecord>()
@@ -201,7 +223,12 @@ export async function replaceForTripExpenses(
         .where(
           and(
             inArray(expenses.id, incomingIds),
-            or(isNull(expenses.tripId), ne(expenses.tripId, tripId)),
+            or(
+              ne(expenses.userId, ownerId),
+              isNotNull(expenses.deletedAt),
+              isNull(expenses.tripId),
+              ne(expenses.tripId, tripId),
+            ),
           ),
         )
         .limit(1)
@@ -211,21 +238,29 @@ export async function replaceForTripExpenses(
 
     await transaction
       .delete(expenses)
-      .where(and(eq(expenses.tripId, tripId), isNull(expenses.deletedAt)))
+      .where(
+        and(
+          eq(expenses.userId, ownerId),
+          eq(expenses.tripId, tripId),
+          isNull(expenses.deletedAt),
+        ),
+      )
 
     if (uniqueById.size > 0) {
       const [last] = await transaction
         .select({ maxPosition: max(expenses.position) })
         .from(expenses)
+        .where(eq(expenses.userId, ownerId))
       const start = (last?.maxPosition ?? -1) + 1
       await transaction.insert(expenses).values(
         [...uniqueById.values()].map((expense, index) => ({
           ...expense,
+          userId: ownerId,
           position: start + index,
         })),
       )
     }
 
-    return readOrderedExpenses(transaction)
+    return readOrderedExpenses(transaction, ownerId)
   })
 }

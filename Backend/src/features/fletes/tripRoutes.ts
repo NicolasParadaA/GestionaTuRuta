@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import { authenticatedUserId } from '../../auth/routes.js'
 import {
   tripFinishedInputSchema,
   tripInputSchema,
@@ -30,11 +31,11 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
   const router = Router()
 
   router.get('/', async (_req, res) => {
-    res.status(200).json(await listTrips(database))
+    res.status(200).json(await listTrips(database, authenticatedUserId(res)))
   })
 
   router.get('/trash', async (_req, res) => {
-    res.status(200).json(await listTrashTrips(database))
+    res.status(200).json(await listTrashTrips(database, authenticatedUserId(res)))
   })
 
   router.post('/', async (req, res) => {
@@ -45,12 +46,12 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
       return
     }
 
-    const result = await createTrip(database, parsed.data)
+    const result = await createTrip(database, authenticatedUserId(res), parsed.data)
     res.status(result.created ? 201 : 200).json(result.trip)
   })
 
   router.get('/:id', async (req, res) => {
-    const trip = await getTripById(database, req.params.id)
+    const trip = await getTripById(database, authenticatedUserId(res), req.params.id)
 
     if (trip === null) {
       res.status(404).json(TRIP_NOT_FOUND_BODY)
@@ -61,7 +62,7 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
   })
 
   router.post('/:id/restore', async (req, res) => {
-    const trip = await restoreTrip(database, req.params.id)
+    const trip = await restoreTrip(database, authenticatedUserId(res), req.params.id)
 
     if (trip === null) {
       res.status(404).json(TRIP_NOT_FOUND_BODY)
@@ -72,7 +73,7 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
   })
 
   router.delete('/:id/permanent', async (req, res) => {
-    const result = await permanentlyDeleteTrip(database, req.params.id)
+    const result = await permanentlyDeleteTrip(database, authenticatedUserId(res), req.params.id)
 
     if (result === 'not_found') {
       res.status(404).json(TRIP_NOT_FOUND_BODY)
@@ -87,7 +88,7 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
   })
 
   router.delete('/:id', async (req, res) => {
-    const trashed = await trashTrip(database, req.params.id)
+    const trashed = await trashTrip(database, authenticatedUserId(res), req.params.id)
 
     if (!trashed) {
       res.status(404).json(TRIP_NOT_FOUND_BODY)
@@ -105,7 +106,12 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
       return
     }
 
-    const trip = await setTripFinished(database, req.params.id, parsed.data.finished)
+    const trip = await setTripFinished(
+      database,
+      authenticatedUserId(res),
+      req.params.id,
+      parsed.data.finished,
+    )
 
     if (trip === null) {
       res.status(404).json(TRIP_NOT_FOUND_BODY)
@@ -123,7 +129,7 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
       return
     }
 
-    const trip = await updateTrip(database, req.params.id, parsed.data)
+    const trip = await updateTrip(database, authenticatedUserId(res), req.params.id, parsed.data)
 
     if (trip === null) {
       res.status(404).json(TRIP_NOT_FOUND_BODY)

@@ -1,4 +1,5 @@
 import { boolean, doublePrecision, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { authUsers } from '../../auth/schema.js'
 
 /**
  * Fletes guardados por el conductor.
@@ -7,23 +8,30 @@ import { boolean, doublePrecision, index, integer, pgTable, primaryKey, text } f
  * se lee con su nombre camelCase de TypeScript. Los textos admiten `''` porque
  * el dominio tolera campos vacíos; los números admiten `null` mientras falten.
  */
-export const trips = pgTable('trips', {
-  id: text('id').primaryKey(),
-  updatedAt: text('updated_at').notNull(),
-  date: text('date').notNull(),
-  guide: text('guide').notNull(),
-  origin: text('origin').notNull(),
-  destination: text('destination').notNull(),
-  product: text('product').notNull(),
-  weight: doublePrecision('weight'),
-  startOdometer: doublePrecision('start_odometer'),
-  endOdometer: doublePrecision('end_odometer'),
-  departure: text('departure').notNull(),
-  arrival: text('arrival').notNull(),
-  notes: text('notes').notNull(),
-  finished: boolean('finished').notNull().default(false),
-  deletedAt: text('deleted_at'),
-})
+export const trips = pgTable(
+  'trips',
+  {
+    id: text('id').primaryKey(),
+    updatedAt: text('updated_at').notNull(),
+    date: text('date').notNull(),
+    guide: text('guide').notNull(),
+    origin: text('origin').notNull(),
+    destination: text('destination').notNull(),
+    product: text('product').notNull(),
+    weight: doublePrecision('weight'),
+    startOdometer: doublePrecision('start_odometer'),
+    endOdometer: doublePrecision('end_odometer'),
+    departure: text('departure').notNull(),
+    arrival: text('arrival').notNull(),
+    notes: text('notes').notNull(),
+    finished: boolean('finished').notNull().default(false),
+    deletedAt: text('deleted_at'),
+    userId: text('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'restrict' }),
+  },
+  (table) => [index('trips_user_id_idx').on(table.userId)],
+)
 
 /**
  * Cargas de combustible de un flete, ordenadas por `position`.

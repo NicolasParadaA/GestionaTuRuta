@@ -97,6 +97,16 @@ export function toPublicUser(user: unknown): PublicUser {
   return { id, name, email, role, emailVerified }
 }
 
+/** Returns the authenticated user id stored by `createRequireAuth` on protected routes. */
+export function authenticatedUserId(res: Response): string {
+  const authUser = res.locals['authUser'] as PublicUser | undefined
+  const id = authUser?.id
+  if (typeof id !== 'string' || id === '') {
+    throw new Error('Authenticated user id is missing from response locals')
+  }
+  return id
+}
+
 export function isUserDisabled(user: unknown, nowMs: number = Date.now()): boolean {
   const record = asRecord(user)
   if (record === null || record['banned'] !== true) return false

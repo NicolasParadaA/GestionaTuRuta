@@ -21,11 +21,13 @@ import {
   saveTrip,
   trashTrip,
 } from '../../src/features/fletes/tripRepository.js'
-import { installTestAuthEnv, installTestSession } from '../support/auth.js'
+import { installTestAuthEnv, installTestSession, TEST_AUTH_USER_ID } from '../support/auth.js'
 import { createTestDatabase } from '../support/testDatabase.js'
 import { startTestServer } from '../support/testServer.js'
 
 installTestAuthEnv()
+
+const OWNER = TEST_AUTH_USER_ID
 
 const FIXTURE: TripRecord = {
   id: 'flete-papelera-1',
@@ -195,16 +197,16 @@ test('GET /trips/trash ordena los fletes por borrado más reciente primero', asy
 
   for (const id of ['flete-viejo', 'flete-nuevo']) {
     const core = { ...FIXTURE_CORE, id, updatedAt: '2026-03-14T10:00:00.000Z' }
-    const saved = await saveTrip(database, core)
+    const saved = await saveTrip(database, OWNER, core)
     assert.equal(saved.id, id)
   }
 
   assert.equal(
-    await trashTrip(database, 'flete-viejo', '2026-03-14T10:00:00.000Z'),
+    await trashTrip(database, OWNER, 'flete-viejo', '2026-03-14T10:00:00.000Z'),
     true,
   )
   assert.equal(
-    await trashTrip(database, 'flete-nuevo', '2026-03-15T10:00:00.000Z'),
+    await trashTrip(database, OWNER, 'flete-nuevo', '2026-03-15T10:00:00.000Z'),
     true,
   )
 
@@ -527,9 +529,9 @@ test('la purga omite el borrado cuando otra transacción retiene el lock de gast
   })
 
   const now = new Date('2026-12-31T12:00:00.000Z')
-  await saveTrip(testDatabase.database, { ...FIXTURE_CORE, id: 'flete-bloqueado' })
+  await saveTrip(testDatabase.database, OWNER, { ...FIXTURE_CORE, id: 'flete-bloqueado' })
   assert.equal(
-    await trashTrip(testDatabase.database, 'flete-bloqueado', '2026-11-30T12:00:00.000Z'),
+    await trashTrip(testDatabase.database, OWNER, 'flete-bloqueado', '2026-11-30T12:00:00.000Z'),
     true,
   )
 
@@ -539,12 +541,12 @@ test('la purga omite el borrado cuando otra transacción retiene el lock de gast
   })
   assert.equal(skippedCount, 0)
   assert.deepStrictEqual(
-    (await listTrashTrips(testDatabase.database)).map((trip) => trip.id),
+    (await listTrashTrips(testDatabase.database, OWNER)).map((trip) => trip.id),
     ['flete-bloqueado'],
   )
 
   assert.equal(await purgeExpiredTrash(testDatabase.database, now), 1)
-  assert.deepStrictEqual(await listTrashTrips(testDatabase.database), [])
+  assert.deepStrictEqual(await listTrashTrips(testDatabase.database, OWNER), [])
 })
 
 test('listTrashTrips lee fletes e hijos de una instantánea consistente ante un restore concurrente', async (t) => {
@@ -555,7 +557,7 @@ test('listTrashTrips lee fletes e hijos de una instantánea consistente ante un 
 
   const database = testDatabase.database
   const tripId = 'flete-snapshot'
-  await saveTrip(database, {
+  await saveTrip(database, OWNER, {
     ...FIXTURE_CORE,
     id: tripId,
     fuelLoads: [{ id: 'carga-snapshot', odometer: 100, liters: 10, amount: 1000 }],
@@ -566,8 +568,8 @@ test('listTrashTrips lee fletes e hijos de una instantánea consistente ante un 
     id: 'gasto-snapshot',
     tripId,
   }
-  await replaceAllExpenses(database, [expense])
-  assert.equal(await trashTrip(database, tripId, '2026-03-15T10:00:00.000Z'), true)
+  await replaceAllExpenses(database, OWNER, [expense])
+  assert.equal(await trashTrip(database, OWNER, tripId, '2026-03-15T10:00:00.000Z'), true)
 
   const schemaRows = (await database.execute(
     sql`select current_schema() as schema`,
@@ -590,7 +592,7 @@ test('listTrashTrips lee fletes e hijos de una instantánea consistente ante un 
   const triggerRestore = async (): Promise<void> => {
     if (triggered) return
     triggered = true
-    const restoredTrip = await restoreTrip(secondDatabase, tripId)
+    const restoredTrip = await restoreTrip(secondDatabase, OWNER, tripId)
     assert.notEqual(restoredTrip, null)
     restored = true
   }
@@ -643,14 +645,14 @@ test('listTrashTrips lee fletes e hijos de una instantánea consistente ante un 
     })
 
   const instrumented = wrapSession(database) as typeof database
-  const listed = await listTrashTrips(instrumented)
+  const listed = await listTrashTrips(instrumented, OWNER)
 
   assert.equal(restored, true)
   assert.deepStrictEqual(listed.map((trip) => trip.id), [tripId])
   assert.deepStrictEqual(listed[0]?.expenses, [expense])
   assert.equal(listed[0]?.fuelLoads.length, 1)
   assert.equal(listed[0]?.advances.length, 1)
-  assert.deepStrictEqual(await listTrashTrips(database), [])
+  assert.deepStrictEqual(await listTrashTrips(database, OWNER), [])
 })
 
 test('la purga automática conserva 29 días y borra 30 y 31 días con cascada de hijos', async (t) => {
@@ -665,7 +667,7 @@ test('la purga automática conserva 29 días y borra 30 y 31 días con cascada d
     id: string,
     deletedAt: string,
   ): Promise<ExpenseRecord> => {
-    await saveTrip(database, {
+    await saveTrip(database, OWNER, {
       ...FIXTURE_CORE,
       id,
       fuelLoads: [{ id: `${id}-carga`, odometer: 100, liters: 10, amount: 1000 }],
@@ -677,8 +679,8 @@ test('la purga automática conserva 29 días y borra 30 y 31 días con cascada d
       tripId: id,
       concept: `Gasto ${id}`,
     }
-    await replaceAllExpenses(database, [expense])
-    assert.equal(await trashTrip(database, id, deletedAt), true)
+    await replaceAllExpenses(database, OWNER, [expense])
+    assert.equal(await trashTrip(database, OWNER, id, deletedAt), true)
     return expense
   }
 
@@ -689,14 +691,14 @@ test('la purga automática conserva 29 días y borra 30 y 31 días con cascada d
   const purgedCount = await purgeExpiredTrash(database, now)
   assert.equal(purgedCount, 2)
 
-  const remainingTrash = await listTrashTrips(database)
+  const remainingTrash = await listTrashTrips(database, OWNER)
   assert.deepStrictEqual(
     remainingTrash.map((trip) => trip.id),
     ['flete-29-dias'],
   )
   assert.deepStrictEqual(remainingTrash[0]?.expenses, [keptExpense])
 
-  const remainingExpenses = await listExpenses(database)
+  const remainingExpenses = await listExpenses(database, OWNER)
   assert.deepStrictEqual(remainingExpenses, [])
 
   const storedTrips = await database.select().from(trips)
