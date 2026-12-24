@@ -119,13 +119,13 @@ export function isUserDisabled(user: unknown, nowMs: number = Date.now()): boole
   return true
 }
 
-interface AuthErrorShape {
+export interface AuthErrorShape {
   statusCode?: number
   code?: string
   message?: string
 }
 
-function readAuthError(error: unknown): AuthErrorShape {
+export function readAuthError(error: unknown): AuthErrorShape {
   const record = asRecord(error)
   if (record === null) return {}
   const body = asRecord(record['body'])

@@ -23,6 +23,10 @@ import {
 } from './features/fletes/domainErrors.js';
 import { createExpenseRouter, createTripExpenseRouter } from './features/fletes/expenseRoutes.js';
 import { createTripRouter } from './features/fletes/tripRoutes.js';
+import {
+  createAdminUsersRouter,
+  createRequireAdmin,
+} from './features/users/adminUsersRoutes.js';
 
 /** Body of `GET /health`. */
 interface HealthResponse {
@@ -374,13 +378,14 @@ export function createApp(
     next();
   });
 
-  for (const mountPath of ['/expenses', '/trips'] as const) {
+  for (const mountPath of ['/expenses', '/trips', '/admin/users'] as const) {
     app.use(mountPath, (_req, res, next) => {
       res.locals.routeBase = mountPath;
       next();
     });
     app.use(mountPath, requireSession);
   }
+  app.use('/admin/users', createRequireAdmin());
 
   app.use(express.json({ limit: '100kb' }));
 
@@ -402,6 +407,7 @@ export function createApp(
   app.use('/expenses', createExpenseRouter(database));
   app.use('/trips', createTripExpenseRouter(database));
   app.use('/trips', createTripRouter(database));
+  app.use('/admin/users', createAdminUsersRouter(auth, mailer));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
