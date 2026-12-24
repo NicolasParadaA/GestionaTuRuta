@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { InputText } from 'primereact/inputtext'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { Spinner } from '../../../components/ui/LoadingSpinner'
 import { loginErrorMessageOf, sessionExpiredMessage } from '../data/authApi'
 import { useLoginMutation } from '../data/authQueries'
@@ -11,10 +11,11 @@ type LoginLocationState = {
 
 /**
  * Pantalla pública `/login`: tarjeta blanca centrada sobre fondo gris con la paleta nativa de
- * Tailwind, campos de 48 px, etiquetas accesibles «Usuario»/«Contraseña» y botón «Entrar» que se
- * deshabilita con spinner mientras la API responde. Un 401/400 muestra el aviso exacto de
- * credenciales incorrectas; si se llegó desde una API protegida con 401, se conserva el aviso de
- * sesión vencida en un `role="status"` separado del error del formulario (`role="alert"`).
+ * Tailwind, campos de 48 px, etiquetas accesibles «Correo»/«Contraseña» y botón «Entrar» que se
+ * deshabilita con spinner mientras la API responde. Un 401/400 muestra «Correo o contraseña
+ * incorrectos»; un 403 distingue correo sin verificar de cuenta desactivada. Si se llegó desde
+ * una API protegida con 401, se conserva el aviso de sesión vencida en un `role="status"`
+ * separado del error del formulario (`role="alert"`).
  */
 export function LoginScreen() {
   const location = useLocation()
@@ -24,7 +25,7 @@ export function LoginScreen() {
   const login = useLoginMutation()
   const submittingRef = useRef(false)
   const [submitting, setSubmitting] = useState(false)
-  const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const pending = submitting || login.isPending
@@ -37,7 +38,7 @@ export function LoginScreen() {
     setSubmitting(true)
     setError(null)
     try {
-      await login.mutateAsync({ username, password })
+      await login.mutateAsync({ email, password })
     } catch (loginError) {
       setError(loginErrorMessageOf(loginError))
     } finally {
@@ -57,7 +58,7 @@ export function LoginScreen() {
           Iniciar sesión
         </h1>
         <p className="mt-2 text-sm text-gray-600">
-          Ingresa con tu usuario y contraseña para continuar.
+          Ingresa con tu correo y contraseña para continuar.
         </p>
 
         {sessionExpired && (
@@ -77,21 +78,22 @@ export function LoginScreen() {
         >
           <div className="grid gap-2">
             <label
-              htmlFor="login-username"
+              htmlFor="login-email"
               className="text-sm leading-none font-medium text-gray-900"
             >
-              Usuario
+              Correo
             </label>
             <InputText
-              id="login-username"
+              id="login-email"
               className="h-12 w-full min-w-0"
-              type="text"
-              name="username"
-              autoComplete="username"
+              type="email"
+              name="email"
+              autoComplete="email"
+              inputMode="email"
               spellCheck={false}
-              value={username}
+              value={email}
               disabled={pending}
-              onChange={(event) => setUsername(event.currentTarget.value)}
+              onChange={(event) => setEmail(event.currentTarget.value)}
             />
           </div>
 
@@ -113,6 +115,13 @@ export function LoginScreen() {
               onChange={(event) => setPassword(event.currentTarget.value)}
             />
           </div>
+
+          <Link
+            to="/recuperar"
+            className="inline-flex min-h-12 items-center self-start text-sm font-medium text-blue-700 hover:underline"
+          >
+            ¿Olvidaste tu contraseña?
+          </Link>
 
           {error !== null && (
             <p

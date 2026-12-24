@@ -21,7 +21,7 @@ const pendingIfEmpty = (value: string): string => {
 }
 
 /**
- * Inicio: saludo con el `username` de la sesión, tres accesos a las tareas del cuaderno y
+ * Inicio: saludo con el `name` de la sesión, tres accesos a las tareas del cuaderno y
  * «Cerrar sesión» con confirmación solo en esta pantalla. En móvil cada tarjeta es un enlace
  * local; en escritorio la grilla de 12 columnas deja los accesos en 8 y «Para retomar» en 4.
  *
@@ -46,8 +46,9 @@ export function HomeScreen() {
   const latestDraft = latestDraftOf(trips)
   const summary = monthlySummaryOf(trips, expenses)
 
-  const greetingUsername = session.data?.username
-  const greeting = greetingUsername === undefined ? 'Hola' : `Hola, ${greetingUsername}`
+  const greetingName = session.data?.name.trim()
+  const greeting =
+    greetingName === undefined || greetingName === '' ? 'Hola' : `Hola, ${greetingName}`
   const monthName = formatMonthName()
   const totalSpent = formatMoney(summary.totalSpent)
 

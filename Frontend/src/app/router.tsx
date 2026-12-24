@@ -1,6 +1,9 @@
 import { createBrowserRouter } from 'react-router'
+import { ForgotPasswordScreen } from '../features/auth/ui/ForgotPasswordScreen'
 import { LoginRoute } from '../features/auth/ui/LoginRoute'
 import { RequireAuth } from '../features/auth/ui/RequireAuth'
+import { ResetPasswordScreen } from '../features/auth/ui/ResetPasswordScreen'
+import { VerifyEmailScreen } from '../features/auth/ui/VerifyEmailScreen'
 import { HomeScreen } from './HomeScreen'
 import { RootLayout } from './RootLayout'
 import {
@@ -28,6 +31,9 @@ import {
  */
 export const router = createBrowserRouter([
   { path: '/login', Component: LoginRoute },
+  { path: '/recuperar', Component: ForgotPasswordScreen },
+  { path: '/restablecer', Component: ResetPasswordScreen },
+  { path: '/verificar-correo', Component: VerifyEmailScreen },
   {
     path: '/',
     Component: RequireAuth,
