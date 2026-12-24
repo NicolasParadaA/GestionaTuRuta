@@ -10,22 +10,29 @@ npm run test:e2e
 The runner starts the Vite dev server on `http://localhost:5199` automatically and reuses an
 already running server, so `npm run dev -- --port 5199 --strictPort` may stay open in another
 terminal. Playwright also starts the Express API on port 3210 (`PLAYWRIGHT_API_PORT` to change it)
-against an isolated PostgreSQL schema per Playwright worker; Vite proxies `/trips`, `/expenses`
-and `/auth` to it.
+against an isolated PostgreSQL schema per Playwright worker; Vite proxies `/trips`, `/expenses`,
+`/auth` and `/admin` to it.
 
 Each worker gets a schema named `gestion_rutas_e2e_w<workerIndex>`. The fixtures
 (`e2e/fixtures.ts`) send the schema name in the `x-e2e-schema` header for browser and API requests,
 and an automatic fixture calls `POST /__e2e/reset` before every test so that worker's trips, fuel
-loads, advances and expenses start empty. Workers are isolated from each other and run in parallel
-using Playwright's default worker count; set `PLAYWRIGHT_WORKERS=1` (or another number) to override
-it. `global-teardown.ts` runs `npm run e2e:drop` when the suite ends, which drops every schema whose
+loads, advances, expenses, auth sessions, seeded accounts and captured mail start clean: the reset
+restores the seeded users and empties the per-schema in-memory mailbox. Only the E2E server exposes
+`GET /__e2e/mail` (same schema header) so specs can read captured verification/reset emails and
+extract links with `readCapturedMail`/`tokenFromMailLink`. Workers are isolated from each other
+and run in parallel using Playwright's default worker count; against the remote pooler set
+`PLAYWRIGHT_WORKERS=1` (or another number) to override it. `global-teardown.ts` runs
+`npm run e2e:drop` when the suite ends, which drops every schema whose
 name starts with `gestion_rutas_e2e`.
 
 Another automatic fixture authenticates every test through the real `POST /auth/login` with the
-E2E server credentials (`conductor` / `clave-de-prueba` by default, `E2E_AUTH_PASSWORD` or
-`AUTH_*` to override) and shares the `gestion_rutas_session` cookie between the API request context
-and the browser context. There is no production auth bypass; auth specs that need to start
-unauthenticated use `test.use({ autoLogin: false })`.
+seeded accounts from `Backend/src/scripts/e2e-server.ts`: the default non-admin
+`conductor@example.test` / `clave-de-prueba` (override with `E2E_AUTH_PASSWORD`), the verified
+admin `admin@example.test` / `clave-admin-prueba`, and the unverified
+`pendiente@example.test` / `clave-pendiente`. It shares Better Auth's
+`better-auth.session_token` cookie between the API request context and the browser context. There
+is no production auth bypass; auth specs that need to start unauthenticated use
+`test.use({ autoLogin: false })`.
 
 The Playwright web server passes `--bypass-lock` to Vite because Vite 8 keeps a per-project lock;
 that lets the suite use its own port even if a developer dev server is open on 5173.
@@ -53,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **175 tests across 47 spec files**. Pure domain rules live separately
+The E2E suite currently has **185 tests across 50 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -65,9 +72,17 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   installing the fixed clock; `trashTripViaApi` soft-deletes a seeded trip for trash specs.
 - **Login and session (`auth/`)**: `auth.spec.ts` covers the unauthenticated redirect with return
   path, wrong credentials, pending spinner, successful login and reload persistence, the Home
-  greeting using the `/auth/me` username, logout only on Inicio with confirmation/cancel and
+  greeting using the `/auth/me` `name`, logout only on Inicio with confirmation/cancel and
   clearing session/cache on desktop and mobile, retry after logout failure, and the
-  session-expired 401 redirect from a protected API.
+  session-expired 401 redirect from a protected API. `email-flows.spec.ts` covers recovery
+  (`/recuperar` → captured email → `/restablecer` → login with the new password), email
+  verification (`/verificar-correo` with a captured token), pending/unverified accounts, invalid
+  tokens and disabled accounts.
+- **Admin users (`users/`)**: `admin-users.spec.ts` covers the admin-only `/usuarios` screen:
+  listing, validation, creating a user (and requiring captured verification before login),
+  deactivating/reactivating, resetting a password with session revocation, resending verification,
+  self-deactivation protection, API errors and non-admin denial. `isolation.spec.ts` covers
+  per-user fleet isolation between the admin and default user through the UI/API.
 - **Browser startup cleanup**: `storage-cleanup.spec.ts` seeds the four old `localStorage` keys and
   an unrelated key before load, verifies the four are removed while the unrelated key stays, and
   that the API-backed «Mis fletes» keeps working. It also blocks `localStorage` before startup and

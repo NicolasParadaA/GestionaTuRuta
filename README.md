@@ -12,8 +12,9 @@ Aplicación web mobile-first para que un camionero registre sus fletes, abonos, 
 - **Saldo:** abonos, gastos y saldo de cada flete.
 - **«Terminar flete»:** los fletes se agrupan en «Sin terminar» y «Terminados»; un flete terminado se abre en solo lectura y protege sus datos y gastos hasta reabrirlo.
 - **Caché y datos solo por API:** las pantallas leen y escriben contra la API con TanStack Query; los datos antiguos de `localStorage` se eliminan al iniciar.
-- **Acceso propio:** login y sesión gestionados por la aplicación (sin Basic Auth en el borde), pensados para un único conductor/dispositivo.
-- **Inicio y sesión:** Inicio saluda con el usuario autenticado («Hola, {username}») sin placeholders de camión ni patente; «Cerrar sesión» aparece solo en Inicio y pide confirmación.
+- **Cuentas y datos propios:** autenticación con Better Auth (correo y contraseña, sesiones en PostgreSQL), sin registro público. Cada persona ve únicamente sus propios fletes, gastos, cargas de combustible, abonos y papelera; las cuentas las administra un administrador desde `/usuarios`, que gestiona cuentas sin ver datos de flota ajenos.
+- **Verificación y recuperación por correo:** las cuentas nuevas deben verificar su correo antes de iniciar sesión; la verificación y la recuperación de contraseña se envían por SMTP configurable (si falta SMTP, la API falla de forma segura).
+- **Inicio y sesión:** Inicio saluda con el nombre del usuario autenticado («Hola, {name}») sin placeholders de camión ni patente; «Cerrar sesión» aparece solo en Inicio y pide confirmación. La navegación muestra «Usuarios» solo para el rol administrador.
 
 ## Inicio rápido (desarrollo local)
 
@@ -28,37 +29,34 @@ cd Backend
 npm install
 ```
 
-Crea `Backend/.env` con la conexión y la configuración de autenticación. En desarrollo local puedes usar una URL local sin TLS estricto; en producción se exige `sslmode=verify-full` (ver [deploy/README.md](deploy/README.md)). Las tres variables `AUTH_*` son obligatorias también en desarrollo porque la API valida el entorno al arrancar:
+Crea `Backend/.env` con la conexión y la configuración de autenticación. En desarrollo local puedes usar una URL local sin TLS estricto; en producción se exige `sslmode=verify-full` (ver [deploy/README.md](deploy/README.md)). `AUTH_SESSION_SECRET` es obligatoria también en desarrollo porque la API valida el entorno al arrancar:
 
 ```dotenv
 NODE_ENV=development
 DATABASE_URL=postgresql://USUARIO:CONTRASENA@HOST:5432/BASE
-AUTH_USERNAME='<usuario-local>'
-AUTH_PASSWORD_HASH='scrypt$<salt_base64url>$<hash_base64url>'
 AUTH_SESSION_SECRET='<secreto-aleatorio-de-al-menos-32-caracteres>'
+AUTH_BASE_URL='http://localhost:5173'
 ```
 
-Genera el hash de tu contraseña local con el helper del backend (`hashPassword`, scrypt N=16384, r=8, p=1, keylen 64) leyendo la contraseña desde la entrada estándar, para que no quede en el historial ni en la lista de procesos (en bash/WSL/Git Bash):
+`AUTH_BASE_URL` es opcional (por defecto `http://localhost:5173`), debe ser una URL `http` o `https` válida y se usa como origen confiable y para armar los enlaces de los correos (`/verificar-correo?token=...` y `/restablecer?token=...`). El SMTP es opcional: si se configura alguna variable `SMTP_*`, `SMTP_HOST` y `SMTP_FROM` son obligatorias, `SMTP_PORT` vale `587` por defecto (rango 1–65535), `SMTP_SECURE` es `false` por defecto (`true`/`1` o `false`/`0`) y `SMTP_USER`/`SMTP_PASS` van juntas o se omiten ambas. Sin SMTP la API arranca, pero `forgot-password` y las acciones de administración que envían correo fallan de forma segura con `503 {"error":{"message":"Email service is not configured"}}`; las variables están documentadas en [`deploy/backend.env.example`](deploy/backend.env.example).
 
-```bash
-cd Backend
-npm run build
-read -rsp 'Contraseña: ' PW; echo
-printf '%s' "$PW" | node --input-type=module -e "import { hashPassword } from './dist/auth/password.js'; let s = ''; for await (const c of process.stdin) s += c; console.log(await hashPassword(s))"
-unset PW
-openssl rand -base64 48
-```
+Genera `AUTH_SESSION_SECRET` con `openssl rand -base64 48`. Las antiguas `AUTH_USERNAME` y `AUTH_PASSWORD_HASH` ya no se usan.
 
-Luego comprueba la conexión, aplica las migraciones y levanta la API:
+Luego comprueba la conexión, aplica las migraciones, crea el primer administrador y levanta la API:
 
 ```bash
 cd Backend
 npm run db:check
 npm run db:migrate
+read -rsp 'Contraseña inicial: ' PW; echo
+printf '%s' "$PW" | npx tsx src/scripts/createAdmin.ts --name 'Administración' --email 'admin@example.com'
+unset PW
 npm run dev
 ```
 
-La API escucha por defecto en `127.0.0.1:3000` (`HOST` y `PORT` configurables). El servidor de pruebas E2E (`npm run e2e:server`) completa credenciales de prueba conocidas cuando faltan `AUTH_*`; no las uses para desarrollo manual ni en producción.
+`createAdmin.ts` no tiene alias npm en `Backend/package.json`: se ejecuta con `npx tsx src/scripts/createAdmin.ts`. Acepta `--name/--email/--password`, las variables `ADMIN_NAME/ADMIN_EMAIL/ADMIN_PASSWORD` o la contraseña por entrada estándar (como en el ejemplo) para no dejarla en el historial; crea una cuenta `admin` ya verificada y falla de forma segura si el correo ya existe o los datos son inválidos. Requiere `DATABASE_URL` y `AUTH_SESSION_SECRET` y las tablas de autenticación migradas. Después, el administrador inicia sesión con ese correo y contraseña y crea las demás cuentas desde `/usuarios`.
+
+La API escucha por defecto en `127.0.0.1:3000` (`HOST` y `PORT` configurables). El servidor de pruebas E2E (`npm run e2e:server`) usa su propia configuración de autenticación y captura de correo para las pruebas; no lo uses para desarrollo manual ni en producción.
 
 ### Frontend
 
@@ -68,7 +66,7 @@ npm install
 npm run dev
 ```
 
-Vite sirve la app y proxea `/trips`, `/expenses` y `/auth` hacia `http://127.0.0.1:3000` (configurable con `API_PROXY_TARGET`). Abre la URL que indique Vite e inicia sesión con el `AUTH_USERNAME` y la contraseña que definiste en `Backend/.env`.
+Vite sirve la app y proxea `/trips`, `/expenses`, `/auth` y `/admin` hacia `http://127.0.0.1:3000` (configurable con `API_PROXY_TARGET`). Abre la URL que indique Vite e inicia sesión en `/login` con el correo y la contraseña de una cuenta creada con `createAdmin.ts` o desde `/usuarios`; no hay registro público.
 
 Para verificar el frontend:
 
@@ -81,12 +79,12 @@ npm run test:unit
 npm run test:e2e
 ```
 
-Si es la primera vez que ejecutas las pruebas E2E, instala Chromium: `npx playwright install chromium`. La suite E2E levanta su propio servidor Vite en el puerto 5199 y su propia API en el 3210; los detalles de puertos, workers y datos aislados están en [Frontend/e2e/README.md](Frontend/e2e/README.md).
+Si es la primera vez que ejecutas las pruebas E2E, instala Chromium: `npx playwright install chromium`. La suite E2E levanta su propio servidor Vite y su propia API con datos aislados por worker; cada prueba inicia sesión con el login real por correo y contraseña. Los detalles de puertos, workers y datos aislados están en [Frontend/e2e/README.md](Frontend/e2e/README.md).
 
 ## Stack
 
 - **Frontend:** React 19, TypeScript, Vite 8, React Router 8, Tailwind CSS 4, PrimeReact 10 (tema Lara Light Blue) con PrimeIcons 7 y TanStack Query 5 para la caché de datos de la API.
-- **Backend:** Express 5, TypeScript estricto, PostgreSQL gestionado en Supabase, Drizzle ORM, Zod, `postgres` y `dotenv`.
+- **Backend:** Express 5, TypeScript estricto, PostgreSQL gestionado en Supabase, Drizzle ORM, Better Auth (sesiones en PostgreSQL), nodemailer para SMTP, Zod, `postgres` y `dotenv`.
 - **Pruebas:** runner de Node (`tsx --test`) para dominio del frontend e integración del backend, y Playwright con Chromium para E2E.
 - **Despliegue:** OCI Ubuntu ARM64 con Docker Compose, Caddy interno y Caddy externo con HTTPS automático (ver [deploy/README.md](deploy/README.md)).
 
@@ -95,17 +93,19 @@ Si es la primera vez que ejecutas las pruebas E2E, instala Chromium: `npx playwr
 ```text
 Frontend/
   src/app/                 entrada, router, layout, barra superior y pantalla de inicio
-  src/features/auth/       cliente de /auth, consultas de sesión, login, puerta de rutas y logout
+  src/features/auth/       cliente de /auth, consultas de sesión, login, recuperación, verificación, puerta de rutas y logout
+  src/features/users/      cliente y pantalla de administración de usuarios (solo admin)
   src/features/fletes/     dominio, datos y UI de fletes, abonos, gastos y combustible
   src/components/ui/       estados de carga y error compartidos
   src/lib/                 fechas, números, limpieza de datos viejos y queryClient
   e2e/                     pruebas end-to-end por funcionalidad + support/ compartido
   tests/unit/              pruebas unitarias de dominio puro y helpers
 Backend/
-  src/auth/                configuración, hash scrypt, sesión HMAC, cookies y rutas /auth
+  src/auth/                configuración de Better Auth, correo SMTP, sesión y rutas /auth
   src/app.ts               armado de Express, middleware, rutas y manejo de errores
   src/features/fletes/     esquema Drizzle, validación Zod, repositorios y rutas HTTP
-  src/scripts/             migraciones, chequeo de base y servidor E2E
+  src/features/users/      API de administración /admin/users y guard de rol admin
+  src/scripts/             migraciones, chequeo de base, bootstrap de administrador y servidor E2E
   drizzle/                 migraciones SQL y metadatos de Drizzle
   tests/                   pruebas de integración (auth, fletes, gastos, HTTP, DB) con PostgreSQL
 deploy/
@@ -126,7 +126,7 @@ PRODUCT.md                 definición del producto
 
 El frontend es una SPA estática que se sirve por separado de la API. **La API es la única fuente de datos de negocio:** fletes, combustible, abonos y gastos se leen y guardan con `fetch` a través de los adaptadores de `Frontend/src/features/fletes/data/`. Al iniciar, la app elimina las claves antiguas de `localStorage` (`fletes.v1`, `gastos.v1`, `migracion.json`, `fletes-anidados.v1`); ninguna pantalla lee ni escribe datos de negocio en el navegador. Los datos viejos que queden no se migran ni se muestran.
 
-La API Express usa Drizzle sobre PostgreSQL. Las lecturas son `GET`; las listas de gastos se reemplazan con `PUT /expenses` y `PUT /trips/:tripId/expenses`; el estado terminado se cambia con `PUT /trips/:id/finished`. Eliminar un flete lo mueve a la papelera con `DELETE /trips/:id`, y desde `GET /trips/trash` se restaura con `POST /trips/:id/restore` o se borra definitivamente con `DELETE /trips/:id/permanent`. Los errores usan el sobre `{"error":{"message":"..."}}` y los cuerpos JSON tienen un límite de `100kb` (`400`/`413`/`415`). Cada respuesta incluye `X-Request-Id`, `X-Content-Type-Options: nosniff` y `Cache-Control: no-store`; los errores no controlados se registran como JSON con campos permitidos (sin PII ni SQL). El servidor maneja `SIGTERM`/`SIGINT` con drenado de peticiones y cierre de conexiones.
+La API Express usa Drizzle sobre PostgreSQL. Las lecturas son `GET`; las listas de gastos se reemplazan con `PUT /expenses` y `PUT /trips/:tripId/expenses`; el estado terminado se cambia con `PUT /trips/:id/finished`. Eliminar un flete lo mueve a la papelera con `DELETE /trips/:id`, y desde `GET /trips/trash` se restaura con `POST /trips/:id/restore` o se borra definitivamente con `DELETE /trips/:id/permanent`. Cada flete y gasto pertenece a su usuario: las rutas filtran por el usuario de la sesión y los registros de otro usuario se comportan como inexistentes (`404`/`409`/listas vacías), incluso para un administrador, que gestiona cuentas pero no obtiene acceso a datos de flota ajenos. Los errores usan el sobre `{"error":{"message":"..."}}` con mensajes de la API en inglés (por ejemplo `Invalid credentials`, `Not authenticated`, `Trip not found`); el frontend traduce los casos conocidos a copias es-CL. Los cuerpos JSON tienen un límite de `100kb` (`400`/`413`/`415`). Cada respuesta incluye `X-Request-Id`, `X-Content-Type-Options: nosniff` y `Cache-Control: no-store`; los errores no controlados se registran como JSON con campos permitidos (sin PII ni SQL). El servidor maneja `SIGTERM`/`SIGINT` con drenado de peticiones y cierre de conexiones.
 
 ### Caché y estados de carga
 
@@ -152,9 +152,12 @@ Eliminar un flete desde «Mis fletes» pide confirmación y lo mueve a la papele
 | --- | --- | --- |
 | `GET /health` | Público | Liveness: `200 {"status":"ok"}`. |
 | `GET /ready` | Público | Readiness: consulta PostgreSQL con timeout; `200 {"status":"ready"}` o `503 {"status":"not ready"}`. |
-| `POST /auth/login` | Público | Body `{username, password}`; `200 {"user":{"username":"..."}}` con cookie de sesión; body malformado `400 {"error":{"message":"Invalid credentials payload"}}`; credenciales incorrectas `401 {"error":{"message":"Invalid credentials"}}`. |
-| `GET /auth/me` | Público (según cookie) | `200 {"user":{"username":"..."}}` con sesión válida; si no, `401 {"error":{"message":"Not authenticated"}}`. |
-| `POST /auth/logout` | Público | `200 {"ok":true}` y limpia la cookie de sesión. |
+| `POST /auth/login` | Público | Body `{email, password}` (contraseña de 1 a 128 caracteres); `200 {"user":{"id","name","email","role","emailVerified"}}` y cookie de sesión en PostgreSQL; body malformado o inválido `400 {"error":{"message":"Invalid credentials payload"}}`; credenciales incorrectas o cuenta inexistente `401 {"error":{"message":"Invalid credentials"}}`; correo sin verificar `403 {"error":{"message":"Email not verified"}}`; cuenta desactivada `403 {"error":{"message":"User is disabled"}}`. |
+| `GET /auth/me` | Público (según cookie) | `200 {"user":{...}}` con sesión válida; sin sesión, cookie inválida o cuenta desactivada `401 {"error":{"message":"Not authenticated"}}`. |
+| `POST /auth/logout` | Público | `200 {"ok":true}`, revoca solo la sesión actual y limpia la cookie. |
+| `POST /auth/forgot-password` | Público | Body `{email}`; `200 {"ok":true}` con respuesta genérica exista o no la cuenta; payload inválido `400 {"error":{"message":"Invalid email payload"}}`; sin SMTP configurado `503 {"error":{"message":"Email service is not configured"}}`. Envía el enlace `/restablecer?token=...`. |
+| `POST /auth/reset-password` | Público | Body `{token, password}`; `200 {"ok":true}`; payload inválido `400 {"error":{"message":"Invalid reset payload"}}`; contraseña fuera de 8–128 caracteres `400 {"error":{"message":"Password must be between 8 and 128 characters"}}`; token inválido o expirado `400 {"error":{"message":"Invalid or expired reset token"}}`. El token es de un solo uso y expira; un restablecimiento exitoso revoca las sesiones existentes. |
+| `POST /auth/verify-email` | Público | Body `{token}`; `200 {"ok":true}`; token faltante, inválido o expirado `400 {"error":{"message":"Invalid or expired verification token"}}`. |
 | `GET /trips` | Sesión | Lista los fletes activos (excluye la papelera). |
 | `GET /trips/trash` | Sesión | Lista los fletes en papelera por borrado más reciente, con `deletedAt` y sus gastos. |
 | `GET /trips/:id` | Sesión | Devuelve un flete activo o `404 {"error":{"message":"Trip not found"}}`. |
@@ -167,28 +170,38 @@ Eliminar un flete desde «Mis fletes» pide confirmación y lo mueve a la papele
 | `PUT /trips/:tripId/expenses` | Sesión | Reemplaza los gastos de un flete activo; `404` si no existe o está en papelera y `409` si está terminado. |
 | `GET /expenses` | Sesión | Lista los gastos activos (excluye los de fletes en papelera). |
 | `PUT /expenses` | Sesión | Reemplaza los gastos activos (con merge/removidos) y conserva los de la papelera; `404` si un `tripId` resultante no está activo y `409` si un id entrante coincide con un gasto oculto. |
+| `GET /admin/users` | Sesión admin | Lista `{"users":[{"id","name","email","role","emailVerified","disabled","createdAt"}]}` ordenados por `createdAt` descendente y `id` ascendente como desempate. |
+| `POST /admin/users` | Sesión admin | Body `{name, email, password}`; `201 {"user":{...}}` y envía correo de verificación; `400 {"error":{"message":"Invalid user payload"}}`; correo duplicado `409 {"error":{"message":"An account with this email already exists"}}`; sin SMTP `503 {"error":{"message":"Email service is not configured"}}`; fallo al enviar el correo `502 {"error":{"message":"Could not send verification email"}}` (elimina la cuenta creada). |
+| `POST /admin/users/:id/deactivate` | Sesión admin | Desactiva la cuenta y revoca todas sus sesiones (`200 {"user":{...}}`); `400 {"error":{"message":"Cannot deactivate your own account"}}` si el admin intenta desactivarse; `404 {"error":{"message":"User not found"}}`. Es idempotente. |
+| `POST /admin/users/:id/reactivate` | Sesión admin | Reactiva la cuenta (`200 {"user":{...}}`); `404 {"error":{"message":"User not found"}}`. |
+| `POST /admin/users/:id/reset-password` | Sesión admin | Body `{password}`; `200 {"ok":true}` actualizando la contraseña y revocando todas las sesiones del usuario de forma atómica; `400 {"error":{"message":"Invalid password payload"}}`; `404 {"error":{"message":"User not found"}}`. |
+| `POST /admin/users/:id/resend-verification` | Sesión admin | Reenvía la verificación (`200 {"ok":true}`); `400 {"error":{"message":"Email is already verified"}}`; `404 {"error":{"message":"User not found"}}`; sin SMTP `503 {"error":{"message":"Email service is not configured"}}`; fallo de envío `502 {"error":{"message":"Could not send verification email"}}`. |
 
-Las rutas `/trips`, `/trips/*`, `/expenses` y `/expenses/*` exigen una cookie de sesión válida; sin ella o con un token manipulado o expirado responden `401 {"error":{"message":"Not authenticated"}}`. `/health`, `/ready` y `/auth/*` quedan públicos.
+Todas las rutas `/admin/users` y `/admin/users/*` exigen sesión válida (`401` si falta o es inválida) y rol `admin` (`403 {"error":{"message":"Forbidden"}}` para cuentas no administradoras); no existe endpoint de borrado de cuentas.
+
+Las rutas `/trips`, `/trips/*`, `/expenses`, `/expenses/*` y `/admin/users*` exigen una sesión válida; sin ella o con una cookie inválida o expirada responden `401 {"error":{"message":"Not authenticated"}}`. `/health`, `/ready` y `/auth/*` quedan públicos. Las rutas de fletes y gastos filtran por el usuario autenticado.
 
 ## Autenticación y sesión
 
-La autenticación la implementa la propia aplicación, no Caddy: no hay Basic Auth ni se reenvía una cabecera `Authorization` a la API. Además, en producción el borde valida la sesión con `forward_auth` contra `/auth/me` antes de proxyear `/trips*` y `/expenses*`, como defensa en profundidad ante un rollback solo del backend.
+La autenticación usa **Better Auth** sobre Drizzle/PostgreSQL con un facade propio en `/auth/*` que llama programáticamente a `auth.api.*`; no se monta el router HTTP nativo de Better Auth ni hay registro público (`disableSignUp`). Caddy no hace Basic Auth ni se reenvía `Authorization`; en producción el borde valida la sesión con `forward_auth` contra `/auth/me` antes de proxyear `/trips*`, `/expenses*` y `/admin*`, como defensa en profundidad ante un rollback solo del backend.
 
-- **Configuración obligatoria del backend:** `AUTH_USERNAME` (no vacío, máximo 100 caracteres), `AUTH_PASSWORD_HASH` con formato `scrypt$<salt_base64url>$<hash_base64url>` (scrypt N=16384, r=8, p=1, keylen 64) y `AUTH_SESSION_SECRET` de al menos 32 caracteres. La validación del entorno nunca imprime valores de secretos ni hashes.
-- **Contraseña y comparación:** `verifyPassword` usa scrypt y comparación en tiempo constante (`timingSafeEqual`); el login ejecuta el mismo trabajo aunque el usuario no exista o la contraseña sea incorrecta.
-- **Cookie de sesión:** nombre `gestion_rutas_session`, token stateless firmado con HMAC-SHA256, expiración de 7 días, `HttpOnly; SameSite=Lax; Path=/` y `Secure` cuando `NODE_ENV=production`.
-- **Frontend:** la ruta pública `/login` muestra la pantalla «Iniciar sesión» con «Usuario», «Contraseña», botón «Entrar» y el error «Usuario o contraseña incorrectos». Las rutas de la app (`/`, `/fletes`, `/fletes/nuevo`, `/fletes/:tripId/editar`, `/fletes/papelera`, `/gastos`) pasan por `RequireAuth`: mientras consulta `/auth/me` muestra «Cargando sesión»; si no hay sesión redirige a `/login` guardando la ruta original; si ya hay sesión, `/login` redirige a esa ruta o a Inicio. Un `401` de una API protegida devuelve a `/login` con el aviso «Tu sesión expiró. Inicia sesión nuevamente.». Inicio saluda con el `username` de la sesión («Hola, {username}»). El control «Cerrar sesión» aparece únicamente en Inicio (móvil y escritorio), pide confirmación antes de cerrar y, al confirmar, cierra la sesión en la API, limpia la caché de consultas y vuelve a `/login`.
-- **Generación de secretos y rotación:** el procedimiento de producción, con `hashPassword`, `openssl rand -base64 48` y la invalidación de sesiones al rotar `AUTH_SESSION_SECRET`, está en [deploy/README.md](deploy/README.md).
+- **Variables del backend:** `AUTH_SESSION_SECRET` obligatoria de al menos 32 caracteres; `AUTH_BASE_URL` opcional (default `http://localhost:5173`, URL `http`/`https` válida, sin barra final; se usa como origen confiable y para los enlaces de correo `/verificar-correo?token=...` y `/restablecer?token=...`). SMTP opcional: `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_SECURE` (default false), `SMTP_USER`/`SMTP_PASS` (juntas) y `SMTP_FROM`; si se define cualquier `SMTP_*`, `SMTP_HOST` y `SMTP_FROM` son obligatorios. La validación del entorno nunca imprime valores de secretos. `AUTH_USERNAME` y `AUTH_PASSWORD_HASH` ya no existen en el contrato.
+- **Sesiones y revocación:** las sesiones se guardan en PostgreSQL (`auth_sessions`); la cookie de sesión de Better Auth es `HttpOnly`, `SameSite=Lax` y `Secure` en producción. El logout revoca solo la sesión actual; desactivar una cuenta o restablecer su contraseña revoca todas sus sesiones; la recuperación de contraseña invalida las sesiones existentes.
+- **Correo y fallo seguro:** la verificación de correo y la recuperación usan tokens de un solo uso con expiración enviados por SMTP (nodemailer). Sin SMTP configurado, `forgot-password`, crear usuario y reenviar verificación responden `503 {"error":{"message":"Email service is not configured"}}` sin crear cuentas ni filtrar tokens; si el envío falla, la API responde de forma segura (`502` en las acciones admin; al crear un usuario, además se elimina la cuenta recién creada).
+- **Primer administrador y gestión de cuentas:** el primer `admin` se crea con `Backend/src/scripts/createAdmin.ts` (`npx tsx src/scripts/createAdmin.ts`), que lo deja verificado y listo para iniciar sesión. Luego el administrador crea, desactiva/reactiva, restablece contraseñas y reenvía verificaciones desde `/usuarios`; desactivar o restablecer la contraseña revoca las sesiones del usuario, no hay borrado de cuentas y el admin no puede desactivarse a sí mismo. El administrador no ve datos de flota de otros usuarios.
+- **Sobre de error y UI:** la API devuelve `{"error":{"message":"..."}}` con mensajes en inglés (por ejemplo `Invalid credentials`, `Not authenticated`, `Email not verified`, `User is disabled`); el frontend traduce los casos conocidos a copias es-CL (por ejemplo «Correo o contraseña incorrectos», «Debes verificar tu correo antes de iniciar sesión. Revisa tu bandeja de entrada.», «Tu cuenta está desactivada. Contacta al administrador.»).
+- **Frontend:** `/login` muestra «Iniciar sesión» con «Correo», «Contraseña», botón «Entrar» y el enlace «¿Olvidaste tu contraseña?» hacia `/recuperar`; un `401`/`400` muestra «Correo o contraseña incorrectos» y un `403` distingue correo sin verificar de cuenta desactivada. Las rutas públicas `/recuperar`, `/restablecer` (con `?token=...`, contraseña de 8 a 128 caracteres y confirmación) y `/verificar-correo` (con `?token=...`) completan recuperación y verificación. Las rutas de la app (`/`, `/fletes`, `/fletes/nuevo`, `/fletes/:tripId/editar`, `/fletes/papelera`, `/gastos`, `/usuarios`) pasan por `RequireAuth`: mientras consulta `/auth/me` muestra «Cargando sesión»; si no hay sesión redirige a `/login` guardando la ruta original; si ya hay sesión, `/login` redirige a esa ruta o a Inicio. Un `401` de una API protegida devuelve a `/login` con el aviso «Tu sesión expiró. Inicia sesión nuevamente.». `/usuarios` es solo para administradores (`RequireAdmin` redirige a `/` a quien no tiene rol `admin`), el destino «Usuarios» aparece en la navegación y en Inicio móvil solo para ese rol, e Inicio saluda con el nombre de la sesión («Hola, {name}»). El control «Cerrar sesión» aparece únicamente en Inicio (móvil y escritorio), pide confirmación antes de cerrar y, al confirmar, cierra la sesión en la API, limpia la caché de consultas y vuelve a `/login`.
+- **Generación de secretos y recuperación:** genera `AUTH_SESSION_SECRET` con `openssl rand -base64 48`; el procedimiento de producción para crear el primer administrador, configurar SMTP, restablecer contraseñas y revocar sesiones está en [deploy/README.md](deploy/README.md).
 
 ## Pruebas
 
 | Suite | Comando | Cobertura actual |
 | --- | --- | --- |
-| Backend | `cd Backend && npm test` | **170 pruebas** de configuración, entorno, base de datos, HTTP, observabilidad, migraciones, fletes, gastos, papelera y autenticación, contra esquemas temporales de PostgreSQL. |
-| Frontend unitario | `cd Frontend && npm run test:unit` | **97 pruebas** de dominio puro y helpers (estados, saldo, rendimiento, resumen mensual, orden, categorías, movimientos, fechas, números, sesión y logout). |
-| Frontend E2E | `cd Frontend && npm run test:e2e` | **175 pruebas en 47 archivos de spec** con Playwright/Chromium: login y sesión, logout con confirmación y reintento, saludo dinámico, caché, estados de carga, fletes terminados, papelera y retención, gastos, combustible, abonos, navegación y layouts. |
+| Backend | `cd Backend && npm test` | Pruebas de configuración, entorno, base de datos, HTTP, observabilidad, migraciones, fletes, gastos, papelera, autenticación con Better Auth y administración de usuarios, contra esquemas temporales de PostgreSQL. Los conteos vigentes se verifican con el comando. |
+| Frontend unitario | `cd Frontend && npm run test:unit` | **113 pruebas** de dominio puro y helpers (estados, saldo, rendimiento, resumen mensual, orden, categorías, movimientos, fechas, números, sesión, logout y gestión de usuarios). |
+| Frontend E2E | `cd Frontend && npm run test:e2e` | Pruebas con Playwright/Chromium: login real por correo y contraseña, recuperación y verificación de correo, gestión de usuarios, logout con confirmación y reintento, saludo dinámico, caché, estados de carga, fletes terminados, papelera y retención, gastos, combustible, abonos, navegación y layouts. Los conteos vigentes se verifican con el comando. |
 
-Las pruebas del backend usan conexiones y esquemas temporales propios y no tocan los datos reales. La suite E2E levanta la API Express y un esquema PostgreSQL aislado por worker (`gestion_rutas_e2e_w<N>`) que se crea, migra y borra por corrida; cada prueba se autentica con el login real (`POST /auth/login`) usando un fixture, sin bypass de producción. La ejecución local, puertos y variables de la suite están en [Frontend/e2e/README.md](Frontend/e2e/README.md).
+Las pruebas del backend usan conexiones y esquemas temporales propios y no tocan los datos reales. La suite E2E levanta la API Express y un esquema PostgreSQL aislado por worker (`gestion_rutas_e2e_w<N>`) que se crea, migra y borra por corrida; cada prueba inicia sesión con el login real (`POST /auth/login`) por correo y contraseña usando los fixtures, sin bypass de producción, y captura el correo en lugar de enviarlo por red. La ejecución local, puertos y variables de la suite están en [Frontend/e2e/README.md](Frontend/e2e/README.md).
 
 Verificaciones completas del frontend:
 
@@ -212,11 +225,11 @@ cd Backend
 npm run db:migrate
 ```
 
-El runner es idempotente: aplica solo pendientes, registra lo aplicado en `drizzle.__drizzle_migrations` y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción (omite índices válidos y elimina índices inválidos antes de reintentar). La migración `0006_add_trash_deleted_at` agrega `deleted_at` nullable a `trips` y `expenses`; en producción, respalda primero, aplícala con `npm run db:migrate` usando conexión directa o session/direct (puerto 5432, no el transaction pooler 6543) y luego recrea la API. La purga de la papelera corre en segundo plano después del arranque y cada hora con un try-lock no bloqueante. Para comprobar la conectividad antes de levantar la API está `npm run db:check`. El procedimiento de producción y rollback está en [deploy/README.md](deploy/README.md).
+El runner es idempotente: aplica solo pendientes, registra lo aplicado en `drizzle.__drizzle_migrations` y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción (omite índices válidos y elimina índices inválidos antes de reintentar). La migración `0006_add_trash_deleted_at` agrega `deleted_at` nullable a `trips` y `expenses`; `0007_create_auth_tables` crea las tablas de Better Auth (`auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`) y `0008_add_user_ownership` agrega `user_id` con FK e índice a `trips` y `expenses`. Si existieran fletes o gastos anteriores a 0008, la migración los asigna a una cuenta placeholder desactivada (`legacy-fleet-owner`) que se transfiere automáticamente al primer administrador cuando se crea su credencial; en este proyecto las tablas de flota de producción se verificaron vacías antes de la rama. El orden de despliegue es: backup verificado, aplicar migraciones (`0007` y `0008` incluidas) con `npm run db:migrate` usando conexión directa o session/direct (puerto 5432, no el transaction pooler 6543), reconstruir/recrear la API, crear el primer administrador si no existe y verificar `/health`, `/ready`, `/login` y que `/trips` y `/admin/users` sin sesión respondan `401`. La purga de la papelera corre en segundo plano después del arranque y cada hora con un try-lock no bloqueante. Para comprobar la conectividad antes de levantar la API está `npm run db:check`. El procedimiento de producción y rollback está en [deploy/README.md](deploy/README.md).
 
 ## Despliegue en producción
 
-El entorno real corre en una instancia **OCI Ubuntu ARM64** con dominio `gestionaturuta.duckdns.org` y Docker Compose en `/home/ubuntu/gestionaturuta`: una API Express en un contenedor interno (`gestionaturuta-api`, puerto 3000 nunca publicado) y un Caddy interno (`gestionaturuta-caddy`) detrás de un Caddy externo que renueva el certificado HTTPS de Let's Encrypt. La autenticación es la de la app (sin Basic Auth en Caddy), con rate limit en el borde de 60 eventos por minuto por IP y cabeceras CSP/seguridad. Hay backups automáticos diarios con prueba de restauración aislada y un chequeo de disponibilidad cada 10 minutos.
+El entorno real corre en una instancia **OCI Ubuntu ARM64** con dominio `gestionaturuta.duckdns.org` y Docker Compose en `/home/ubuntu/gestionaturuta`: una API Express en un contenedor interno (`gestionaturuta-api`, puerto 3000 nunca publicado) y un Caddy interno (`gestionaturuta-caddy`) detrás de un Caddy externo que renueva el certificado HTTPS de Let's Encrypt. La autenticación es la de la app (Better Auth con login por correo y contraseña, sin Basic Auth en Caddy), con rate limit en el borde de 60 eventos por minuto por IP, `forward_auth` para las rutas protegidas y cabeceras CSP/seguridad. Hay backups automáticos diarios con prueba de restauración aislada y un chequeo de disponibilidad cada 10 minutos.
 
 El runbook operativo completo —arquitectura real, secretos y rotación, comandos de Compose, validación y recarga de Caddy, backups y restauración, monitoreo, reinicio y rollback— está en [deploy/README.md](deploy/README.md).
 

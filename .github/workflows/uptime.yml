@@ -39,7 +39,7 @@ jobs:
 
           login_body="$(mktemp)"
           trap 'rm -f "$login_body"' EXIT
-          login_status="$(curl --silent --show-error --max-time 15 -o "$login_body" -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{"username":"__uptime_probe__","password":"__uptime_probe__"}' "$base/auth/login")"
+          login_status="$(curl --silent --show-error --max-time 15 -o "$login_body" -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{"email":"uptime-probe@example.invalid","password":"__uptime_probe__"}' "$base/auth/login")"
           test "$login_status" = '401'
           test "$(<"$login_body")" = '{"error":{"message":"Invalid credentials"}}'
 
