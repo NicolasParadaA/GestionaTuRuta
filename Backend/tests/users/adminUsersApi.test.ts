@@ -696,36 +696,84 @@ test('reset-password no cambia la clave si falla la revocación de sesiones', as
   const targetLogin = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
   assert.equal(targetLogin.status, 200)
   const oldCookie = cookiePairFrom(targetLogin)
-  await database.execute(sql`
-    create or replace function fail_session_delete() returns trigger
-    language plpgsql as $$ begin raise exception 'session revocation failed'; end $$
-  `)
-  await database.execute(sql`
-    create trigger fail_session_delete before delete on auth_sessions
-    for each row execute function fail_session_delete()
-  `)
+  try {
+    await database.execute(sql`
+      create or replace function fail_session_delete() returns trigger
+      language plpgsql as $$ begin raise exception 'session revocation failed'; end $$
+    `)
+    await database.execute(sql`
+      create trigger fail_session_delete before delete on auth_sessions
+      for each row execute function fail_session_delete()
+    `)
 
-  const newPassword = 'nueva-clave-123'
-  const reset = await postJson(
-    baseUrl,
-    `/admin/users/${TEST_AUTH_USER_ID}/reset-password`,
-    { password: newPassword },
-    adminCookie,
-  )
-  assert.equal(reset.status, 500)
-  assert.deepStrictEqual(await reset.json(), {
-    error: { message: 'Internal Server Error' },
-  })
+    const newPassword = 'nueva-clave-123'
+    const reset = await postJson(
+      baseUrl,
+      `/admin/users/${TEST_AUTH_USER_ID}/reset-password`,
+      { password: newPassword },
+      adminCookie,
+    )
+    assert.equal(reset.status, 500)
+    assert.deepStrictEqual(await reset.json(), {
+      error: { message: 'Internal Server Error' },
+    })
+    assert.equal(await countSessions(database, TEST_AUTH_USER_ID), 1)
+    assert.equal((await getJson(baseUrl, '/trips', oldCookie)).status, 200)
+
+    const oldPasswordLogin = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+    assert.equal(oldPasswordLogin.status, 200)
+    const newPasswordLogin = await login(baseUrl, TEST_AUTH_EMAIL, newPassword)
+    assert.equal(newPasswordLogin.status, 401)
+    assert.deepStrictEqual(await newPasswordLogin.json(), {
+      error: { message: 'Invalid credentials' },
+    })
+  } finally {
+    await database.execute(sql`drop trigger if exists fail_session_delete on auth_sessions`)
+    await database.execute(sql`drop function if exists fail_session_delete()`)
+  }
+})
+
+test('reset-password no cambia la clave ni revoca sesiones si falla la actualización de contraseña', async (t) => {
+  const { baseUrl, database, adminCookie } = await setupAdminApp(t)
+  const targetLogin = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+  assert.equal(targetLogin.status, 200)
+  const oldCookie = cookiePairFrom(targetLogin)
   assert.equal(await countSessions(database, TEST_AUTH_USER_ID), 1)
-  assert.equal((await getJson(baseUrl, '/trips', oldCookie)).status, 200)
+  try {
+    await database.execute(sql`
+      create or replace function fail_account_update() returns trigger
+      language plpgsql as $$ begin raise exception 'password update failed'; end $$
+    `)
+    await database.execute(sql`
+      create trigger fail_account_update before update on auth_accounts
+      for each row execute function fail_account_update()
+    `)
 
-  const oldPasswordLogin = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
-  assert.equal(oldPasswordLogin.status, 200)
-  const newPasswordLogin = await login(baseUrl, TEST_AUTH_EMAIL, newPassword)
-  assert.equal(newPasswordLogin.status, 401)
-  assert.deepStrictEqual(await newPasswordLogin.json(), {
-    error: { message: 'Invalid credentials' },
-  })
+    const newPassword = 'nueva-clave-123'
+    const reset = await postJson(
+      baseUrl,
+      `/admin/users/${TEST_AUTH_USER_ID}/reset-password`,
+      { password: newPassword },
+      adminCookie,
+    )
+    assert.equal(reset.status, 500)
+    assert.deepStrictEqual(await reset.json(), {
+      error: { message: 'Internal Server Error' },
+    })
+    assert.equal(await countSessions(database, TEST_AUTH_USER_ID), 1)
+    assert.equal((await getJson(baseUrl, '/trips', oldCookie)).status, 200)
+
+    const oldPasswordLogin = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+    assert.equal(oldPasswordLogin.status, 200)
+    const newPasswordLogin = await login(baseUrl, TEST_AUTH_EMAIL, newPassword)
+    assert.equal(newPasswordLogin.status, 401)
+    assert.deepStrictEqual(await newPasswordLogin.json(), {
+      error: { message: 'Invalid credentials' },
+    })
+  } finally {
+    await database.execute(sql`drop trigger if exists fail_account_update on auth_accounts`)
+    await database.execute(sql`drop function if exists fail_account_update()`)
+  }
 })
 
 test('resend-verification maneja desconocidos, verificados y envía un token que completa la verificación', async (t) => {

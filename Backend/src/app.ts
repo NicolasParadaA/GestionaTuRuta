@@ -407,7 +407,7 @@ export function createApp(
   app.use('/expenses', createExpenseRouter(database));
   app.use('/trips', createTripExpenseRouter(database));
   app.use('/trips', createTripRouter(database));
-  app.use('/admin/users', createAdminUsersRouter(auth, mailer));
+  app.use('/admin/users', createAdminUsersRouter(auth, mailer, database));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

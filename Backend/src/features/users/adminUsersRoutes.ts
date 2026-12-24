@@ -1,5 +1,7 @@
 import { Router, type NextFunction, type RequestHandler, type Response } from 'express'
 import { z } from 'zod'
+import { sql } from 'drizzle-orm'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { isMailerConfigured, type Mailer } from '../../auth/mailer.js'
 import {
   authenticatedUserId,
@@ -156,6 +158,7 @@ export function createRequireAdmin(): RequestHandler {
 export function createAdminUsersRouter(
   auth: AuthInstance,
   mailer: Mailer,
+  database: PostgresJsDatabase,
 ): Router {
   const router = Router()
 
@@ -255,16 +258,34 @@ export function createAdminUsersRouter(
     }
 
     const targetId = req.params.id
-    const headers = requestHeadersFromExpress(req)
     try {
-      await auth.api.revokeUserSessions({
-        body: { userId: targetId },
-        headers,
+      const context = await auth.$context
+      const hashedPassword = await context.password.hash(parsed.data.password)
+      const outcome = await database.transaction(async (tx) => {
+        const lockedUsers = (await tx.execute(sql`
+          select id from auth_users where id = ${targetId} for update
+        `)) as unknown as Array<{ id: string }>
+        if (lockedUsers.length === 0) return 'not_found' as const
+
+        const updatedAccounts = (await tx.execute(sql`
+          update auth_accounts
+          set password = ${hashedPassword}, updated_at = now()
+          where user_id = ${targetId} and provider_id = 'credential'
+          returning id
+        `)) as unknown as Array<{ id: string }>
+        if (updatedAccounts.length === 0) {
+          throw new Error('Credential account not found')
+        }
+
+        await tx.execute(sql`
+          delete from auth_sessions where user_id = ${targetId}
+        `)
+        return 'ok' as const
       })
-      await auth.api.setUserPassword({
-        body: { userId: targetId, newPassword: parsed.data.password },
-        headers,
-      })
+      if (outcome === 'not_found') {
+        res.status(404).json(USER_NOT_FOUND_BODY)
+        return
+      }
       res.status(200).json({ ok: true })
     } catch (error) {
       sendAdminAuthError(error, res, next)
