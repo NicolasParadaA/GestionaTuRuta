@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { sql } from 'drizzle-orm'
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import postgres from 'postgres'
 import { createApp } from '../../src/app.js'
 import { parseAuthEnv } from '../../src/auth/config.js'
 import { createAuth } from '../../src/auth/server.js'
 import type { Mailer } from '../../src/auth/mailer.js'
+import { parseDatabaseEnv } from '../../src/env.js'
+import {
+  createDatabaseClient,
+  createPostgresOptions,
+} from '../../src/postgresConfig.js'
 import {
   TEST_AUTH_BASE_URL,
   TEST_AUTH_EMAIL,
@@ -500,6 +506,275 @@ test('sin SMTP configurado forgot-password responde 503 seguro y usuarios desact
   assert.equal(me.status, 401)
   const trips = await fetch(`${baseUrl}/trips`, { headers: { Cookie: cookie } })
   assert.equal(trips.status, 401)
+})
+
+test('reset-password autoservicio y un login en vuelo se serializan y el login no deja sesión viva', async (t) => {
+  const LOCK_A = 918274
+  const LOCK_B = 564739
+  const testDatabase = await createTestDatabase('test_auth_self_reset_login_race')
+  const schemaRows = (await testDatabase.database.execute(
+    sql`select current_schema() as schema`,
+  )) as unknown as Array<{ schema?: unknown }>
+  const schema = schemaRows[0]?.schema
+  assert.ok(typeof schema === 'string' && schema !== '')
+  const dbEnv = parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' })
+  const appClient = postgres(dbEnv.DATABASE_URL, {
+    ...createPostgresOptions(dbEnv, { max: 4, onnotice: () => {} }),
+    connection: { search_path: `"${schema.replaceAll('"', '""')}"` },
+  })
+  const appDatabase = drizzle(appClient)
+  const captured = createCapturedMailer()
+  const app = createApp(appDatabase, { mailer: captured.mailer, env: testEnv() })
+  const server = await startTestServer(app)
+  const locker = createDatabaseClient(dbEnv, { max: 1, onnotice: () => {} })
+  t.after(async () => {
+    await server.close()
+    await locker.end({ timeout: 5 })
+    await appClient.end({ timeout: 5 })
+    await testDatabase.drop()
+  })
+
+  const requestReset = await postJson(server.baseUrl, '/auth/forgot-password', {
+    email: TEST_AUTH_EMAIL,
+  })
+  assert.equal(requestReset.status, 200)
+  assert.deepStrictEqual(await requestReset.json(), { ok: true })
+  assert.equal(captured.messages.length, 1)
+  const message = captured.messages[0]
+  assert.ok(message)
+  const resetToken = extractLinkToken(message.text, '/restablecer')
+  const newPassword = 'nueva-clave-race-123'
+
+  let resetPromise: Promise<Response> | undefined
+  let loginPromise: Promise<Response> | undefined
+  let loginSettled = false
+  try {
+    await testDatabase.database.execute(sql`
+      create or replace function block_self_reset_account_update() returns trigger
+      language plpgsql as $$ begin perform pg_advisory_xact_lock(918274, 564739); return new; end $$
+    `)
+    await testDatabase.database.execute(sql`
+      create trigger block_self_reset_account_update before update on auth_accounts
+      for each row execute function block_self_reset_account_update()
+    `)
+    await locker.unsafe(`select pg_advisory_lock(${LOCK_A}, ${LOCK_B})`)
+
+    resetPromise = postJson(server.baseUrl, '/auth/reset-password', {
+      token: resetToken,
+      password: newPassword,
+    })
+    const resetDeadline = Date.now() + 5000
+    let resetBlocked = false
+    while (!resetBlocked && Date.now() < resetDeadline) {
+      const rows = (await testDatabase.database.execute(sql`
+        select count(*)::int as count from pg_locks
+        where locktype = 'advisory' and not granted
+          and classid = ${LOCK_A} and objid = ${LOCK_B}
+      `)) as unknown as Array<{ count?: unknown }>
+      resetBlocked = Number(rows[0]?.count ?? 0) > 0
+      if (!resetBlocked) await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    assert.equal(resetBlocked, true, 'el reset quedó bloqueado antes de actualizar la contraseña')
+
+    loginPromise = login(server.baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD).finally(
+      () => {
+        loginSettled = true
+      },
+    )
+    const loginDeadline = Date.now() + 5000
+    let loginBlockedOnUserRow = false
+    while (!loginSettled && !loginBlockedOnUserRow && Date.now() < loginDeadline) {
+      const rows = (await testDatabase.database.execute(sql`
+        select count(*)::int as count
+        from pg_stat_activity
+        where state = 'active'
+          and wait_event_type = 'Lock'
+          and query ilike '%auth_sessions%'
+          and (query ilike '%insert into%' or query ilike '%for update%')
+      `)) as unknown as Array<{ count?: unknown }>
+      loginBlockedOnUserRow = Number(rows[0]?.count ?? 0) > 0
+      if (!loginBlockedOnUserRow) await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    assert.equal(
+      loginSettled || loginBlockedOnUserRow,
+      true,
+      'el login en vuelo alcanzó la serialización o terminó',
+    )
+
+    await locker.unsafe(`select pg_advisory_unlock(${LOCK_A}, ${LOCK_B})`)
+    const reset = await resetPromise
+    resetPromise = undefined
+    assert.equal(reset.status, 200)
+    assert.deepStrictEqual(await reset.json(), { ok: true })
+
+    const racedLogin = await loginPromise
+    loginPromise = undefined
+    const racedSetCookie = racedLogin.headers.getSetCookie?.()[0]?.split(';')[0]
+    const meWithRacedCookie = await fetch(`${server.baseUrl}/auth/me`, {
+      headers: racedSetCookie === undefined ? {} : { Cookie: racedSetCookie },
+    })
+    assert.equal(meWithRacedCookie.status, 401)
+    assert.equal(racedLogin.status, 401)
+    assert.deepStrictEqual(await racedLogin.json(), {
+      error: { message: 'Invalid credentials' },
+    })
+    assert.equal(racedLogin.headers.get('set-cookie'), null)
+    assert.equal(await countSessions(testDatabase.database, TEST_AUTH_USER_ID), 0)
+
+    const oldPasswordLogin = await login(server.baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+    assert.equal(oldPasswordLogin.status, 401)
+    const newPasswordLogin = await login(server.baseUrl, TEST_AUTH_EMAIL, newPassword)
+    assert.equal(newPasswordLogin.status, 200)
+
+    const reusedToken = await postJson(server.baseUrl, '/auth/reset-password', {
+      token: resetToken,
+      password: 'otra-clave-segura-123',
+    })
+    assert.equal(reusedToken.status, 400)
+    assert.deepStrictEqual(await reusedToken.json(), {
+      error: { message: 'Invalid or expired reset token' },
+    })
+  } finally {
+    await locker.unsafe(`select pg_advisory_unlock(${LOCK_A}, ${LOCK_B})`).catch(() => undefined)
+    if (resetPromise !== undefined) await resetPromise.catch(() => undefined)
+    if (loginPromise !== undefined) await loginPromise.catch(() => undefined)
+    await testDatabase.database.execute(
+      sql`drop trigger if exists block_self_reset_account_update on auth_accounts`,
+    )
+    await testDatabase.database.execute(
+      sql`drop function if exists block_self_reset_account_update()`,
+    )
+  }
+})
+
+test('reset-password autoservicio conserva token y contraseña si falla la actualización o la revocación', async (t) => {
+  const captured = createCapturedMailer()
+  const { baseUrl, database } = await setupApp(t, { mailer: captured.mailer })
+  const oldLogin = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+  assert.equal(oldLogin.status, 200)
+  const oldCookie = cookiePairFrom(oldLogin)
+  assert.equal(await countSessions(database), 1)
+
+  const requestReset = await postJson(baseUrl, '/auth/forgot-password', {
+    email: TEST_AUTH_EMAIL,
+  })
+  assert.equal(requestReset.status, 200)
+  const message = captured.messages[0]
+  assert.ok(message)
+  const token = extractLinkToken(message.text, '/restablecer')
+  const newPassword = 'nueva-clave-rollback-123'
+
+  try {
+    await database.execute(sql`
+      create or replace function fail_self_reset_account_update() returns trigger
+      language plpgsql as $$ begin raise exception 'password update failed'; end $$
+    `)
+    await database.execute(sql`
+      create trigger fail_self_reset_account_update before update on auth_accounts
+      for each row execute function fail_self_reset_account_update()
+    `)
+    const failedUpdate = await postJson(baseUrl, '/auth/reset-password', {
+      token,
+      password: newPassword,
+    })
+    assert.equal(failedUpdate.status, 500)
+    assert.deepStrictEqual(await failedUpdate.json(), {
+      error: { message: 'Internal Server Error' },
+    })
+    assert.equal(await countSessions(database), 1)
+    const meAfterFailedUpdate = await fetch(`${baseUrl}/auth/me`, {
+      headers: { Cookie: oldCookie },
+    })
+    assert.equal(meAfterFailedUpdate.status, 200)
+    const oldPasswordStillValid = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+    assert.equal(oldPasswordStillValid.status, 200)
+    assert.equal(await countSessions(database), 2)
+  } finally {
+    await database.execute(
+      sql`drop trigger if exists fail_self_reset_account_update on auth_accounts`,
+    )
+    await database.execute(sql`drop function if exists fail_self_reset_account_update()`)
+  }
+
+  try {
+    await database.execute(sql`
+      create or replace function fail_self_reset_session_delete() returns trigger
+      language plpgsql as $$ begin raise exception 'session revocation failed'; end $$
+    `)
+    await database.execute(sql`
+      create trigger fail_self_reset_session_delete before delete on auth_sessions
+      for each row execute function fail_self_reset_session_delete()
+    `)
+    const failedDelete = await postJson(baseUrl, '/auth/reset-password', {
+      token,
+      password: newPassword,
+    })
+    assert.equal(failedDelete.status, 500)
+    assert.deepStrictEqual(await failedDelete.json(), {
+      error: { message: 'Internal Server Error' },
+    })
+    assert.equal(await countSessions(database), 2)
+  } finally {
+    await database.execute(
+      sql`drop trigger if exists fail_self_reset_session_delete on auth_sessions`,
+    )
+    await database.execute(sql`drop function if exists fail_self_reset_session_delete()`)
+  }
+
+  const reset = await postJson(baseUrl, '/auth/reset-password', {
+    token,
+    password: newPassword,
+  })
+  assert.equal(reset.status, 200)
+  assert.deepStrictEqual(await reset.json(), { ok: true })
+  assert.equal(await countSessions(database), 0)
+  const revoked = await fetch(`${baseUrl}/auth/me`, { headers: { Cookie: oldCookie } })
+  assert.equal(revoked.status, 401)
+  const oldPassword = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+  assert.equal(oldPassword.status, 401)
+  const newPasswordLogin = await login(baseUrl, TEST_AUTH_EMAIL, newPassword)
+  assert.equal(newPasswordLogin.status, 200)
+})
+
+test('dos resets concurrentes con el mismo token producen un 200 y un 400', async (t) => {
+  const captured = createCapturedMailer()
+  const { baseUrl } = await setupApp(t, { mailer: captured.mailer })
+  const requestReset = await postJson(baseUrl, '/auth/forgot-password', {
+    email: TEST_AUTH_EMAIL,
+  })
+  assert.equal(requestReset.status, 200)
+  const message = captured.messages[0]
+  assert.ok(message)
+  const token = extractLinkToken(message.text, '/restablecer')
+  const passwordA = 'clave-concurrente-a-123'
+  const passwordB = 'clave-concurrente-b-123'
+  const [responseA, responseB] = await Promise.all([
+    postJson(baseUrl, '/auth/reset-password', { token, password: passwordA }),
+    postJson(baseUrl, '/auth/reset-password', { token, password: passwordB }),
+  ])
+  const outcomes = [
+    { password: passwordA, response: responseA },
+    { password: passwordB, response: responseB },
+  ]
+  const successes = outcomes.filter((outcome) => outcome.response.status === 200)
+  const failures = outcomes.filter((outcome) => outcome.response.status !== 200)
+  assert.equal(successes.length, 1)
+  assert.equal(failures.length, 1)
+  const winner = successes[0]
+  const loser = failures[0]
+  assert.ok(winner)
+  assert.ok(loser)
+  assert.deepStrictEqual(await winner.response.json(), { ok: true })
+  assert.equal(loser.response.status, 400)
+  assert.deepStrictEqual(await loser.response.json(), {
+    error: { message: 'Invalid or expired reset token' },
+  })
+  const oldPassword = await login(baseUrl, TEST_AUTH_EMAIL, TEST_AUTH_PASSWORD)
+  assert.equal(oldPassword.status, 401)
+  const winningPassword = await login(baseUrl, TEST_AUTH_EMAIL, winner.password)
+  assert.equal(winningPassword.status, 200)
+  const losingPassword = await login(baseUrl, TEST_AUTH_EMAIL, loser.password)
+  assert.equal(losingPassword.status, 401)
 })
 
 test('en producción la cookie de sesión es Secure', async (t) => {

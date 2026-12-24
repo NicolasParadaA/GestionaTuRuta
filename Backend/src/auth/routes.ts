@@ -5,6 +5,7 @@ import {
   type RequestHandler,
   type Response,
 } from 'express'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
@@ -427,10 +428,65 @@ export function createAuthRouter(
     }
 
     try {
-      await auth.api.resetPassword({
-        body: { newPassword: password, token },
-        headers: requestHeadersFromExpress(req),
+      const context = await auth.$context
+      const hashedPassword = await context.password.hash(password)
+      const identifier = `reset-password:${token}`
+      const outcome = await database.transaction(async (tx) => {
+        const verificationRows = (await tx.execute(sql`
+          select value, (expires_at > now()) as valid
+          from auth_verifications
+          where identifier = ${identifier}
+          order by created_at desc
+          limit 1
+          for update
+        `)) as unknown as Array<{ value?: unknown; valid?: unknown }>
+        const verification = verificationRows[0]
+        if (
+          verification === undefined ||
+          verification.valid !== true ||
+          typeof verification.value !== 'string' ||
+          verification.value === ''
+        ) {
+          return 'invalid' as const
+        }
+
+        const userId = verification.value
+        const lockedUsers = (await tx.execute(sql`
+          select id from auth_users where id = ${userId} for update
+        `)) as unknown as Array<{ id: string }>
+        if (lockedUsers.length === 0) return 'invalid' as const
+
+        await tx.execute(sql`
+          delete from auth_verifications where identifier = ${identifier}
+        `)
+        await tx.execute(sql`
+          delete from auth_sessions where user_id = ${userId}
+        `)
+        const updatedAccounts = (await tx.execute(sql`
+          update auth_accounts
+          set password = ${hashedPassword}, updated_at = now()
+          where user_id = ${userId}
+            and provider_id = 'credential'
+            and account_id = ${userId}
+          returning id
+        `)) as unknown as Array<{ id: string }>
+        if (updatedAccounts.length === 0) {
+          await tx.execute(sql`
+            insert into auth_accounts (
+              id, account_id, provider_id, user_id, password, created_at, updated_at
+            )
+            values (
+              ${randomUUID()}, ${userId}, 'credential', ${userId},
+              ${hashedPassword}, now(), now()
+            )
+          `)
+        }
+        return 'ok' as const
       })
+      if (outcome === 'invalid') {
+        res.status(400).json(INVALID_RESET_TOKEN_BODY)
+        return
+      }
       res.status(200).json({ ok: true })
     } catch (error) {
       const authError = readAuthError(error)
