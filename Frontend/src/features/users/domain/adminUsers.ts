@@ -45,6 +45,7 @@ export const invalidNameMessage = 'Ingresa el nombre del usuario.'
 export const longNameMessage = `El nombre no puede superar los ${userNameMaxLength} caracteres.`
 export const invalidEmailMessage = 'Ingresa un correo válido.'
 export const invalidPasswordMessage = `La contraseña debe tener entre ${passwordMinLength} y ${passwordMaxLength} caracteres.`
+export const passwordHintMessage = `Mínimo ${passwordMinLength} caracteres.`
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u
 
@@ -108,17 +109,6 @@ export function resendVerificationStateOf(
     disabled: resendingId !== null,
     pending: resendingId === userId,
   }
-}
-
-/** Finds the account matching an email after reconciling the list, if it exists. */
-export function findCreatedUserByEmail(
-  users: readonly AdminUser[],
-  email: string,
-): AdminUser | null {
-  const normalizedEmail = email.trim().toLowerCase()
-  return (
-    users.find((user) => user.email.trim().toLowerCase() === normalizedEmail) ?? null
-  )
 }
 
 /** Validates a new user form and trims the name and email before sending them to the API. */

@@ -19,18 +19,21 @@ import {
   adminUsersErrorMessageOf,
   adminUsersSuccessMessages,
   createUserFailureKindOf,
+  createUserReconcileFailedMessage,
   createUserUncertainMessage,
+  normalizeAdminUsersErrorCode,
 } from '../../src/features/users/data/adminUsersErrors'
+import { runCreateUserAttempt } from '../../src/features/users/data/createUserAttempt'
 import {
   actionsForUser,
   canAccessAdminUsers,
-  findCreatedUserByEmail,
   formatCreatedAt,
   invalidEmailMessage,
   invalidNameMessage,
   invalidPasswordMessage,
   isAdminRole,
   longNameMessage,
+  passwordHintMessage,
   passwordMaxLength,
   passwordMinLength,
   resendVerificationStateOf,
@@ -143,6 +146,12 @@ test('validateNewUserInput valida nombre, correo y contraseña con mensajes es-C
     invalidPasswordMessage,
     'La contraseña debe tener entre 8 y 128 caracteres.',
   )
+  strictEqual(
+    invalidPasswordMessage,
+    `La contraseña debe tener entre ${passwordMinLength} y ${passwordMaxLength} caracteres.`,
+  )
+  strictEqual(passwordHintMessage, 'Mínimo 8 caracteres.')
+  strictEqual(passwordHintMessage, `Mínimo ${passwordMinLength} caracteres.`)
 
   deepStrictEqual(
     validateNewUserInput({
@@ -353,6 +362,24 @@ test('adminUsersErrorMessageOf clasifica por código estable y tolera códigos d
     ),
     'No pudimos restablecer la contraseña. Inténtalo de nuevo.',
   )
+  strictEqual(
+    adminUsersErrorMessageOf(
+      codedHttpError(400, adminUsersErrorCodes.invalidPasswordPayload),
+      'resetPassword',
+    ),
+    invalidPasswordMessage,
+  )
+})
+
+test('normalizeAdminUsersErrorCode conserva códigos futuros desconocidos sin cerrar la unión', () => {
+  strictEqual(normalizeAdminUsersErrorCode(null), null)
+  strictEqual(normalizeAdminUsersErrorCode(undefined), null)
+  strictEqual(normalizeAdminUsersErrorCode('   '), null)
+  strictEqual(normalizeAdminUsersErrorCode('  Unknown_Future_Code \n'), 'unknown_future_code')
+  strictEqual(
+    new AdminUsersHttpError('x', { status: 400, code: ' FUTURE_CODE ' }).code,
+    'future_code',
+  )
 })
 
 test('resendVerificationStateOf bloquea y marca pendiente solo según el lock global', () => {
@@ -375,7 +402,19 @@ test('createUserFailureKindOf separa fallos definitivos de resultados ambiguos',
   strictEqual(createUserFailureKindOf(httpError(403)), 'definitive')
   strictEqual(createUserFailureKindOf(httpError(409)), 'definitive')
   strictEqual(createUserFailureKindOf(httpError(503)), 'definitive')
+  strictEqual(
+    createUserFailureKindOf(codedHttpError(503, adminUsersErrorCodes.mailNotConfigured)),
+    'definitive',
+  )
+  strictEqual(
+    createUserFailureKindOf(codedHttpError(502, adminUsersErrorCodes.mailSendFailed)),
+    'definitive',
+  )
   strictEqual(createUserFailureKindOf(httpError(500)), 'ambiguous')
+  strictEqual(
+    createUserFailureKindOf(codedHttpError(500, 'unexpected_error')),
+    'ambiguous',
+  )
   strictEqual(createUserFailureKindOf(httpError(502)), 'ambiguous')
   strictEqual(createUserFailureKindOf(new RequestError('timeout', 'x')), 'ambiguous')
   strictEqual(createUserFailureKindOf(new RequestError('offline', 'x')), 'ambiguous')
@@ -385,12 +424,148 @@ test('createUserFailureKindOf separa fallos definitivos de resultados ambiguos',
     createUserUncertainMessage,
     'No pudimos confirmar si el usuario se creó. Actualizamos la lista; revisa antes de reintentar.',
   )
+  strictEqual(
+    createUserReconcileFailedMessage,
+    'No pudimos confirmar si el usuario se creó ni actualizar la lista. Recarga la página antes de reintentar.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(
+      codedHttpError(502, adminUsersErrorCodes.mailSendFailed),
+      'create',
+    ),
+    'No pudimos enviar el correo de verificación. Inténtalo de nuevo.',
+  )
 })
 
-test('findCreatedUserByEmail reconcilia la cuenta creada o confirma que no aparece', () => {
-  strictEqual(findCreatedUserByEmail([adminUser, regularUser], ' CONDUCTOR@example.test '), regularUser)
-  strictEqual(findCreatedUserByEmail([adminUser], 'nadie@example.test'), null)
-  strictEqual(findCreatedUserByEmail([], 'nadie@example.test'), null)
+test('runCreateUserAttempt no declara éxito si un fallo ambiguo coincide con un correo preexistente', async () => {
+  const attemptedEmail = 'conductor@example.test'
+  const preexisting = { ...regularUser, email: attemptedEmail }
+  let reconcileCalls = 0
+
+  const outcome = await runCreateUserAttempt(
+    async () => {
+      throw new RequestError('timeout', 'timeout')
+    },
+    async () => {
+      reconcileCalls += 1
+      return [adminUser, preexisting]
+    },
+  )
+
+  strictEqual(reconcileCalls, 1)
+  strictEqual(outcome.kind, 'error')
+  if (outcome.kind !== 'error') throw new Error('expected error outcome')
+  strictEqual(outcome.message, createUserUncertainMessage)
+  strictEqual(outcome.retryBlocked, false)
+})
+
+test('runCreateUserAttempt mantiene incierto un alta recién creada sin verificación', async () => {
+  const unverifiedCreated: AdminUser = {
+    ...regularUser,
+    id: 'user-new',
+    email: 'nueva@example.test',
+    emailVerified: false,
+  }
+  let reconcileCalls = 0
+
+  const outcome = await runCreateUserAttempt(
+    async () => {
+      throw new RequestError('offline', 'offline')
+    },
+    async () => {
+      reconcileCalls += 1
+      return [adminUser, unverifiedCreated]
+    },
+  )
+
+  strictEqual(reconcileCalls, 1)
+  strictEqual(outcome.kind, 'error')
+  if (outcome.kind !== 'error') throw new Error('expected error outcome')
+  strictEqual(outcome.message, createUserUncertainMessage)
+  strictEqual(outcome.retryBlocked, false)
+})
+
+test('runCreateUserAttempt bloquea el reintento si la reconciliación también falla', async () => {
+  let reconcileCalls = 0
+
+  const outcome = await runCreateUserAttempt(
+    async () => {
+      throw new RequestError('network', 'network')
+    },
+    async () => {
+      reconcileCalls += 1
+      throw new RequestError('offline', 'offline')
+    },
+  )
+
+  strictEqual(reconcileCalls, 1)
+  strictEqual(outcome.kind, 'error')
+  if (outcome.kind !== 'error') throw new Error('expected error outcome')
+  strictEqual(outcome.message, createUserReconcileFailedMessage)
+  strictEqual(outcome.retryBlocked, true)
+  ok(!outcome.message.includes('Actualizamos la lista'))
+})
+
+test('runCreateUserAttempt no reconcilia un 502 mail_send_failed definitivo', async () => {
+  let reconcileCalls = 0
+
+  const outcome = await runCreateUserAttempt(
+    async () => {
+      throw codedHttpError(
+        502,
+        adminUsersErrorCodes.mailSendFailed,
+        'Could not send verification email',
+      )
+    },
+    async () => {
+      reconcileCalls += 1
+      return []
+    },
+  )
+
+  strictEqual(reconcileCalls, 0)
+  strictEqual(outcome.kind, 'error')
+  if (outcome.kind !== 'error') throw new Error('expected error outcome')
+  strictEqual(
+    outcome.message,
+    'No pudimos enviar el correo de verificación. Inténtalo de nuevo.',
+  )
+  strictEqual(outcome.retryBlocked, false)
+})
+
+test('runCreateUserAttempt reconcilia un 500 ambiguo antes de mostrar el resultado incierto', async () => {
+  let reconcileCalls = 0
+
+  const outcome = await runCreateUserAttempt(
+    async () => {
+      throw httpError(500)
+    },
+    async () => {
+      reconcileCalls += 1
+      return [adminUser]
+    },
+  )
+
+  strictEqual(reconcileCalls, 1)
+  strictEqual(outcome.kind, 'error')
+  if (outcome.kind !== 'error') throw new Error('expected error outcome')
+  strictEqual(outcome.message, createUserUncertainMessage)
+  strictEqual(outcome.retryBlocked, false)
+})
+
+test('runCreateUserAttempt cierra como éxito solo cuando la creación responde', async () => {
+  let reconcileCalls = 0
+
+  const outcome = await runCreateUserAttempt(
+    async () => undefined,
+    async () => {
+      reconcileCalls += 1
+      return []
+    },
+  )
+
+  deepStrictEqual(outcome, { kind: 'created' })
+  strictEqual(reconcileCalls, 0)
 })
 
 test('listAdminUsersFromApi lee GET /admin/users con cookies same-origin', async () => {

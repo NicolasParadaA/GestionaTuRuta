@@ -7,13 +7,9 @@ import {
   useCreateAdminUserMutation,
   useReconcileAdminUsersList,
 } from '../data/adminUsersQueries'
+import { runCreateUserAttempt } from '../data/createUserAttempt'
 import {
-  adminUsersErrorMessageOf,
-  createUserFailureKindOf,
-  createUserUncertainMessage,
-} from '../data/adminUsersErrors'
-import {
-  findCreatedUserByEmail,
+  passwordHintMessage,
   passwordMaxLength,
   passwordMinLength,
   userNameMaxLength,
@@ -35,6 +31,7 @@ export function CreateUserDialog({ onCancel, onCreated }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [retryBlocked, setRetryBlocked] = useState(false)
   const pending = submitting || create.isPending
 
   const handleCancel = () => {
@@ -44,7 +41,7 @@ export function CreateUserDialog({ onCancel, onCreated }: Props) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (submittingRef.current) return
+    if (submittingRef.current || retryBlocked) return
 
     const validation = validateNewUserInput({ name, email, password })
     if (!validation.ok) {
@@ -56,26 +53,15 @@ export function CreateUserDialog({ onCancel, onCreated }: Props) {
     setSubmitting(true)
     setError(null)
     try {
-      await create.mutateAsync(validation.value)
-      onCreated()
-    } catch (createError) {
-      if (createUserFailureKindOf(createError) === 'ambiguous') {
-        let reconciledUsers: Awaited<ReturnType<typeof reconcileUsers>> | null = null
-        try {
-          reconciledUsers = await reconcileUsers()
-        } catch {
-          reconciledUsers = null
-        }
-        if (
-          reconciledUsers !== null &&
-          findCreatedUserByEmail(reconciledUsers, validation.value.email) !== null
-        ) {
-          onCreated()
-        } else {
-          setError(createUserUncertainMessage)
-        }
+      const outcome = await runCreateUserAttempt(
+        () => create.mutateAsync(validation.value),
+        () => reconcileUsers(),
+      )
+      if (outcome.kind === 'created') {
+        onCreated()
       } else {
-        setError(adminUsersErrorMessageOf(createError, 'create'))
+        setRetryBlocked(outcome.retryBlocked)
+        setError(outcome.message)
       }
     } finally {
       submittingRef.current = false
@@ -172,7 +158,7 @@ export function CreateUserDialog({ onCancel, onCreated }: Props) {
             disabled={pending}
             onChange={(event) => setPassword(event.currentTarget.value)}
           />
-          <p className="m-0 text-xs text-gray-600">Mínimo 8 caracteres.</p>
+          <p className="m-0 text-xs text-gray-600">{passwordHintMessage}</p>
         </div>
 
         <div className="flex flex-col-reverse gap-2 border-t border-gray-200 pt-3 sm:flex-row sm:justify-end">
@@ -187,7 +173,7 @@ export function CreateUserDialog({ onCancel, onCreated }: Props) {
           />
           <Button
             type="submit"
-            disabled={pending}
+            disabled={pending || retryBlocked}
             aria-busy={pending || undefined}
             className="inline-flex min-h-12 items-center justify-center gap-2"
           >

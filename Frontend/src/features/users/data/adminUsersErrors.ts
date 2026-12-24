@@ -1,7 +1,9 @@
 import { RequestError, classifyError } from '../../fletes/data/errors'
+import { invalidPasswordMessage } from '../domain/adminUsers'
 
 export const ADMIN_USERS_ERROR_CODE_HEADER = 'X-Admin-Users-Error-Code'
 
+/** Known machine-readable codes; the header is additive, so values stay open strings. */
 export const adminUsersErrorCodes = {
   invalidUserPayload: 'invalid_user_payload',
   invalidPasswordPayload: 'invalid_password_payload',
@@ -13,9 +15,6 @@ export const adminUsersErrorCodes = {
   emailAlreadyVerified: 'email_already_verified',
   forbidden: 'forbidden',
 } as const
-
-export type AdminUsersErrorCode =
-  (typeof adminUsersErrorCodes)[keyof typeof adminUsersErrorCodes]
 
 /** Normalizes the additive error-code header; missing or blank values become null. */
 export function normalizeAdminUsersErrorCode(value: string | null | undefined): string | null {
@@ -63,6 +62,8 @@ const userNotFoundMessage = 'El usuario ya no existe. Recarga la lista.'
 
 export const createUserUncertainMessage =
   'No pudimos confirmar si el usuario se creó. Actualizamos la lista; revisa antes de reintentar.'
+export const createUserReconcileFailedMessage =
+  'No pudimos confirmar si el usuario se creó ni actualizar la lista. Recarga la página antes de reintentar.'
 
 const fallbackMessages: Record<AdminUsersAction, string> = {
   create: 'No pudimos crear el usuario. Inténtalo de nuevo.',
@@ -88,7 +89,17 @@ export type CreateUserFailureKind = 'definitive' | 'ambiguous'
 export function createUserFailureKindOf(error: unknown): CreateUserFailureKind {
   if (error instanceof RequestError && error.kind === 'http') {
     const status = error.status
+    const code = error instanceof AdminUsersHttpError ? error.code : null
+    // 502 `mail_send_failed`: the backend created the account, failed to send the
+    // verification email and already attempted to remove the account, so the outcome is
+    // definitive and retrying does not need list reconciliation.
+    if (code === adminUsersErrorCodes.mailSendFailed) return 'definitive'
+    // 503 is returned when mail is not configured or unavailable before the create route
+    // calls `createUser`, so no account was committed and retrying is safe.
     if (status === 503) return 'definitive'
+    // Other 5xx responses (including 500 after a possible commit, e.g. a proxy timeout or
+    // an error after `createUser` succeeded) may have created the account; they are ambiguous
+    // and require reconciling the list before retrying.
     if (status !== undefined && status >= 500) return 'ambiguous'
     return 'definitive'
   }
@@ -107,7 +118,7 @@ function messageForErrorCode(code: string | null): string | null {
     case adminUsersErrorCodes.invalidUserPayload:
       return 'Revisa los datos ingresados e inténtalo de nuevo.'
     case adminUsersErrorCodes.invalidPasswordPayload:
-      return 'La contraseña debe tener entre 8 y 128 caracteres.'
+      return invalidPasswordMessage
     case adminUsersErrorCodes.emailTaken:
       return 'Ya existe una cuenta con este correo.'
     case adminUsersErrorCodes.selfDeactivationForbidden:

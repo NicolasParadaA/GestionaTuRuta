@@ -6,6 +6,7 @@ import { Spinner } from '../../../components/ui/LoadingSpinner'
 import { adminUsersErrorMessageOf } from '../data/adminUsersErrors'
 import { useResetAdminUserPasswordMutation } from '../data/adminUsersQueries'
 import {
+  passwordHintMessage,
   passwordMaxLength,
   passwordMinLength,
   validatePassword,
@@ -108,7 +109,7 @@ export function ResetPasswordDialog({ user, onCancel, onReset }: Props) {
             disabled={pending}
             onChange={(event) => setPassword(event.currentTarget.value)}
           />
-          <p className="m-0 text-xs text-gray-600">Mínimo 8 caracteres.</p>
+          <p className="m-0 text-xs text-gray-600">{passwordHintMessage}</p>
         </div>
 
         <div className="flex flex-col-reverse gap-2 border-t border-gray-200 pt-3 sm:flex-row sm:justify-end">
