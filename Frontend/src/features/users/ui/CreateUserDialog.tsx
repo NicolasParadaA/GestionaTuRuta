@@ -3,9 +3,17 @@ import { Button } from 'primereact/button'
 import { Dialog } from 'primereact/dialog'
 import { InputText } from 'primereact/inputtext'
 import { Spinner } from '../../../components/ui/LoadingSpinner'
-import { useCreateAdminUserMutation } from '../data/adminUsersQueries'
-import { adminUsersErrorMessageOf } from '../data/adminUsersErrors'
 import {
+  useCreateAdminUserMutation,
+  useReconcileAdminUsersList,
+} from '../data/adminUsersQueries'
+import {
+  adminUsersErrorMessageOf,
+  createUserFailureKindOf,
+  createUserUncertainMessage,
+} from '../data/adminUsersErrors'
+import {
+  findCreatedUserByEmail,
   passwordMaxLength,
   passwordMinLength,
   userNameMaxLength,
@@ -20,6 +28,7 @@ type Props = {
 /** «Nuevo usuario» dialog: name, email and initial password with client validation and API errors. */
 export function CreateUserDialog({ onCancel, onCreated }: Props) {
   const create = useCreateAdminUserMutation()
+  const reconcileUsers = useReconcileAdminUsersList()
   const submittingRef = useRef(false)
   const [submitting, setSubmitting] = useState(false)
   const [name, setName] = useState('')
@@ -50,7 +59,24 @@ export function CreateUserDialog({ onCancel, onCreated }: Props) {
       await create.mutateAsync(validation.value)
       onCreated()
     } catch (createError) {
-      setError(adminUsersErrorMessageOf(createError, 'create'))
+      if (createUserFailureKindOf(createError) === 'ambiguous') {
+        let reconciledUsers: Awaited<ReturnType<typeof reconcileUsers>> | null = null
+        try {
+          reconciledUsers = await reconcileUsers()
+        } catch {
+          reconciledUsers = null
+        }
+        if (
+          reconciledUsers !== null &&
+          findCreatedUserByEmail(reconciledUsers, validation.value.email) !== null
+        ) {
+          onCreated()
+        } else {
+          setError(createUserUncertainMessage)
+        }
+      } else {
+        setError(adminUsersErrorMessageOf(createError, 'create'))
+      }
     } finally {
       submittingRef.current = false
       setSubmitting(false)

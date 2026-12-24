@@ -50,6 +50,12 @@ const EMAIL_ALREADY_VERIFIED = {
   error: { message: 'Email is already verified' },
 }
 
+const ADMIN_ERROR_HEADER = 'X-Admin-Users-Error-Code'
+
+function assertAdminErrorCode(response: Response, code: string): void {
+  assert.equal(response.headers.get(ADMIN_ERROR_HEADER), code)
+}
+
 function testEnv(): NodeJS.ProcessEnv {
   return {
     AUTH_SESSION_SECRET: TEST_AUTH_SESSION_SECRET,
@@ -253,6 +259,7 @@ test('todos los endpoints exigen sesión y rol admin', async (t) => {
       ...(endpoint.body === undefined ? {} : { body: JSON.stringify(endpoint.body) }),
     })
     assert.equal(response.status, 403, `${endpoint.method} ${endpoint.path} non-admin`)
+    assertAdminErrorCode(response, 'forbidden')
     assert.deepStrictEqual(await response.json(), FORBIDDEN)
   }
 
@@ -450,6 +457,7 @@ test('POST /admin/users crea usuario verificado por correo, evita escalamiento y
     adminCookie,
   )
   assert.equal(duplicate.status, 409)
+  assertAdminErrorCode(duplicate, 'email_taken')
   assert.deepStrictEqual(await duplicate.json(), DUPLICATE_EMAIL)
   assert.equal(captured.messages.length, 1)
 
@@ -489,6 +497,7 @@ test('POST /admin/users crea usuario verificado por correo, evita escalamiento y
   for (const body of invalidBodies) {
     const response = await postJson(baseUrl, '/admin/users', body, adminCookie)
     assert.equal(response.status, 400)
+    assertAdminErrorCode(response, 'invalid_user_payload')
     assert.deepStrictEqual(await response.json(), INVALID_USER_PAYLOAD)
   }
   assert.equal(captured.messages.length, 2)
@@ -516,6 +525,7 @@ test('deactivate/reactivate bloquea login, revoca todas las sesiones y es idempo
     adminCookie,
   )
   assert.equal(selfDeactivate.status, 400)
+  assertAdminErrorCode(selfDeactivate, 'self_deactivation_forbidden')
   assert.deepStrictEqual(await selfDeactivate.json(), CANNOT_DEACTIVATE_SELF)
 
   const unknownDeactivate = await postJson(
@@ -525,6 +535,7 @@ test('deactivate/reactivate bloquea login, revoca todas las sesiones y es idempo
     adminCookie,
   )
   assert.equal(unknownDeactivate.status, 404)
+  assertAdminErrorCode(unknownDeactivate, 'user_not_found')
   assert.deepStrictEqual(await unknownDeactivate.json(), USER_NOT_FOUND)
 
   const deactivated = await postJson(
@@ -580,6 +591,7 @@ test('deactivate/reactivate bloquea login, revoca todas las sesiones y es idempo
     adminCookie,
   )
   assert.equal(unknownReactivate.status, 404)
+  assertAdminErrorCode(unknownReactivate, 'user_not_found')
   assert.deepStrictEqual(await unknownReactivate.json(), USER_NOT_FOUND)
 
   const reactivated = await postJson(
@@ -645,6 +657,7 @@ test('reset-password valida payload, cambia la clave y revoca todas las sesiones
       adminCookie,
     )
     assert.equal(response.status, 400)
+    assertAdminErrorCode(response, 'invalid_password_payload')
     assert.deepStrictEqual(await response.json(), INVALID_PASSWORD_PAYLOAD)
   }
   assert.equal((await getJson(baseUrl, '/trips', oldCookie)).status, 200)
@@ -656,6 +669,7 @@ test('reset-password valida payload, cambia la clave y revoca todas las sesiones
     adminCookie,
   )
   assert.equal(unknown.status, 404)
+  assertAdminErrorCode(unknown, 'user_not_found')
   assert.deepStrictEqual(await unknown.json(), USER_NOT_FOUND)
 
   const newPassword = 'nueva-clave-123'
@@ -717,6 +731,7 @@ test('reset-password no cambia la clave si falla la revocación de sesiones', as
       adminCookie,
     )
     assert.equal(reset.status, 500)
+    assertAdminErrorCode(reset, 'unexpected_error')
     assert.deepStrictEqual(await reset.json(), {
       error: { message: 'Internal Server Error' },
     })
@@ -760,6 +775,7 @@ test('reset-password no cambia la clave ni revoca sesiones si falla la actualiza
       adminCookie,
     )
     assert.equal(reset.status, 500)
+    assertAdminErrorCode(reset, 'unexpected_error')
     assert.deepStrictEqual(await reset.json(), {
       error: { message: 'Internal Server Error' },
     })
@@ -893,6 +909,7 @@ test('resend-verification maneja desconocidos, verificados y envía un token que
     adminCookie,
   )
   assert.equal(unknown.status, 404)
+  assertAdminErrorCode(unknown, 'user_not_found')
   assert.deepStrictEqual(await unknown.json(), USER_NOT_FOUND)
 
   const verified = await postJson(
@@ -902,6 +919,7 @@ test('resend-verification maneja desconocidos, verificados y envía un token que
     adminCookie,
   )
   assert.equal(verified.status, 400)
+  assertAdminErrorCode(verified, 'email_already_verified')
   assert.deepStrictEqual(await verified.json(), EMAIL_ALREADY_VERIFIED)
   assert.equal(captured.messages.length, 0)
 
@@ -943,6 +961,7 @@ test('resend-verification maneja desconocidos, verificados y envía un token que
     adminCookie,
   )
   assert.equal(afterVerified.status, 400)
+  assertAdminErrorCode(afterVerified, 'email_already_verified')
   assert.deepStrictEqual(await afterVerified.json(), EMAIL_ALREADY_VERIFIED)
   assert.equal(captured.messages.length, 1)
 })
@@ -972,6 +991,7 @@ test('sin SMTP configurado crear y reenviar verificación fallan con 503 sin cre
     adminCookie,
   )
   assert.equal(create.status, 503)
+  assertAdminErrorCode(create, 'mail_not_configured')
   assert.deepStrictEqual(await create.json(), EMAIL_NOT_CONFIGURED)
   assert.deepStrictEqual(await usersByEmail(database, 'no-crear@example.test'), [])
 
@@ -982,6 +1002,7 @@ test('sin SMTP configurado crear y reenviar verificación fallan con 503 sin cre
     adminCookie,
   )
   assert.equal(resend.status, 503)
+  assertAdminErrorCode(resend, 'mail_not_configured')
   assert.deepStrictEqual(await resend.json(), EMAIL_NOT_CONFIGURED)
 })
 
@@ -1010,6 +1031,7 @@ test('fallo de envío tras crear limpia el usuario para reintentar y responde 50
     adminCookie,
   )
   assert.equal(failedCreate.status, 502)
+  assertAdminErrorCode(failedCreate, 'mail_send_failed')
   const failedText = await failedCreate.clone().text()
   assert.equal(failedText.includes(password), false)
   assert.equal(failedText.includes('token'), false)
@@ -1037,6 +1059,7 @@ test('fallo de envío tras crear limpia el usuario para reintentar y responde 50
     adminCookie,
   )
   assert.equal(failedResend.status, 502)
+  assertAdminErrorCode(failedResend, 'mail_send_failed')
   const failedResendText = await failedResend.clone().text()
   assert.equal(failedResendText.includes('SMTP down'), false)
   assert.equal(failedResendText.includes('token'), false)

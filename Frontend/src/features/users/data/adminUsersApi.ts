@@ -7,6 +7,11 @@ import {
 } from '../../fletes/data/http'
 import { RequestError } from '../../fletes/data/errors'
 import type { AdminUser } from '../domain/adminUsers'
+import {
+  ADMIN_USERS_ERROR_CODE_HEADER,
+  AdminUsersHttpError,
+  normalizeAdminUsersErrorCode,
+} from './adminUsersErrors'
 
 export const adminUsersEndpoints = {
   list: '/admin/users',
@@ -90,7 +95,10 @@ async function adminHttpError(
   if (response.status === 401) notifyUnauthorized(requestEpoch)
   const serverMessage = await responseErrorMessage(response)
   const message = serverMessage === '' ? baseMessage : `${baseMessage}: ${serverMessage}`
-  return new RequestError('http', message, { status: response.status })
+  const code = normalizeAdminUsersErrorCode(
+    response.headers.get(ADMIN_USERS_ERROR_CODE_HEADER),
+  )
+  return new AdminUsersHttpError(message, { status: response.status, code })
 }
 
 /** Lists accounts from `GET /admin/users` using the same-origin session cookie. */
@@ -119,7 +127,7 @@ export async function listAdminUsersFromApi(): Promise<AdminUser[]> {
   const users: AdminUser[] = []
   for (const entry of rawUsers) {
     const user = asAdminUser(entry)
-    if (user === null) continue
+    if (user === null) throw invalidPayloadError(invalidListMessage)
     users.push(user)
   }
   return users

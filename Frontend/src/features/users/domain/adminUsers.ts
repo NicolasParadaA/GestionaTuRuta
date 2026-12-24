@@ -42,9 +42,9 @@ export const passwordMaxLength = 128
 export const userNameMaxLength = 100
 
 export const invalidNameMessage = 'Ingresa el nombre del usuario.'
-export const longNameMessage = 'El nombre no puede superar los 100 caracteres.'
+export const longNameMessage = `El nombre no puede superar los ${userNameMaxLength} caracteres.`
 export const invalidEmailMessage = 'Ingresa un correo válido.'
-export const invalidPasswordMessage = 'La contraseña debe tener entre 8 y 128 caracteres.'
+export const invalidPasswordMessage = `La contraseña debe tener entre ${passwordMinLength} y ${passwordMaxLength} caracteres.`
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u
 
@@ -90,6 +90,35 @@ export function actionsForUser(
     canResetPassword: !isSelf,
     canResendVerification: !user.emailVerified,
   }
+}
+
+export type ResendVerificationState = {
+  /** All resend buttons are disabled while any resend request is in flight. */
+  disabled: boolean
+  /** Only the row that started the request shows the pending spinner. */
+  pending: boolean
+}
+
+/** UI state for the global resend lock shared by every row. */
+export function resendVerificationStateOf(
+  userId: string,
+  resendingId: string | null,
+): ResendVerificationState {
+  return {
+    disabled: resendingId !== null,
+    pending: resendingId === userId,
+  }
+}
+
+/** Finds the account matching an email after reconciling the list, if it exists. */
+export function findCreatedUserByEmail(
+  users: readonly AdminUser[],
+  email: string,
+): AdminUser | null {
+  const normalizedEmail = email.trim().toLowerCase()
+  return (
+    users.find((user) => user.email.trim().toLowerCase() === normalizedEmail) ?? null
+  )
 }
 
 /** Validates a new user form and trims the name and email before sending them to the API. */

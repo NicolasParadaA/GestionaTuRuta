@@ -30,6 +30,17 @@ export function useCreateAdminUserMutation() {
   })
 }
 
+/** Refetches the list so an ambiguous create can be reconciled before retrying. */
+export function useReconcileAdminUsersList() {
+  const queryClient = useQueryClient()
+  return () =>
+    queryClient.fetchQuery({
+      queryKey: adminUsersQueryKey,
+      queryFn: listAdminUsersFromApi,
+      staleTime: 0,
+    })
+}
+
 export function useDeactivateAdminUserMutation() {
   const invalidate = useInvalidateAdminUsers()
 

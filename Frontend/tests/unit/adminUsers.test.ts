@@ -14,19 +14,28 @@ import {
   resetAdminUserPassword,
 } from '../../src/features/users/data/adminUsersApi'
 import {
+  AdminUsersHttpError,
+  adminUsersErrorCodes,
   adminUsersErrorMessageOf,
   adminUsersSuccessMessages,
+  createUserFailureKindOf,
+  createUserUncertainMessage,
 } from '../../src/features/users/data/adminUsersErrors'
 import {
   actionsForUser,
   canAccessAdminUsers,
+  findCreatedUserByEmail,
   formatCreatedAt,
   invalidEmailMessage,
   invalidNameMessage,
   invalidPasswordMessage,
   isAdminRole,
   longNameMessage,
+  passwordMaxLength,
+  passwordMinLength,
+  resendVerificationStateOf,
   roleLabelOf,
+  userNameMaxLength,
   userStatusOf,
   validateNewUserInput,
   validatePassword,
@@ -71,6 +80,9 @@ function restoreFetch(): void {
 
 const httpError = (status: number, message = 'fallo'): RequestError =>
   new RequestError('http', message, { status })
+
+const codedHttpError = (status: number, code: string, message = 'arbitrary English prose'): RequestError =>
+  new AdminUsersHttpError(message, { status, code })
 
 test('el guard admin y las etiquetas de rol y estado derivan de la sesión y del usuario', () => {
   ok(isAdminRole('admin'))
@@ -121,6 +133,9 @@ test('actionsForUser bloquea acciones peligrosas sobre la fila propia y muestra 
 })
 
 test('validateNewUserInput valida nombre, correo y contraseña con mensajes es-CL', () => {
+  strictEqual(userNameMaxLength, 100)
+  strictEqual(passwordMinLength, 8)
+  strictEqual(passwordMaxLength, 128)
   strictEqual(invalidNameMessage, 'Ingresa el nombre del usuario.')
   strictEqual(longNameMessage, 'El nombre no puede superar los 100 caracteres.')
   strictEqual(invalidEmailMessage, 'Ingresa un correo válido.')
@@ -226,22 +241,43 @@ test('adminUsersErrorMessageOf traduce los errores HTTP y de conexión a copias 
   )
   strictEqual(
     adminUsersErrorMessageOf(
-      httpError(400, 'Failed: Cannot deactivate your own account'),
+      codedHttpError(400, adminUsersErrorCodes.selfDeactivationForbidden),
       'deactivate',
     ),
     'No puedes desactivar tu propia cuenta.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(
+      httpError(400, 'Failed: Cannot deactivate your own account'),
+      'deactivate',
+    ),
+    'No pudimos desactivar al usuario. Inténtalo de nuevo.',
   )
   strictEqual(
     adminUsersErrorMessageOf(httpError(404), 'reactivate'),
     'El usuario ya no existe. Recarga la lista.',
   )
   strictEqual(
-    adminUsersErrorMessageOf(httpError(400), 'resetPassword'),
+    adminUsersErrorMessageOf(
+      codedHttpError(400, adminUsersErrorCodes.invalidPasswordPayload),
+      'resetPassword',
+    ),
     'La contraseña debe tener entre 8 y 128 caracteres.',
   )
   strictEqual(
-    adminUsersErrorMessageOf(httpError(400, 'Failed: Email is already verified'), 'resendVerification'),
+    adminUsersErrorMessageOf(httpError(400), 'resetPassword'),
+    'No pudimos restablecer la contraseña. Inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(
+      codedHttpError(400, adminUsersErrorCodes.emailAlreadyVerified),
+      'resendVerification',
+    ),
     'El correo de este usuario ya está verificado.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(httpError(400, 'Failed: Email is already verified'), 'resendVerification'),
+    'No pudimos reenviar la verificación. Inténtalo de nuevo.',
   )
   strictEqual(
     adminUsersErrorMessageOf(httpError(502), 'resendVerification'),
@@ -281,6 +317,82 @@ test('adminUsersErrorMessageOf traduce los errores HTTP y de conexión a copias 
   )
 })
 
+test('adminUsersErrorMessageOf clasifica por código estable y tolera códigos desconocidos o ausentes', () => {
+  strictEqual(
+    adminUsersErrorMessageOf(codedHttpError(400, adminUsersErrorCodes.invalidUserPayload), 'create'),
+    'Revisa los datos ingresados e inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(codedHttpError(409, adminUsersErrorCodes.emailTaken), 'create'),
+    'Ya existe una cuenta con este correo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(codedHttpError(503, adminUsersErrorCodes.mailNotConfigured), 'create'),
+    'El servicio de correo no está configurado. Inténtalo más tarde.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(codedHttpError(502, adminUsersErrorCodes.mailSendFailed), 'create'),
+    'No pudimos enviar el correo de verificación. Inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(codedHttpError(404, adminUsersErrorCodes.userNotFound), 'reactivate'),
+    'El usuario ya no existe. Recarga la lista.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(codedHttpError(403, adminUsersErrorCodes.forbidden), 'deactivate'),
+    'No tienes permisos para administrar usuarios.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(codedHttpError(400, 'unknown_future_code'), 'resetPassword'),
+    'No pudimos restablecer la contraseña. Inténtalo de nuevo.',
+  )
+  strictEqual(
+    adminUsersErrorMessageOf(
+      new AdminUsersHttpError('arbitrary prose', { status: 400, code: null }),
+      'resetPassword',
+    ),
+    'No pudimos restablecer la contraseña. Inténtalo de nuevo.',
+  )
+})
+
+test('resendVerificationStateOf bloquea y marca pendiente solo según el lock global', () => {
+  deepStrictEqual(resendVerificationStateOf('user-a', null), {
+    disabled: false,
+    pending: false,
+  })
+  deepStrictEqual(resendVerificationStateOf('user-a', 'user-a'), {
+    disabled: true,
+    pending: true,
+  })
+  deepStrictEqual(resendVerificationStateOf('user-b', 'user-a'), {
+    disabled: true,
+    pending: false,
+  })
+})
+
+test('createUserFailureKindOf separa fallos definitivos de resultados ambiguos', () => {
+  strictEqual(createUserFailureKindOf(httpError(400)), 'definitive')
+  strictEqual(createUserFailureKindOf(httpError(403)), 'definitive')
+  strictEqual(createUserFailureKindOf(httpError(409)), 'definitive')
+  strictEqual(createUserFailureKindOf(httpError(503)), 'definitive')
+  strictEqual(createUserFailureKindOf(httpError(500)), 'ambiguous')
+  strictEqual(createUserFailureKindOf(httpError(502)), 'ambiguous')
+  strictEqual(createUserFailureKindOf(new RequestError('timeout', 'x')), 'ambiguous')
+  strictEqual(createUserFailureKindOf(new RequestError('offline', 'x')), 'ambiguous')
+  strictEqual(createUserFailureKindOf(new RequestError('network', 'x')), 'ambiguous')
+  strictEqual(createUserFailureKindOf(new RequestError('invalid', 'x')), 'definitive')
+  strictEqual(
+    createUserUncertainMessage,
+    'No pudimos confirmar si el usuario se creó. Actualizamos la lista; revisa antes de reintentar.',
+  )
+})
+
+test('findCreatedUserByEmail reconcilia la cuenta creada o confirma que no aparece', () => {
+  strictEqual(findCreatedUserByEmail([adminUser, regularUser], ' CONDUCTOR@example.test '), regularUser)
+  strictEqual(findCreatedUserByEmail([adminUser], 'nadie@example.test'), null)
+  strictEqual(findCreatedUserByEmail([], 'nadie@example.test'), null)
+})
+
 test('listAdminUsersFromApi lee GET /admin/users con cookies same-origin', async () => {
   try {
     let capturedUrl = ''
@@ -300,6 +412,26 @@ test('listAdminUsersFromApi lee GET /admin/users con cookies same-origin', async
 
     stubFetch((async () =>
       new Response(JSON.stringify({ users: 'no-es-lista' }), { status: 200 })) as typeof fetch)
+    await rejects(listAdminUsersFromApi(), (error: unknown) => {
+      ok(error instanceof RequestError)
+      strictEqual(error.kind, 'invalid')
+      return true
+    })
+  } finally {
+    restoreFetch()
+  }
+})
+
+test('listAdminUsersFromApi rechaza toda la lista si una cuenta no cumple el esquema', async () => {
+  try {
+    stubFetch((async () =>
+      new Response(
+        JSON.stringify({
+          users: [adminUser, { ...regularUser, id: 42 }, regularUser],
+        }),
+        { status: 200 },
+      )) as typeof fetch)
+
     await rejects(listAdminUsersFromApi(), (error: unknown) => {
       ok(error instanceof RequestError)
       strictEqual(error.kind, 'invalid')
@@ -423,6 +555,36 @@ test('resetAdminUserPassword y resendAdminUserVerification usan sus endpoints y 
     await rejects(resetAdminUserPassword('user-2', 'nueva1234'), (error: unknown) => {
       ok(error instanceof RequestError)
       strictEqual(error.kind, 'invalid')
+      return true
+    })
+  } finally {
+    restoreFetch()
+  }
+})
+
+test('adminUsersApi conserva el código del encabezado y tolera su ausencia', async () => {
+  try {
+    stubFetch((async () =>
+      new Response(JSON.stringify({ error: { message: 'Invalid password payload' } }), {
+        status: 400,
+        headers: { 'X-Admin-Users-Error-Code': 'invalid_password_payload' },
+      })) as typeof fetch)
+
+    await rejects(resetAdminUserPassword('user-2', 'corta'), (error: unknown) => {
+      ok(error instanceof AdminUsersHttpError)
+      strictEqual(error.status, 400)
+      strictEqual(error.code, 'invalid_password_payload')
+      return true
+    })
+
+    stubFetch((async () =>
+      new Response(JSON.stringify({ error: { message: 'Bad request' } }), {
+        status: 400,
+      })) as typeof fetch)
+
+    await rejects(resetAdminUserPassword('user-2', 'corta'), (error: unknown) => {
+      ok(error instanceof AdminUsersHttpError)
+      strictEqual(error.code, null)
       return true
     })
   } finally {

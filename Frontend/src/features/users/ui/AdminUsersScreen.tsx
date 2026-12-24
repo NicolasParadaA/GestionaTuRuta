@@ -14,6 +14,7 @@ import {
 import {
   actionsForUser,
   formatCreatedAt,
+  resendVerificationStateOf,
   roleLabelOf,
   userStatusOf,
   type AdminUser,
@@ -41,7 +42,7 @@ type ConfirmTarget = {
 function AdminUserCard({
   user,
   currentUserId,
-  resending,
+  resendingId,
   onDeactivate,
   onReactivate,
   onResetPassword,
@@ -49,13 +50,14 @@ function AdminUserCard({
 }: {
   user: AdminUser
   currentUserId: string
-  resending: boolean
+  resendingId: string | null
   onDeactivate: () => void
   onReactivate: () => void
   onResetPassword: () => void
   onResendVerification: () => void
 }) {
   const actions = actionsForUser(user, currentUserId)
+  const resendState = resendVerificationStateOf(user.id, resendingId)
   const status = userStatusOf(user)
   const createdAtLabel = formatCreatedAt(user.createdAt)
   const nameId = `admin-user-name-${user.id}`
@@ -149,12 +151,12 @@ function AdminUserCard({
           {actions.canResendVerification && (
             <button
               type="button"
-              disabled={resending}
-              aria-busy={resending || undefined}
+              disabled={resendState.disabled}
+              aria-busy={resendState.pending || undefined}
               onClick={onResendVerification}
               className={secondaryActionClass}
             >
-              {resending && <Spinner className="text-base" />}
+              {resendState.pending && <Spinner className="text-base" />}
               <span>Reenviar verificación</span>
             </button>
           )}
@@ -327,7 +329,7 @@ export function AdminUsersScreen() {
                 key={user.id}
                 user={user}
                 currentUserId={currentUserId}
-                resending={resendingId === user.id}
+                resendingId={resendingId}
                 onDeactivate={() => openConfirm('deactivate', user)}
                 onReactivate={() => openConfirm('reactivate', user)}
                 onResetPassword={() => openReset(user)}
