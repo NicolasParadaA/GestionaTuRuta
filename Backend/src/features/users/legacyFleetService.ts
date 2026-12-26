@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { z } from 'zod'
+import { isUserDisabled } from '../auth/index.js'
 
 export const LEGACY_FLEET_OWNER_ID = 'legacy-fleet-owner'
 
@@ -29,6 +30,9 @@ interface TargetUserRow {
   id: string
   email: string
   role: string
+  emailVerified: boolean
+  banned: boolean | null
+  banExpires: Date | string | null
 }
 
 interface CountRow {
@@ -36,9 +40,10 @@ interface CountRow {
 }
 
 /**
- * Moves fleet rows held by the legacy placeholder to an existing account.
- * The placeholder is locked for the transaction so concurrent assignments
- * cannot both claim the same rows; the target may be a regular user or admin.
+ * Moves fleet rows held by the legacy placeholder to an existing, active,
+ * email-verified regular `user` account. The placeholder is locked for the
+ * transaction so concurrent assignments cannot both claim the same rows;
+ * administrators, disabled accounts and unverified accounts are rejected.
  */
 export async function assignLegacyFleet(
   database: PostgresJsDatabase,
@@ -59,7 +64,10 @@ export async function assignLegacyFleet(
     }
 
     const targets = (await tx.execute(sql`
-      select id, email, role
+      select id, email, role,
+             email_verified as "emailVerified",
+             banned,
+             ban_expires as "banExpires"
       from auth_users
       where lower(email) = ${email} and id <> ${LEGACY_FLEET_OWNER_ID}
       limit 1
@@ -67,6 +75,20 @@ export async function assignLegacyFleet(
     const target = targets[0]
     if (target === undefined) {
       throw new LegacyFleetAssignmentError('Target user not found')
+    }
+    if (target.role !== 'user') {
+      throw new LegacyFleetAssignmentError('Target user must have role user')
+    }
+    if (
+      isUserDisabled({
+        banned: target.banned,
+        banExpires: target.banExpires,
+      })
+    ) {
+      throw new LegacyFleetAssignmentError('Target user is disabled')
+    }
+    if (target.emailVerified !== true) {
+      throw new LegacyFleetAssignmentError('Target user email is not verified')
     }
 
     const movedTrips = (await tx.execute(sql`

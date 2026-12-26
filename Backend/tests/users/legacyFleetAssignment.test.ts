@@ -283,6 +283,11 @@ test('crear un administrador no transfiere la flota legacy ni elimina el placeho
 
 test('assignLegacyFleet mueve la flota legacy a un usuario regular y el admin no la ve', async (t: TestContext) => {
   const testDatabase = await createTestDatabase('test_legacy_assign')
+  let closeServer: (() => Promise<void>) | undefined
+  t.after(async () => {
+    if (closeServer !== undefined) await closeServer()
+    await testDatabase.drop()
+  })
   const { database } = testDatabase
   await seedPendingLegacyFleet(database)
   await seedTestUser(database, {
@@ -331,10 +336,7 @@ test('assignLegacyFleet mueve la flota legacy a un usuario regular y el admin no
   assert.equal(otherExpense?.userId, OTHER_ID)
 
   const server = await startTestServer(createApp(database, { env: testEnv() }))
-  t.after(async () => {
-    await server.close()
-    await testDatabase.drop()
-  })
+  closeServer = () => server.close()
 
   const familyCookie = await loginTestUser(
     server.baseUrl,
@@ -434,6 +436,58 @@ test('assignLegacyFleet rechaza un correo inválido con Invalid target email sin
     .where(eq(authUsers.id, LEGACY_FLEET_OWNER_ID))
   assert.equal(placeholders.length, 1)
   await assertLegacyRowsOwnedBy(database, LEGACY_FLEET_OWNER_ID)
+})
+
+test('assignLegacyFleet rechaza administradores, cuentas desactivadas y correos sin verificar sin modificar filas', async (t: TestContext) => {
+  const testDatabase = await createTestDatabase('test_legacy_invalid_targets')
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+  const { database } = testDatabase
+  await seedPendingLegacyFleet(database)
+  await seedTestUser(database, {
+    id: ADMIN_ID,
+    name: ADMIN_NAME,
+    email: ADMIN_EMAIL,
+    password: ADMIN_PASSWORD,
+    role: 'admin',
+  })
+  await seedTestUser(database, {
+    id: 'test-legacy-unverified',
+    name: 'Sin Verificar',
+    email: 'sin-verificar@example.test',
+    password: 'clave-sin-verificar-123',
+    role: 'user',
+    emailVerified: false,
+  })
+  await seedTestUser(database, {
+    id: 'test-legacy-disabled',
+    name: 'Desactivado',
+    email: 'desactivado@example.test',
+    password: 'clave-desactivado-123',
+    role: 'user',
+    banned: true,
+    banReason: 'Desactivado en prueba',
+  })
+
+  const invalidTargets = [
+    { email: ADMIN_EMAIL, message: 'Target user must have role user' },
+    { email: 'desactivado@example.test', message: 'Target user is disabled' },
+    { email: 'sin-verificar@example.test', message: 'Target user email is not verified' },
+  ] as const
+
+  for (const target of invalidTargets) {
+    await assert.rejects(
+      () => assignLegacyFleet(database, target.email),
+      isLegacyError(target.message),
+    )
+    const placeholders = await database
+      .select()
+      .from(authUsers)
+      .where(eq(authUsers.id, LEGACY_FLEET_OWNER_ID))
+    assert.equal(placeholders.length, 1, target.message)
+    await assertLegacyRowsOwnedBy(database, LEGACY_FLEET_OWNER_ID)
+  }
 })
 
 test('una segunda asignación rechaza sin flota pendiente y deja las filas intactas', async (t: TestContext) => {

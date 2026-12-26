@@ -171,14 +171,14 @@ El script imprime un JSON `{"status":"ok","user":{...}}` sin contraseña ni hash
 
 La migración `0008_add_user_ownership` conserva los fletes y gastos anteriores bajo la cuenta placeholder desactivada `legacy-fleet-owner`, y `0009_remove_automatic_legacy_transfer` ya no los transfiere automáticamente al primer administrador. El administrador principal (dueño de la app) puede ser un administrador sin flota; la flota legacy se asigna explícitamente al usuario familiar designado con rol `user`.
 
-Requisitos: migraciones aplicadas, usuario familiar creado y verificado, y `DATABASE_URL` de `config/backend.conf` en el entorno. Desde `app/Backend` (con dependencias instaladas o copia equivalente):
+Requisitos: migraciones aplicadas, usuario familiar creado, verificado y activo con rol `user`, y `DATABASE_URL` de `config/backend.conf` en el entorno. Desde `app/Backend` (con dependencias instaladas o copia equivalente):
 
 ```bash
 cd /home/ubuntu/gestionaturuta/app/Backend
 npx tsx src/scripts/assignLegacyFleet.ts --email <correo-del-usuario-designado>
 ```
 
-El script imprime un JSON con el usuario destino (`id`, `email`, `role`) y los conteos movidos (`moved.trips`, `moved.expenses`), elimina el placeholder y conserva fletes, gastos, cargas de combustible y abonos. Es de un solo uso: una segunda ejecución falla de forma segura con `No pending legacy fleet to assign`, un correo inexistente falla con `Target user not found` y un correo inválido con `Invalid target email`, sin modificar filas. Verifica después el login del familiar (debe ver la flota asignada) y que el administrador no vea la flota familiar; el administrador gestiona cuentas pero no ve datos de flota de otros usuarios.
+El script imprime un JSON con el usuario destino (`id`, `email`, `role`) y los conteos movidos (`moved.trips`, `moved.expenses`), elimina el placeholder y conserva fletes, gastos, cargas de combustible y abonos. Es de un solo uso: una segunda ejecución falla de forma segura con `No pending legacy fleet to assign`, un correo inexistente con `Target user not found`, un correo inválido con `Invalid target email`, un administrador con `Target user must have role user`, una cuenta desactivada con `Target user is disabled` y una cuenta sin verificar con `Target user email is not verified`, sin modificar filas. Verifica después el login del familiar (debe ver la flota asignada) y que el administrador no vea la flota familiar; el administrador gestiona cuentas pero no ve datos de flota de otros usuarios.
 
 ### Restablecer contraseñas y cuentas de administrador
 
@@ -359,7 +359,7 @@ docker exec gr-restore-test psql -U postgres -d restore_test \
 docker rm -f gr-restore-test
 ```
 
-El drill es correcto si `pg_restore` termina sin errores, existen las tablas `public.trips`, `public.expenses`, `public.advances`, `public.fuel_loads`, `public.auth_users`, `public.auth_sessions` y `drizzle.__drizzle_migrations`, y los conteos coinciden con los esperados para ese dump y con las migraciones aplicadas (en la verificación histórica del 2026-12-22 fueron 6 migraciones; con este código deben figurar 9, de `0000` a `0009`). El contenedor `gr-restore-test` se elimina siempre al finalizar; producción no se toca en ningún paso.
+El drill es correcto si `pg_restore` termina sin errores, existen las tablas `public.trips`, `public.expenses`, `public.advances`, `public.fuel_loads`, `public.auth_users`, `public.auth_sessions` y `drizzle.__drizzle_migrations`, y los conteos coinciden con los esperados para ese dump y con las migraciones aplicadas (en la verificación histórica del 2026-12-22 fueron 6 migraciones; con este código deben figurar 10, de `0000` a `0009`). El contenedor `gr-restore-test` se elimina siempre al finalizar; producción no se toca en ningún paso.
 
 ## 7. Monitoreo y alertas
 
