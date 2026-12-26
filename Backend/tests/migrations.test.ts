@@ -39,7 +39,7 @@ test('runMigrations aplica las migraciones Drizzle de forma idempotente en un es
 
   await runMigrations(client, undefined, schema)
   const firstCount = await migrationCount(client, schema)
-  assert.ok(firstCount >= 9)
+  assert.equal(firstCount, 10)
 
   const authColumns = (await client.unsafe(
     `SELECT table_name, column_name, is_nullable FROM information_schema.columns
@@ -281,7 +281,7 @@ test('runMigrations recupera índices concurrentes ya creados o inválidos tras 
   assert.equal(await migrationCount(client, schema), 1)
 })
 
-test('la migración 0008 adopta filas existentes con un dueño provisional y luego aplica en tablas vacías', async (t: TestContext) => {
+test('las migraciones adoptan filas existentes con un dueño provisional y 0009 quita la transferencia automática', async (t: TestContext) => {
   loadLocalEnv()
   const databaseEnv = parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' })
   const schema = `test_migrate_0008_${randomUUID().replaceAll('-', '')}`
@@ -353,7 +353,7 @@ test('la migración 0008 adopta filas existentes con un dueño provisional y lue
      VALUES ('legacy-expense', 'legacy-trip', 0, '', '', NULL, 'other', false)`,
   )
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 9)
+  assert.equal(await migrationCount(client, schema), 10)
   assert.equal(await rowCount('trips'), 1)
   assert.equal(await rowCount('expenses'), 1)
   assert.equal(await rowCount('fuel_loads'), 1)
@@ -383,7 +383,7 @@ test('la migración 0008 adopta filas existentes con un dueño provisional y lue
       email_verified: true,
       role: 'user',
       banned: true,
-      ban_reason: 'Pending assignment to initial administrator',
+      ban_reason: 'Pending explicit fleet assignment',
     },
   ])
 
@@ -399,17 +399,23 @@ test('la migración 0008 adopta filas existentes con un dueño provisional y lue
   const remainingPlaceholders = (await client.unsafe(
     `SELECT count(*)::int AS count FROM "auth_users" WHERE "id" = 'legacy-fleet-owner'`,
   )) as unknown as Array<{ count?: unknown }>
-  assert.equal(Number(remainingPlaceholders[0]?.count), 0)
-  const transferredTrips = (await client.unsafe(
+  assert.equal(Number(remainingPlaceholders[0]?.count), 1)
+  const retainedTrips = (await client.unsafe(
     `SELECT id, user_id FROM "trips"`,
   )) as unknown as Array<{ id: string; user_id: string }>
-  assert.deepStrictEqual([...transferredTrips], [{ id: 'legacy-trip', user_id: 'admin-test' }])
-  const transferredExpenses = (await client.unsafe(
+  assert.deepStrictEqual([...retainedTrips], [
+    { id: 'legacy-trip', user_id: 'legacy-fleet-owner' },
+  ])
+  const retainedExpenses = (await client.unsafe(
     `SELECT id, user_id FROM "expenses"`,
   )) as unknown as Array<{ id: string; user_id: string }>
-  assert.deepStrictEqual([...transferredExpenses], [
-    { id: 'legacy-expense', user_id: 'admin-test' },
+  assert.deepStrictEqual([...retainedExpenses], [
+    { id: 'legacy-expense', user_id: 'legacy-fleet-owner' },
   ])
+  assert.equal(await rowCount('trips'), 1)
+  assert.equal(await rowCount('expenses'), 1)
+  assert.equal(await rowCount('fuel_loads'), 1)
+  assert.equal(await rowCount('advances'), 1)
   const childRows = (await client.unsafe(
     `SELECT
        (SELECT count(*)::int FROM "fuel_loads" WHERE "trip_id" = 'legacy-trip') AS fuel_loads,

@@ -167,6 +167,19 @@ unset PW
 
 El script imprime un JSON `{"status":"ok","user":{...}}` sin contraseña ni hash; si el correo ya existe o los datos son inválidos falla con `[auth] admin bootstrap failed: ...` y código de salida 1. No modifica cuentas existentes. Después, el administrador inicia sesión en `/login` y crea las demás cuentas desde `/usuarios`.
 
+### Asignar la flota legacy a un usuario designado
+
+La migración `0008_add_user_ownership` conserva los fletes y gastos anteriores bajo la cuenta placeholder desactivada `legacy-fleet-owner`, y `0009_remove_automatic_legacy_transfer` ya no los transfiere automáticamente al primer administrador. El administrador principal (dueño de la app) puede ser un administrador sin flota; la flota legacy se asigna explícitamente al usuario familiar designado con rol `user`.
+
+Requisitos: migraciones aplicadas, usuario familiar creado y verificado, y `DATABASE_URL` de `config/backend.conf` en el entorno. Desde `app/Backend` (con dependencias instaladas o copia equivalente):
+
+```bash
+cd /home/ubuntu/gestionaturuta/app/Backend
+npx tsx src/scripts/assignLegacyFleet.ts --email <correo-del-usuario-designado>
+```
+
+El script imprime un JSON con el usuario destino (`id`, `email`, `role`) y los conteos movidos (`moved.trips`, `moved.expenses`), elimina el placeholder y conserva fletes, gastos, cargas de combustible y abonos. Es de un solo uso: una segunda ejecución falla de forma segura con `No pending legacy fleet to assign`, un correo inexistente falla con `Target user not found` y un correo inválido con `Invalid target email`, sin modificar filas. Verifica después el login del familiar (debe ver la flota asignada) y que el administrador no vea la flota familiar; el administrador gestiona cuentas pero no ve datos de flota de otros usuarios.
+
 ### Restablecer contraseñas y cuentas de administrador
 
 - Desde `/usuarios`, un administrador puede crear usuarios (nombre, correo y contraseña inicial), desactivarlos/reactivarlos, restablecer la contraseña de otro usuario y reenviar la verificación de correo. La interfaz omite restablecer la contraseña de la propia cuenta y el backend impide que un administrador se desactive a sí mismo. No hay borrado de cuentas.
@@ -257,17 +270,19 @@ El backend compilado queda en la imagen; `config/backend.conf` se inyecta como e
 
 4. Aplica las migraciones pendientes con `npm run db:migrate` usando conexión directa o session/direct (5432).
 5. Reconstruye y recrea: `/usr/local/bin/docker-compose -f compose.yml up -d --build`.
-6. Si no existe un administrador, créalo con `createAdmin.ts` (sección 4).
+6. Si no existe un administrador, créalo con `createAdmin.ts` (sección 4). Si hay flota legacy pendiente, crea o verifica el usuario designado (`user`) y ejecuta la asignación explícita de la sección 4.
 7. Verifica `/health`, `/ready`, `/login` (`200`), `/trips` y `/admin/users` sin sesión (`401`) y un login real en el navegador. Comprueba además `/admin/users` con la sesión del administrador en el navegador: debe responder `200` con la API (la pantalla `/usuarios` lista las cuentas) y no `200` con el HTML del fallback SPA; si sin cookie devuelve HTML en lugar de `401`, falta actualizar el `docker/Caddyfile` del servidor.
 
 ### Migraciones
 
-Las migraciones Drizzle están versionadas en `app/Backend/drizzle/` y se registran en `drizzle.__drizzle_migrations`. La migración `0006_add_trash_deleted_at` agrega las columnas nullable `deleted_at` a `trips` y `expenses` para la papelera con retención de 30 días. Las migraciones `0007_create_auth_tables` y `0008_add_user_ownership` crean las tablas de Better Auth (`auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`) y agregan `user_id` con FK e índice a `trips` y `expenses`. Si existieran fletes o gastos anteriores a 0008, la migración los asigna a una cuenta placeholder desactivada (`legacy-fleet-owner`) que se transfiere automáticamente al primer administrador cuando se crea su credencial; en este proyecto las tablas de flota de producción se verificaron vacías antes de la rama. El procedimiento seguro es:
+Las migraciones Drizzle están versionadas en `app/Backend/drizzle/` y se registran en `drizzle.__drizzle_migrations`. La migración `0006_add_trash_deleted_at` agrega las columnas nullable `deleted_at` a `trips` y `expenses` para la papelera con retención de 30 días. Las migraciones `0007_create_auth_tables` y `0008_add_user_ownership` crean las tablas de Better Auth (`auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`) y agregan `user_id` con FK e índice a `trips` y `expenses`; `0009_remove_automatic_legacy_transfer` elimina la transferencia automática al primer administrador. Si existieran fletes o gastos anteriores a 0008, las migraciones los conservan bajo la cuenta placeholder desactivada (`legacy-fleet-owner`, `ban_reason` `Pending explicit fleet assignment`) hasta que se asignen explícitamente; la migración no asume tablas vacías. El procedimiento seguro es:
 
 1. Backup manual y verificación del dump.
 2. Aplicar `npm run db:migrate` con la `DATABASE_URL` de `config/backend.conf` usando conexión directa o session/direct (5432), ya sea desde una copia con dependencias instaladas o dentro del contenedor si la imagen conserva `tsx`.
-3. Reconstruir y recrear la API con Compose (`/usr/local/bin/docker-compose -f compose.yml up -d --build`) y crear el primer administrador si no existe (sección 4).
-4. Verificar `/health`, `/ready`, `/login` (`200`) y que `/trips` y `/admin/users` sin sesión respondan `401`. Después de quedar escuchando, la API purga en segundo plano los fletes eliminados hace 30 días o más sin bloquear el arranque y repite la purga cada hora; si otra transacción retiene el lock de gastos, esa pasada se omite mediante un try-lock no bloqueante, y los fallos se registran de forma segura sin datos sensibles.
+3. Reconstruir y recrear la API con Compose (`/usr/local/bin/docker-compose -f compose.yml up -d --build`) y crear el administrador principal (el dueño de la app) si no existe (sección 4).
+4. Crear o verificar desde `/usuarios` (o el flujo existente) el usuario familiar designado con rol `user`; no lo asignes como administrador.
+5. Desde `app/Backend` y con `DATABASE_URL` en el entorno, ejecutar `npx tsx src/scripts/assignLegacyFleet.ts --email <correo-del-usuario-designado>` para mover la flota legacy al usuario designado. El script es de un solo uso, informa `moved.trips`/`moved.expenses` y falla de forma segura si no queda placeholder pendiente (`No pending legacy fleet to assign`) o si el correo destino no existe (`Target user not found`), sin modificar filas.
+6. Verificar los conteos movidos, el login del familiar (debe ver su flota) y que el administrador no vea la flota familiar; verificar además `/health`, `/ready`, `/login` (`200`) y que `/trips` y `/admin/users` sin sesión respondan `401`. Después de quedar escuchando, la API purga en segundo plano los fletes eliminados hace 30 días o más sin bloquear el arranque y repite la purga cada hora; si otra transacción retiene el lock de gastos, esa pasada se omite mediante un try-lock no bloqueante, y los fallos se registran de forma segura sin datos sensibles.
 
 El runner es idempotente y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción. No edites migraciones ya aplicadas.
 
@@ -344,7 +359,7 @@ docker exec gr-restore-test psql -U postgres -d restore_test \
 docker rm -f gr-restore-test
 ```
 
-El drill es correcto si `pg_restore` termina sin errores, existen las tablas `public.trips`, `public.expenses`, `public.advances`, `public.fuel_loads`, `public.auth_users`, `public.auth_sessions` y `drizzle.__drizzle_migrations`, y los conteos coinciden con los esperados para ese dump y con las migraciones aplicadas (en la verificación histórica del 2026-12-22 fueron 6 migraciones; con este código deben figurar 8, de `0000` a `0008`). El contenedor `gr-restore-test` se elimina siempre al finalizar; producción no se toca en ningún paso.
+El drill es correcto si `pg_restore` termina sin errores, existen las tablas `public.trips`, `public.expenses`, `public.advances`, `public.fuel_loads`, `public.auth_users`, `public.auth_sessions` y `drizzle.__drizzle_migrations`, y los conteos coinciden con los esperados para ese dump y con las migraciones aplicadas (en la verificación histórica del 2026-12-22 fueron 6 migraciones; con este código deben figurar 9, de `0000` a `0009`). El contenedor `gr-restore-test` se elimina siempre al finalizar; producción no se toca en ningún paso.
 
 ## 7. Monitoreo y alertas
 
@@ -393,7 +408,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://gestionaturuta.duckdns.org/adm
 
 ## 9. Rollback e incidentes
 
-- **Aplicación:** el rollback de código solo es seguro entre versiones compatibles con el esquema actual (migraciones `0007` y `0008` aplicadas). Vuelve `app/` a un commit compatible con `git archive`, ejecuta `/usr/local/bin/docker-compose -f compose.yml up -d --build`; mantén `config/backend.conf` actualizado a las variables de esa versión. Verifica `/health`, `/ready`, `/login` y `/trips` y `/admin/users` sin sesión (`401`). Si necesitas volver a una versión anterior a Better Auth o a la propiedad por usuario, restaura el último backup previo en una base nueva: las migraciones son forward-only y `trips.user_id`/`expenses.user_id` quedan `NOT NULL`.
+- **Aplicación:** el rollback de código solo es seguro entre versiones compatibles con el esquema actual (migraciones `0007`, `0008` y `0009` aplicadas). Vuelve `app/` a un commit compatible con `git archive`, ejecuta `/usr/local/bin/docker-compose -f compose.yml up -d --build`; mantén `config/backend.conf` actualizado a las variables de esa versión. Verifica `/health`, `/ready`, `/login` y `/trips` y `/admin/users` sin sesión (`401`). Si necesitas volver a una versión anterior a Better Auth o a la propiedad por usuario, restaura el último backup previo en una base nueva: las migraciones son forward-only y `trips.user_id`/`expenses.user_id` quedan `NOT NULL`.
 - **Caddy interno:** restaura el `docker/Caddyfile` anterior, valida y recarga (o reconstruye/recrea si el archivo está en la imagen). Comprueba `/login` y que `/trips` y `/admin/users` sin sesión sigan devolviendo `401`.
 - **Caddy externo:** si el problema viene del bloque proxy, quita el bloque de `gestionaturuta.duckdns.org` y recarga ese Caddy; confirma que `bimbambuy.duckdns.org` sigue respondiendo y revisa los logs de TLS/proxy.
 - **Emergencia de sesiones:** si necesitas expulsar a todos los usuarios, rota `AUTH_SESSION_SECRET` y recrea la API (sección 4). Para revocar las sesiones de un usuario concreto, desactívalo o restablécele la contraseña desde `/usuarios`. Si un administrador olvidó su contraseña, usa `/recuperar` con SMTP o crea otro administrador con `createAdmin.ts` y restablece la contraseña desde `/usuarios`.
@@ -403,7 +418,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://gestionaturuta.duckdns.org/adm
 ## 10. Reglas de seguridad y decisiones aceptadas
 
 - El login y la sesión son de la aplicación: Better Auth con correo y contraseña, sin registro público, verificación de correo obligatoria, recuperación y verificación por SMTP, y sesiones en PostgreSQL (`auth_sessions`) revocables por logout, desactivación o restablecimiento de contraseña. La cookie de sesión es `HttpOnly`, `SameSite=Lax` y `Secure` en producción. Caddy no hace Basic Auth.
-- El administrador gestiona cuentas pero no obtiene acceso a datos de flota ajenos; no hay borrado de cuentas y el administrador no puede desactivarse a sí mismo.
+- El administrador gestiona cuentas pero no obtiene acceso a datos de flota ajenos; no hay borrado de cuentas y el administrador no puede desactivarse a sí mismo. La flota legacy no se transfiere automáticamente al crear el primer administrador: queda bajo el placeholder desactivado hasta la asignación explícita al usuario designado.
 - El puerto de la API (`3000`) no se publica en el host, en OCI ni en el firewall; solo el Caddy externo expone `80`/`443`. La API no recibe CORS wildcard.
 - El rate limit de 60 eventos/minuto por IP se aplica en el Caddy interno, con `trusted_proxies` para tomar la IP real del cliente; no se agrega limitador en Express.
 - `config/backend.conf` (600), dumps en `backups/` (700), contraseñas y secretos reales nunca van a Git; los archivos del repo solo usan placeholders de ejemplo.
