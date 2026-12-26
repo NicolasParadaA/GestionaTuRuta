@@ -1,16 +1,19 @@
 import { Link } from 'react-router'
-import { useSessionQuery } from '../features/auth/data/authQueries'
-import { LogoutButton } from '../features/auth/ui/LogoutButton'
-import { useExpensesQuery, useTripsQuery } from '../features/fletes/data/queries'
-import { useLoadErrorState } from '../features/fletes/data/useLoadErrorState'
-import { monthlySummaryOf } from '../features/fletes/domain/monthlySummary'
-import { latestDraftOf, tripCountsOf } from '../features/fletes/domain/tripStatus'
-import { countLabelOf } from '../features/fletes/ui/display'
-import { canAccessAdminUsers } from '../features/users/domain/adminUsers'
-import { LoadErrorState } from '../components/ui/LoadErrorState'
-import { LoadingState } from '../components/ui/LoadingSpinner'
-import { formatMonthName, formatSavedTime } from '../lib/date'
-import { formatMoney } from '../lib/number'
+import { LogoutButton, useSessionQuery } from '../features/auth'
+import {
+  countLabelOf,
+  latestDraftOf,
+  monthlySummaryOf,
+  tripCountsOf,
+  useExpensesQuery,
+  useTripsQuery,
+} from '../features/fletes'
+import { canAccessAdminUsers } from '../features/users'
+import { LoadErrorState } from '../shared/ui/LoadErrorState'
+import { LoadingState } from '../shared/ui/LoadingSpinner'
+import { useLoadErrorState } from '../shared/lib/useLoadErrorState'
+import { formatMonthName, formatSavedTime } from '../shared/lib/date'
+import { formatMoney } from '../shared/lib/number'
 
 /** Texto con el que se nombra un dato que todavía falta en la ruta o el producto. */
 const pendingText = 'Por completar'

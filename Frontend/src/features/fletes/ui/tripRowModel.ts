@@ -1,5 +1,5 @@
-import { formatShortDate } from '../../../lib/date'
-import { formatDecimal } from '../../../lib/number'
+import { formatShortDate } from '../../../shared/lib/date'
+import { formatDecimal } from '../../../shared/lib/number'
 import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
 import { distanceKmOf } from '../domain/tripMetrics'

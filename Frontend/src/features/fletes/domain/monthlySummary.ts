@@ -1,4 +1,4 @@
-import { isInMonth } from '../../../lib/date'
+import { isInMonth } from '../../../shared/lib/date'
 import type { Expense } from './expense'
 import { expenseEffectiveDateOf } from './expenseOrder'
 import type { Trip } from './trip'

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { newId } from '../../../lib/id'
+import { newId } from '../../../shared/lib/id'
 import { isContentfulExpense, type Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
 import { replaceForTripInApi } from './apiExpenseRepository'
@@ -12,7 +12,7 @@ import {
   actionOk,
   logActionFailure,
   type ActionResult,
-} from './errors'
+} from '../../../shared/api/errors'
 import { storeTripExpensesInCache, storeTripInCache } from './queries'
 
 type SaveTripInput = {

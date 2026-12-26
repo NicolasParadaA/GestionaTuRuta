@@ -1,3 +1,5 @@
+import { isAdminRole } from '../../../shared/lib/roles'
+
 /** Admin-managed user account as returned by `/admin/users`. */
 export type AdminUser = {
   id: string
@@ -48,11 +50,6 @@ export const invalidPasswordMessage = `La contraseña debe tener entre ${passwor
 export const passwordHintMessage = `Mínimo ${passwordMinLength} caracteres.`
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u
-
-/** `true` only for the administrator role; the admin API checks the same value. */
-export function isAdminRole(role: string | null | undefined): boolean {
-  return role === 'admin'
-}
 
 /** Whether a session user may open the admin users screen and see its nav item. */
 export function canAccessAdminUsers(user: { role: string } | null | undefined): boolean {

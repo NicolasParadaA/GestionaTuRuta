@@ -5,7 +5,7 @@ import {
   formatSavedTime,
   isInMonth,
   normalizeDate,
-} from '../../src/lib/date'
+} from '../../src/shared/lib/date'
 
 test('normalizeDate acepta fechas ISO y legadas y las deja en YYYY-MM-DD', () => {
   strictEqual(normalizeDate('2026-05-14'), '2026-05-14')

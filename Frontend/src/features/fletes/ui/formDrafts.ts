@@ -1,4 +1,4 @@
-import { newId } from '../../../lib/id'
+import { newId } from '../../../shared/lib/id'
 import type { Advance } from '../domain/advance'
 import { defaultExpenseCategory, type Expense } from '../domain/expense'
 import type { FuelLoad } from '../domain/fuelLoad'

@@ -1,4 +1,4 @@
-import { RequestError, classifyError } from '../../fletes/data/errors'
+import { RequestError, classifyError } from '../../../shared/api/errors'
 import { invalidPasswordMessage } from '../domain/adminUsers'
 
 export const ADMIN_USERS_ERROR_CODE_HEADER = 'X-Admin-Users-Error-Code'

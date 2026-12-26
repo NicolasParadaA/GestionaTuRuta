@@ -31,7 +31,6 @@ import {
   invalidEmailMessage,
   invalidNameMessage,
   invalidPasswordMessage,
-  isAdminRole,
   longNameMessage,
   passwordHintMessage,
   passwordMaxLength,
@@ -44,11 +43,12 @@ import {
   validatePassword,
   type AdminUser,
 } from '../../src/features/users/domain/adminUsers'
-import { RequestError } from '../../src/features/fletes/data/errors'
+import { RequestError } from '../../src/shared/api/errors'
+import { isAdminRole } from '../../src/shared/lib/roles'
 import {
   setUnauthorizedHandler,
   type UnauthorizedHandler,
-} from '../../src/features/auth/data/sessionEvents'
+} from '../../src/shared/api/sessionEvents'
 
 const realFetch = globalThis.fetch
 

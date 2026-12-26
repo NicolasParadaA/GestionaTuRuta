@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router'
-import { cn } from '../../../lib/utils'
+import { cn } from '../../../shared/lib/utils'
 
 const tabClass = (active: boolean): string =>
   cn(

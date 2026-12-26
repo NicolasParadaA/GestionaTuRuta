@@ -1,4 +1,4 @@
-import { cn } from '../../lib/utils'
+import { cn } from '../lib/utils'
 
 /** Icono de carga compartido; `aria-hidden` porque el texto o control que lo acompaña da el nombre. */
 export function Spinner({ className }: { className?: string }) {

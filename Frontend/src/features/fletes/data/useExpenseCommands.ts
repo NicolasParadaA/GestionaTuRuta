@@ -10,7 +10,7 @@ import {
   lockedActionError,
   logActionFailure,
   type ActionResult,
-} from './errors'
+} from '../../../shared/api/errors'
 import { queryKeys, storeAllExpensesInCache } from './queries'
 
 /**

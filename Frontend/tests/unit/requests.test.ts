@@ -8,14 +8,14 @@ import {
   expenseActionErrorOf,
   loadErrorMessageOf,
   lockedActionError,
-} from '../../src/features/fletes/data/errors'
+} from '../../src/shared/api/errors'
 import {
   READ_TIMEOUT_MS,
   WRITE_TIMEOUT_MS,
   fetchRead,
   fetchWrite,
   readJsonPayload,
-} from '../../src/features/fletes/data/http'
+} from '../../src/shared/api/http'
 import {
   createTripInApi,
   getTripFromApi,

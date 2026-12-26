@@ -19,9 +19,9 @@ import {
 import {
   setUnauthorizedHandler,
   type UnauthorizedHandler,
-} from '../../src/features/auth/data/sessionEvents'
-import { RequestError } from '../../src/features/fletes/data/errors'
-import { fetchRead, fetchWrite } from '../../src/features/fletes/data/http'
+} from '../../src/shared/api/sessionEvents'
+import { RequestError } from '../../src/shared/api/errors'
+import { fetchRead, fetchWrite } from '../../src/shared/api/http'
 
 const realFetch = globalThis.fetch
 

@@ -6,7 +6,7 @@
 import { useRef, useState } from 'react'
 import { Button } from 'primereact/button'
 import { Dialog } from 'primereact/dialog'
-import { Spinner } from '../../../components/ui/LoadingSpinner'
+import { Spinner } from './LoadingSpinner'
 
 type Props = {
   /** `true` mientras hay algo a la espera de confirmación. */

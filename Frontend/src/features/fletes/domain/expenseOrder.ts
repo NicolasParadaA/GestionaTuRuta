@@ -1,4 +1,4 @@
-import { effectiveDateOf, normalizeDate } from '../../../lib/date'
+import { effectiveDateOf, normalizeDate } from '../../../shared/lib/date'
 import type { Expense } from './expense'
 import type { Trip } from './trip'
 

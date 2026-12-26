@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { LoadErrorState } from '../../../components/ui/LoadErrorState'
-import { LoadingState } from '../../../components/ui/LoadingSpinner'
+import { LoadErrorState } from '../../../shared/ui/LoadErrorState'
+import { LoadingState } from '../../../shared/ui/LoadingSpinner'
 import { verifyEmailErrorMessageOf } from '../data/authApi'
 import { useVerifyEmailMutation } from '../data/authQueries'
 

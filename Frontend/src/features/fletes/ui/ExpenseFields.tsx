@@ -1,6 +1,6 @@
 import { InputText } from 'primereact/inputtext'
-import { effectiveDateOf, formatShortDate } from '../../../lib/date'
-import { formatDecimal, parseDecimal } from '../../../lib/number'
+import { effectiveDateOf, formatShortDate } from '../../../shared/lib/date'
+import { formatDecimal, parseDecimal } from '../../../shared/lib/number'
 import type { Expense } from '../domain/expense'
 import { expenseCategories, normalizeExpenseCategory } from '../domain/expense'
 import { expenseCategoryLabels } from '../domain/expenseCategories'

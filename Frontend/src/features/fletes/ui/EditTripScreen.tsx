@@ -1,8 +1,8 @@
 import { Link, useParams } from 'react-router'
-import { LoadErrorState } from '../../../components/ui/LoadErrorState'
-import { LoadingState } from '../../../components/ui/LoadingSpinner'
+import { LoadErrorState } from '../../../shared/ui/LoadErrorState'
+import { LoadingState } from '../../../shared/ui/LoadingSpinner'
 import { useExpensesQuery, useTripQuery } from '../data/queries'
-import { useLoadErrorState } from '../data/useLoadErrorState'
+import { useLoadErrorState } from '../../../shared/lib/useLoadErrorState'
 import { TripForm } from './TripForm'
 
 /**

@@ -1,4 +1,4 @@
-import { normalizeDate } from '../../../lib/date'
+import { normalizeDate } from '../../../shared/lib/date'
 import { isContentfulExpense, type Expense } from './expense'
 import { isContentfulFuelLoad } from './fuelLoad'
 import type { Trip } from './trip'

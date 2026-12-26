@@ -1,8 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.tsx'
-import { clearLegacyBrowserData } from './lib/legacyStorageCleanup'
+import App from './app/App.tsx'
+import { clearLegacyBrowserData } from './shared/lib/legacyStorageCleanup'
 
 const container = document.getElementById('root')
 

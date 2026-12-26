@@ -1,6 +1,6 @@
 import { strictEqual } from 'node:assert'
 import { test } from 'node:test'
-import { formatDecimal, formatMoney, parseDecimal } from '../../src/lib/number'
+import { formatDecimal, formatMoney, parseDecimal } from '../../src/shared/lib/number'
 
 test('parseDecimal lee el punto decimal con uno o más dígitos detrás', () => {
   strictEqual(parseDecimal('2.5'), 2.5)

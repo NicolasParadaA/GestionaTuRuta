@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { InputText } from 'primereact/inputtext'
 import { Link, useLocation } from 'react-router'
-import { Spinner } from '../../../components/ui/LoadingSpinner'
+import { Spinner } from '../../../shared/ui/LoadingSpinner'
 import { loginErrorMessageOf, sessionExpiredMessage } from '../data/authApi'
 import { useLoginMutation } from '../data/authQueries'
 

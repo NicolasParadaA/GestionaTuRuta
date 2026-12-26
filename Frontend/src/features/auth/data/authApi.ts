@@ -1,12 +1,12 @@
-import { RequestError, classifyError } from '../../fletes/data/errors'
+import { RequestError, classifyError } from '../../../shared/api/errors'
 import {
   fetchRead,
   fetchWrite,
   httpRequestError,
   invalidPayloadError,
   readJsonPayload,
-} from '../../fletes/data/http'
-import { advanceSessionEpoch } from './sessionEvents'
+} from '../../../shared/api/http'
+import { advanceSessionEpoch } from '../../../shared/api/sessionEvents'
 
 /** Usuario autenticado tal como lo devuelve la API (`{ user: { id, name, email, role, emailVerified } }`). */
 export type AuthUser = {

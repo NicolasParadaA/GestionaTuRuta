@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { InputText } from 'primereact/inputtext'
 import { Link } from 'react-router'
-import { Spinner } from '../../../components/ui/LoadingSpinner'
+import { Spinner } from '../../../shared/ui/LoadingSpinner'
 import { forgotPasswordErrorMessageOf } from '../data/authApi'
 import { useForgotPasswordMutation } from '../data/authQueries'
 

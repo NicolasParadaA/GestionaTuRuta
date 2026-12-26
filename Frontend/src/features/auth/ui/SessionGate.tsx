@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { LoadErrorState } from '../../../components/ui/LoadErrorState'
-import { LoadingState } from '../../../components/ui/LoadingSpinner'
-import { useLoadErrorState } from '../../fletes/data/useLoadErrorState'
+import { LoadErrorState } from '../../../shared/ui/LoadErrorState'
+import { LoadingState } from '../../../shared/ui/LoadingSpinner'
+import { useLoadErrorState } from '../../../shared/lib/useLoadErrorState'
 import { useSessionQuery } from '../data/authQueries'
 import type { AuthUser } from '../data/authApi'
 

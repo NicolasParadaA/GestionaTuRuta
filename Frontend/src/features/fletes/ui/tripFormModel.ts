@@ -1,4 +1,4 @@
-import { formatDecimal, parseDecimal } from '../../../lib/number'
+import { formatDecimal, parseDecimal } from '../../../shared/lib/number'
 import { isContentfulAdvance, type Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
 import { isContentfulFuelLoad, type FuelLoad } from '../domain/fuelLoad'

@@ -1,4 +1,4 @@
-import { formatDecimal, formatMoney } from '../../../lib/number'
+import { formatDecimal, formatMoney } from '../../../shared/lib/number'
 import { monthlySummaryLabels, type MonthlySummary } from '../domain/monthlySummary'
 
 /**

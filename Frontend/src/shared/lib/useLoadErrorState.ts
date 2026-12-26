@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { loadErrorMessageOf } from './errors'
+import { loadErrorMessageOf } from '../api/errors'
 
 /** Forma mínima de una lectura de React Query que la pantalla necesita para mostrar el fallo. */
 export type LoadErrorQuery = {

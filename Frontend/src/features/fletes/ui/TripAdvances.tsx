@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from 'primereact/button'
 import type { Advance } from '../domain/advance'
-import { ConfirmDialog } from './ConfirmDialog'
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { newAdvance } from './formDrafts'
 import { TripAdvanceRow } from './TripAdvanceRow'
 import { useIsDesktop } from './tripFormLayout'

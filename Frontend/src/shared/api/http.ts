@@ -1,7 +1,7 @@
 import {
   currentSessionEpoch,
   notifyUnauthorized,
-} from '../../auth/data/sessionEvents'
+} from './sessionEvents'
 import { RequestError, classifyError } from './errors'
 
 /** Tiempo máximo de una lectura (`GET`): holgado frente a la latencia del pooler remoto. */

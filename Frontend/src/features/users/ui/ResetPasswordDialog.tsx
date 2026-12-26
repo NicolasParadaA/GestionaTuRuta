@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Button } from 'primereact/button'
 import { Dialog } from 'primereact/dialog'
 import { InputText } from 'primereact/inputtext'
-import { Spinner } from '../../../components/ui/LoadingSpinner'
+import { Spinner } from '../../../shared/ui/LoadingSpinner'
 import { adminUsersErrorMessageOf } from '../data/adminUsersErrors'
 import { useResetAdminUserPasswordMutation } from '../data/adminUsersQueries'
 import {

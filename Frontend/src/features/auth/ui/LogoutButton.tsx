@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { cn } from '../../../lib/utils'
-import { ConfirmDialog } from '../../fletes/ui/ConfirmDialog'
+import { cn } from '../../../shared/lib/utils'
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { logoutErrorMessageOf } from '../data/authApi'
 import { useLogoutMutation } from '../data/authQueries'
 

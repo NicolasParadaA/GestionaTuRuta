@@ -1,6 +1,6 @@
 import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
-import { parseDecimal } from '../../../lib/number'
+import { parseDecimal } from '../../../shared/lib/number'
 import type { FuelLoad } from '../domain/fuelLoad'
 import { formatSavedNumber } from './tripFormModel'
 

@@ -8,7 +8,7 @@
  * a los mismos destinos desde sus encabezados, pestañas y acciones locales.
  */
 
-import { isAdminRole } from '../features/users/domain/adminUsers'
+import { isAdminRole } from '../shared/lib/roles'
 
 /** Un destino de la navegación: ruta y rótulo. */
 export type Destination = {

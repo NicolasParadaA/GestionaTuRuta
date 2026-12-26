@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { formatDecimal } from '../../../lib/number'
+import { formatDecimal } from '../../../shared/lib/number'
 import type { FuelSummary } from '../domain/fuelEfficiency'
 
 type Props = {

@@ -1,7 +1,7 @@
 import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
-import { effectiveDateOf, formatShortDate } from '../../../lib/date'
-import { formatDecimal, parseDecimal } from '../../../lib/number'
+import { effectiveDateOf, formatShortDate } from '../../../shared/lib/date'
+import { formatDecimal, parseDecimal } from '../../../shared/lib/number'
 import type { Advance } from '../domain/advance'
 import { conceptLimit } from './fieldLimits'
 

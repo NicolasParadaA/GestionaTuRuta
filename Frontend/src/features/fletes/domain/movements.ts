@@ -1,4 +1,4 @@
-import { normalizeDate } from '../../../lib/date'
+import { normalizeDate } from '../../../shared/lib/date'
 import type { Expense, ExpenseCategory } from './expense'
 import {
   matchesExpenseCategoryFilter,

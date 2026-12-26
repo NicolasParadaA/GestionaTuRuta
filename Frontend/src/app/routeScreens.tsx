@@ -1,7 +1,14 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react'
-import { LoadErrorState } from '../components/ui/LoadErrorState'
-import { LoadingState } from '../components/ui/LoadingSpinner'
-import { RequireAdmin } from '../features/users/ui/RequireAdmin'
+import {
+  loadEditTripScreen,
+  loadExpensesScreen,
+  loadNewTripScreen,
+  loadTrashScreen,
+  loadTripListScreen,
+} from '../features/fletes'
+import { loadAdminUsersScreen, RequireAdmin } from '../features/users'
+import { LoadErrorState } from '../shared/ui/LoadErrorState'
+import { LoadingState } from '../shared/ui/LoadingSpinner'
 
 /**
  * Pantallas cargadas bajo demanda: Inicio sigue en el paquete inicial y las demás rutas se piden
@@ -9,32 +16,32 @@ import { RequireAdmin } from '../features/users/ui/RequireAdmin'
  * ruta hija para que el armazón —barra superior y enlace de salto— no se desmonte al navegar.
  */
 const LazyTripListScreen = lazy(async () => {
-  const { TripListScreen } = await import('../features/fletes/ui/TripListScreen')
+  const { TripListScreen } = await loadTripListScreen()
   return { default: TripListScreen }
 })
 
 const LazyNewTripScreen = lazy(async () => {
-  const { NewTripScreen } = await import('../features/fletes/ui/NewTripScreen')
+  const { NewTripScreen } = await loadNewTripScreen()
   return { default: NewTripScreen }
 })
 
 const LazyEditTripScreen = lazy(async () => {
-  const { EditTripScreen } = await import('../features/fletes/ui/EditTripScreen')
+  const { EditTripScreen } = await loadEditTripScreen()
   return { default: EditTripScreen }
 })
 
 const LazyExpensesScreen = lazy(async () => {
-  const { ExpensesScreen } = await import('../features/fletes/ui/ExpensesScreen')
+  const { ExpensesScreen } = await loadExpensesScreen()
   return { default: ExpensesScreen }
 })
 
 const LazyTrashScreen = lazy(async () => {
-  const { TrashScreen } = await import('../features/fletes/ui/TrashScreen')
+  const { TrashScreen } = await loadTrashScreen()
   return { default: TrashScreen }
 })
 
 const LazyAdminUsersScreen = lazy(async () => {
-  const { AdminUsersScreen } = await import('../features/users/ui/AdminUsersScreen')
+  const { AdminUsersScreen } = await loadAdminUsersScreen()
   return { default: AdminUsersScreen }
 })
 

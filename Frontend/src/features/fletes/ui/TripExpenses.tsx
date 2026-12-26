@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from 'primereact/button'
 import type { Expense } from '../domain/expense'
-import { ConfirmDialog } from './ConfirmDialog'
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { newExpense } from './formDrafts'
 import { TripExpenseRow } from './TripExpenseRow'
 import { useIsDesktop } from './tripFormLayout'

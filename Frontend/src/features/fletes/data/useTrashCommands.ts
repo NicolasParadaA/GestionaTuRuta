@@ -11,7 +11,7 @@ import {
   actionOk,
   logActionFailure,
   type ActionResult,
-} from './errors'
+} from '../../../shared/api/errors'
 import {
   storeTripPermanentlyDeletedFromCache,
   storeTripRestoredInCache,

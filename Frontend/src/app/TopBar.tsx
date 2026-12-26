@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router'
-import { useSessionQuery } from '../features/auth/data/authQueries'
+import { useSessionQuery } from '../features/auth'
 import { destinationsForUser } from './navigation'
 
 /**

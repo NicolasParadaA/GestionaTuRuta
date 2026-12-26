@@ -8,7 +8,7 @@ import {
   httpRequestError,
   invalidPayloadError,
   readJsonPayload,
-} from './http'
+} from '../../../shared/api/http'
 import { readBoolean, readFiniteNumber, readList, readText } from './recordReaders'
 
 /**

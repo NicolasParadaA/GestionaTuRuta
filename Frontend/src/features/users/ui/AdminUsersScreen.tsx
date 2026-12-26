@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { LoadErrorState } from '../../../components/ui/LoadErrorState'
-import { LoadingState, Spinner } from '../../../components/ui/LoadingSpinner'
-import { useSessionQuery } from '../../auth/data/authQueries'
-import { useLoadErrorState } from '../../fletes/data/useLoadErrorState'
-import { BackButton } from '../../fletes/ui/BackButton'
+import { LoadErrorState } from '../../../shared/ui/LoadErrorState'
+import { LoadingState, Spinner } from '../../../shared/ui/LoadingSpinner'
+import { useSessionQuery } from '../../auth'
+import { useLoadErrorState } from '../../../shared/lib/useLoadErrorState'
+import { BackButton } from '../../../shared/ui/BackButton'
 import { adminUsersErrorMessageOf, adminUsersSuccessMessages } from '../data/adminUsersErrors'
 import {
   useAdminUsersQuery,

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router'
-import { SessionGate } from '../../auth/ui/SessionGate'
+import { SessionGate } from '../../auth'
 import { canAccessAdminUsers } from '../domain/adminUsers'
 
 /**
