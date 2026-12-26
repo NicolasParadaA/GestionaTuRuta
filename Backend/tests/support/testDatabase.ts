@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { getTableName } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
-import { parseDatabaseEnv } from '../../src/env.js'
-import { loadLocalEnv } from '../../src/loadEnv.js'
-import { createDatabaseClient } from '../../src/postgresConfig.js'
+import { parseDatabaseEnv } from '../../src/shared/env.js'
+import { loadLocalEnv } from '../../src/shared/loadEnv.js'
+import { createDatabaseClient } from '../../src/shared/postgresConfig.js'
 import { seedDefaultTestUser } from './auth.js'
 
 const MIGRATIONS_DIR = new URL('../../drizzle/', import.meta.url)

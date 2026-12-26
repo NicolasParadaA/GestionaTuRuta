@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { parseDatabaseEnv } from '../src/env.js'
-import { createDatabaseClient, createPostgresOptions } from '../src/postgresConfig.js'
+import { parseDatabaseEnv } from '../src/shared/env.js'
+import { createDatabaseClient, createPostgresOptions } from '../src/shared/postgresConfig.js'
 
 const LOCAL_URL = 'postgres://operador:super-secreta@127.0.0.1:5432/gestion'
 const PRODUCTION_URL = `${LOCAL_URL}?sslmode=verify-full`

@@ -4,14 +4,14 @@ import { sql } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { createApp } from '../../src/app.js'
-import { parseAuthEnv } from '../../src/auth/config.js'
-import { createAuth } from '../../src/auth/server.js'
-import type { Mailer } from '../../src/auth/mailer.js'
-import { parseDatabaseEnv } from '../../src/env.js'
+import { parseAuthEnv } from '../../src/features/auth/config.js'
+import { createAuth } from '../../src/features/auth/server.js'
+import type { Mailer } from '../../src/features/auth/mailer.js'
+import { parseDatabaseEnv } from '../../src/shared/env.js'
 import {
   createDatabaseClient,
   createPostgresOptions,
-} from '../../src/postgresConfig.js'
+} from '../../src/shared/postgresConfig.js'
 import {
   TEST_AUTH_BASE_URL,
   TEST_AUTH_EMAIL,

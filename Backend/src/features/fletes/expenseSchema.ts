@@ -1,5 +1,5 @@
 import { boolean, doublePrecision, index, integer, pgTable, text } from 'drizzle-orm/pg-core'
-import { authUsers } from '../../auth/schema.js'
+import { authUsers } from '../auth/index.js'
 
 /**
  * Gastos del conductor, de un flete o generales.

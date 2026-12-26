@@ -1,12 +1,9 @@
 import { pathToFileURL } from 'node:url'
 import { drizzle } from 'drizzle-orm/postgres-js'
-import { createAdminUser } from '../auth/admin.js'
-import { parseAuthEnv } from '../auth/config.js'
-import { createMailer } from '../auth/mailer.js'
-import { createAuth } from '../auth/server.js'
-import { parseDatabaseEnv } from '../env.js'
-import { loadLocalEnv } from '../loadEnv.js'
-import { createDatabaseClient } from '../postgresConfig.js'
+import { createAdminUser, createAuth, createMailer, parseAuthEnv } from '../features/auth/index.js'
+import { parseDatabaseEnv } from '../shared/env.js'
+import { loadLocalEnv } from '../shared/loadEnv.js'
+import { createDatabaseClient } from '../shared/postgresConfig.js'
 
 interface AdminScriptInput {
   name: string

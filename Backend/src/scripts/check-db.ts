@@ -1,4 +1,4 @@
-import { client } from '../db.js'
+import { client } from '../shared/db.js'
 
 try {
   const rows = await client`select 1 as ok`

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { toPublicUser, type PublicUser } from './routes.js'
+import { toPublicUser, type PublicUser } from './middleware.js'
 import type { AuthInstance } from './server.js'
 
 export interface CreateAdminInput {

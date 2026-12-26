@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DEFAULT_AUTH_BASE_URL, parseAuthEnv } from '../../src/auth/config.js'
+import { DEFAULT_AUTH_BASE_URL, parseAuthEnv } from '../../src/features/auth/config.js'
 import {
   MailConfigError,
   UnconfiguredMailer,
   createMailer,
   isMailerConfigured,
-} from '../../src/auth/mailer.js'
+} from '../../src/features/auth/mailer.js'
 import {
   TEST_AUTH_BASE_URL,
   TEST_AUTH_PASSWORD,
   TEST_AUTH_SESSION_SECRET,
 } from '../support/auth.js'
-import { hashPassword, verifyPassword } from '../../src/auth/password.js'
+import { hashPassword, verifyPassword } from '../../src/features/auth/password.js'
 
 const VALID_ENV = {
   AUTH_SESSION_SECRET: TEST_AUTH_SESSION_SECRET,

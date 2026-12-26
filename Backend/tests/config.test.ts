@@ -5,7 +5,7 @@ import {
   resolvePort,
   resolveReadinessTimeoutMs,
   resolveShutdownDrainMs,
-} from '../src/config.js'
+} from '../src/shared/config.js'
 
 test('resolveShutdownDrainMs usa 10000 por defecto y valida rango entero', () => {
   assert.equal(resolveShutdownDrainMs(undefined), 10000)

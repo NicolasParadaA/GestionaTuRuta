@@ -1,9 +1,9 @@
 import { createApp } from './app.js';
-import { resolveHost, resolvePort, resolveShutdownDrainMs } from './config.js';
-import { client, db } from './db.js';
-import { purgeExpiredTrash } from './features/fletes/tripRepository.js';
+import { purgeExpiredTrash } from './features/fletes/index.js';
 import { startHttpServer } from './httpServer.js';
-import { loadLocalEnv } from './loadEnv.js';
+import { resolveHost, resolvePort, resolveShutdownDrainMs } from './shared/config.js';
+import { client, db } from './shared/db.js';
+import { loadLocalEnv } from './shared/loadEnv.js';
 
 loadLocalEnv();
 

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { hashPassword } from 'better-auth/crypto'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
-import { authAccounts, authUsers } from '../../src/auth/schema.js'
-import type { MailMessage, Mailer } from '../../src/auth/mailer.js'
+import { authAccounts, authUsers } from '../../src/features/auth/schema.js'
+import type { MailMessage, Mailer } from '../../src/features/auth/mailer.js'
 
 /**
  * Credenciales y entorno de autenticación exclusivos de pruebas.

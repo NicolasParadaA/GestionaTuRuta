@@ -1,9 +1,9 @@
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { readMigrationFiles, type MigrationMeta } from 'drizzle-orm/migrator'
 import type postgres from 'postgres'
-import { parseDatabaseEnv } from '../env.js'
-import { loadLocalEnv } from '../loadEnv.js'
-import { createDatabaseClient } from '../postgresConfig.js'
+import { parseDatabaseEnv } from '../shared/env.js'
+import { loadLocalEnv } from '../shared/loadEnv.js'
+import { createDatabaseClient } from '../shared/postgresConfig.js'
 
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle/', import.meta.url))
 

@@ -3,8 +3,8 @@ import test, { type TestContext } from 'node:test'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { createApp } from '../../src/app.js'
-import { parseDatabaseEnv } from '../../src/env.js'
-import { createDatabaseClient } from '../../src/postgresConfig.js'
+import { parseDatabaseEnv } from '../../src/shared/env.js'
+import { createDatabaseClient } from '../../src/shared/postgresConfig.js'
 import type { ExpenseRecord } from '../../src/features/fletes/expenseRepository.js'
 import {
   listExpenses,

@@ -9,7 +9,11 @@ if (databaseUrl === undefined || databaseUrl === '') {
 }
 
 export default defineConfig({
-  schema: './src/schema.ts',
+  schema: [
+    './src/features/fletes/tripSchema.ts',
+    './src/features/fletes/expenseSchema.ts',
+    './src/features/auth/schema.ts',
+  ],
   out: './drizzle',
   dialect: 'postgresql',
   dbCredentials: { url: databaseUrl },

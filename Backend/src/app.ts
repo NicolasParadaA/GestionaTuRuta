@@ -9,24 +9,29 @@ import express, {
 } from 'express';
 import { sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { parseAuthEnv } from './auth/config.js';
-import { createMailer, type Mailer } from './auth/mailer.js';
-import { createAuthMiddleware, createRequireAuth } from './auth/routes.js';
-import { createAuth } from './auth/server.js';
-import { resolveReadinessTimeoutMs } from './config.js';
-import { logReadinessFailure, logUnhandledRequestError } from './logging.js';
+import {
+  createAuth,
+  createAuthMiddleware,
+  createMailer,
+  createRequireAuth,
+  parseAuthEnv,
+  type Mailer,
+} from './features/auth/index.js'
 import {
   ExpenseTripConflictError,
   TripAlreadyExistsError,
   TripFinishedError,
   TripNotFoundError,
-} from './features/fletes/domainErrors.js';
-import { createExpenseRouter, createTripExpenseRouter } from './features/fletes/expenseRoutes.js';
-import { createTripRouter } from './features/fletes/tripRoutes.js';
+  createExpenseRouter,
+  createTripExpenseRouter,
+  createTripRouter,
+} from './features/fletes/index.js'
 import {
   createAdminUsersRouter,
   createRequireAdmin,
-} from './features/users/adminUsersRoutes.js';
+} from './features/users/index.js'
+import { resolveReadinessTimeoutMs } from './shared/config.js'
+import { logReadinessFailure, logUnhandledRequestError } from './shared/logging.js'
 
 /** Body of `GET /health`. */
 interface HealthResponse {

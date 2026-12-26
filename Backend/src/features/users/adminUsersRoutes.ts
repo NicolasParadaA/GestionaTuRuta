@@ -1,62 +1,24 @@
-import { Router, type NextFunction, type RequestHandler, type Response } from 'express'
+import { Router, type RequestHandler } from 'express'
 import { z } from 'zod'
-import { sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
-import { isMailerConfigured, type Mailer } from '../../auth/mailer.js'
 import {
   authenticatedUserId,
+  isMailerConfigured,
   isUserDisabled,
-  readAuthError,
+  requestHeadersFromExpress,
   toPublicUser,
+  type AuthInstance,
+  type Mailer,
   type PublicUser,
-} from '../../auth/routes.js'
-import type { AuthInstance } from '../../auth/server.js'
-import { requestHeadersFromExpress } from '../../auth/session.js'
-
-const INVALID_USER_PAYLOAD_BODY = { error: { message: 'Invalid user payload' } }
-const INVALID_PASSWORD_PAYLOAD_BODY = { error: { message: 'Invalid password payload' } }
-const USER_NOT_FOUND_BODY = { error: { message: 'User not found' } }
-const DUPLICATE_EMAIL_BODY = {
-  error: { message: 'An account with this email already exists' },
-}
-const EMAIL_NOT_CONFIGURED_BODY = {
-  error: { message: 'Email service is not configured' },
-}
-const VERIFICATION_SEND_FAILED_BODY = {
-  error: { message: 'Could not send verification email' },
-}
-const CANNOT_DEACTIVATE_SELF_BODY = {
-  error: { message: 'Cannot deactivate your own account' },
-}
-const EMAIL_ALREADY_VERIFIED_BODY = {
-  error: { message: 'Email is already verified' },
-}
-const FORBIDDEN_BODY = { error: { message: 'Forbidden' } }
-
-export const ADMIN_USERS_ERROR_CODE_HEADER = 'X-Admin-Users-Error-Code'
-
-export const ADMIN_USERS_ERROR_CODES = {
-  invalidUserPayload: 'invalid_user_payload',
-  invalidPasswordPayload: 'invalid_password_payload',
-  userNotFound: 'user_not_found',
-  emailTaken: 'email_taken',
-  mailNotConfigured: 'mail_not_configured',
-  mailSendFailed: 'mail_send_failed',
-  selfDeactivationForbidden: 'self_deactivation_forbidden',
-  emailAlreadyVerified: 'email_already_verified',
-  forbidden: 'forbidden',
-  unexpectedError: 'unexpected_error',
-} as const
-
-function sendAdminError(
-  res: Response,
-  status: number,
-  code: string,
-  body: { error: { message: string } },
-): void {
-  res.setHeader(ADMIN_USERS_ERROR_CODE_HEADER, code)
-  res.status(status).json(body)
-}
+} from '../auth/index.js'
+import {
+  ADMIN_USERS_ERROR_BODIES,
+  ADMIN_USERS_ERROR_CODES,
+  isDuplicateAuthError,
+  sendAdminAuthError,
+  sendAdminError,
+} from './adminUsersErrors.js'
+import { resetAdminUserPassword } from './adminUsersService.js'
 
 const createUserSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -114,32 +76,6 @@ function compareAdminUsers(a: AdminUserRecord, b: AdminUserRecord): number {
   return 0
 }
 
-function isDuplicateAuthError(error: unknown): boolean {
-  const authError = readAuthError(error)
-  return (
-    authError.code === 'USER_ALREADY_EXISTS' ||
-    authError.code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL'
-  )
-}
-
-function sendAdminAuthError(
-  error: unknown,
-  res: Response,
-  next: NextFunction,
-): void {
-  const authError = readAuthError(error)
-  if (authError.statusCode === 404 || authError.code === 'USER_NOT_FOUND') {
-    sendAdminError(res, 404, ADMIN_USERS_ERROR_CODES.userNotFound, USER_NOT_FOUND_BODY)
-    return
-  }
-  if (authError.statusCode === 403) {
-    sendAdminError(res, 403, ADMIN_USERS_ERROR_CODES.forbidden, FORBIDDEN_BODY)
-    return
-  }
-  res.setHeader(ADMIN_USERS_ERROR_CODE_HEADER, ADMIN_USERS_ERROR_CODES.unexpectedError)
-  next(error)
-}
-
 async function sendVerificationEmailForUser(
   auth: AuthInstance,
   email: string,
@@ -173,7 +109,12 @@ export function createRequireAdmin(): RequestHandler {
   return (_req, res, next) => {
     const authUser = res.locals['authUser'] as PublicUser | undefined
     if (authUser?.role !== 'admin') {
-      sendAdminError(res, 403, ADMIN_USERS_ERROR_CODES.forbidden, FORBIDDEN_BODY)
+      sendAdminError(
+        res,
+        403,
+        ADMIN_USERS_ERROR_CODES.forbidden,
+        ADMIN_USERS_ERROR_BODIES.forbidden,
+      )
       return
     }
     next()
@@ -204,11 +145,21 @@ export function createAdminUsersRouter(
   router.post('/', async (req, res, next) => {
     const parsed = createUserSchema.safeParse(req.body)
     if (!parsed.success) {
-      sendAdminError(res, 400, ADMIN_USERS_ERROR_CODES.invalidUserPayload, INVALID_USER_PAYLOAD_BODY)
+      sendAdminError(
+        res,
+        400,
+        ADMIN_USERS_ERROR_CODES.invalidUserPayload,
+        ADMIN_USERS_ERROR_BODIES.invalidUserPayload,
+      )
       return
     }
     if (!isMailerConfigured(mailer)) {
-      sendAdminError(res, 503, ADMIN_USERS_ERROR_CODES.mailNotConfigured, EMAIL_NOT_CONFIGURED_BODY)
+      sendAdminError(
+        res,
+        503,
+        ADMIN_USERS_ERROR_CODES.mailNotConfigured,
+        ADMIN_USERS_ERROR_BODIES.mailNotConfigured,
+      )
       return
     }
 
@@ -221,7 +172,12 @@ export function createAdminUsersRouter(
       const context = await auth.$context
       const existing = await context.internalAdapter.findUserByEmail(email)
       if (existing !== null) {
-        sendAdminError(res, 409, ADMIN_USERS_ERROR_CODES.emailTaken, DUPLICATE_EMAIL_BODY)
+        sendAdminError(
+          res,
+          409,
+          ADMIN_USERS_ERROR_CODES.emailTaken,
+          ADMIN_USERS_ERROR_BODIES.emailTaken,
+        )
         return
       }
 
@@ -233,13 +189,23 @@ export function createAdminUsersRouter(
         await sendVerificationEmailForUser(auth, email)
       } catch {
         await cleanupCreatedUser(auth, headers, created.user.id)
-        sendAdminError(res, 502, ADMIN_USERS_ERROR_CODES.mailSendFailed, VERIFICATION_SEND_FAILED_BODY)
+        sendAdminError(
+          res,
+          502,
+          ADMIN_USERS_ERROR_CODES.mailSendFailed,
+          ADMIN_USERS_ERROR_BODIES.mailSendFailed,
+        )
         return
       }
       res.status(201).json({ user: toAdminUser(created.user) })
     } catch (error) {
       if (isDuplicateAuthError(error)) {
-        sendAdminError(res, 409, ADMIN_USERS_ERROR_CODES.emailTaken, DUPLICATE_EMAIL_BODY)
+        sendAdminError(
+          res,
+          409,
+          ADMIN_USERS_ERROR_CODES.emailTaken,
+          ADMIN_USERS_ERROR_BODIES.emailTaken,
+        )
         return
       }
       sendAdminAuthError(error, res, next)
@@ -253,7 +219,7 @@ export function createAdminUsersRouter(
         res,
         400,
         ADMIN_USERS_ERROR_CODES.selfDeactivationForbidden,
-        CANNOT_DEACTIVATE_SELF_BODY,
+        ADMIN_USERS_ERROR_BODIES.selfDeactivationForbidden,
       )
       return
     }
@@ -288,38 +254,26 @@ export function createAdminUsersRouter(
         res,
         400,
         ADMIN_USERS_ERROR_CODES.invalidPasswordPayload,
-        INVALID_PASSWORD_PAYLOAD_BODY,
+        ADMIN_USERS_ERROR_BODIES.invalidPasswordPayload,
       )
       return
     }
 
     const targetId = req.params.id
     try {
-      const context = await auth.$context
-      const hashedPassword = await context.password.hash(parsed.data.password)
-      const outcome = await database.transaction(async (tx) => {
-        const lockedUsers = (await tx.execute(sql`
-          select id from auth_users where id = ${targetId} for update
-        `)) as unknown as Array<{ id: string }>
-        if (lockedUsers.length === 0) return 'not_found' as const
-
-        const updatedAccounts = (await tx.execute(sql`
-          update auth_accounts
-          set password = ${hashedPassword}, updated_at = now()
-          where user_id = ${targetId} and provider_id = 'credential'
-          returning id
-        `)) as unknown as Array<{ id: string }>
-        if (updatedAccounts.length === 0) {
-          throw new Error('Credential account not found')
-        }
-
-        await tx.execute(sql`
-          delete from auth_sessions where user_id = ${targetId}
-        `)
-        return 'ok' as const
-      })
+      const outcome = await resetAdminUserPassword(
+        auth,
+        database,
+        targetId,
+        parsed.data.password,
+      )
       if (outcome === 'not_found') {
-        sendAdminError(res, 404, ADMIN_USERS_ERROR_CODES.userNotFound, USER_NOT_FOUND_BODY)
+        sendAdminError(
+          res,
+          404,
+          ADMIN_USERS_ERROR_CODES.userNotFound,
+          ADMIN_USERS_ERROR_BODIES.userNotFound,
+        )
         return
       }
       res.status(200).json({ ok: true })
@@ -339,7 +293,7 @@ export function createAdminUsersRouter(
           res,
           400,
           ADMIN_USERS_ERROR_CODES.emailAlreadyVerified,
-          EMAIL_ALREADY_VERIFIED_BODY,
+          ADMIN_USERS_ERROR_BODIES.emailAlreadyVerified,
         )
         return
       }
@@ -348,7 +302,7 @@ export function createAdminUsersRouter(
           res,
           503,
           ADMIN_USERS_ERROR_CODES.mailNotConfigured,
-          EMAIL_NOT_CONFIGURED_BODY,
+          ADMIN_USERS_ERROR_BODIES.mailNotConfigured,
         )
         return
       }
@@ -360,7 +314,7 @@ export function createAdminUsersRouter(
           res,
           502,
           ADMIN_USERS_ERROR_CODES.mailSendFailed,
-          VERIFICATION_SEND_FAILED_BODY,
+          ADMIN_USERS_ERROR_BODIES.mailSendFailed,
         )
         return
       }

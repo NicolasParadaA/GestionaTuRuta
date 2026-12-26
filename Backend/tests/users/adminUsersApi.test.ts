@@ -5,10 +5,10 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { verifyPassword } from 'better-auth/crypto'
 import { createApp } from '../../src/app.js'
-import type { MailMessage, Mailer } from '../../src/auth/mailer.js'
-import { authUsers } from '../../src/auth/schema.js'
-import { parseDatabaseEnv } from '../../src/env.js'
-import { createDatabaseClient, createPostgresOptions } from '../../src/postgresConfig.js'
+import type { MailMessage, Mailer } from '../../src/features/auth/mailer.js'
+import { authUsers } from '../../src/features/auth/schema.js'
+import { parseDatabaseEnv } from '../../src/shared/env.js'
+import { createDatabaseClient, createPostgresOptions } from '../../src/shared/postgresConfig.js'
 import {
   TEST_AUTH_BASE_URL,
   TEST_AUTH_EMAIL,

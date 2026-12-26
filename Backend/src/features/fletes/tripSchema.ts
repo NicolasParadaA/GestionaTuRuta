@@ -1,5 +1,5 @@
 import { boolean, doublePrecision, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
-import { authUsers } from '../../auth/schema.js'
+import { authUsers } from '../auth/index.js'
 
 /**
  * Fletes guardados por el conductor.

@@ -3,9 +3,9 @@ import test from 'node:test'
 import { sql } from 'drizzle-orm'
 import { verifyPassword } from 'better-auth/crypto'
 import { createApp } from '../../src/app.js'
-import { AdminBootstrapError, createAdminUser } from '../../src/auth/admin.js'
-import { parseAuthEnv } from '../../src/auth/config.js'
-import { createAuth } from '../../src/auth/server.js'
+import { AdminBootstrapError, createAdminUser } from '../../src/features/auth/admin.js'
+import { parseAuthEnv } from '../../src/features/auth/config.js'
+import { createAuth } from '../../src/features/auth/server.js'
 import { readCreateAdminInput } from '../../src/scripts/createAdmin.js'
 import {
   TEST_AUTH_BASE_URL,

@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
-import { authenticatedUserId } from '../../auth/routes.js'
+import { authenticatedUserId } from '../auth/index.js'
 import {
   tripFinishedInputSchema,
   tripInputSchema,

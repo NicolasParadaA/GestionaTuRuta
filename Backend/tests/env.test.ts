@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseDatabaseEnv } from '../src/env.js'
+import { parseDatabaseEnv } from '../src/shared/env.js'
 
 const BASE_URL = 'postgres://operador:super-secreta@db.interno:5432/gestion'
 
