@@ -7,13 +7,13 @@ import {
   replaceAllExpenses,
 } from '../../src/features/fletes/expenseRepository.js'
 import { expenses } from '../../src/features/fletes/expenseSchema.js'
-import type { TripRecord } from '../../src/features/fletes/tripRepository.js'
+import type { TripRecord } from '../../src/features/fletes/tripMappers.js'
+import { saveTrip } from '../../src/features/fletes/tripRepository.js'
 import {
   listTrashTrips,
   purgeExpiredTrash,
-  saveTrip,
   trashTrip,
-} from '../../src/features/fletes/tripRepository.js'
+} from '../../src/features/fletes/tripTrashRepository.js'
 import { advances, fuelLoads, trips } from '../../src/features/fletes/tripSchema.js'
 import {
   installTestAuthEnv,

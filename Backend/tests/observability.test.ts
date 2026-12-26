@@ -99,9 +99,11 @@ test('un error no manejado se registra como JSON estructurado allowlisted sin fi
   t.after(async () => {
     await testDatabase.drop()
   })
-  const database = createTestDatabaseProxy(testDatabase.database, () => thrown)
+  const control = { armed: false }
+  const database = createTestDatabaseProxy(testDatabase.database, () => thrown, control)
   const server = await startTestServer(createApp(database))
   await installTestSession(t, server.baseUrl)
+  control.armed = true
 
   try {
     await captureConsoleError(async (calls) => {
@@ -153,9 +155,15 @@ test('los errores de dominio y body-parser 4xx se mapean sin registrarse como no
     await testDatabase.drop()
   })
   const domainError = new TripNotFoundError()
-  const domainDatabase = createTestDatabaseProxy(testDatabase.database, () => domainError)
+  const domainControl = { armed: false }
+  const domainDatabase = createTestDatabaseProxy(
+    testDatabase.database,
+    () => domainError,
+    domainControl,
+  )
   const domainServer = await startTestServer(createApp(domainDatabase))
   await installTestSession(t, domainServer.baseUrl)
+  domainControl.armed = true
 
   try {
     await captureConsoleError(async (calls) => {

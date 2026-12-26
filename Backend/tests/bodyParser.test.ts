@@ -195,9 +195,15 @@ test('mapea errores body-parser allowlisted a 400/413/415 y deja los desconocido
   })
 
   for (const testCase of cases) {
-    const database = createTestDatabaseProxy(testDatabase.database, () => testCase.error)
+    const control = { armed: false }
+    const database = createTestDatabaseProxy(
+      testDatabase.database,
+      () => testCase.error,
+      control,
+    )
     const server = await startTestServer(createApp(database))
     await installTestSession(t, server.baseUrl)
+    control.armed = true
 
     try {
       await captureConsoleError(async (calls) => {
@@ -215,9 +221,15 @@ test('mapea errores body-parser allowlisted a 400/413/415 y deja los desconocido
     status: 400,
     expose: true,
   })
-  const unknownDatabase = createTestDatabaseProxy(testDatabase.database, () => unknownError)
+  const unknownControl = { armed: false }
+  const unknownDatabase = createTestDatabaseProxy(
+    testDatabase.database,
+    () => unknownError,
+    unknownControl,
+  )
   const unknownServer = await startTestServer(createApp(unknownDatabase))
   await installTestSession(t, unknownServer.baseUrl)
+  unknownControl.armed = true
 
   try {
     await captureConsoleError(async (calls) => {

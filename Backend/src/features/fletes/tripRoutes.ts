@@ -9,14 +9,16 @@ import {
 import {
   createTrip,
   getTripById,
-  listTrashTrips,
   listTrips,
-  permanentlyDeleteTrip,
-  restoreTrip,
   setTripFinished,
-  trashTrip,
   updateTrip,
 } from './tripRepository.js'
+import {
+  listTrashTrips,
+  permanentlyDeleteTrip,
+  restoreTrip,
+  trashTrip,
+} from './tripTrashRepository.js'
 
 const INVALID_TRIP_BODY = { error: { message: 'Invalid trip' } }
 const TRIP_NOT_FOUND_BODY = { error: { message: 'Trip not found' } }

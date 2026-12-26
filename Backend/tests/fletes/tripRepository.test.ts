@@ -8,8 +8,8 @@ import {
   saveTrip,
   setTripFinished,
   updateTrip,
-  type TripRecord,
 } from '../../src/features/fletes/tripRepository.js'
+import type { TripRecord } from '../../src/features/fletes/tripMappers.js'
 import { TEST_AUTH_USER_ID } from '../support/auth.js'
 import { createTestDatabase } from '../support/testDatabase.js'
 

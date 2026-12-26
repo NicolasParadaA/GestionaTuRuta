@@ -12,15 +12,15 @@ import {
 } from '../../src/features/fletes/expenseRepository.js'
 import { expenses } from '../../src/features/fletes/expenseSchema.js'
 import { advances, fuelLoads, trips } from '../../src/features/fletes/tripSchema.js'
-import type { TripRecord } from '../../src/features/fletes/tripRepository.js'
+import type { TripRecord } from '../../src/features/fletes/tripMappers.js'
 import { lockExpenseWrites } from '../../src/features/fletes/tripLock.js'
+import { saveTrip } from '../../src/features/fletes/tripRepository.js'
 import {
   listTrashTrips,
   purgeExpiredTrash,
   restoreTrip,
-  saveTrip,
   trashTrip,
-} from '../../src/features/fletes/tripRepository.js'
+} from '../../src/features/fletes/tripTrashRepository.js'
 import { installTestAuthEnv, installTestSession, TEST_AUTH_USER_ID } from '../support/auth.js'
 import { createTestDatabase } from '../support/testDatabase.js'
 import { startTestServer } from '../support/testServer.js'

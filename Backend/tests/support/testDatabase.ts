@@ -53,12 +53,23 @@ function isAuthTable(table: unknown): boolean {
  * Better Auth sessions keep working, while non-auth operations can be failed or
  * counted to simulate fleet repository failures.
  */
+export interface TestDatabaseProxyControl {
+  /** While false, queries pass through untouched (e.g. to log in before simulating failures). */
+  armed: boolean
+}
+
+/**
+ * Test-only Drizzle proxy: auth table queries always reach the real database so
+ * Better Auth sessions keep working, while non-auth operations can be failed or
+ * counted to simulate fleet repository failures.
+ */
 export function createTestDatabaseProxy(
   realDatabase: PostgresJsDatabase,
   handler: DatabaseQueryHandler,
+  control?: TestDatabaseProxyControl,
 ): PostgresJsDatabase {
   const maybeError = (context: DatabaseQueryContext): unknown | undefined =>
-    handler(context)
+    control !== undefined && !control.armed ? undefined : handler(context)
 
   return new Proxy(realDatabase, {
     get(target, prop, receiver) {

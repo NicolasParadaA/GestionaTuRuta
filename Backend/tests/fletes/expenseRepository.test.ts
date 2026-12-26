@@ -10,8 +10,8 @@ import {
 import {
   saveTrip,
   setTripFinished,
-  trashTrip,
 } from '../../src/features/fletes/tripRepository.js'
+import { trashTrip } from '../../src/features/fletes/tripTrashRepository.js'
 import { expenses } from '../../src/features/fletes/expenseSchema.js'
 import { TEST_AUTH_USER_ID } from '../support/auth.js'
 import { createTestDatabase } from '../support/testDatabase.js'

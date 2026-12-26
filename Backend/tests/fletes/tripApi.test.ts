@@ -7,7 +7,7 @@ import {
   TripFinishedError,
   TripNotFoundError,
 } from '../../src/features/fletes/domainErrors.js'
-import type { TripRecord } from '../../src/features/fletes/tripRepository.js'
+import type { TripRecord } from '../../src/features/fletes/tripMappers.js'
 import { installTestAuthEnv, installTestSession } from '../support/auth.js'
 import { createTestDatabase, createTestDatabaseProxy } from '../support/testDatabase.js'
 import { startTestServer } from '../support/testServer.js'
@@ -734,11 +734,15 @@ test('el manejador central traduce conflictos de dominio a 409 con los cuerpos d
   ]
 
   for (const testCase of cases) {
-    const database = createTestDatabaseProxy(testDatabase.database, ({ operation }) =>
-      operation === 'transaction' ? testCase.error : undefined,
+    const control = { armed: false }
+    const database = createTestDatabaseProxy(
+      testDatabase.database,
+      ({ operation }) => (operation === 'transaction' ? testCase.error : undefined),
+      control,
     )
     const server = await startTestServer(createApp(database))
     await installTestSession(t, server.baseUrl)
+    control.armed = true
 
     try {
       const response = await fetch(`${server.baseUrl}${testCase.path}`, {
@@ -781,11 +785,15 @@ test('el manejador central traduce TripAlreadyExistsError a 409 y TripNotFoundEr
   ]
 
   for (const testCase of cases) {
-    const database = createTestDatabaseProxy(testDatabase.database, ({ operation }) =>
-      operation === 'transaction' ? testCase.error : undefined,
+    const control = { armed: false }
+    const database = createTestDatabaseProxy(
+      testDatabase.database,
+      ({ operation }) => (operation === 'transaction' ? testCase.error : undefined),
+      control,
     )
     const server = await startTestServer(createApp(database))
     await installTestSession(t, server.baseUrl)
+    control.armed = true
 
     try {
       const response = await fetch(`${server.baseUrl}${testCase.path}`, {
@@ -869,12 +877,18 @@ test('la API mantiene 500 para errores no JSON y no toca la base ante JSON malfo
   })
   let dbCalls = 0
   let failure: unknown = new Error('boom')
-  const database = createTestDatabaseProxy(testDatabase.database, () => {
-    dbCalls += 1
-    return failure
-  })
+  const control = { armed: false }
+  const database = createTestDatabaseProxy(
+    testDatabase.database,
+    () => {
+      dbCalls += 1
+      return failure
+    },
+    control,
+  )
   const server = await startTestServer(createApp(database))
   await installTestSession(t, server.baseUrl)
+  control.armed = true
   t.after(() => server.close())
   const baseUrl = server.baseUrl
 
