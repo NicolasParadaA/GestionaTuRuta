@@ -12,6 +12,7 @@ import {
 } from './session.js'
 import {
   INVALID_CREDENTIALS_PAYLOAD_BODY,
+  NOT_AUTHENTICATED_BODY,
   asRecord,
   createAuthErrorHandler,
   isMailConfigError,
@@ -23,10 +24,6 @@ import { resetPasswordWithToken, signInWithPassword } from './service.js'
 
 const INVALID_CREDENTIALS_BODY = {
   error: { message: 'Invalid credentials' },
-}
-
-const NOT_AUTHENTICATED_BODY = {
-  error: { message: 'Not authenticated' },
 }
 
 const EMAIL_NOT_VERIFIED_BODY = {

@@ -48,11 +48,7 @@ function isAuthTable(table: unknown): boolean {
   return name !== undefined && (name.startsWith('auth_') || name === '__drizzle_migrations')
 }
 
-/**
- * Test-only Drizzle proxy: auth table queries always reach the real database so
- * Better Auth sessions keep working, while non-auth operations can be failed or
- * counted to simulate fleet repository failures.
- */
+/** Controls whether the test database proxy injects simulated failures. */
 export interface TestDatabaseProxyControl {
   /** While false, queries pass through untouched (e.g. to log in before simulating failures). */
   armed: boolean

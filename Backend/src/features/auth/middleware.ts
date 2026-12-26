@@ -15,7 +15,7 @@ export const INVALID_CREDENTIALS_PAYLOAD_BODY = {
   error: { message: 'Invalid credentials payload' },
 }
 
-const NOT_AUTHENTICATED_BODY = {
+export const NOT_AUTHENTICATED_BODY = {
   error: { message: 'Not authenticated' },
 }
 
