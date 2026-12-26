@@ -8,11 +8,11 @@ import { replaceForTripInApi } from './apiExpenseRepository'
 import { createTripInApi, setTripFinishedInApi, updateTripInApi } from './apiTripRepository'
 import {
   actionErrorOf,
-  actionMessages,
   actionOk,
   logActionFailure,
   type ActionResult,
 } from '../../../shared/api/errors'
+import { actionMessages } from './actionErrors'
 import { storeTripExpensesInCache, storeTripInCache } from './queries'
 
 type SaveTripInput = {

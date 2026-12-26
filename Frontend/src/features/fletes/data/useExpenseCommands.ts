@@ -3,14 +3,8 @@ import type { Expense } from '../domain/expense'
 import { isExpenseLockedByFinishedTrip } from '../domain/finishedLock'
 import type { Trip } from '../domain/trip'
 import { listExpensesFromApi, replaceAllExpensesInApi } from './apiExpenseRepository'
-import {
-  actionMessages,
-  actionOk,
-  expenseActionErrorOf,
-  lockedActionError,
-  logActionFailure,
-  type ActionResult,
-} from '../../../shared/api/errors'
+import { actionOk, logActionFailure, type ActionResult } from '../../../shared/api/errors'
+import { actionMessages, expenseActionErrorOf, lockedActionError } from './actionErrors'
 import { queryKeys, storeAllExpensesInCache } from './queries'
 
 /**
