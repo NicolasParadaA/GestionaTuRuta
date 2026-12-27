@@ -130,6 +130,18 @@ export function formatLiters(value: number): string {
 }
 
 /**
+ * Litros agregados de todos los fletes en «Mis gastos»: entero es-CL con separador de miles y la
+ * unidad: `325.250 L`.
+ *
+ * Recibe la suma cruda de las cargas y redondea una sola vez acá; nunca redondea carga por carga.
+ */
+export function formatAggregateLiters(value: number): string {
+  const rounded = Math.round(value)
+  const normalized = Object.is(rounded, -0) ? 0 : rounded
+  return `${formatDecimal(normalized)} L`
+}
+
+/**
  * Un monto en pesos como lo lee el chofer: `$202.000`, y el signo **antes** del peso cuando es
  * negativo —`-$60.000`—, que es como se escribe el dinero en español. El cero no lleva signo.
  */

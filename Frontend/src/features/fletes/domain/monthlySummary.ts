@@ -1,6 +1,7 @@
 import { isInMonth } from '../../../shared/lib/date'
 import type { Expense } from './expense'
 import { expenseEffectiveDateOf } from './expenseOrder'
+import { aggregateFuelLitersOf } from './fuelLitersAggregate'
 import type { Trip } from './trip'
 
 /**
@@ -40,7 +41,6 @@ export function monthlySummaryOf(
   referenceDate: Date = new Date(),
 ): MonthlySummary {
   let fuelLoadsAmount = 0
-  let fuelLiters = 0
   let advancesReceived = 0
 
   for (const trip of trips) {
@@ -48,7 +48,6 @@ export function monthlySummaryOf(
 
     for (const load of trip.fuelLoads) {
       fuelLoadsAmount += load.amount ?? 0
-      fuelLiters += load.liters ?? 0
     }
 
     for (const advance of trip.advances) {
@@ -72,7 +71,7 @@ export function monthlySummaryOf(
   return {
     totalSpent: fuelAmount + tollAndOtherAmount,
     advancesReceived,
-    fuelLiters,
+    fuelLiters: aggregateFuelLitersOf(trips, { referenceDate }),
     fuelAmount,
     tollAndOtherAmount,
   }
