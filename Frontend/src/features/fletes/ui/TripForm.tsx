@@ -87,6 +87,22 @@ export function TripForm({
     trip === null || trip.fuelLoads.length === 0 ? [newFuelLoad()] : [...trip.fuelLoads],
   )
 
+  /** Errores de litros por carga: con alguno pendiente no se guarda el flete. */
+  const [fuelLitersErrors, setFuelLitersErrors] = useState<Record<string, string>>({})
+
+  const reportLitersError = (id: string, message: string | null) => {
+    setFuelLitersErrors((previous) => {
+      if (message === null) {
+        if (!(id in previous)) return previous
+        const next = { ...previous }
+        delete next[id]
+        return next
+      }
+      if (previous[id] === message) return previous
+      return { ...previous, [id]: message }
+    })
+  }
+
   /**
    * Los gastos que se están editando: los del flete que devolvió la API, con una fila vacía cuando
    * todavía no tiene ninguno.
@@ -187,6 +203,8 @@ export function TripForm({
             fuelLoads={fuelLoads}
             onChange={setFuelLoads}
             readOnly={readOnly}
+            litersErrors={fuelLitersErrors}
+            onLitersErrorChange={reportLitersError}
           />
         </TripFormSection>
       )
@@ -241,6 +259,10 @@ export function TripForm({
           event.preventDefault()
           if (readOnly) return
           setErrorMessage(null)
+          if (Object.keys(fuelLitersErrors).length > 0) {
+            setErrorMessage('Revisa los litros de las cargas: deben ser números no negativos.')
+            return
+          }
           const form = event.currentTarget
           const result = await saveTrip({
             trip,

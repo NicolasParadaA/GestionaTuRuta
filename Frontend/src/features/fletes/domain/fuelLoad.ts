@@ -1,3 +1,5 @@
+import { parseDecimal } from '../../../shared/lib/number'
+
 /**
  * Una carga de combustible anotada dentro de un flete: odómetro, litros y monto.
  *
@@ -33,3 +35,28 @@ export const isContentfulFuelLoad = (load: FuelLoad): boolean =>
  */
 export const isCompleteFuelLoad = (load: FuelLoad): boolean =>
   load.odometer !== null && load.liters !== null && load.amount !== null
+
+/**
+ * Lo que el chofer escribió en el campo «Litros» del editor, ya clasificado.
+ *
+ * Vacío es válido y significa «todavía no lo anoto»; un número finito no negativo es válido y
+ * conserva todos sus decimales; el texto que no se entiende y los negativos se rechazan en vez
+ * de convertirse en `null` o en un número negativo.
+ */
+export type FuelLitersReading =
+  | { status: 'empty' }
+  | { status: 'valid'; liters: number }
+  | { status: 'invalid' }
+  | { status: 'negative' }
+
+/** Lee los litros del editor con la regla es-CL de `parseDecimal`, exigiendo no negativos. */
+export function readLitersInput(value: string): FuelLitersReading {
+  const typed = value.trim()
+  if (typed === '') return { status: 'empty' }
+
+  const liters = parseDecimal(typed)
+  if (liters === null || !Number.isFinite(liters)) return { status: 'invalid' }
+  if (liters < 0 || Object.is(liters, -0)) return { status: 'negative' }
+
+  return { status: 'valid', liters }
+}

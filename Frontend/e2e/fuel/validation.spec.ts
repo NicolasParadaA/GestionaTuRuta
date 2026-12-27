@@ -42,7 +42,7 @@ test('mostrar «carga incompleta» cuando las cargas completas suman cero litros
   await expect(editor.getByText('no hay registro de cargas', { exact: true })).toHaveCount(0)
   await expect(
     fuelLoadGroup(page, 1).getByLabel('Litros', { exact: true }),
-  ).toHaveValue('0')
+  ).toHaveValue('0,00')
 })
 
 /** Dos viajes con una carga completa cada uno: uno con distancia cero y otro negativa. */

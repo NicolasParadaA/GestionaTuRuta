@@ -66,7 +66,7 @@ test('calcular km/L aunque haya una carga incompleta y avisarla', async ({ page,
   await expect(editor).toBeVisible()
   await expect(editor.getByRole('group', { name: /^Carga \d+$/ })).toHaveCount(3)
   const incomplete = fuelLoadGroup(page, 3)
-  await expect(incomplete.getByLabel('Litros', { exact: true })).toHaveValue('100')
+  await expect(incomplete.getByLabel('Litros', { exact: true })).toHaveValue('100,00')
   await expect(incomplete.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('')
 
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('2,00 km/L')

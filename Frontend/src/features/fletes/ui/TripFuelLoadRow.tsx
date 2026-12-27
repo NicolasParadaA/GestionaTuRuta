@@ -1,8 +1,13 @@
+import { useState } from 'react'
 import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
-import { parseDecimal } from '../../../shared/lib/number'
-import type { FuelLoad } from '../domain/fuelLoad'
+import { formatLitersInput, parseDecimal } from '../../../shared/lib/number'
+import { readLitersInput, type FuelLoad } from '../domain/fuelLoad'
 import { formatSavedNumber } from './tripFormModel'
+
+const INVALID_LITERS_MESSAGE =
+  'Escribe los litros como un número, por ejemplo 325,25.'
+const NEGATIVE_LITERS_MESSAGE = 'Los litros no pueden ser negativos.'
 
 type Props = {
   load: FuelLoad
@@ -14,6 +19,10 @@ type Props = {
   /** Si el editor está en escritorio; lo resuelve la lista una vez para todas las filas. */
   isDesktop: boolean
   readOnly?: boolean
+  /** Error de validación de los litros de esta carga, o `null` si son válidos. */
+  litersError?: string | null
+  /** Avisa al formulario si los litros escritos son válidos para poder bloquear el guardado. */
+  onLitersErrorChange?: (id: string, message: string | null) => void
 }
 
 /** Una fila de carga de combustible: odómetro, litros y monto, con el grupo y su botón de eliminar. */
@@ -24,9 +33,42 @@ export function TripFuelLoadRow({
   onDelete,
   isDesktop,
   readOnly = false,
+  litersError = null,
+  onLitersErrorChange,
 }: Props) {
+  /**
+   * El texto tal como se está escribiendo. Se separa del número guardado para no perder lo
+   * tecleado cuando aún no es un número válido y para no redondear el valor crudo al mostrarlo.
+   */
+  const [litersText, setLitersText] = useState(() =>
+    load.liters === null ? '' : formatLitersInput(load.liters),
+  )
+
   /** Reemplaza un dato de esta carga y deja los demás como están. */
   const update = (patch: Partial<FuelLoad>) => onChange({ ...load, ...patch })
+
+  /** Lee los litros, conserva el valor anterior si el texto no sirve y reporta el error. */
+  const updateLiters = (raw: string) => {
+    setLitersText(raw)
+    const reading = readLitersInput(raw)
+
+    if (reading.status === 'empty') {
+      update({ liters: null })
+      onLitersErrorChange?.(load.id, null)
+      return
+    }
+
+    if (reading.status === 'valid') {
+      update({ liters: reading.liters })
+      onLitersErrorChange?.(load.id, null)
+      return
+    }
+
+    onLitersErrorChange?.(
+      load.id,
+      reading.status === 'negative' ? NEGATIVE_LITERS_MESSAGE : INVALID_LITERS_MESSAGE,
+    )
+  }
 
   return (
     <fieldset
@@ -85,10 +127,23 @@ export function TripFuelLoadRow({
             type="text"
             inputMode="decimal"
             placeholder="Por completar"
-            defaultValue={formatSavedNumber(load.liters)}
+            value={litersText}
             disabled={readOnly}
-            onChange={(event) => update({ liters: parseDecimal(event.currentTarget.value) })}
+            aria-invalid={litersError !== null ? true : undefined}
+            aria-describedby={
+              litersError !== null ? `${load.id}-liters-error` : undefined
+            }
+            onChange={(event) => updateLiters(event.currentTarget.value)}
           />
+          {litersError !== null && (
+            <p
+              id={`${load.id}-liters-error`}
+              role="alert"
+              className="text-xs font-medium text-red-600"
+            >
+              {litersError}
+            </p>
+          )}
         </div>
 
         <div className="col-span-2 grid gap-2 lg:col-span-1">

@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import {
   formatDecimal,
   formatEfficiency,
+  formatLiters,
+  formatLitersInput,
   formatMoney,
   parseDecimal,
 } from '../../src/shared/lib/number'
@@ -62,4 +64,19 @@ test('formatEfficiency escribe el rendimiento en km/L con exactamente dos decima
   strictEqual(formatEfficiency(3), '3,00 km/L')
   strictEqual(formatEfficiency(2.426), '2,43 km/L')
   strictEqual(formatEfficiency(1234.5), '1.234,50 km/L')
+})
+
+test('formatLitersInput escribe litros con exactamente dos decimales es-CL y sin unidad', () => {
+  strictEqual(formatLitersInput(325.25), '325,25')
+  strictEqual(formatLitersInput(80), '80,00')
+  strictEqual(formatLitersInput(0), '0,00')
+  strictEqual(formatLitersInput(1234.5), '1.234,50')
+  strictEqual(formatLitersInput(325.256), '325,26')
+})
+
+test('formatLiters agrega la unidad L al total con exactamente dos decimales es-CL', () => {
+  strictEqual(formatLiters(325.25), '325,25 L')
+  strictEqual(formatLiters(80), '80,00 L')
+  strictEqual(formatLiters(0), '0,00 L')
+  strictEqual(formatLiters(1234.5), '1.234,50 L')
 })

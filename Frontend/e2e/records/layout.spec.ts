@@ -89,7 +89,7 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
 
   const load = group(page, 'Carga 1')
   await expect(load.getByLabel('Odómetro carga (km)', { exact: true })).toHaveValue('148.410')
-  await expect(load.getByLabel('Litros', { exact: true })).toHaveValue('95')
+  await expect(load.getByLabel('Litros', { exact: true })).toHaveValue('95,00')
   await expect(load.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue(
     '102.600',
   )
