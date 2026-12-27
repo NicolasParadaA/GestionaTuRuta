@@ -26,3 +26,10 @@ export class TripNotFoundError extends Error {
     this.name = 'TripNotFoundError'
   }
 }
+
+export class TripDeliveryDateRequiredError extends Error {
+  constructor() {
+    super('Trip delivery date is required')
+    this.name = 'TripDeliveryDateRequiredError'
+  }
+}

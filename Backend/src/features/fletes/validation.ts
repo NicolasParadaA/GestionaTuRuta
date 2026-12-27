@@ -34,6 +34,7 @@ export function isTimeOrEmpty(value: string): boolean {
 export const idInputSchema = z.string().min(1).max(ID_LIMIT)
 export const nullableAmountSchema = z.number().finite().nonnegative().nullable()
 export const dateInputSchema = z.string().refine(isDateOrEmpty, { message: 'Invalid date' })
+export const nullableDateInputSchema = dateInputSchema.nullable()
 export const timeInputSchema = z.string().refine(isTimeOrEmpty, { message: 'Invalid time' })
 
 /** Rechaza ids repetidos dentro de una lista anidada (cargas o abonos). */

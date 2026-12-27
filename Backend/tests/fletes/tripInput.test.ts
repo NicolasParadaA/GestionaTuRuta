@@ -10,6 +10,7 @@ const EMPTY_TRIP = {
   id: 'flete-vacio-1',
   updatedAt: '2026-03-14T10:00:00.000Z',
   date: '',
+  deliveryDate: null,
   guide: '',
   origin: '',
   destination: '',
@@ -66,6 +67,38 @@ test('conserva los mensajes de fecha y hora inválidas', () => {
   const invalidTime = tripInputSchema.safeParse({ ...EMPTY_TRIP, departure: '24:00' })
   assert.equal(invalidTime.success, false)
   assert.equal(invalidTime.error?.issues[0]?.message, 'Invalid time')
+})
+
+test('deliveryDate acepta null, vacío y fechas reales y rechaza fechas inválidas', () => {
+  for (const deliveryDate of [null, '', '2026-03-15']) {
+    const parsed = parseOk({ ...EMPTY_TRIP, deliveryDate })
+    assert.equal(parsed.deliveryDate, deliveryDate)
+  }
+
+  for (const deliveryDate of [
+    '2026-02-31',
+    '2026-13-01',
+    '14-03-2026',
+    '2026-3-14',
+    '2026-03-14T10:00:00.000Z',
+    123,
+  ]) {
+    assertRejected({ ...EMPTY_TRIP, deliveryDate })
+  }
+})
+
+test('omite deliveryDate y resuelve null en alta y actualización', () => {
+  const legacyPayload: Record<string, unknown> = { ...EMPTY_TRIP }
+  delete legacyPayload.deliveryDate
+  assert.equal(parseOk(legacyPayload).deliveryDate, null)
+  const update = tripUpdateInputSchema.safeParse(legacyPayload)
+  assert.equal(update.success, true)
+  if (update.success) assert.equal(update.data.deliveryDate, null)
+})
+
+test('deliveryDate no tiene restricción antes o después de la fecha de inicio', () => {
+  assert.equal(parseOk({ ...EMPTY_TRIP, date: '2026-03-15', deliveryDate: '2026-03-14' }).deliveryDate, '2026-03-14')
+  assert.equal(parseOk({ ...EMPTY_TRIP, date: '2026-03-15', deliveryDate: '2026-03-16' }).deliveryDate, '2026-03-16')
 })
 
 test('acepta fechas reales o vacías y rechaza fechas inválidas', () => {
@@ -329,6 +362,7 @@ test('la entrada de actualización aplica las mismas reglas del núcleo que el a
 
   for (const invalid of [
     { ...withoutId, date: '2026-02-31' },
+    { ...withoutId, deliveryDate: '2026-02-31' },
     { ...withoutId, guide: 'a'.repeat(41) },
     { ...withoutId, origin: 'a'.repeat(121) },
     { ...withoutId, destination: 'a'.repeat(121) },
