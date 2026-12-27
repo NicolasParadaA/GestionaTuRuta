@@ -2,6 +2,7 @@ import { deepStrictEqual, ok, strictEqual } from 'node:assert'
 import { test } from 'node:test'
 import { fuelEfficiencyOf, fuelSummaryOf } from '../../src/features/fletes/domain/fuelEfficiency'
 import type { Trip } from '../../src/features/fletes/domain/trip'
+import { formatEfficiency } from '../../src/shared/lib/number'
 import { sampleFuelLoad, sampleTrip } from './fixtures'
 
 const tripWith = (overrides: Partial<Trip> = {}): Trip =>
@@ -67,6 +68,15 @@ test('fuelEfficiencyOf devuelve un resultado finito cuando puede calcularlo', ()
   const efficiency = fuelEfficiencyOf(tripWith())
   strictEqual(efficiency !== null, true)
   ok(efficiency !== null && Number.isFinite(efficiency))
+})
+
+test('el rendimiento calculado queda sin redondear y se muestra con dos decimales es-CL', () => {
+  const trip = tripWith({
+    fuelLoads: [sampleFuelLoad({ id: 'carga-1', odometer: 120100, liters: 220, amount: 190000 })],
+  })
+  const efficiency = fuelEfficiencyOf(trip)
+  strictEqual(efficiency, 600 / 220)
+  strictEqual(formatEfficiency(efficiency ?? 0), '2,73 km/L')
 })
 
 test('fuelSummaryOf devuelve without-loads cuando ninguna carga tiene datos', () => {

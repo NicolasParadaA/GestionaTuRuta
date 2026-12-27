@@ -1,7 +1,7 @@
 import { expect, test } from '../fixtures'
 import { fuelLoadGroup, seedApiTripsWithExpenses, seedTrip } from '../support'
 
-/** Un viaje de 600 km con una sola carga completa de 300 L: 2 km/L. */
+/** Un viaje de 600 km con una sola carga completa de 300 L: 2,00 km/L. */
 const tripWithOneCompleteFuel = seedTrip({
   id: 'flete-rendimiento-completo',
   date: '2026-05-14',

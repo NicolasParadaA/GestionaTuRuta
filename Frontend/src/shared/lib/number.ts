@@ -19,6 +19,12 @@ const groupedPattern = /^\d{1,3}(?:\.\d{3})+$/
 /** Formato de lectura de es-CL: agrupa los miles con punto y escribe la coma decimal. */
 const decimalFormat = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 20 })
 
+/** Rendimiento: siempre dos decimales, con coma es-CL. */
+const efficiencyFormat = new Intl.NumberFormat('es-CL', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
 /**
  * Los dígitos de una parte entera, sin sus puntos de miles, o `null` si no es una parte entera.
  *
@@ -96,6 +102,16 @@ export function parseDecimal(value: string): number | null {
  */
 export function formatDecimal(value: number): string {
   return decimalFormat.format(value)
+}
+
+/**
+ * El rendimiento en km/L con exactamente dos decimales y coma es-CL: `2,41 km/L`.
+ *
+ * El redondeo a dos decimales ocurre sólo al mostrar: el km/L calculado por el dominio sigue sin
+ * redondear y el formateador genérico `formatDecimal` no cambia.
+ */
+export function formatEfficiency(value: number): string {
+  return `${efficiencyFormat.format(value)} km/L`
 }
 
 /**
