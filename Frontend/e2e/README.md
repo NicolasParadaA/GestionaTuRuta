@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **189 tests across 51 spec files**. Pure domain rules live separately
+The E2E suite currently has **190 tests across 51 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -123,7 +123,8 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   and validation and seeds fuel loads through the API; `advances/` splits CRUD and validation/edge cases and
   seeds advances through the API; `trip-expenses/` splits CRUD and validation, seeds the trip
   through the API and verifies expenses persisted by `PUT /trips/:id/expenses`.
-- **Expenses (`expenses/`)**: `summary.spec.ts` (monthly summary and calendar boundaries),
+- **Expenses (`expenses/`)**: `summary.spec.ts` (monthly summary, calendar boundaries and
+  aggregate liters as es-CL integer thousands rounded once),
   `movements.spec.ts` (chips, ordering, metadata, keyboard), `crud.spec.ts` (create/edit/delete
   and assigning trips), `general.spec.ts` (Historia 8 S1: a general expense created through the UI
   persists via the API, counts in the monthly summary and movements, and does not affect any trip

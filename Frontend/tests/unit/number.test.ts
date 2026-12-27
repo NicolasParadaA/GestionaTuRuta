@@ -1,6 +1,7 @@
 import { strictEqual } from 'node:assert'
 import { test } from 'node:test'
 import {
+  formatAggregateLiters,
   formatDecimal,
   formatEfficiency,
   formatLiters,
@@ -79,4 +80,12 @@ test('formatLiters agrega la unidad L al total con exactamente dos decimales es-
   strictEqual(formatLiters(80), '80,00 L')
   strictEqual(formatLiters(0), '0,00 L')
   strictEqual(formatLiters(1234.5), '1.234,50 L')
+})
+
+test('formatAggregateLiters escribe litros agregados como entero es-CL con miles y unidad L', () => {
+  strictEqual(formatAggregateLiters(325250), '325.250 L')
+  strictEqual(formatAggregateLiters(135), '135 L')
+  strictEqual(formatAggregateLiters(0), '0 L')
+  strictEqual(formatAggregateLiters(999.4), '999 L')
+  strictEqual(formatAggregateLiters(325250.8), '325.251 L')
 })

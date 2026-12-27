@@ -150,3 +150,40 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
     ),
   ).toBeVisible()
 })
+
+test('el agregado de litros de Mis gastos usa el mes actual y redondea una sola vez con miles es-CL', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  const decTrip = seedTrip({
+    id: 'litros-diciembre',
+    date: '2026-12-10',
+    origin: 'Santiago',
+    destination: 'Temuco',
+    fuelLoads: [
+      { id: 'carga-1', odometer: 120100, liters: 325000.4, amount: 95000 },
+      { id: 'carga-2', odometer: 120400, liters: 250.4, amount: 43000 },
+    ],
+  })
+  const novTrip = seedTrip({
+    id: 'litros-noviembre',
+    date: '2026-11-30',
+    origin: 'Rancagua',
+    destination: 'Talca',
+    fuelLoads: [{ id: 'carga-3', odometer: 120000, liters: 999999, amount: 100000 }],
+  })
+
+  await seedApiTripsWithExpenses(page, request, [decTrip, novTrip])
+  await page.goto('/gastos')
+
+  const summary = page.getByRole('complementary', { name: 'Resumen mensual' })
+  await expect(summary).toBeVisible()
+
+  // Suma cruda 325.000,4 + 250,4 = 325.250,8 → un solo redondeo a 325.251 → 325.251 L.
+  // Redondear carga por carga daría 325.250 L; el flete de noviembre no entra sin filtros.
+  await expect(summary.getByText('Combustible (325.251 L)', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Combustible (325.250 L)', { exact: true })).toHaveCount(0)
+  await expect(summary.getByText('Combustible (1.325.249 L)', { exact: true })).toHaveCount(0)
+})

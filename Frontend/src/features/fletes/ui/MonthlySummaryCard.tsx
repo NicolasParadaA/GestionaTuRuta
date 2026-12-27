@@ -1,13 +1,14 @@
-import { formatDecimal, formatMoney } from '../../../shared/lib/number'
+import { formatAggregateLiters, formatMoney } from '../../../shared/lib/number'
 import { monthlySummaryLabels, type MonthlySummary } from '../domain/monthlySummary'
 
 /**
  * Tarjeta «Resumen mensual» de «Mis gastos» (S8): total gastado del mes, abonos recibidos,
  * litros/monto de combustible y monto de peajes y otros gastos. Los valores vienen calculados por T1
- * (`monthlySummaryOf`); acá solo se muestran con los rótulos aprobados y el formato es-CL.
+ * (`monthlySummaryOf`); acá solo se muestran con los rótulos aprobados y el formato es-CL, con el
+ * total de litros entero y separado por miles (`325.250 L`).
  */
 export function MonthlySummaryCard({ summary }: { summary: MonthlySummary }) {
-  const fuelLabel = `${monthlySummaryLabels.fuel} (${formatDecimal(summary.fuelLiters)} L)`
+  const fuelLabel = `${monthlySummaryLabels.fuel} (${formatAggregateLiters(summary.fuelLiters)})`
 
   return (
     <aside
