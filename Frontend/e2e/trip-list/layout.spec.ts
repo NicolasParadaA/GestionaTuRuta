@@ -11,8 +11,8 @@ import {
 /**
  * T3 — «Mis fletes» del rediseño Penpot/Stitch: layout.
  *
- * Cubre el encabezado de escritorio con el período dinámico y la acción principal, y la cabecera
- * móvil fija con volver, pestañas y acción «Nuevo flete» de 48 px.
+ * Cubre el encabezado de escritorio con el período dinámico y la acción principal única, y la
+ * cabecera móvil fija con volver, pestañas y un solo CTA «Nuevo flete» de 48 px, sin pie fijo.
  */
 
 test('el encabezado de escritorio muestra el período dinámico y la acción principal', async ({
@@ -33,10 +33,15 @@ test('el encabezado de escritorio muestra el período dinámico y la acción pri
     }),
   ).toBeVisible()
 
-  const newTrip = page.getByRole('main').getByRole('link', { name: 'Nuevo flete', exact: true })
+  const newTripLinks = page
+    .getByRole('main')
+    .getByRole('link', { name: 'Nuevo flete', exact: true })
+  await expect(newTripLinks).toHaveCount(1)
+  const newTrip = newTripLinks
   await expect(newTrip).toBeVisible()
   await expect(newTrip).toHaveAttribute('href', '/fletes/nuevo')
   await expect(newTrip.locator('i.pi-plus')).toBeVisible()
+  await expect(page.locator('footer')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Volver atrás' })).toBeHidden()
 })
 
@@ -76,7 +81,7 @@ test('en móvil las pestañas mantienen tamaño y posición al alternar entre Mi
   expect(Math.abs(formListTab.height - listListTab.height)).toBeLessThanOrEqual(1)
 })
 
-test('en móvil la cabecera fija, el volver, las pestañas y «Nuevo flete» cumplen 48 px', async ({
+test('en móvil la cabecera fija, el volver, las pestañas y el único «Nuevo flete» cumplen 48 px sin pie fijo', async ({
   page,
   request,
 }) => {
@@ -107,15 +112,17 @@ test('en móvil la cabecera fija, el volver, las pestañas y «Nuevo flete» cum
     expect(tabBox.height).toBeGreaterThanOrEqual(48)
   }
 
-  const fixedNew = page
+  // El único CTA «Nuevo flete» del móvil es el de la cabecera: no hay pie fijo ni botón inferior.
+  const newTripLinks = page
+    .getByRole('main')
     .getByRole('link', { name: 'Nuevo flete', exact: true })
-    .filter({ has: page.locator('i.pi-plus') })
-  await expect(fixedNew).toBeVisible()
-  await expect(fixedNew).toHaveAttribute('href', '/fletes/nuevo')
-  const fixedBox = await boxOf(fixedNew)
-  expect(fixedBox.height).toBeGreaterThanOrEqual(48)
-  expect(fixedBox.width).toBeGreaterThan(300)
-  expect(fixedBox.y + fixedBox.height).toBeGreaterThan(844 - 40)
+  await expect(newTripLinks).toHaveCount(1)
+  await expect(newTripLinks).toBeVisible()
+  await expect(newTripLinks).toHaveAttribute('href', '/fletes/nuevo')
+  await expect(page.locator('footer')).toHaveCount(0)
+  const topNewBox = await boxOf(newTab)
+  expect(topNewBox.y).toBeLessThan(180)
+  expect(await boxOf(newTripLinks)).toEqual(topNewBox)
 
   await back.click()
   await expect(page).toHaveURL('/')
