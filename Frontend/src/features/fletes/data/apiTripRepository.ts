@@ -1,5 +1,5 @@
 import type { Advance } from '../domain/advance'
-import type { FuelLoad } from '../domain/fuelLoad'
+import { normalizeFuelPaymentMethod, type FuelLoad } from '../domain/fuelLoad'
 import type { TrashedTrip, Trip } from '../domain/trip'
 import { asExpense } from './apiExpenseRepository'
 import {
@@ -45,6 +45,7 @@ const tripPayload = (trip: Trip) => ({
     odometer: load.odometer,
     liters: load.liters,
     amount: load.amount,
+    paymentMethod: load.paymentMethod,
   })),
   advances: trip.advances.map((advance) => ({
     id: advance.id,
@@ -70,6 +71,7 @@ const asFuelLoad = (value: unknown): FuelLoad | null => {
     odometer: readFiniteNumber(record, 'odometer'),
     liters: readFiniteNumber(record, 'liters'),
     amount: readFiniteNumber(record, 'amount'),
+    paymentMethod: normalizeFuelPaymentMethod(record['paymentMethod']),
   }
 }
 

@@ -13,6 +13,10 @@ export const actionMessages = {
   finishTrip: 'No pudimos terminar el flete. Inténtalo de nuevo.',
   finishTripMissingDeliveryDate:
     'Falta especificar la fecha de entrega para terminar el flete.',
+  finishTripMissingPaymentMethod:
+    'Falta especificar el método de pago de las cargas para terminar el flete.',
+  finishTripUnsavedPaymentMethod:
+    'Guarda el avance con el método de pago de las cargas antes de terminar el flete.',
   reopenTrip: 'No pudimos reabrir el flete. Inténtalo de nuevo.',
   lockedExpense:
     'Este gasto pertenece a un flete terminado. Reabre el flete para editarlo o eliminarlo.',

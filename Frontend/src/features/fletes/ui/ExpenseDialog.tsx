@@ -37,8 +37,8 @@ type Props = {
 /**
  * Modal «Anotar gasto en flete» (S8): se usa para crear y para editar un gasto.
  *
- * El flete es opcional —«Sin flete» conserva los gastos generales— y la categoría arranca en
- * `other` con «Por revisar» desmarcado, igual que los legados. Una fila sin fecha, concepto ni
+ * Todo gasto pertenece a un flete —los gastos generales se retiraron en S8— y la categoría arranca
+ * en `other` con «Por revisar» desmarcado, igual que los legados. Una fila sin fecha, concepto ni
  * monto no se guarda. Los campos se comportan como los del editor del flete para preservar sus
  * límites y validaciones.
  */
@@ -53,15 +53,28 @@ export function ExpenseDialog({
 }: Props) {
   const editing = expense !== null
   const selectableTrips = locked ? trips : trips.filter((trip) => !isTripLocked(trip))
-  const [draft, setDraft] = useState<Expense>(() =>
-    expense === null ? newExpense() : { ...expense },
-  )
+  const [draft, setDraft] = useState<Expense>(() => {
+    if (expense !== null) return { ...expense }
+    const firstTrip = locked ? trips[0] : selectableTrips[0]
+    return newExpense(firstTrip?.id ?? '')
+  })
   const [saving, setSaving] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const savingRef = useRef(false)
 
-  const update = (patch: Partial<Expense>) => setDraft((current) => ({ ...current, ...patch }))
+  const update = (patch: Partial<Expense>) => {
+    setSubmitError(null)
+    setDraft((current) => ({ ...current, ...patch }))
+  }
 
-  const tripDate = tripDateOf(draft, trips)
+  /** Si los fletes llegan después de abrir el modal, el primero queda elegido por defecto. */
+  const firstSelectableTrip = selectableTrips[0]
+  const effectiveDraft: Expense =
+    !editing && draft.tripId === '' && firstSelectableTrip !== undefined
+      ? { ...draft, tripId: firstSelectableTrip.id }
+      : draft
+
+  const tripDate = tripDateOf(effectiveDraft, trips)
 
   const handleCancel = () => {
     if (savingRef.current) return
@@ -74,15 +87,19 @@ export function ExpenseDialog({
 
     // Una fila entera vacía no se guarda, igual que en el editor del flete. En edición se cancela
     // sin destruir el gasto que ya estaba guardado.
-    if (!isContentfulExpense(draft)) {
+    if (!isContentfulExpense(effectiveDraft)) {
       onCancel()
+      return
+    }
+    if (effectiveDraft.tripId === '') {
+      setSubmitError('Selecciona un flete para guardar el gasto.')
       return
     }
 
     savingRef.current = true
     setSaving(true)
     try {
-      await onSave(draft)
+      await onSave(effectiveDraft)
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -116,6 +133,14 @@ export function ExpenseDialog({
             Este gasto pertenece a un flete terminado. Reabre el flete para editarlo o eliminarlo.
           </p>
         )}
+        {submitError !== null && (
+          <p
+            role="alert"
+            className="m-0 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          >
+            {submitError}
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="grid gap-2">
             <label
@@ -127,16 +152,15 @@ export function ExpenseDialog({
             <select
               id={`${draft.id}-trip`}
               className={expenseSelectClass}
-              value={draft.tripId ?? ''}
+              value={effectiveDraft.tripId}
               disabled={locked || saving}
-              onChange={(event) => {
-                const tripId = event.currentTarget.value
-                // `null` y no `''`: el dominio dice «no es de ningún flete» con `null`, y un
-                // texto vacío apuntaría a un flete cuya identidad es el vacío, que no existe.
-                update({ tripId: tripId === '' ? null : tripId })
-              }}
+              onChange={(event) => update({ tripId: event.currentTarget.value })}
             >
-              <option value="">Sin flete</option>
+              {effectiveDraft.tripId === '' && (
+                <option value="">
+                  {selectableTrips.length === 0 ? 'No hay fletes disponibles' : 'Selecciona un flete'}
+                </option>
+              )}
               {selectableTrips.map((trip) => (
                 <option key={trip.id} value={trip.id}>
                   {tripLabel(trip)}
@@ -145,7 +169,12 @@ export function ExpenseDialog({
             </select>
           </div>
 
-          <ExpenseFields expense={draft} tripDate={tripDate} onChange={update} readOnly={locked} />
+          <ExpenseFields
+            expense={effectiveDraft}
+            tripDate={tripDate}
+            onChange={update}
+            readOnly={locked}
+          />
         </div>
 
         <div className="flex flex-col-reverse gap-2 border-t border-gray-200 pt-3 sm:flex-row sm:items-center sm:justify-between">

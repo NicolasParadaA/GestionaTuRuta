@@ -6,11 +6,15 @@ import { useTripEditorCommands } from '../data/useTripEditorCommands'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
 import { isTripLocked } from '../domain/finishedLock'
-import type { FuelLoad } from '../domain/fuelLoad'
+import {
+  hasFuelPaymentMethod,
+  isContentfulFuelLoad,
+  type FuelLoad,
+} from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
 import { advanceTotalOf, expenseTotalOf, fuelTotalOf } from '../domain/tripMetrics'
 import { readWeightInput } from '../domain/tripWeight'
-import { hasDeliveryDate, missingTripFieldsOf } from '../domain/tripAlerts'
+import { hasDeliveryDate, missingTripFieldsOf, tripWarningsOf } from '../domain/tripAlerts'
 import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
 import { actionMessages } from '../data/actionErrors'
 import { BackButton } from '../../../shared/ui/BackButton'
@@ -63,8 +67,7 @@ const NEGATIVE_WEIGHT_MESSAGE = 'El peso no puede ser negativo.'
  * también viven en estado para poder crecer y acortarse.
  *
  * Los gastos que se editan son los que la API devolvió para este flete, ya filtrados por su
- * `tripId`; al guardar se reemplazan en la API los del flete sin tocar los generales ni los de
- * otros viajes.
+ * `tripId`; al guardar se reemplazan en la API los del flete sin tocar los de otros viajes.
  */
 export function TripForm({
   trip,
@@ -128,7 +131,7 @@ export function TripForm({
    * todavía no tiene ninguno.
    */
   const [expenses, setExpenses] = useState<Expense[]>(() =>
-    savedExpenses.length > 0 ? [...savedExpenses] : [newExpense()],
+    savedExpenses.length > 0 ? [...savedExpenses] : [newExpense(trip?.id ?? '')],
   )
 
   const [expandedSections, setExpandedSections] = useState<TripFormSectionKey[]>([])
@@ -150,7 +153,8 @@ export function TripForm({
   const stepLabel = tripFormStepLabelOf(sectionContent)
   const status: TripStatus = trip === null ? 'draft' : tripStatusOf(trip)
   const title = editing ? 'Editar flete' : 'Nuevo flete'
-  const missingFields = trip === null ? [] : missingTripFieldsOf({ deliveryDate })
+  const missingFields = trip === null ? [] : missingTripFieldsOf({ deliveryDate, fuelLoads })
+  const warnings = trip === null ? [] : tripWarningsOf({ fuelLoads })
 
   /** Bloquea Terminar si la fecha de entrega falta o todavía no está guardada en el flete. */
   const deliveryDateBlockMessage = (): string | null => {
@@ -162,6 +166,30 @@ export function TripForm({
     }
     return null
   }
+
+  /** Bloquea Terminar si alguna carga no tiene método o el cambio aún no se guarda. */
+  const fuelLoadsBlockMessage = (): string | null => {
+    const currentLoads = fuelLoads.filter(isContentfulFuelLoad)
+    if (currentLoads.some((load) => !hasFuelPaymentMethod(load))) {
+      return actionMessages.finishTripMissingPaymentMethod
+    }
+    if (trip === null) return null
+    const savedLoads = trip.fuelLoads.filter(isContentfulFuelLoad)
+    const matchesSaved =
+      currentLoads.length === savedLoads.length &&
+      currentLoads.every((load) => {
+        const savedLoad = savedLoads.find((candidate) => candidate.id === load.id)
+        return (
+          savedLoad !== undefined &&
+          hasFuelPaymentMethod(savedLoad) &&
+          savedLoad.paymentMethod === load.paymentMethod
+        )
+      })
+    return matchesSaved ? null : actionMessages.finishTripUnsavedPaymentMethod
+  }
+
+  const finishBlockMessage = (): string | null =>
+    deliveryDateBlockMessage() ?? fuelLoadsBlockMessage()
 
   const expandSection = (key: TripFormSectionKey) => {
     if (readOnly) return
@@ -176,7 +204,7 @@ export function TripForm({
     setErrorMessage(null)
     const nextFinished = statusConfirm === 'finish'
     if (nextFinished) {
-      const blocked = deliveryDateBlockMessage()
+      const blocked = finishBlockMessage()
       if (blocked !== null) {
         setErrorMessage(blocked)
         return
@@ -192,7 +220,7 @@ export function TripForm({
       setDate(updated.date)
       setAdvances(updated.advances.length === 0 ? [newAdvance()] : [...updated.advances])
       setFuelLoads(updated.fuelLoads.length === 0 ? [newFuelLoad()] : [...updated.fuelLoads])
-      setExpenses(savedExpenses.length > 0 ? [...savedExpenses] : [newExpense()])
+      setExpenses(savedExpenses.length > 0 ? [...savedExpenses] : [newExpense(trip.id)])
     }
     setStatusConfirm(null)
   }
@@ -215,7 +243,7 @@ export function TripForm({
         aria-busy={finishing || undefined}
         onClick={() => {
           setErrorMessage(null)
-          const blocked = readOnly ? null : deliveryDateBlockMessage()
+          const blocked = readOnly ? null : finishBlockMessage()
           setStatusConfirm(readOnly ? 'reopen' : 'finish')
           if (blocked !== null) setErrorMessage(blocked)
         }}
@@ -270,6 +298,7 @@ export function TripForm({
           <TripExpenses
             expenses={expenses}
             onChange={setExpenses}
+            tripId={trip?.id ?? ''}
             tripDate={date}
             readOnly={readOnly}
           />
@@ -389,9 +418,10 @@ export function TripForm({
           </div>
         )}
 
-        {trip !== null && missingFields.length > 0 && (
+        {trip !== null && (missingFields.length > 0 || warnings.length > 0) && (
           <TripMissingFieldsAlert
             fields={missingFields}
+            warnings={warnings}
             className="mx-4 lg:mx-0"
           />
         )}

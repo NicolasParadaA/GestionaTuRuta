@@ -2,7 +2,16 @@ import { useState } from 'react'
 import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
 import { formatLitersInput, parseDecimal } from '../../../shared/lib/number'
-import { readLitersInput, type FuelLoad } from '../domain/fuelLoad'
+import {
+  fuelLoadHasMissingData,
+  fuelPaymentMethodLabels,
+  fuelPaymentMethods,
+  missingFuelDataWarning,
+  missingFuelPaymentMethodLabel,
+  normalizeFuelPaymentMethod,
+  readLitersInput,
+  type FuelLoad,
+} from '../domain/fuelLoad'
 import { formatSavedNumber } from './tripFormModel'
 
 const INVALID_LITERS_MESSAGE =
@@ -25,7 +34,7 @@ type Props = {
   onLitersErrorChange?: (id: string, message: string | null) => void
 }
 
-/** Una fila de carga de combustible: odómetro, litros y monto, con el grupo y su botón de eliminar. */
+/** Una fila de carga de combustible: odómetro, litros, monto y método, con su botón de eliminar. */
 export function TripFuelLoadRow({
   load,
   position,
@@ -164,7 +173,39 @@ export function TripFuelLoadRow({
             onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
           />
         </div>
+
+        <div className="col-span-2 grid gap-2 lg:col-span-3">
+          <label
+            htmlFor={`${load.id}-payment-method`}
+            className="text-xs leading-none font-medium text-gray-900"
+          >
+            Método de pago
+          </label>
+          <select
+            id={`${load.id}-payment-method`}
+            className={`h-12 w-full min-w-0 rounded-md border bg-white px-3 text-sm text-gray-900 disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-10 ${
+              load.paymentMethod === null ? 'border-red-300' : 'border-gray-300'
+            }`}
+            value={load.paymentMethod ?? ''}
+            disabled={readOnly}
+            aria-invalid={load.paymentMethod === null ? true : undefined}
+            onChange={(event) =>
+              update({ paymentMethod: normalizeFuelPaymentMethod(event.currentTarget.value) })
+            }
+          >
+            <option value="">{missingFuelPaymentMethodLabel}</option>
+            {fuelPaymentMethods.map((method) => (
+              <option key={method} value={method}>
+                {fuelPaymentMethodLabels[method]}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
+
+      {fuelLoadHasMissingData(load) && (
+        <p className="text-xs font-medium text-amber-700">{missingFuelDataWarning}</p>
+      )}
     </fieldset>
   )
 }

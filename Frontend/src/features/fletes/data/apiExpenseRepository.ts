@@ -21,10 +21,10 @@ import { readBoolean, readFiniteNumber, readList, readText } from './recordReade
 const expensesEndpoint = '/expenses'
 const tripsEndpoint = '/trips'
 
-/** El flete de un gasto de la API: texto no vacío o `null` para el gasto general. */
-const readTripId = (record: Record<string, unknown>): string | null => {
+/** El flete de un gasto de la API; un gasto legado sin flete se conserva con `tripId` vacío. */
+const readTripId = (record: Record<string, unknown>): string => {
   const value = record['tripId']
-  return typeof value === 'string' && value !== '' ? value : null
+  return typeof value === 'string' && value !== '' ? value : ''
 }
 
 /** Un monto finito no negativo, o `null` cuando falta o no es válido. */

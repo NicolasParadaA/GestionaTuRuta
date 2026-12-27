@@ -8,7 +8,7 @@ import { isTripLocked } from '../domain/finishedLock'
 import { fuelSummaryOf } from '../domain/fuelEfficiency'
 import type { Trip } from '../domain/trip'
 import { advanceTotalOf, fuelTotalOf, tripExpenseTotalOf } from '../domain/tripMetrics'
-import { hasDeliveryDate, missingTripFieldsOf } from '../domain/tripAlerts'
+import { hasDeliveryDate, missingTripFieldsOf, tripWarningsOf } from '../domain/tripAlerts'
 import { tripStatusLabels, tripStatusOf } from '../domain/tripStatus'
 import { TripFinishedIndicator } from './TripFinishedIndicator'
 import { TripMissingFieldsAlert } from './TripMissingFieldsAlert'
@@ -42,6 +42,7 @@ export function TripRow({
   const descriptionParts = descriptionPartsOf(trip, expenses)
   const fuelSummary = fuelSummaryOf(trip)
   const missingFields = missingTripFieldsOf(trip)
+  const warnings = tripWarningsOf(trip)
   const deliveryDate = hasDeliveryDate(trip) ? formatShortDate(trip.deliveryDate) : ''
   const savedTime = formatSavedTime(trip.updatedAt)
   const editPath = `/fletes/${trip.id}/editar`
@@ -113,7 +114,9 @@ export function TripRow({
             </p>
           )}
 
-          {missingFields.length > 0 && <TripMissingFieldsAlert fields={missingFields} />}
+          {(missingFields.length > 0 || warnings.length > 0) && (
+            <TripMissingFieldsAlert fields={missingFields} warnings={warnings} />
+          )}
         </div>
 
         <div className="flex flex-col gap-2 border-t border-gray-200 pt-2">

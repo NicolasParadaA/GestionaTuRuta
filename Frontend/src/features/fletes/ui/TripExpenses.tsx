@@ -21,12 +21,14 @@ import { useIsDesktop } from './tripFormLayout'
 type Props = {
   expenses: readonly Expense[]
   onChange: (expenses: Expense[]) => void
+  /** La identidad del flete al que pertenecen los gastos nuevos de esta lista. */
+  tripId: string
   /** La fecha del flete, que es la propuesta para los gastos que no tienen fecha propia. */
   tripDate: string
   readOnly?: boolean
 }
 
-export function TripExpenses({ expenses, onChange, tripDate, readOnly = false }: Props) {
+export function TripExpenses({ expenses, onChange, tripId, tripDate, readOnly = false }: Props) {
   const isDesktop = useIsDesktop()
 
   /** Reemplaza la fila que tiene esa identidad y deja las demás como están. */
@@ -67,7 +69,7 @@ export function TripExpenses({ expenses, onChange, tripDate, readOnly = false }:
         type="button"
         outlined
         disabled={readOnly}
-        onClick={() => onChange([...expenses, newExpense()])}
+        onClick={() => onChange([...expenses, newExpense(tripId)])}
         className="min-h-12 w-full gap-2 lg:min-h-10"
       >
         <i aria-hidden="true" className="pi pi-plus-circle text-xl" />
