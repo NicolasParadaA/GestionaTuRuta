@@ -192,7 +192,7 @@ test('mostrar en el editor las cargas de combustible de la API y su rendimiento'
   await expect(only.getByLabel('Odómetro carga', { exact: true })).toHaveValue('120.100')
   await expect(only.getByLabel('Litros', { exact: true })).toHaveValue('300')
   await expect(only.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('280.000')
-  await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('2 km/L')
+  await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('2,00 km/L')
 
   const stored = await storedTrip(request, trip.id)
   expect(stored.fuelLoads).toEqual([
@@ -200,7 +200,7 @@ test('mostrar en el editor las cargas de combustible de la API y su rendimiento'
   ])
 })
 
-/** Un viaje de 600 km con dos cargas completas: 100 L + 200 L = 300 L dan 2 km/L. */
+/** Un viaje de 600 km con dos cargas completas: 100 L + 200 L = 300 L dan 2,00 km/L. */
 const tripToDeleteFuel = seedTrip({
   id: 'flete-eliminar-carga',
   date: '2026-05-14',
@@ -262,7 +262,7 @@ test('eliminar una carga de combustible con confirmación', async ({ page, reque
   await expect(remaining.getByLabel('Monto (CLP)', { exact: true })).toHaveValue(
     '190.000',
   )
-  await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('3 km/L')
+  await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('3,00 km/L')
   await expect(editor.getByText('carga incompleta', { exact: true })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Guardar avance' }).click()
@@ -288,7 +288,7 @@ test('eliminar una carga de combustible con confirmación', async ({ page, reque
   await expect(reopened.getByLabel('Monto (CLP)', { exact: true })).toHaveValue(
     '190.000',
   )
-  await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('3 km/L')
+  await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('3,00 km/L')
 
   await fuelLoadGroup(page, 1).getByRole('button', { name: 'Eliminar carga 1' }).click()
   await expect(confirmation).toBeVisible()

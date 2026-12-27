@@ -1,6 +1,11 @@
 import { strictEqual } from 'node:assert'
 import { test } from 'node:test'
-import { formatDecimal, formatMoney, parseDecimal } from '../../src/shared/lib/number'
+import {
+  formatDecimal,
+  formatEfficiency,
+  formatMoney,
+  parseDecimal,
+} from '../../src/shared/lib/number'
 
 test('parseDecimal lee el punto decimal con uno o más dígitos detrás', () => {
   strictEqual(parseDecimal('2.5'), 2.5)
@@ -49,4 +54,12 @@ test('formatMoney agrupa los miles y antepone el signo antes del peso cuando es 
   strictEqual(formatMoney(202000), '$202.000')
   strictEqual(formatMoney(-60000), '-$60.000')
   strictEqual(formatMoney(0), '$0')
+})
+
+test('formatEfficiency escribe el rendimiento en km/L con exactamente dos decimales es-CL', () => {
+  strictEqual(formatEfficiency(2.41), '2,41 km/L')
+  strictEqual(formatEfficiency(2), '2,00 km/L')
+  strictEqual(formatEfficiency(3), '3,00 km/L')
+  strictEqual(formatEfficiency(2.426), '2,43 km/L')
+  strictEqual(formatEfficiency(1234.5), '1.234,50 km/L')
 })

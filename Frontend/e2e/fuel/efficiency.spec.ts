@@ -1,7 +1,7 @@
 import { expect, test } from '../fixtures'
 import { fuelLoadGroup, seedApiTripsWithExpenses, seedTrip } from '../support'
 
-/** Un flete con sus dos odómetros y dos cargas completas: 600 km entre 300 L dan 2 km/L. */
+/** Un flete con sus dos odómetros y dos cargas completas: 600 km entre 300 L dan 2,00 km/L. */
 const tripWithEfficiency = seedTrip({
   id: 'flete-rendimiento-1',
   date: '2026-05-14',
@@ -34,7 +34,7 @@ test('calcular km/L con la distancia y los litros de las cargas completas', asyn
   await expect(editor.getByRole('heading', { name: 'Combustible' })).toBeVisible()
   const efficiency = editor.getByLabel('Rendimiento', { exact: true })
   await expect(efficiency).toBeVisible()
-  await expect(efficiency).toHaveText('2 km/L')
+  await expect(efficiency).toHaveText('2,00 km/L')
   await expect(editor.getByText('no hay registro de cargas', { exact: true })).toHaveCount(0)
   await expect(editor.getByText('carga incompleta', { exact: true })).toHaveCount(0)
 })
@@ -69,7 +69,7 @@ test('calcular km/L aunque haya una carga incompleta y avisarla', async ({ page,
   await expect(incomplete.getByLabel('Litros', { exact: true })).toHaveValue('100')
   await expect(incomplete.getByLabel('Monto (CLP)', { exact: true })).toHaveValue('')
 
-  await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('2 km/L')
+  await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveText('2,00 km/L')
   await expect(editor.getByText('carga incompleta', { exact: true })).toBeVisible()
 })
 

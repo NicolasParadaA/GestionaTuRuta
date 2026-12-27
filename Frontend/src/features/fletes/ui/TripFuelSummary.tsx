@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { formatDecimal } from '../../../shared/lib/number'
+import { formatEfficiency } from '../../../shared/lib/number'
 import type { FuelSummary } from '../domain/fuelEfficiency'
 
 type Props = {
@@ -46,7 +46,7 @@ export function TripFuelSummary({ summary, showEfficiency = false }: Props) {
             aria-labelledby={efficiencyLabelId}
             className="text-base font-semibold text-gray-900"
           >
-            {formatDecimal(summary.efficiency)} km/L
+            {formatEfficiency(summary.efficiency)}
           </output>
         </div>
       )}
