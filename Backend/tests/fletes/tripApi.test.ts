@@ -18,6 +18,7 @@ const FIXTURE: TripRecord = {
   id: 'flete-api-1',
   updatedAt: '2026-03-14T10:00:00.000Z',
   date: '2026-03-14',
+  deliveryDate: '2026-03-15',
   guide: 'GR-4821',
   origin: 'Rosario',
   destination: 'Cordoba',
@@ -37,6 +38,7 @@ const EMPTY_TRIP: TripRecord = {
   id: 'flete-vacio-1',
   updatedAt: '2026-03-14T10:00:00.000Z',
   date: '',
+  deliveryDate: null,
   guide: '',
   origin: '',
   destination: '',
@@ -245,6 +247,122 @@ test('la API POST /trips es idempotente con el mismo id y contenido, y rechaza c
   assert.deepStrictEqual(await listedAfterRetry.json(), [{ ...trip, finished: true }])
 })
 
+test('la API persiste deliveryDate, acepta borrador null y rechaza fechas inválidas sin guardar', async (t) => {
+  const baseUrl = await setupApi(t)
+
+  const withDate: TripRecord = { ...FIXTURE, id: 'flete-entrega', deliveryDate: '2026-04-02' }
+  const created = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(withDate),
+  })
+  assert.equal(created.status, 201)
+  assert.deepStrictEqual(await created.json(), withDate)
+
+  const draftWithoutDate: TripRecord = { ...EMPTY_TRIP, id: 'flete-borrador-sin-entrega' }
+  const draftResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(draftWithoutDate),
+  })
+  assert.equal(draftResponse.status, 201)
+  assert.deepStrictEqual(await draftResponse.json(), draftWithoutDate)
+
+  for (const deliveryDate of [
+    '2026-02-31',
+    '2026-13-01',
+    '14-03-2026',
+    '2026-3-14',
+    '2026-03-14T10:00:00.000Z',
+    123,
+  ]) {
+    const invalidPost = await fetch(`${baseUrl}/trips`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...withDate, id: 'flete-fecha-invalida', deliveryDate }),
+    })
+    assert.equal(invalidPost.status, 400)
+    assert.deepStrictEqual(await invalidPost.json(), { error: { message: 'Invalid trip' } })
+
+    const invalidPut = await fetch(`${baseUrl}/trips/${withDate.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...withDate, deliveryDate }),
+    })
+    assert.equal(invalidPut.status, 400)
+    assert.deepStrictEqual(await invalidPut.json(), { error: { message: 'Invalid trip' } })
+  }
+
+  const { id: _id, ...withoutId } = withDate
+  const updated = await fetch(`${baseUrl}/trips/${withDate.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...withoutId, deliveryDate: '2026-04-03' }),
+  })
+  assert.equal(updated.status, 200)
+  assert.deepStrictEqual(await updated.json(), { ...withDate, deliveryDate: '2026-04-03' })
+
+  const listed = await fetch(`${baseUrl}/trips`)
+  assert.equal(listed.status, 200)
+  const listedTrips = (await listed.json()) as TripRecord[]
+  assert.equal(listedTrips.find((trip) => trip.id === 'flete-fecha-invalida'), undefined)
+  assert.equal(
+    listedTrips.find((trip) => trip.id === withDate.id)?.deliveryDate,
+    '2026-04-03',
+  )
+})
+
+test('la API rechaza terminar un flete sin deliveryDate y lo permite cuando ya tiene una', async (t) => {
+  const baseUrl = await setupApi(t)
+  const incomplete: TripRecord = { ...FIXTURE, id: 'flete-sin-entrega-api', deliveryDate: null }
+  const created = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(incomplete),
+  })
+  assert.equal(created.status, 201)
+
+  for (const deliveryDate of [null, '']) {
+    const saved = await fetch(`${baseUrl}/trips/${incomplete.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...incomplete, deliveryDate }),
+    })
+    assert.equal(saved.status, 200)
+
+    const rejected = await fetch(`${baseUrl}/trips/${incomplete.id}/finished`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ finished: true }),
+    })
+    assert.equal(rejected.status, 400)
+    assert.deepStrictEqual(await rejected.json(), {
+      error: { message: 'Trip delivery date is required' },
+    })
+  }
+
+  const stillOpen = await fetch(`${baseUrl}/trips/${incomplete.id}`)
+  assert.equal(stillOpen.status, 200)
+  assert.equal(((await stillOpen.json()) as TripRecord).finished, false)
+
+  const withDate = await fetch(`${baseUrl}/trips/${incomplete.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...incomplete, deliveryDate: '2026-03-20' }),
+  })
+  assert.equal(withDate.status, 200)
+
+  const finished = await fetch(`${baseUrl}/trips/${incomplete.id}/finished`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finished: true }),
+  })
+  assert.equal(finished.status, 200)
+  const finishedBody = (await finished.json()) as TripRecord
+  assert.equal(finishedBody.finished, true)
+  assert.equal(finishedBody.deliveryDate, '2026-03-20')
+})
+
 test('la API expone health y responde 404 JSON en rutas desconocidas', async (t) => {
   const baseUrl = await setupApi(t)
 
@@ -321,6 +439,7 @@ test('la API actualiza un flete existente y rechaza inválidos o inexistentes si
   const updatedFields = {
     updatedAt: '2026-03-15T12:00:00.000Z',
     date: '2026-03-15',
+    deliveryDate: '2026-03-16',
     guide: 'GR-9999',
     origin: 'Cordoba',
     destination: 'Mendoza',

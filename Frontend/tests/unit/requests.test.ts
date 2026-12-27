@@ -236,7 +236,13 @@ test('los repositorios preservan 404, fallos HTTP, payload inválido y el parseo
     stubFetch((async () =>
       new Response(
         JSON.stringify([
-          { id: 'flete-1', origin: 'Maipú', destination: 'Rancagua', fuelLoads: [] },
+          {
+            id: 'flete-1',
+            origin: 'Maipú',
+            destination: 'Rancagua',
+            deliveryDate: '2026-05-15',
+            fuelLoads: [],
+          },
           { sinId: true },
         ]),
         { status: 200 },

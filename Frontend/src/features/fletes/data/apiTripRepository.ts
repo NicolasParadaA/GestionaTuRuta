@@ -32,6 +32,7 @@ const tripPayload = (trip: Trip) => ({
   finished: trip.finished,
   updatedAt: trip.updatedAt,
   date: trip.date,
+  deliveryDate: trip.deliveryDate,
   guide: trip.guide,
   origin: trip.origin,
   destination: trip.destination,
@@ -94,6 +95,12 @@ const asAdvance = (value: unknown): Advance | null => {
 /** Los abonos de la API en su orden guardado; ausentes o inválidos se leen como lista vacía. */
 const readAdvances = (value: unknown): Advance[] => readList(value, asAdvance)
 
+/** Una fecha nullable de la API: una cadena vacía o ausente se lee como `null`. */
+const readNullableDate = (record: Record<string, unknown>, field: string): string | null => {
+  const value = record[field]
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
 /** Un registro de la API como `Trip`, o `null` cuando no tiene la identidad mínima. */
 const asTrip = (value: unknown): Trip | null => {
   if (typeof value !== 'object' || value === null) return null
@@ -107,6 +114,7 @@ const asTrip = (value: unknown): Trip | null => {
     finished: readBoolean(record, 'finished'),
     updatedAt: readText(record, 'updatedAt'),
     date: readText(record, 'date'),
+    deliveryDate: readNullableDate(record, 'deliveryDate'),
     guide: readText(record, 'guide'),
     origin: readText(record, 'origin'),
     destination: readText(record, 'destination'),

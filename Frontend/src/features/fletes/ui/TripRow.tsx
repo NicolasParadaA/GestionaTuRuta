@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router'
-import { formatSavedTime } from '../../../shared/lib/date'
+import { formatSavedTime, formatShortDate } from '../../../shared/lib/date'
 import { formatMoney } from '../../../shared/lib/number'
 import { cn } from '../../../shared/lib/utils'
 import type { Expense } from '../domain/expense'
@@ -8,8 +8,10 @@ import { isTripLocked } from '../domain/finishedLock'
 import { fuelSummaryOf } from '../domain/fuelEfficiency'
 import type { Trip } from '../domain/trip'
 import { advanceTotalOf, fuelTotalOf, tripExpenseTotalOf } from '../domain/tripMetrics'
+import { hasDeliveryDate, missingTripFieldsOf } from '../domain/tripAlerts'
 import { tripStatusLabels, tripStatusOf } from '../domain/tripStatus'
 import { TripFinishedIndicator } from './TripFinishedIndicator'
+import { TripMissingFieldsAlert } from './TripMissingFieldsAlert'
 import { TripFuelSummary } from './TripFuelSummary'
 import { tripStatusBadgeClass } from './display'
 import { descriptionPartsOf, metaOf, routeOf } from './tripRowModel'
@@ -39,6 +41,8 @@ export function TripRow({
   const meta = metaOf(trip)
   const descriptionParts = descriptionPartsOf(trip, expenses)
   const fuelSummary = fuelSummaryOf(trip)
+  const missingFields = missingTripFieldsOf(trip)
+  const deliveryDate = hasDeliveryDate(trip) ? formatShortDate(trip.deliveryDate) : ''
   const savedTime = formatSavedTime(trip.updatedAt)
   const editPath = `/fletes/${trip.id}/editar`
 
@@ -100,6 +104,16 @@ export function TripRow({
               ))}
             </p>
           )}
+
+          {deliveryDate !== '' && (
+            <p className="text-xs font-medium text-gray-600 tabular-nums">
+              <span>Fecha de entrega</span>
+              <span aria-hidden="true">: </span>
+              <span>{deliveryDate}</span>
+            </p>
+          )}
+
+          {missingFields.length > 0 && <TripMissingFieldsAlert fields={missingFields} />}
         </div>
 
         <div className="flex flex-col gap-2 border-t border-gray-200 pt-2">

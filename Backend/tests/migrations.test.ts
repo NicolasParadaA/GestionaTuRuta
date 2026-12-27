@@ -39,7 +39,7 @@ test('runMigrations aplica las migraciones Drizzle de forma idempotente en un es
 
   await runMigrations(client, undefined, schema)
   const firstCount = await migrationCount(client, schema)
-  assert.equal(firstCount, 10)
+  assert.equal(firstCount, 11)
 
   const authColumns = (await client.unsafe(
     `SELECT table_name, column_name, is_nullable FROM information_schema.columns
@@ -157,6 +157,17 @@ test('runMigrations aplica las migraciones Drizzle de forma idempotente en un es
   assert.deepStrictEqual(deletedAtColumns, [
     { table_name: 'expenses', is_nullable: 'YES' },
     { table_name: 'trips', is_nullable: 'YES' },
+  ])
+
+  const deliveryDateColumns = [
+    ...((await client.unsafe(
+      `SELECT table_name, column_name, is_nullable FROM information_schema.columns
+        WHERE table_schema = $1 AND table_name = 'trips' AND column_name = 'delivery_date'`,
+      [schema],
+    )) as unknown as Array<{ table_name: string; column_name: string; is_nullable: string }>),
+  ]
+  assert.deepStrictEqual(deliveryDateColumns, [
+    { table_name: 'trips', column_name: 'delivery_date', is_nullable: 'YES' },
   ])
 
   const expectedIndexes = [
@@ -353,7 +364,7 @@ test('las migraciones adoptan filas existentes con un dueño provisional y 0009 
      VALUES ('legacy-expense', 'legacy-trip', 0, '', '', NULL, 'other', false)`,
   )
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 10)
+  assert.equal(await migrationCount(client, schema), 11)
   assert.equal(await rowCount('trips'), 1)
   assert.equal(await rowCount('expenses'), 1)
   assert.equal(await rowCount('fuel_loads'), 1)
@@ -365,9 +376,11 @@ test('las migraciones adoptan filas existentes con un dueño provisional y 0009 
     { column_name: 'user_id', is_nullable: 'NO' },
   ])
   const tripRows = (await client.unsafe(
-    `SELECT id, user_id FROM "trips"`,
-  )) as unknown as Array<{ id: string; user_id: string }>
-  assert.deepStrictEqual([...tripRows], [{ id: 'legacy-trip', user_id: 'legacy-fleet-owner' }])
+    `SELECT id, user_id, delivery_date FROM "trips"`,
+  )) as unknown as Array<{ id: string; user_id: string; delivery_date: string | null }>
+  assert.deepStrictEqual([...tripRows], [
+    { id: 'legacy-trip', user_id: 'legacy-fleet-owner', delivery_date: null },
+  ])
   const expenseRows = (await client.unsafe(
     `SELECT id, user_id FROM "expenses"`,
   )) as unknown as Array<{ id: string; user_id: string }>

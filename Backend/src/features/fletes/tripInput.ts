@@ -8,6 +8,7 @@ import {
   dateInputSchema,
   idInputSchema,
   nullableAmountSchema,
+  nullableDateInputSchema,
   refineUniqueIds,
   timeInputSchema,
 } from './validation.js'
@@ -43,6 +44,7 @@ const advanceInputSchema = z.object({
 const tripCoreFields = {
   updatedAt: z.string().max(UPDATED_AT_LIMIT),
   date: dateInputSchema,
+  deliveryDate: nullableDateInputSchema.default(null),
   guide: z.string().max(GUIDE_LIMIT),
   origin: z.string().max(TEXT_LIMIT),
   destination: z.string().max(TEXT_LIMIT),

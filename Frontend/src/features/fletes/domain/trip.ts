@@ -24,6 +24,8 @@ export type Trip = {
   updatedAt: string
   /** `YYYY-MM-DD`, exactly as the native date input reports it; `''` while unknown. */
   date: string
+  /** Fecha de entrega real `YYYY-MM-DD`, o `null` mientras falte; no tiene relación con `date`. */
+  deliveryDate: string | null
   guide: string
   origin: string
   destination: string

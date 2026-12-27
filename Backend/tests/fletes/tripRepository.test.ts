@@ -19,6 +19,7 @@ const FIXTURE_CORE = {
   id: 'flete-integracion-1',
   updatedAt: '2026-03-14T10:00:00.000Z',
   date: '2026-03-14',
+  deliveryDate: '2026-03-15',
   guide: 'GR-4821',
   origin: 'Rosario',
   destination: 'Cordoba',
@@ -90,6 +91,7 @@ test('el repositorio obtiene y actualiza un flete y devuelve null si no existe',
   const updatedFields = {
     updatedAt: '2026-03-15T12:00:00.000Z',
     date: '2026-03-15',
+    deliveryDate: '2026-03-16',
     guide: 'GR-9999',
     origin: 'Cordoba',
     destination: 'Mendoza',
@@ -150,6 +152,7 @@ test('el repositorio guarda, lista y reemplaza cargas de combustible en orden', 
   const updatedFields = {
     updatedAt: '2026-03-15T12:00:00.000Z',
     date: '2026-03-15',
+    deliveryDate: '2026-03-16',
     guide: 'GR-9999',
     origin: 'Cordoba',
     destination: 'Mendoza',
@@ -232,6 +235,7 @@ test('el repositorio guarda, lista y reemplaza abonos en orden', async (t) => {
   const updatedFields = {
     updatedAt: '2026-03-15T12:00:00.000Z',
     date: '2026-03-15',
+    deliveryDate: '2026-03-16',
     guide: 'GR-9999',
     origin: 'Cordoba',
     destination: 'Mendoza',
@@ -380,6 +384,49 @@ test('el repositorio crea fletes con finished false por defecto y termina o reab
   )
 })
 
+test('el repositorio persiste deliveryDate, permite borrador null y rechaza terminar sin fecha', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const draftWithoutDate = { ...FIXTURE_CORE, id: 'flete-sin-entrega', deliveryDate: null }
+  const savedDraft = await saveTrip(testDatabase.database, OWNER, draftWithoutDate)
+  assert.equal(savedDraft.deliveryDate, null)
+
+  await assert.rejects(
+    setTripFinished(testDatabase.database, OWNER, 'flete-sin-entrega', true),
+    (error: unknown) =>
+      error instanceof Error && error.message === 'Trip delivery date is required',
+  )
+  assert.equal(
+    (await getTripById(testDatabase.database, OWNER, 'flete-sin-entrega'))?.finished,
+    false,
+  )
+
+  const withDate = await updateTrip(testDatabase.database, OWNER, 'flete-sin-entrega', {
+    ...draftWithoutDate,
+    deliveryDate: '2026-03-20',
+  })
+  assert.equal(withDate?.deliveryDate, '2026-03-20')
+  assert.equal(withDate?.finished, false)
+
+  const cleared = await updateTrip(testDatabase.database, OWNER, 'flete-sin-entrega', {
+    ...draftWithoutDate,
+    deliveryDate: null,
+  })
+  assert.equal(cleared?.deliveryDate, null)
+
+  const datedAgain = await updateTrip(testDatabase.database, OWNER, 'flete-sin-entrega', {
+    ...draftWithoutDate,
+    deliveryDate: '2026-03-20',
+  })
+  assert.equal(datedAgain?.deliveryDate, '2026-03-20')
+  const finished = await setTripFinished(testDatabase.database, OWNER, 'flete-sin-entrega', true)
+  assert.equal(finished?.finished, true)
+})
+
 test('createTrip es idempotente con el mismo contenido y rechaza distinto sin escribir', async (t) => {
   const testDatabase = await createTestDatabase('test_fletes')
 
@@ -405,6 +452,7 @@ test('createTrip es idempotente con el mismo contenido y rechaza distinto sin es
 
   const differentCases = [
     { ...input, updatedAt: '2026-03-14T10:00:00.001Z' },
+    { ...input, deliveryDate: '2026-03-20' },
     { ...input, notes: 'Contenido distinto' },
     { ...input, fuelLoads: [...fuelLoads].reverse() },
     { ...input, fuelLoads: [{ ...fuelLoads[0], odometer: 104301 }, fuelLoads[1]] },

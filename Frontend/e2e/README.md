@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **193 tests across 51 spec files**. Pure domain rules live separately
+The E2E suite currently has **196 tests across 52 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -106,7 +106,7 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   immediate removal from «Mis fletes» and «Mis gastos», the «Papelera» screen with retained summary,
   deletion time and 30-day retention notice, restore returning the trip and its expense, permanent
   delete with confirmation, mobile/desktop access and 48 px touch targets.
-- **Finished trips (`finished/`) and expense protection**: `list.spec.ts` covers the red «Sin terminar» / green «Terminado» indicators, the «Sin terminar» and «Terminados» sections with date ordering inside each group, «Seguir editando» on every unfinished trip and its absence on finished ones; `editor.spec.ts` covers finish/reopen confirmations, read-only finished editing, cache refresh and API 409 lock; `expenses/protection.spec.ts` covers blocked editing/deleting of expenses assigned to finished trips while general and unfinished-trip expenses stay editable.
+- **Finished trips (`finished/`), delivery date and expense protection**: `delivery-date.spec.ts` covers the `Fecha de entrega` field, draft saves without it, persistence and invalid-date rejection, finish blocked/allowed in UI and API, and the red missing-field alert on cards and editor; `finished/list.spec.ts` covers the red «Sin terminar» / green «Terminado» indicators, the «Sin terminar» and «Terminados» sections with date ordering inside each group, «Seguir editando» on every unfinished trip and its absence on finished ones; `finished/editor.spec.ts` covers finish/reopen confirmations, read-only finished editing, cache refresh and API 409 lock; `expenses/protection.spec.ts` covers blocked editing/deleting of expenses assigned to finished trips while general and unfinished-trip expenses stay editable.
 - **Shell, navigation and original trip flows**: `navigation.spec.ts` and `desktop-layout.spec.ts`
   cover the desktop top bar, skip link, mobile/desktop headers, responsive editor columns and
   48 px mobile actions; `back-navigation.spec.ts` covers the PrimeReact «Volver atrás» button;

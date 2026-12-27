@@ -26,6 +26,7 @@ async function seedEditableTrip(page: Page, request: Parameters<typeof seedApiTr
       seedTrip({
         id: tripId,
         date: '2026-12-14',
+        deliveryDate: '2026-12-15',
         guide: '7788',
         origin: 'Maipú',
         destination: 'Rancagua',
@@ -234,6 +235,7 @@ test('si reabrir falla, el flete sigue terminado y bloqueado sin perder sus dato
     seedTrip({
       id: 'flete-cerrado',
       date: '2026-12-14',
+      deliveryDate: '2026-12-15',
       origin: 'Maipú',
       destination: 'Rancagua',
       product: 'Asfalto',

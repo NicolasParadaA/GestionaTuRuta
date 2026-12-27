@@ -1,6 +1,7 @@
 export {
   ExpenseTripConflictError,
   TripAlreadyExistsError,
+  TripDeliveryDateRequiredError,
   TripFinishedError,
   TripNotFoundError,
 } from './domainErrors.js'

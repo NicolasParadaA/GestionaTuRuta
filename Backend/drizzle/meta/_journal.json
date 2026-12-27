@@ -71,6 +71,13 @@
       "when": 1798238100000,
       "tag": "0009_remove_automatic_legacy_transfer",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798324500000,
+      "tag": "0010_add_trip_delivery_date",
+      "breakpoints": true
     }
   ]
 }

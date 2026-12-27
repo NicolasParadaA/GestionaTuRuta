@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
-import { TripAlreadyExistsError } from './domainErrors.js'
+import { TripAlreadyExistsError, TripDeliveryDateRequiredError } from './domainErrors.js'
 import {
   insertAdvances,
   insertFuelLoads,
@@ -125,6 +125,7 @@ const TRIP_FIELD_MATCHERS: TripFieldMatchers = {
   id: scalarEqual,
   updatedAt: scalarEqual,
   date: scalarEqual,
+  deliveryDate: scalarEqual,
   guide: scalarEqual,
   origin: scalarEqual,
   destination: scalarEqual,
@@ -344,6 +345,10 @@ export async function setTripFinished(
       .returning()
 
     if (updated === undefined) return null
+
+    if (finished && (updated.deliveryDate === null || updated.deliveryDate === '')) {
+      throw new TripDeliveryDateRequiredError()
+    }
 
     return toTripRecord(
       updated,

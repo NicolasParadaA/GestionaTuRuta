@@ -138,12 +138,18 @@ test('un flete marcado Terminado aparece en Completados aunque le falten datos',
   request,
 }) => {
   await seedApiTripsWithExpenses(page, request, [
-    seedTrip({ id: 'terminado-sin-datos', origin: 'TerminadoSinDatos', finished: true }),
+    seedTrip({
+      id: 'terminado-sin-datos',
+      origin: 'TerminadoSinDatos',
+      deliveryDate: '2026-12-02',
+      finished: true,
+    }),
     seedTrip({
       id: 'terminado-sin-llegada',
       origin: 'TerminadoSinLlegada',
       destination: 'Sur',
       product: 'Asfalto',
+      deliveryDate: '2026-12-02',
       finished: true,
     }),
     seedTrip({
