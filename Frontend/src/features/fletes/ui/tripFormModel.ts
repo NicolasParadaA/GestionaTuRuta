@@ -45,12 +45,14 @@ export function readTrip(
     const value = data.get(field)
     return typeof value === 'string' ? value : ''
   }
+  const deliveryDate = text('deliveryDate')
 
   return {
     id,
     finished,
     updatedAt: new Date().toISOString(),
     date: text('date'),
+    deliveryDate: deliveryDate === '' ? null : deliveryDate,
     guide: text('guide'),
     origin: text('origin'),
     destination: text('destination'),

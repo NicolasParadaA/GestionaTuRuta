@@ -56,6 +56,7 @@ test('corregir un flete guardado conserva sus otros datos, sin duplicarlo y tras
       finished: false,
       updatedAt: '',
       date: saved.date,
+      deliveryDate: null,
       guide: saved.guide,
       origin: saved.origin,
       destination: saved.destination,

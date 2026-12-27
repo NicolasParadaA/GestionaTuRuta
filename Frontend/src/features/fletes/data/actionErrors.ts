@@ -11,6 +11,8 @@ export const actionMessages = {
   saveExpense: 'No pudimos guardar el gasto. Tus datos siguen en pantalla; inténtalo de nuevo.',
   deleteExpense: 'No pudimos eliminar el gasto. Inténtalo de nuevo.',
   finishTrip: 'No pudimos terminar el flete. Inténtalo de nuevo.',
+  finishTripMissingDeliveryDate:
+    'Falta especificar la fecha de entrega para terminar el flete.',
   reopenTrip: 'No pudimos reabrir el flete. Inténtalo de nuevo.',
   lockedExpense:
     'Este gasto pertenece a un flete terminado. Reabre el flete para editarlo o eliminarlo.',

@@ -35,6 +35,7 @@ test('Mis fletes muestra rojo sin terminar y verde terminado, con Seguir editand
     seedTrip({
       id: 'terminado',
       date: '2026-12-10',
+      deliveryDate: '2026-12-11',
       origin: 'Terminado',
       destination: 'Sur',
       product: 'Asfalto',
@@ -84,6 +85,7 @@ test('Mis fletes separa Sin terminar arriba y Terminados al final con orden por 
     seedTrip({
       id: 'terminado-reciente',
       date: '2026-12-15',
+      deliveryDate: '2026-12-16',
       origin: 'TerminadoReciente',
       destination: 'Sur',
       product: 'Asfalto',
@@ -100,6 +102,7 @@ test('Mis fletes separa Sin terminar arriba y Terminados al final con orden por 
     seedTrip({
       id: 'terminado-antiguo',
       date: '2026-10-01',
+      deliveryDate: '2026-10-02',
       origin: 'TerminadoAntiguo',
       destination: 'Sur',
       product: 'Asfalto',

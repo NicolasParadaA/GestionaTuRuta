@@ -35,6 +35,7 @@ export const sampleTrip = (overrides: Partial<Trip> = {}): Trip => ({
   finished: false,
   updatedAt: '',
   date: '2026-05-14',
+  deliveryDate: null,
   guide: '',
   origin: 'Santiago',
   destination: 'Rancagua',

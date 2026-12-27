@@ -6,6 +6,8 @@ import type { TextField } from './tripFormModel'
 type Props = {
   date: string
   onDateChange: (date: string) => void
+  deliveryDate: string
+  onDeliveryDateChange: (date: string) => void
   saved: (field: TextField) => string
   weight: string
   onWeightChange: (weight: string) => void
@@ -14,10 +16,12 @@ type Props = {
   readOnly?: boolean
 }
 
-/** Los nueve datos del flete: fecha, guía, recorrido, producto, toneladas, horas y observaciones. */
+/** Los datos del flete: fecha de inicio, fecha de entrega, guía, recorrido, producto, toneladas, horas y observaciones. */
 export function TripDataFields({
   date,
   onDateChange,
+  deliveryDate,
+  onDeliveryDateChange,
   saved,
   weight,
   onWeightChange,
@@ -38,6 +42,24 @@ export function TripDataFields({
           value={date}
           disabled={readOnly}
           onChange={(event) => onDateChange(event.currentTarget.value)}
+        />
+      </div>
+
+      <div className="grid gap-2">
+        <label
+          htmlFor="deliveryDate"
+          className="text-sm leading-none font-medium text-gray-900"
+        >
+          Fecha de entrega
+        </label>
+        <InputText
+          id="deliveryDate"
+          className="h-12 w-full min-w-0"
+          name="deliveryDate"
+          type="date"
+          value={deliveryDate}
+          disabled={readOnly}
+          onChange={(event) => onDeliveryDateChange(event.currentTarget.value)}
         />
       </div>
 

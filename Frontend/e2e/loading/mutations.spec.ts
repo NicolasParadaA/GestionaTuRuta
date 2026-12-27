@@ -159,6 +159,7 @@ test('guardar un flete editado muestra spinner, deshabilita Guardar avance y no 
     seedTrip({
       id: tripId,
       date: '2026-06-14',
+      deliveryDate: '2026-06-15',
       origin: 'Maipú',
       destination: 'Rancagua',
     }),
@@ -227,6 +228,7 @@ test('si guardar un flete falla, el formulario conserva los valores y permite re
     seedTrip({
       id: tripId,
       date: '2026-06-14',
+      deliveryDate: '2026-06-15',
       origin: 'Maipú',
       destination: 'Rancagua',
     }),
@@ -571,6 +573,7 @@ test('si terminar un flete falla, el editor muestra el aviso, mantiene el diálo
     seedTrip({
       id: tripId,
       date: '2026-06-14',
+      deliveryDate: '2026-06-15',
       origin: 'Maipú',
       destination: 'Rancagua',
       product: 'ca-24 Asfalto',
@@ -633,6 +636,7 @@ test('si reabrir un flete falla, el editor muestra el aviso y conserva el estado
     seedTrip({
       id: tripId,
       date: '2026-06-14',
+      deliveryDate: '2026-06-15',
       origin: 'Maipú',
       destination: 'Rancagua',
       product: 'ca-24 Asfalto',

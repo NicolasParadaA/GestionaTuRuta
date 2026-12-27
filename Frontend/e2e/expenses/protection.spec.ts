@@ -27,6 +27,7 @@ test('un gasto de flete terminado queda bloqueado con explicación y no se puede
       seedTrip({
         id: 'flete-terminado',
         date: '2026-12-01',
+        deliveryDate: '2026-12-02',
         origin: 'Cerrado',
         destination: 'Sur',
         product: 'Asfalto',

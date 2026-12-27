@@ -10,7 +10,9 @@ import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
 import { advanceTotalOf, expenseTotalOf, fuelTotalOf } from '../domain/tripMetrics'
 import { readWeightInput } from '../domain/tripWeight'
+import { hasDeliveryDate, missingTripFieldsOf } from '../domain/tripAlerts'
 import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
+import { actionMessages } from '../data/actionErrors'
 import { BackButton } from '../../../shared/ui/BackButton'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { FletesSectionTabs } from './FletesSectionTabs'
@@ -20,6 +22,7 @@ import { TripExpenses } from './TripExpenses'
 import { TripFuel } from './TripFuel'
 import { TripFinishedIndicator } from './TripFinishedIndicator'
 import { TripFormSection } from './TripFormSection'
+import { TripMissingFieldsAlert } from './TripMissingFieldsAlert'
 import { tripStatusBadgeClass } from './display'
 import { newAdvance, newExpense, newFuelLoad } from './formDrafts'
 import { readTrip, type TextField } from './tripFormModel'
@@ -79,6 +82,9 @@ export function TripForm({
    * que todavía no existe. Los otros ocho se leen al enviar.
    */
   const [date, setDate] = useState(trip === null ? '' : trip.date)
+  const [deliveryDate, setDeliveryDate] = useState(
+    trip === null || trip.deliveryDate === null ? '' : trip.deliveryDate,
+  )
 
   /**
    * El peso se edita en toneladas y se guarda en kilos. El texto inicial se compara al enviar para
@@ -144,6 +150,18 @@ export function TripForm({
   const stepLabel = tripFormStepLabelOf(sectionContent)
   const status: TripStatus = trip === null ? 'draft' : tripStatusOf(trip)
   const title = editing ? 'Editar flete' : 'Nuevo flete'
+  const missingFields = trip === null ? [] : missingTripFieldsOf({ deliveryDate })
+
+  /** Bloquea Terminar si la fecha de entrega falta o todavía no está guardada en el flete. */
+  const deliveryDateBlockMessage = (): string | null => {
+    if (!hasDeliveryDate({ deliveryDate })) {
+      return actionMessages.finishTripMissingDeliveryDate
+    }
+    if (trip === null || !hasDeliveryDate(trip) || trip.deliveryDate !== deliveryDate) {
+      return 'Guarda el avance con la fecha de entrega antes de terminar el flete.'
+    }
+    return null
+  }
 
   const expandSection = (key: TripFormSectionKey) => {
     if (readOnly) return
@@ -157,6 +175,13 @@ export function TripForm({
     if (trip === null || statusConfirm === null) return
     setErrorMessage(null)
     const nextFinished = statusConfirm === 'finish'
+    if (nextFinished) {
+      const blocked = deliveryDateBlockMessage()
+      if (blocked !== null) {
+        setErrorMessage(blocked)
+        return
+      }
+    }
     const result = nextFinished ? await finishTrip(trip.id) : await reopenTrip(trip.id)
     if (!result.ok) {
       setErrorMessage(result.error.message)
@@ -190,7 +215,9 @@ export function TripForm({
         aria-busy={finishing || undefined}
         onClick={() => {
           setErrorMessage(null)
+          const blocked = readOnly ? null : deliveryDateBlockMessage()
           setStatusConfirm(readOnly ? 'reopen' : 'finish')
+          if (blocked !== null) setErrorMessage(blocked)
         }}
       >
         {finishing && <Spinner className="text-base" />}
@@ -362,6 +389,13 @@ export function TripForm({
           </div>
         )}
 
+        {trip !== null && missingFields.length > 0 && (
+          <TripMissingFieldsAlert
+            fields={missingFields}
+            className="mx-4 lg:mx-0"
+          />
+        )}
+
         <div className="px-4 pb-28 pt-4 lg:px-0 lg:pb-0 lg:py-0">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
             <TripFormSection
@@ -381,6 +415,8 @@ export function TripForm({
               <TripDataFields
                 date={date}
                 onDateChange={setDate}
+                deliveryDate={deliveryDate}
+                onDeliveryDateChange={setDeliveryDate}
                 saved={saved}
                 weight={weightText}
                 onWeightChange={changeWeight}

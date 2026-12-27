@@ -31,6 +31,14 @@ type DateParts = { year: number; month: number; day: number }
 const pad2 = (value: number): string => String(value).padStart(2, '0')
 const padYear = (value: number): string => String(value).padStart(4, '0')
 
+/** Comprueba que el texto sea una fecha real `YYYY-MM-DD` usando componentes locales, sin UTC. */
+export function isDateOnly(value: string): boolean {
+  const match = isoDatePattern.exec(value)
+  if (match === null) return false
+  const [, year = '', month = '', day = ''] = match
+  return isValidDateParts({ year: Number(year), month: Number(month), day: Number(day) })
+}
+
 /** Comprueba que el día exista en ese mes y año, sin confiar en la normalización de `Date`. */
 const isValidDateParts = (parts: DateParts): boolean => {
   if (parts.month < 1 || parts.month > 12 || parts.day < 1 || parts.day > 31) return false
