@@ -12,8 +12,8 @@ import {
  * S5 — gastos de fletes terminados protegidos en «Mis gastos».
  *
  * Un gasto asignado a un flete terminado no se puede editar ni eliminar y muestra por qué; los
- * gastos generales y los de fletes sin terminar siguen editables. El selector de flete nunca
- * ofrece un flete terminado, y la API sigue rechazando el cambio con 409.
+ * gastos de otros fletes sin terminar siguen editables. El selector de flete nunca ofrece un flete
+ * terminado, y la API sigue rechazando el cambio con 409.
  */
 
 test('un gasto de flete terminado queda bloqueado con explicación y no se puede reasignar a un flete terminado', async ({
@@ -39,6 +39,13 @@ test('un gasto de flete terminado queda bloqueado con explicación y no se puede
         destination: 'Sur',
         product: 'Asfalto',
       }),
+      seedTrip({
+        id: 'flete-abierto-2',
+        date: '2026-12-11',
+        origin: 'Abierto 2',
+        destination: 'Sur',
+        product: 'Asfalto',
+      }),
     ],
     [
       seedExpense({
@@ -58,10 +65,10 @@ test('un gasto de flete terminado queda bloqueado con explicación y no se puede
         category: 'toll',
       }),
       seedExpense({
-        id: 'gasto-general',
-        tripId: null,
+        id: 'gasto-otro-abierto',
+        tripId: 'flete-abierto-2',
         date: '2026-12-11',
-        concept: 'Peaje general',
+        concept: 'Peaje otro abierto',
         amount: 7000,
         category: 'toll',
       }),
@@ -117,26 +124,26 @@ test('un gasto de flete terminado queda bloqueado con explicación y no se puede
   await expect(openDialog).toBeHidden()
   await expect(mainRows(page).filter({ hasText: 'Peaje abierto editado' })).toHaveCount(1)
 
-  // Un gasto general sigue editable; su selector no ofrece el flete terminado.
-  const generalDialog = await openEditExpense(page, 'Peaje general')
-  await expect(generalDialog.getByLabel('Concepto del gasto', { exact: true })).toBeEnabled()
+  // Un gasto de otro flete abierto sigue editable; su selector no ofrece el flete terminado.
+  const open2Dialog = await openEditExpense(page, 'Peaje otro abierto')
+  await expect(open2Dialog.getByLabel('Concepto del gasto', { exact: true })).toBeEnabled()
   await expect(
-    generalDialog.getByRole('button', { name: 'Eliminar gasto', exact: true }),
+    open2Dialog.getByRole('button', { name: 'Eliminar gasto', exact: true }),
   ).toBeEnabled()
-  await expect(generalDialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
-    'Sin flete',
+  await expect(open2Dialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
     'Flete del 10 de diciembre de 2026',
+    'Flete del 11 de diciembre de 2026',
   ])
-  await generalDialog.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje general editado')
-  await generalDialog.getByRole('button', { name: 'Guardar cambios', exact: true }).click()
-  await expect(generalDialog).toBeHidden()
-  await expect(mainRows(page).filter({ hasText: 'Peaje general editado' })).toHaveCount(1)
+  await open2Dialog.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje otro abierto editado')
+  await open2Dialog.getByRole('button', { name: 'Guardar cambios', exact: true }).click()
+  await expect(open2Dialog).toBeHidden()
+  await expect(mainRows(page).filter({ hasText: 'Peaje otro abierto editado' })).toHaveCount(1)
 
   // Tampoco un gasto nuevo puede asignarse a un flete terminado.
   const createDialog = await openCreateExpense(page)
   await expect(createDialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
-    'Sin flete',
     'Flete del 10 de diciembre de 2026',
+    'Flete del 11 de diciembre de 2026',
   ])
   await createDialog.getByRole('button', { name: 'Cancelar', exact: true }).click()
   await expect(createDialog).toBeHidden()

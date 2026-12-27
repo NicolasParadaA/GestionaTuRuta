@@ -22,7 +22,12 @@ test('en móvil la cabecera fija, volver, chips y acción fija cumplen 48 px y n
       category: 'other',
     }),
   )
-  await seedApiTripsWithExpenses(page, request, [], manyExpenses)
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [seedTrip({ id: 'flete', date: '2026-12-01' })],
+    manyExpenses,
+  )
   await page.goto('/gastos')
 
   await expect(page.getByRole('heading', { level: 1, name: 'Mis gastos' })).toBeVisible()
@@ -74,12 +79,15 @@ test('en escritorio la cabecera muestra el período dinámico y la acción princ
         date: '2026-12-10',
         origin: 'Santiago',
         destination: 'Temuco',
-        fuelLoads: [{ id: 'carga-a', odometer: 120100, liters: 95, amount: 102600 }],
+        fuelLoads: [
+          { id: 'carga-a', odometer: 120100, liters: 95, amount: 102600, paymentMethod: 'cash' },
+        ],
       }),
     ],
     [
       seedExpense({
         id: 'gasto-colacion',
+        tripId: 'flete-a',
         date: '2026-12-12',
         concept: 'Colación San Fernando',
         amount: 9500,
