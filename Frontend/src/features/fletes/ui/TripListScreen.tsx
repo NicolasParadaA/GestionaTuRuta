@@ -13,6 +13,7 @@ import type { Trip } from '../domain/trip'
 import { sortTripsNewestFirst, tripListSectionsOf } from '../domain/tripOrder'
 import {
   matchesTripFilter,
+  tripFilterEmptyMessageOf,
   tripFilterLabels,
   tripFilters,
   type TripFilter,
@@ -224,7 +225,7 @@ export function TripListScreen() {
             role="status"
             className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600"
           >
-            No hay fletes que coincidan con este filtro.
+            {tripFilterEmptyMessageOf(filter)}
           </p>
         ) : (
           <div className="flex flex-col gap-6 lg:gap-8">

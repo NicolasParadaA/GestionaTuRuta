@@ -6,6 +6,7 @@ import {
   latestDraftOf,
   matchesTripFilter,
   tripCountsOf,
+  tripFilterEmptyMessageOf,
   tripStatusOf,
   type TripFilter,
 } from '../../src/features/fletes/domain/tripStatus'
@@ -58,6 +59,16 @@ test('matchesTripFilter incluye un flete Terminado en Completados y lo excluye d
     strictEqual(matchesTripFilter(trip, 'completed'), true)
     strictEqual(matchesTripFilter(trip, 'draft'), false)
     strictEqual(matchesTripFilter(trip, 'in_route'), false)
+  }
+})
+
+test('tripFilterEmptyMessageOf usa el mensaje exacto para Completados sin coincidencias', () => {
+  strictEqual(tripFilterEmptyMessageOf('completed'), 'No hay fletes completados')
+})
+
+test('tripFilterEmptyMessageOf conserva el mensaje genérico en los demás filtros', () => {
+  for (const filter of ['all', 'draft', 'in_route'] as const) {
+    strictEqual(tripFilterEmptyMessageOf(filter), 'No hay fletes que coincidan con este filtro.')
   }
 })
 
