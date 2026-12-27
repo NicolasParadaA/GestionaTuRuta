@@ -172,12 +172,24 @@ test('un flete marcado Terminado aparece en Completados aunque le falten datos',
   await expect(rows).toHaveCount(0)
 })
 
-test('un filtro sin coincidencias muestra un estado vacío accesible', async ({ page, request }) => {
-  await seedApiTripsWithExpenses(page, request, [seedTrip({ id: 'borrador', origin: 'SoloBorrador' })])
+test('Completados sin coincidencias muestra el mensaje exacto y ningún encabezado de grupo', async ({
+  page,
+  request,
+}) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: 'borrador', origin: 'SoloBorrador' }),
+    seedTrip({
+      id: 'en-ruta',
+      date: '2026-06-14',
+      origin: 'SoloEnRuta',
+      destination: 'Temuco',
+      product: 'ca-24 Asfalto',
+    }),
+  ])
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/fletes')
 
-  await expect(mainRows(page)).toHaveCount(1)
+  await expect(mainRows(page)).toHaveCount(2)
   await page
     .getByRole('group', { name: 'Filtrar fletes' })
     .getByRole('button', { name: 'Completados', exact: true })
@@ -186,8 +198,32 @@ test('un filtro sin coincidencias muestra un estado vacío accesible', async ({ 
   await expect(mainRows(page)).toHaveCount(0)
   const empty = page.getByRole('status')
   await expect(empty).toBeVisible()
-  await expect(empty).toContainText('No hay fletes que coincidan con este filtro.')
-  await expect(page.getByRole('heading', { name: 'Fecha por completar' })).toHaveCount(0)
+  await expect(empty).toHaveText('No hay fletes completados')
+  await expect(page.getByText('No hay fletes registrados', { exact: true })).toHaveCount(0)
+  await expect(
+    page.getByRole('heading', { name: /^(Sin terminar|Terminados|Fecha por completar)$/ }),
+  ).toHaveCount(0)
+})
+
+test('otros filtros sin coincidencias conservan el mensaje genérico', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: 'borrador', origin: 'SoloBorrador' }),
+  ])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/fletes')
+
+  await page
+    .getByRole('group', { name: 'Filtrar fletes' })
+    .getByRole('button', { name: 'En ruta', exact: true })
+    .click()
+
+  await expect(mainRows(page)).toHaveCount(0)
+  const empty = page.getByRole('status')
+  await expect(empty).toBeVisible()
+  await expect(empty).toHaveText('No hay fletes que coincidan con este filtro.')
+  await expect(
+    page.getByRole('heading', { name: /^(Sin terminar|Terminados|Fecha por completar)$/ }),
+  ).toHaveCount(0)
 })
 
 test('el estado vacío general de «Mis fletes» se conserva', async ({ page }) => {

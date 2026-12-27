@@ -48,6 +48,16 @@ export function matchesTripFilter(trip: TripFilterInput, filter: TripFilter): bo
   return tripStatusOf(trip) === filter
 }
 
+/**
+ * Mensaje exacto del estado vacío de «Mis fletes» según el filtro activo (S7): Completados sin
+ * coincidencias tiene su propio texto, distinto del vacío general y del resto de los filtros.
+ */
+export function tripFilterEmptyMessageOf(filter: TripFilter): string {
+  return filter === 'completed'
+    ? 'No hay fletes completados'
+    : 'No hay fletes que coincidan con este filtro.'
+}
+
 /** Qué le falta a un borrador dentro de las secciones que la tarjeta resume. */
 export type DraftMissing = 'fuel-and-expenses' | 'fuel' | 'expenses'
 
