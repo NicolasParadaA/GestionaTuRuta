@@ -8,16 +8,17 @@ type Props = {
   showEfficiency?: boolean
 }
 
-const WITHOUT_LOADS_MESSAGE = 'no hay registro de cargas'
+const WITHOUT_LOADS_MESSAGE = 'Rendimiento: no hay registro de cargas'
 const INCOMPLETE_LOAD_MESSAGE = 'carga incompleta'
 
 /**
  * El resumen de combustible compartido por el editor y «Mis fletes».
  *
- * Traduce el estado del dominio a los textos aprobados: sin cargas con contenido avisa «no hay
- * registro de cargas»; si el km/L no se puede calcular, o si alguna carga quedó incompleta, avisa
- * «carga incompleta». Cuando el km/L se puede calcular muestra el «Rendimiento» y, si además hay
- * alguna carga incompleta, agrega el aviso.
+ * Traduce el estado del dominio a los textos aprobados: sin cargas con contenido avisa
+ * «Rendimiento: no hay registro de cargas» en una sola línea, sin repetir el rótulo; si el km/L no
+ * se puede calcular, o si alguna carga quedó incompleta, avisa «carga incompleta». Cuando el km/L
+ * se puede calcular muestra el «Rendimiento» y, si además hay alguna carga incompleta, agrega el
+ * aviso.
  *
  * Cada instancia usa su propio id para el rótulo del rendimiento: en «Mis fletes» hay una tarjeta
  * por flete y dos resúmenes en la misma página no pueden compartir el mismo id del DOM.

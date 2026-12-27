@@ -39,7 +39,9 @@ test('mostrar «carga incompleta» cuando las cargas completas suman cero litros
   await expect(editor).toBeVisible()
   await expect(editor.getByText('carga incompleta', { exact: true })).toBeVisible()
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)
-  await expect(editor.getByText('no hay registro de cargas', { exact: true })).toHaveCount(0)
+  await expect(
+    editor.getByText('Rendimiento: no hay registro de cargas', { exact: true }),
+  ).toHaveCount(0)
   await expect(
     fuelLoadGroup(page, 1).getByLabel('Litros', { exact: true }),
   ).toHaveValue('0,00')
