@@ -296,6 +296,9 @@ test('eliminar una carga de combustible con confirmación', async ({ page, reque
   await expect(confirmation).toBeHidden()
   await expect(loads).toHaveCount(0)
   await editor.getByRole('button', { name: '+ Carga', exact: true }).click()
-  await expect(editor.getByText('no hay registro de cargas', { exact: true })).toBeVisible()
+  await expect(
+    editor.getByText('Rendimiento: no hay registro de cargas', { exact: true }),
+  ).toBeVisible()
+  await expect(editor.getByText('Rendimiento', { exact: true })).toHaveCount(0)
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)
 })

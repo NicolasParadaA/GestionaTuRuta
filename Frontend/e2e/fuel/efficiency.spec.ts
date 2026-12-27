@@ -35,7 +35,9 @@ test('calcular km/L con la distancia y los litros de las cargas completas', asyn
   const efficiency = editor.getByLabel('Rendimiento', { exact: true })
   await expect(efficiency).toBeVisible()
   await expect(efficiency).toHaveText('2,00 km/L')
-  await expect(editor.getByText('no hay registro de cargas', { exact: true })).toHaveCount(0)
+  await expect(
+    editor.getByText('Rendimiento: no hay registro de cargas', { exact: true }),
+  ).toHaveCount(0)
   await expect(editor.getByText('carga incompleta', { exact: true })).toHaveCount(0)
 })
 
@@ -130,6 +132,23 @@ const tripsWithoutCompleteFuel = [
 test('avisar no hay registro de cargas o carga incompleta sin km/L cuando no hay cargas completas', async ({ page, request }) => {
   await seedApiTripsWithExpenses(page, request, tripsWithoutCompleteFuel)
 
+  // La tarjeta de «Mis fletes» usa el mismo resumen que el editor, con el rótulo una sola vez.
+  await page.goto('/fletes')
+  const cards = page.getByRole('main').getByRole('listitem')
+  const cardWithoutLoads = cards.filter({ hasText: 'Rancagua' })
+  await expect(
+    cardWithoutLoads.getByText('Rendimiento: no hay registro de cargas', { exact: true }),
+  ).toBeVisible()
+  await expect(cardWithoutLoads.getByText('Rendimiento', { exact: true })).toHaveCount(0)
+  await expect(cardWithoutLoads.getByText('carga incompleta', { exact: true })).toHaveCount(0)
+
+  const cardIncomplete = cards.filter({ hasText: 'Talca' })
+  await expect(cardIncomplete.getByText('carga incompleta', { exact: true })).toBeVisible()
+  await expect(
+    cardIncomplete.getByText('Rendimiento: no hay registro de cargas', { exact: true }),
+  ).toHaveCount(0)
+  await expect(cardIncomplete.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)
+
   // Cada editor de la API se abre por su ruta.
   await page.goto('/fletes/flete-sin-cargas/editar')
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
@@ -138,7 +157,10 @@ test('avisar no hay registro de cargas o carga incompleta sin km/L cuando no hay
   await editor.getByRole('button', { name: '+ Carga', exact: true }).click()
   await expect(editor.getByRole('group', { name: 'Carga 1', exact: true })).toBeVisible()
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)
-  await expect(editor.getByText('no hay registro de cargas', { exact: true })).toBeVisible()
+  await expect(
+    editor.getByText('Rendimiento: no hay registro de cargas', { exact: true }),
+  ).toBeVisible()
+  await expect(editor.getByText('Rendimiento', { exact: true })).toHaveCount(0)
   await expect(editor.getByText('carga incompleta', { exact: true })).toHaveCount(0)
 
   await page.goto('/fletes/flete-solo-incompleta/editar')
@@ -147,5 +169,7 @@ test('avisar no hay registro de cargas o carga incompleta sin km/L cuando no hay
   await expect(editor.getByRole('group', { name: 'Carga 1', exact: true })).toBeVisible()
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)
   await expect(editor.getByText('carga incompleta', { exact: true })).toBeVisible()
-  await expect(editor.getByText('no hay registro de cargas', { exact: true })).toHaveCount(0)
+  await expect(
+    editor.getByText('Rendimiento: no hay registro de cargas', { exact: true }),
+  ).toHaveCount(0)
 })
