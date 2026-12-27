@@ -56,7 +56,7 @@ test('Datos del flete muestra las etiquetas y placeholders exactos y conserva el
     ['Origen', 'Ej.: Maipú'],
     ['Destino', 'Por completar'],
     ['Producto', 'ca-24 Asfalto'],
-    ['Kilos (kg)', 'Por completar'],
+    ['Toneladas', 'Por completar'],
     ['Observaciones', 'Descarga, regreso, próxima carga...'],
   ] as const
 

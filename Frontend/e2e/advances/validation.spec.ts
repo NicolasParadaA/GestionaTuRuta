@@ -155,7 +155,7 @@ test('abrir un flete guardado antes de los abonos sin perder sus datos', async (
   await expect(page.getByLabel('Origen', { exact: true })).toHaveValue(legacy.origin)
   await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(legacy.destination)
   await expect(page.getByLabel('Producto', { exact: true })).toHaveValue(legacy.product)
-  await expect(page.getByLabel('Kilos (kg)', { exact: true })).toHaveValue('28.000')
+  await expect(page.getByLabel('Toneladas', { exact: true })).toHaveValue('28,00')
   await expect(page.getByLabel('Hora de salida', { exact: true })).toHaveValue(legacy.departure)
   await expect(page.getByLabel('Hora de llegada', { exact: true })).toHaveValue(legacy.arrival)
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)

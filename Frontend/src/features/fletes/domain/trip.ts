@@ -34,7 +34,8 @@ export type Trip = {
    * `number | null` and not `number | ''`: the weight is the one quantity among the nine
    * fields, so it is parsed once, at the UI boundary, and the domain keeps a number. `null`
    * says «no lo sé todavía»; `0` would claim a real weight of zero kilos. `undefined` is not
-   * used because `JSON.stringify` drops the key, so the field would vanish from storage.
+   * used because `JSON.stringify` drops the key, so the field would vanish from storage. La UI
+   * lo muestra y edita en toneladas (`25,25 toneladas`); la conversión a kilos queda aquí.
    */
   weight: number | null
   /**

@@ -15,9 +15,9 @@ const fields = [
   { label: 'Origen', control: 'input:text' },
   { label: 'Destino', control: 'input:text' },
   { label: 'Producto', control: 'input:text' },
-  // Los kilos son texto y no `number`: el control numérico descarta la coma decimal y `2,5`
+  // Las toneladas son texto y no `number`: el control numérico descarta la coma decimal y `2,5`
   // queda como veinticinco. El teclado numérico del teléfono lo pone `inputMode="decimal"`.
-  { label: 'Kilos (kg)', control: 'input:text' },
+  { label: 'Toneladas', control: 'input:text' },
   { label: 'Hora de salida', control: 'input:time' },
   { label: 'Hora de llegada', control: 'input:time' },
   { label: 'Observaciones', control: 'textarea:' },

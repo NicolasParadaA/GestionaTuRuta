@@ -8,9 +8,9 @@ import { seedApiTripsWithExpenses, seedTrip } from './support'
  * flete por la API desde la Historia 3. Las pruebas siembran el flete por la API cuando necesitan
  * abrir el editor por su ruta directa.
  *
- * Los kilos se afirman como «28.000» y no como «28000»: el formulario los muestra igual que la
- * fila, con el punto de miles de es-CL, y `parseDecimal` los vuelve a leer como 28000, así que
- * el valor que el chofer ve es el mismo número que se guardó, sin cambiar de escala.
+ * El peso se guarda en kilos (28000) y se muestra en toneladas con dos decimales es-CL
+ * («28,00 toneladas» en la fila y «28,00» en el campo del editor). Al teclear `28` toneladas,
+ * el valor guardado en la API es el mismo: 28000 kilos.
  */
 
 test('crear un flete lo muestra en Mis fletes con su enlace al editor por id', async ({ page }) => {
@@ -20,7 +20,7 @@ test('crear un flete lo muestra en Mis fletes con su enlace al editor por id', a
   await page.getByLabel('Origen', { exact: true }).fill('Maipú')
   await page.getByLabel('Destino', { exact: true }).fill('Rancagua')
   await page.getByLabel('Producto', { exact: true }).fill('ca-24 Asfalto')
-  await page.getByLabel('Kilos (kg)', { exact: true }).fill('28000')
+  await page.getByLabel('Toneladas', { exact: true }).fill('28')
 
   await page.getByRole('button', { name: 'Guardar avance' }).click()
 
@@ -32,7 +32,7 @@ test('crear un flete lo muestra en Mis fletes con su enlace al editor por id', a
   const trip = trips.first()
   await expect(trip).toContainText('Maipú → Rancagua')
   await expect(trip).toContainText('ca-24 Asfalto')
-  await expect(trip).toContainText('28.000 kg')
+  await expect(trip).toContainText('28,00 toneladas')
 
   const open = trip.getByRole('link', { name: /^Abrir flete/ })
   await expect(open).toBeVisible()
@@ -67,7 +67,7 @@ test('abrir un flete de la API muestra el formulario con sus datos guardados', a
   await expect(page.getByLabel('Origen', { exact: true })).toHaveValue('Maipú')
   await expect(page.getByLabel('Destino', { exact: true })).toHaveValue('Rancagua')
   await expect(page.getByLabel('Producto', { exact: true })).toHaveValue('ca-24 Asfalto')
-  await expect(page.getByLabel('Kilos (kg)', { exact: true })).toHaveValue('28.000')
+  await expect(page.getByLabel('Toneladas', { exact: true })).toHaveValue('28,00')
 })
 
 test('un id que no existe en la API muestra «No encontramos ese flete»', async ({ page }) => {

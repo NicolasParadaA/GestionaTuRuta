@@ -1,5 +1,5 @@
 import { formatShortDate } from '../../../shared/lib/date'
-import { formatDecimal } from '../../../shared/lib/number'
+import { formatDecimal, formatWeight } from '../../../shared/lib/number'
 import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
 import { distanceKmOf } from '../domain/tripMetrics'
@@ -19,11 +19,11 @@ export const routeOf = (trip: Trip): string => {
   return `${origin} → ${destination}`
 }
 
-/** Partes de la descripción: producto, kilos, km y el aviso de borrador cuando falta algo. */
+/** Partes de la descripción: producto, toneladas, km y el aviso de borrador cuando falta algo. */
 export const descriptionPartsOf = (trip: Trip, expenses: readonly Expense[]): string[] => {
   const parts: string[] = []
   if (trip.product !== '') parts.push(trip.product)
-  if (trip.weight !== null) parts.push(`${formatDecimal(trip.weight)} kg`)
+  if (trip.weight !== null) parts.push(formatWeight(trip.weight))
 
   const distance = distanceKmOf(trip)
   if (distance !== null) parts.push(`${formatDecimal(distance)} km`)

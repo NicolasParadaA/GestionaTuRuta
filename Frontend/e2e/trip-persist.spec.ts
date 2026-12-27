@@ -12,8 +12,8 @@ import { expect, test } from './fixtures'
  * El orden por fecha (P4), el grupo «Fecha por completar» (P5) y la edición (P6) no se prueban
  * aquí.
  *
- * Los kilos se afirman como «28.000» y no como «28000»: la fila escribe el peso en es-CL, con el
- * punto de miles del artboard, antes y después de recargar. El número guardado es el mismo.
+ * Las toneladas se afirman como «28,00 toneladas» y no como «28»: el peso se guarda en kilos
+ * (28000) y la fila lo muestra en toneladas con dos decimales es-CL antes y después de recargar.
  */
 test('Crear un flete lo muestra en Mis fletes y sigue ahí tras recargar', async ({ page }) => {
   await page.goto('/')
@@ -22,7 +22,7 @@ test('Crear un flete lo muestra en Mis fletes y sigue ahí tras recargar', async
 
   await page.getByLabel('Origen', { exact: true }).fill('Maipú')
   await page.getByLabel('Destino', { exact: true }).fill('Rancagua')
-  await page.getByLabel('Kilos (kg)', { exact: true }).fill('28000')
+  await page.getByLabel('Toneladas', { exact: true }).fill('28')
 
   await page.getByRole('button', { name: 'Guardar avance' }).click()
 
@@ -34,7 +34,7 @@ test('Crear un flete lo muestra en Mis fletes y sigue ahí tras recargar', async
   const trip = trips.first()
   await expect(trip).toBeVisible()
 
-  for (const value of ['Maipú', 'Rancagua', '28.000']) {
+  for (const value of ['Maipú', 'Rancagua', '28,00 toneladas']) {
     await expect(trip, `dato «${value}» antes de recargar`).toContainText(value)
   }
 
@@ -44,7 +44,7 @@ test('Crear un flete lo muestra en Mis fletes y sigue ahí tras recargar', async
   await expect(trips).toHaveCount(1)
   await expect(trip).toBeVisible()
 
-  for (const value of ['Maipú', 'Rancagua', '28.000']) {
+  for (const value of ['Maipú', 'Rancagua', '28,00 toneladas']) {
     await expect(trip, `dato «${value}» después de recargar`).toContainText(value)
   }
 })
@@ -82,7 +82,7 @@ test('si el alta funciona pero fallan sus gastos, el reintento actualiza con un 
   await page.goto('/fletes/nuevo')
   await page.getByLabel('Origen', { exact: true }).fill('Maipú')
   await page.getByLabel('Destino', { exact: true }).fill('Rancagua')
-  await page.getByLabel('Kilos (kg)', { exact: true }).fill('28000')
+  await page.getByLabel('Toneladas', { exact: true }).fill('28')
 
   await page.getByRole('button', { name: 'Guardar avance', exact: true }).click()
 

@@ -7,13 +7,23 @@ type Props = {
   date: string
   onDateChange: (date: string) => void
   saved: (field: TextField) => string
-  savedWeight: string
+  weight: string
+  onWeightChange: (weight: string) => void
+  weightError: string | null
   /** Un flete terminado muestra los campos bloqueados, sin poder editarlos. */
   readOnly?: boolean
 }
 
-/** Los nueve datos del flete: fecha, guía, recorrido, producto, kilos, horas y observaciones. */
-export function TripDataFields({ date, onDateChange, saved, savedWeight, readOnly = false }: Props) {
+/** Los nueve datos del flete: fecha, guía, recorrido, producto, toneladas, horas y observaciones. */
+export function TripDataFields({
+  date,
+  onDateChange,
+  saved,
+  weight,
+  onWeightChange,
+  weightError,
+  readOnly = false,
+}: Props) {
   return (
     <div className="grid grid-cols-2 gap-3">
       <div className="grid gap-2">
@@ -99,7 +109,7 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight, readOnl
 
       <div className="grid gap-2">
         <label htmlFor="weight" className="text-sm leading-none font-medium text-gray-900">
-          Kilos (kg)
+          Toneladas
         </label>
         <InputText
           id="weight"
@@ -108,9 +118,17 @@ export function TripDataFields({ date, onDateChange, saved, savedWeight, readOnl
           type="text"
           inputMode="decimal"
           placeholder="Por completar"
-          defaultValue={savedWeight}
+          value={weight}
           disabled={readOnly}
+          aria-invalid={weightError !== null ? true : undefined}
+          aria-describedby={weightError !== null ? 'weight-error' : undefined}
+          onChange={(event) => onWeightChange(event.currentTarget.value)}
         />
+        {weightError !== null && (
+          <p id="weight-error" role="alert" className="text-xs font-medium text-red-600">
+            {weightError}
+          </p>
+        )}
       </div>
 
       <div className="grid gap-2">

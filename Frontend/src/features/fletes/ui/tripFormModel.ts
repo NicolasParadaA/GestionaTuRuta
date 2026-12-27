@@ -3,8 +3,9 @@ import { isContentfulAdvance, type Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
 import { isContentfulFuelLoad, type FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
+import { savedWeightKilograms, type SavedWeight } from '../domain/tripWeight'
 
-/** Los campos de texto del flete que se leen con `saved(field)`: todos menos la fecha y los kilos. */
+/** Los campos de texto del flete que se leen con `saved(field)`: todos menos la fecha y el peso. */
 export type TextField =
   | 'guide'
   | 'origin'
@@ -17,8 +18,8 @@ export type TextField =
 /**
  * Builds a `Trip` from the form's own values, which are tagged with the field names of the
  * domain. Every control is a text control reading `''` when empty, and `parseDecimal` turns
- * that silence into `null` instead of the `NaN` of a failed parse. The weight is parsed here
- * and nowhere else: it is the only quantity of the nine fields, and the domain keeps a number.
+ * that silence into `null` instead of the `NaN` of a failed parse. El peso llega escrito en
+ * toneladas y se guarda en kilos; si el campo no se tocó, se conserva el valor crudo guardado.
  *
  * La identidad entra por parámetro y no se genera aquí: al anotar un flete nuevo es una recién
  * creada, y al corregir uno guardado es la que ese flete ya tenía.
@@ -37,6 +38,7 @@ export function readTrip(
   legacyExpenses: readonly Expense[],
   fuelLoads: readonly FuelLoad[],
   finished: boolean = false,
+  savedWeight: SavedWeight = { text: '', kilograms: null },
 ): Trip {
   const data = new FormData(form)
   const text = (field: string): string => {
@@ -53,7 +55,7 @@ export function readTrip(
     origin: text('origin'),
     destination: text('destination'),
     product: text('product'),
-    weight: parseDecimal(text('weight')),
+    weight: savedWeightKilograms(text('weight'), savedWeight),
     startOdometer: parseDecimal(text('startOdometer')),
     endOdometer: parseDecimal(text('endOdometer')),
     fuelLoads: fuelLoads.filter(isContentfulFuelLoad),

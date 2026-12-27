@@ -130,6 +130,24 @@ export function formatLiters(value: number): string {
 }
 
 /**
+ * Peso en toneladas para el campo del editor: dos decimales es-CL, sin unidad.
+ *
+ * El dominio y la API conservan los kilos; la UI muestra y edita toneladas (`kg / 1000`).
+ */
+export function formatWeightInput(kilograms: number): string {
+  return twoDecimalsFormat.format(kilograms / 1000)
+}
+
+/**
+ * Peso como se muestra en toda la UI: dos decimales es-CL y la unidad `toneladas`.
+ *
+ * Ejemplo: `25250` kg se muestra como `25,25 toneladas`; los miles usan punto es-CL.
+ */
+export function formatWeight(kilograms: number): string {
+  return `${formatWeightInput(kilograms)} toneladas`
+}
+
+/**
  * Litros agregados de todos los fletes en «Mis gastos»: entero es-CL con separador de miles y la
  * unidad: `325.250 L`.
  *

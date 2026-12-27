@@ -180,7 +180,7 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
   // Los datos del viaje y su abono, intactos.
   await expect(page.getByLabel('Fecha', { exact: true })).toHaveValue(legacy.date)
   await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(legacy.destination)
-  await expect(page.getByLabel('Kilos (kg)', { exact: true })).toHaveValue('31.000')
+  await expect(page.getByLabel('Toneladas', { exact: true })).toHaveValue('31,00')
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
   await expect(
     advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true }),
