@@ -29,10 +29,11 @@ import { countLabelOf } from './display'
  * los fletes van de la fecha más reciente a la más antigua, con los sin fecha agrupados al final
  * bajo «Fecha por completar».
  *
- * En móvil muestra cabecera fija con volver, cantidad, pestañas y chips de filtro, tarjetas
- * apiladas y la acción fija «Nuevo flete» al pie. En escritorio el encabezado se alinea con la
- * página, las tarjetas se reparten en dos columnas y la acción principal vive en el encabezado.
- * Los chips filtran por estado derivado del contenido sin alterar el orden de lectura.
+ * En móvil muestra cabecera fija con volver, cantidad, pestañas y chips de filtro y tarjetas
+ * apiladas; el único CTA «Nuevo flete» es el de la pestaña superior, sin pie fijo al pie. En
+ * escritorio el encabezado se alinea con la página, las tarjetas se reparten en dos columnas y
+ * la acción principal vive en el encabezado. Los chips filtran por estado derivado del contenido
+ * sin alterar el orden de lectura.
  */
 
 /** Subtítulo dinámico de escritorio con el período local en es-CL y los fletes de ese mes. */
@@ -204,7 +205,7 @@ export function TripListScreen() {
         </div>
       </header>
 
-      <div className="px-4 pb-24 pt-4 lg:px-0 lg:pb-0 lg:pt-6">
+      <div className="px-4 pb-8 pt-4 lg:px-0 lg:pb-0 lg:pt-6">
         {loadError.failed ? (
           <LoadErrorState
             title="No pudimos cargar los fletes"
@@ -263,16 +264,6 @@ export function TripListScreen() {
           </div>
         )}
       </div>
-
-      <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">
-        <Link
-          to="/fletes/nuevo"
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
-        >
-          <i aria-hidden="true" className="pi pi-plus" />
-          <span>Nuevo flete</span>
-        </Link>
-      </footer>
 
       <ConfirmDialog
         open={deletingTripId !== null}

@@ -155,7 +155,7 @@ test('Mis fletes muestra el error sin estado vacío ni contador en cero y recupe
   await expect(page.getByRole('heading', { level: 1, name: 'Mis fletes' })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Filtrar fletes' })).toBeVisible()
   await expect(
-    page.locator('footer').getByRole('link', { name: 'Nuevo flete', exact: true }),
+    page.getByRole('main').getByRole('link', { name: 'Nuevo flete', exact: true }),
   ).toBeVisible()
 
   const retry = alert.getByRole('button', { name: 'Reintentar', exact: true })
@@ -440,7 +440,9 @@ test('con el navegador sin conexión el reintento muestra la copia offline y rec
   await expect(alert).toContainText(offlineCopy)
   await expect(page.getByRole('heading', { level: 1, name: 'Mis fletes' })).toBeVisible()
   await expect(page.getByRole('main').getByText('No hay fletes registrados')).toHaveCount(0)
-  await expect(page.locator('footer').getByRole('link', { name: 'Nuevo flete', exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Nuevo flete', exact: true }),
+  ).toBeVisible()
 
   await page.context().setOffline(false)
   await retry.click()
