@@ -7,6 +7,8 @@ import {
   formatLiters,
   formatLitersInput,
   formatMoney,
+  formatWeight,
+  formatWeightInput,
   parseDecimal,
 } from '../../src/shared/lib/number'
 
@@ -88,4 +90,19 @@ test('formatAggregateLiters escribe litros agregados como entero es-CL con miles
   strictEqual(formatAggregateLiters(0), '0 L')
   strictEqual(formatAggregateLiters(999.4), '999 L')
   strictEqual(formatAggregateLiters(325250.8), '325.251 L')
+})
+
+test('formatWeightInput escribe el peso en toneladas con exactamente dos decimales es-CL', () => {
+  strictEqual(formatWeightInput(25250), '25,25')
+  strictEqual(formatWeightInput(28000), '28,00')
+  strictEqual(formatWeightInput(0), '0,00')
+  strictEqual(formatWeightInput(1234500), '1.234,50')
+  strictEqual(formatWeightInput(28125), '28,13')
+})
+
+test('formatWeight agrega la unidad toneladas al peso convertido de kilos', () => {
+  strictEqual(formatWeight(25250), '25,25 toneladas')
+  strictEqual(formatWeight(28000), '28,00 toneladas')
+  strictEqual(formatWeight(0), '0,00 toneladas')
+  strictEqual(formatWeight(1234500), '1.234,50 toneladas')
 })

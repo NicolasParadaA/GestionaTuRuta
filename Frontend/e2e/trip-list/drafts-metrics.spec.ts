@@ -162,7 +162,7 @@ test('un flete en curso muestra Diésel, Gastos, Abonos, km y saldo con los gast
 
   const row = rowWith(page, 'Santiago → Temuco')
   await expect(mainRows(page)).toHaveCount(2)
-  await expect(row).toContainText('ca-24 Asfalto · 18.500 kg · 412 km')
+  await expect(row).toContainText('ca-24 Asfalto · 18,50 toneladas · 412 km')
   await expect(row.getByText('En ruta', { exact: true })).toBeVisible()
 
   await expect(row.getByText('Diésel', { exact: true })).toBeVisible()

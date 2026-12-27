@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Spinner } from '../../../shared/ui/LoadingSpinner'
-import { formatMoney } from '../../../shared/lib/number'
+import { formatMoney, formatWeightInput } from '../../../shared/lib/number'
 import { cn } from '../../../shared/lib/utils'
 import { useTripEditorCommands } from '../data/useTripEditorCommands'
 import type { Advance } from '../domain/advance'
@@ -9,6 +9,7 @@ import { isTripLocked } from '../domain/finishedLock'
 import type { FuelLoad } from '../domain/fuelLoad'
 import type { Trip } from '../domain/trip'
 import { advanceTotalOf, expenseTotalOf, fuelTotalOf } from '../domain/tripMetrics'
+import { readWeightInput } from '../domain/tripWeight'
 import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
 import { BackButton } from '../../../shared/ui/BackButton'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
@@ -21,7 +22,7 @@ import { TripFinishedIndicator } from './TripFinishedIndicator'
 import { TripFormSection } from './TripFormSection'
 import { tripStatusBadgeClass } from './display'
 import { newAdvance, newExpense, newFuelLoad } from './formDrafts'
-import { formatSavedNumber, readTrip, type TextField } from './tripFormModel'
+import { readTrip, type TextField } from './tripFormModel'
 import {
   hasAnyTripRecord,
   tripFormCollapsedRows,
@@ -33,6 +34,10 @@ import {
 
 const primaryButtonClass =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60'
+
+const INVALID_WEIGHT_MESSAGE =
+  'Escribe el peso como un número, por ejemplo 25,25.'
+const NEGATIVE_WEIGHT_MESSAGE = 'El peso no puede ser negativo.'
 
 /**
  * El formulario del flete (P1a, P1b, P6a): los mismos nueve campos sirven para anotar un flete
@@ -75,6 +80,15 @@ export function TripForm({
    */
   const [date, setDate] = useState(trip === null ? '' : trip.date)
 
+  /**
+   * El peso se edita en toneladas y se guarda en kilos. El texto inicial se compara al enviar para
+   * conservar el valor crudo guardado cuando el chofer no tocó el campo.
+   */
+  const savedWeightText =
+    trip === null || trip.weight === null ? '' : formatWeightInput(trip.weight)
+  const [weightText, setWeightText] = useState(savedWeightText)
+  const [weightError, setWeightError] = useState<string | null>(null)
+
   const { saving, finishing, saveTrip, finishTrip, reopenTrip } = useTripEditorCommands()
   const [statusConfirm, setStatusConfirm] = useState<'finish' | 'reopen' | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -114,7 +128,16 @@ export function TripForm({
   const [expandedSections, setExpandedSections] = useState<TripFormSectionKey[]>([])
 
   const saved = (field: TextField): string => (trip === null ? '' : trip[field])
-  const savedWeight = formatSavedNumber(trip?.weight ?? null)
+
+  const changeWeight = (raw: string) => {
+    setWeightText(raw)
+    const reading = readWeightInput(raw)
+    if (reading.status === 'empty' || reading.status === 'valid') {
+      setWeightError(null)
+      return
+    }
+    setWeightError(reading.status === 'negative' ? NEGATIVE_WEIGHT_MESSAGE : INVALID_WEIGHT_MESSAGE)
+  }
 
   const sectionContent = tripFormSectionContentOf({ fuelLoads, expenses, advances })
   const hasRecords = hasAnyTripRecord(sectionContent)
@@ -259,6 +282,10 @@ export function TripForm({
           event.preventDefault()
           if (readOnly) return
           setErrorMessage(null)
+          if (weightError !== null) {
+            setErrorMessage('Revisa el peso: debe ser un número no negativo.')
+            return
+          }
           if (Object.keys(fuelLitersErrors).length > 0) {
             setErrorMessage('Revisa los litros de las cargas: deben ser números no negativos.')
             return
@@ -275,6 +302,7 @@ export function TripForm({
                 trip === null ? [] : trip.expenses,
                 fuelLoads,
                 finished,
+                { text: savedWeightText, kilograms: trip?.weight ?? null },
               ),
           })
           if (!result.ok) setErrorMessage(result.error.message)
@@ -354,7 +382,9 @@ export function TripForm({
                 date={date}
                 onDateChange={setDate}
                 saved={saved}
-                savedWeight={savedWeight}
+                weight={weightText}
+                onWeightChange={changeWeight}
+                weightError={weightError}
                 readOnly={readOnly}
               />
             </TripFormSection>

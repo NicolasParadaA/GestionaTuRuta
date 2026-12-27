@@ -90,7 +90,7 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
     'Origen',
     'Destino',
     'Producto',
-    'Kilos (kg)',
+    'Toneladas',
     'Hora de salida',
     'Hora de llegada',
     'Observaciones',

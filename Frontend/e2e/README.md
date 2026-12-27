@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **190 tests across 51 spec files**. Pure domain rules live separately
+The E2E suite currently has **192 tests across 51 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -112,7 +112,8 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   48 px mobile actions; `back-navigation.spec.ts` covers the PrimeReact «Volver atrás» button;
   `new-trip.spec.ts` covers Inicio → Nuevo flete and the nine fields; `trip-persist.spec.ts`
   covers the critical create → reload flow; `trip-open.spec.ts`, `trip-edit.spec.ts`,
-  `trip-order.spec.ts`, `trip-undated.spec.ts`, `trip-values.spec.ts`, `trip-weight.spec.ts`,
+  `trip-order.spec.ts`, `trip-undated.spec.ts`, `trip-values.spec.ts`, `trip-weight.spec.ts`
+  (peso en toneladas es-CL, conversión a kilos y preservación del valor crudo),
   `trip-field-limits.spec.ts` and `trip-balance.spec.ts` preserve trip/list/edit rules;
   `trip-open.spec.ts` also covers the distinct load-error state with retry versus the 404
   missing-trip message.
