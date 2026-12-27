@@ -1,8 +1,11 @@
 import { deepStrictEqual, notStrictEqual, strictEqual } from 'node:assert'
 import { test } from 'node:test'
 import {
+  filterMovements,
   filterMovementsByCategory,
   fuelMovementTitle,
+  movementFilterLabels,
+  movementFilters,
   movementsOf,
 } from '../../src/features/fletes/domain/movements'
 import { sampleExpense, sampleFuelLoad, sampleTrip } from './fixtures'
@@ -14,7 +17,13 @@ const trips = () => [
     origin: 'Santiago',
     destination: 'Rancagua',
     fuelLoads: [
-      sampleFuelLoad({ id: 'c1', odometer: 120100, liters: 20, amount: 30000 }),
+      sampleFuelLoad({
+        id: 'c1',
+        odometer: 120100,
+        liters: 20,
+        amount: 30000,
+        paymentMethod: 'cash',
+      }),
       sampleFuelLoad({ id: 'c2' }),
     ],
   }),
@@ -23,14 +32,18 @@ const trips = () => [
     date: '2026-06-01',
     origin: 'Talca',
     destination: '',
-    fuelLoads: [sampleFuelLoad({ id: 'c3', liters: 5, amount: null })],
+    fuelLoads: [
+      sampleFuelLoad({ id: 'c3', liters: 5, amount: null, paymentMethod: 'shell' }),
+    ],
   }),
   sampleTrip({
     id: 'flete-c',
     date: '',
     origin: '',
     destination: 'Temuco',
-    fuelLoads: [sampleFuelLoad({ id: 'c4', odometer: 1, liters: 2, amount: 3 })],
+    fuelLoads: [
+      sampleFuelLoad({ id: 'c4', odometer: 1, liters: 2, amount: 3, paymentMethod: null }),
+    ],
   }),
 ]
 
@@ -45,7 +58,7 @@ const expenses = () => [
   }),
   sampleExpense({
     id: 'e2',
-    tripId: null,
+    tripId: 'flete-inexistente',
     date: '2026-06-10',
     concept: 'Almuerzo',
     amount: null,
@@ -56,13 +69,13 @@ const expenses = () => [
     id: 'e3',
     tripId: 'flete-b',
     date: '2026-06-02',
-    concept: 'Bencina',
+    concept: 'Lavado',
     amount: 12000,
-    category: 'fuel',
+    category: 'other',
   }),
   sampleExpense({
     id: 'e4',
-    tripId: null,
+    tripId: 'flete-inexistente',
     date: '',
     concept: 'Pendiente',
     amount: 500,
@@ -70,7 +83,7 @@ const expenses = () => [
   }),
 ]
 
-test('movementsOf incluye cargas con contenido y todos los gastos, incluidos los generales', () => {
+test('movementsOf incluye cargas con contenido y todos los gastos de fletes', () => {
   const movements = movementsOf(trips(), expenses())
   strictEqual(movements.length, 7)
   deepStrictEqual(
@@ -107,7 +120,7 @@ test('movementsOf ordena por fecha más reciente, conserva empates por origen y 
   )
 })
 
-test('movementsOf arma la carga de combustible con título, ruta y datos sin formatear', () => {
+test('movementsOf arma la carga de combustible con título, ruta, método y datos sin formatear', () => {
   const movements = movementsOf(trips(), expenses())
   const fuel = movements.find((movement) => movement.id === 'fuel:flete-a:c1')
   strictEqual(fuelMovementTitle, 'Diésel')
@@ -120,6 +133,7 @@ test('movementsOf arma la carga de combustible con título, ruta y datos sin for
     route: 'Santiago → Rancagua',
     amount: 30000,
     liters: 20,
+    paymentMethod: 'cash',
     needsReview: false,
     tripId: 'flete-a',
     loadId: 'c1',
@@ -139,6 +153,7 @@ test('movementsOf arma el gasto con su categoría, fecha efectiva y ruta del fle
     route: 'Santiago → Rancagua',
     amount: 4000,
     liters: null,
+    paymentMethod: null,
     needsReview: false,
     tripId: 'flete-a',
     loadId: null,
@@ -195,25 +210,65 @@ test('movementsOf normaliza fechas legadas del flete y del gasto y aplica la fec
   )
 })
 
-test('filterMovementsByCategory devuelve una copia con todos los movimientos para all', () => {
+test('movementFilters ofrece categorías y métodos con etiquetas exactas', () => {
+  deepStrictEqual(movementFilters, ['all', 'toll', 'other', 'cash', 'shell', 'copec', 'missing'])
+  deepStrictEqual(movementFilterLabels, {
+    all: 'Todos',
+    toll: 'Peajes',
+    other: 'Otros',
+    cash: 'Efectivo',
+    shell: 'Shell',
+    copec: 'Copec',
+    missing: 'Falta especificar',
+  })
+})
+
+test('filterMovements devuelve una copia con todos los movimientos para all', () => {
   const movements = movementsOf(trips(), expenses())
-  const filtered = filterMovementsByCategory(movements, 'all')
+  const filtered = filterMovements(movements, 'all')
   deepStrictEqual(filtered, movements)
   notStrictEqual(filtered, movements)
 })
 
-test('filterMovementsByCategory filtra por la categoría del movimiento', () => {
+test('filterMovements filtra gastos por categoría y cargas por método o método faltante', () => {
   const movements = movementsOf(trips(), expenses())
   deepStrictEqual(
-    filterMovementsByCategory(movements, 'fuel').map((movement) => movement.id),
-    ['expense:e3', 'fuel:flete-b:c3', 'fuel:flete-a:c1', 'fuel:flete-c:c4'],
+    filterMovements(movements, 'toll').map((movement) => movement.id),
+    ['expense:e1', 'expense:e4'],
   )
+  deepStrictEqual(
+    filterMovements(movements, 'other').map((movement) => movement.id),
+    ['expense:e2', 'expense:e3'],
+  )
+  deepStrictEqual(
+    filterMovements(movements, 'cash').map((movement) => movement.id),
+    ['fuel:flete-a:c1'],
+  )
+  deepStrictEqual(
+    filterMovements(movements, 'shell').map((movement) => movement.id),
+    ['fuel:flete-b:c3'],
+  )
+  deepStrictEqual(
+    filterMovements(movements, 'copec').map((movement) => movement.id),
+    [],
+  )
+  deepStrictEqual(
+    filterMovements(movements, 'missing').map((movement) => movement.id),
+    ['fuel:flete-c:c4'],
+  )
+})
+
+test('filterMovementsByCategory filtra solo gastos por la categoría del movimiento', () => {
+  const movements = movementsOf(trips(), expenses())
+  const all = filterMovementsByCategory(movements, 'all')
+  deepStrictEqual(all, movements)
+  notStrictEqual(all, movements)
   deepStrictEqual(
     filterMovementsByCategory(movements, 'toll').map((movement) => movement.id),
     ['expense:e1', 'expense:e4'],
   )
   deepStrictEqual(
     filterMovementsByCategory(movements, 'other').map((movement) => movement.id),
-    ['expense:e2'],
+    ['expense:e2', 'expense:e3'],
   )
 })

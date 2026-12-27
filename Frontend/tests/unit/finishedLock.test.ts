@@ -26,7 +26,6 @@ test('isExpenseLockedByFinishedTrip bloquea gastos de fletes terminados y deja l
     isExpenseLockedByFinishedTrip(sampleExpense({ tripId: 'abierto' }), trips),
     false,
   )
-  strictEqual(isExpenseLockedByFinishedTrip(sampleExpense({ tripId: null }), trips), false)
   strictEqual(
     isExpenseLockedByFinishedTrip(sampleExpense({ tripId: 'inexistente' }), trips),
     false,

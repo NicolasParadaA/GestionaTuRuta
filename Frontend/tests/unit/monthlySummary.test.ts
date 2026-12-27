@@ -1,5 +1,6 @@
 import { deepStrictEqual } from 'node:assert'
 import { test } from 'node:test'
+import { normalizeExpenseCategory } from '../../src/features/fletes/domain/expense'
 import { monthlySummaryOf } from '../../src/features/fletes/domain/monthlySummary'
 import { sampleAdvance, sampleExpense, sampleFuelLoad, sampleTrip } from './fixtures'
 
@@ -43,15 +44,15 @@ test('monthlySummaryOf atribuye cargas y abonos de fletes del mes y gastos por s
       date: '',
       concept: 'Bencina bidón',
       amount: 8000,
-      category: 'fuel',
+      category: normalizeExpenseCategory('fuel'),
     }),
     sampleExpense({
       id: 'gasto-combustible-general',
-      tripId: null,
+      tripId: 'diciembre',
       date: '2026-12-05',
       concept: 'Combustible generador',
       amount: 1000,
-      category: 'fuel',
+      category: normalizeExpenseCategory('fuel'),
     }),
     sampleExpense({
       id: 'gasto-peaje-flete',
@@ -63,7 +64,7 @@ test('monthlySummaryOf atribuye cargas y abonos de fletes del mes y gastos por s
     }),
     sampleExpense({
       id: 'gasto-otro-general',
-      tripId: null,
+      tripId: 'diciembre',
       date: '2026-12-31',
       concept: 'Almuerzo',
       amount: 2000,
@@ -71,7 +72,7 @@ test('monthlySummaryOf atribuye cargas y abonos de fletes del mes y gastos por s
     }),
     sampleExpense({
       id: 'gasto-noviembre',
-      tripId: null,
+      tripId: 'noviembre',
       date: '2026-11-30',
       concept: 'Peaje noviembre',
       amount: 99999,
@@ -79,11 +80,11 @@ test('monthlySummaryOf atribuye cargas y abonos de fletes del mes y gastos por s
     }),
     sampleExpense({
       id: 'gasto-enero',
-      tripId: null,
+      tripId: 'enero',
       date: '2027-01-01',
       concept: 'Combustible enero',
       amount: 88888,
-      category: 'fuel',
+      category: normalizeExpenseCategory('fuel'),
     }),
     sampleExpense({
       id: 'gasto-propio-diciembre',
@@ -106,10 +107,10 @@ test('monthlySummaryOf atribuye cargas y abonos de fletes del mes y gastos por s
   deepStrictEqual(
     monthlySummaryOf([decTrip, decStartTrip, novTrip, janTrip], expenses, december),
     {
-      totalSpent: 164600,
+      totalSpent: 155600,
       advancesReceived: 480000,
       fuelLiters: 135,
-      fuelAmount: 154600,
+      fuelAmount: 145600,
       tollAndOtherAmount: 10000,
     },
   )
@@ -152,7 +153,7 @@ test('monthlySummaryOf incluye los bordes del mes calendario local y excluye los
   })
 })
 
-test('monthlySummaryOf acepta fechas legadas y excluye gastos generales sin fecha', () => {
+test('monthlySummaryOf acepta fechas legadas y excluye gastos sin fecha de un flete inexistente', () => {
   const trip = sampleTrip({
     id: 'legado',
     date: '10-12-2026',
@@ -162,14 +163,14 @@ test('monthlySummaryOf acepta fechas legadas y excluye gastos generales sin fech
   const expenses = [
     sampleExpense({
       id: 'legado',
-      tripId: null,
+      tripId: 'legado',
       date: '05-12-2026',
       amount: 3000,
       category: 'toll',
     }),
     sampleExpense({
       id: 'sin-fecha',
-      tripId: null,
+      tripId: 'inexistente',
       date: '',
       amount: 4000,
       category: 'toll',
@@ -198,11 +199,11 @@ test('monthlySummaryOf cuenta como cero los montos y litros sin completar', () =
       tripId: 'sin-montos',
       date: '2026-12-10',
       amount: null,
-      category: 'fuel',
+      category: normalizeExpenseCategory('fuel'),
     }),
     sampleExpense({
       id: 'gasto-toll-sin-monto',
-      tripId: null,
+      tripId: 'sin-montos',
       date: '2026-12-11',
       amount: null,
       category: 'toll',

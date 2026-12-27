@@ -94,12 +94,9 @@ test('draftMissingOf devuelve null cuando hay combustible y gasto del flete con 
   strictEqual(draftMissingOf(trip, [expense]), null)
 })
 
-test('draftMissingOf ignora gastos generales y de otros fletes', () => {
+test('draftMissingOf ignora gastos de otros fletes', () => {
   const trip = sampleTrip({ id: 'flete-1' })
-  const expenses = [
-    sampleExpense({ id: 'gasto-general', tripId: null, concept: 'General' }),
-    sampleExpense({ id: 'gasto-otro', tripId: 'flete-2', concept: 'Otro flete' }),
-  ]
+  const expenses = [sampleExpense({ id: 'gasto-otro', tripId: 'flete-2', concept: 'Otro flete' })]
   strictEqual(draftMissingOf(trip, expenses), 'fuel-and-expenses')
 })
 

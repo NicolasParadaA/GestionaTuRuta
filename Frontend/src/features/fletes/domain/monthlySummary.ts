@@ -8,16 +8,17 @@ import type { Trip } from './trip'
  * Resumen del mes calendario local (S8).
  *
  * Las cargas de combustible y los abonos se atribuyen a la fecha de su flete; los gastos, a su
- * fecha efectiva (la propia o la de su flete). Un monto sin completar suma cero.
+ * fecha efectiva (la propia o la de su flete). Un monto sin completar suma cero. Las cargas son
+ * el único registro de combustible: los gastos legados de categoría `fuel` no se vuelven a sumar.
  */
 export type MonthlySummary = {
-  /** Cargas de combustible de fletes del mes + todos los gastos con fecha efectiva del mes. */
+  /** Cargas de combustible de fletes del mes + gastos `toll`/`other` con fecha efectiva del mes. */
   totalSpent: number
   /** Suma de abonos de fletes del mes. */
   advancesReceived: number
   /** Litros de las cargas de combustible de fletes del mes. */
   fuelLiters: number
-  /** Monto de cargas de combustible + gastos de categoría `fuel` del mes. */
+  /** Monto de las cargas de combustible de fletes del mes. */
   fuelAmount: number
   /** Monto de gastos de categorías `toll` y `other` del mes. */
   tollAndOtherAmount: number
@@ -55,18 +56,16 @@ export function monthlySummaryOf(
     }
   }
 
-  let fuelExpensesAmount = 0
   let tollAndOtherAmount = 0
 
   for (const expense of expenses) {
+    if (expense.category !== 'toll' && expense.category !== 'other') continue
     if (!isInMonth(expenseEffectiveDateOf(expense, trips), referenceDate)) continue
 
-    const amount = expense.amount ?? 0
-    if (expense.category === 'fuel') fuelExpensesAmount += amount
-    else tollAndOtherAmount += amount
+    tollAndOtherAmount += expense.amount ?? 0
   }
 
-  const fuelAmount = fuelLoadsAmount + fuelExpensesAmount
+  const fuelAmount = fuelLoadsAmount
 
   return {
     totalSpent: fuelAmount + tollAndOtherAmount,
