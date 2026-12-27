@@ -113,7 +113,7 @@ const shortExpenses = [
   seedExpense({
     id: 'gasto-3',
     date: '2026-06-15',
-    concept: 'Combustible',
+    concept: 'Lavado',
     amount: 160000,
     tripId: 'flete-2',
   }),

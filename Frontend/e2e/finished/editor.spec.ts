@@ -34,7 +34,9 @@ async function seedEditableTrip(page: Page, request: Parameters<typeof seedApiTr
         startOdometer: 120000,
         endOdometer: 120400,
         departure: '07:30',
-        fuelLoads: [{ id: 'carga-1', odometer: 120100, liters: 80, amount: 95000 }],
+        fuelLoads: [
+          { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: 'cash' },
+        ],
         advances: [{ id: 'abono-1', date: '2026-12-14', concept: 'Abono', amount: 150000 }],
       }),
     ],

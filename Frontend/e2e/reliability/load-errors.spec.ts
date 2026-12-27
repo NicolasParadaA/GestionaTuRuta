@@ -189,7 +189,7 @@ test('Mis gastos no muestra el resumen en cero ni el estado vacío ante un fallo
     [
       seedExpense({
         id: 'gasto-error-carga',
-        tripId: null,
+        tripId: 'flete-error-gastos',
         date: currentMonthDate,
         concept: 'Peaje',
         amount: 4000,

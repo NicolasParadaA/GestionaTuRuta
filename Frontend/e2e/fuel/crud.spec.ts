@@ -12,6 +12,7 @@ type StoredFuelLoad = {
   odometer: number | null
   liters: number | null
   amount: number | null
+  paymentMethod: 'cash' | 'shell' | 'copec' | null
 }
 
 type StoredTrip = {
@@ -81,8 +82,8 @@ test('agregar dos cargas de combustible y conservar ambas al reabrir el flete', 
   expect(stored.date).toBe('2026-05-14')
   expect(stored.destination).toBe('Rancagua')
   expect(stored.fuelLoads).toEqual([
-    { id: expect.any(String), odometer: 120100, liters: 80, amount: 95000 },
-    { id: expect.any(String), odometer: 120500, liters: 120, amount: 140000 },
+    { id: expect.any(String), odometer: 120100, liters: 80, amount: 95000, paymentMethod: null },
+    { id: expect.any(String), odometer: 120500, liters: 120, amount: 140000, paymentMethod: null },
   ])
 
   await page.goto(`/fletes/${trip.id}/editar`)
@@ -125,7 +126,7 @@ test('guardar una carga incompleta y verla al reabrir el flete', async ({ page, 
   expect(stored.date).toBe('2026-05-14')
   expect(stored.destination).toBe('Rancagua')
   expect(stored.fuelLoads).toEqual([
-    { id: expect.any(String), odometer: 120100, liters: 80, amount: null },
+    { id: expect.any(String), odometer: 120100, liters: 80, amount: null, paymentMethod: null },
   ])
 
   await page.goto(`/fletes/${trip.id}/editar`)
@@ -196,7 +197,7 @@ test('mostrar en el editor las cargas de combustible de la API y su rendimiento'
 
   const stored = await storedTrip(request, trip.id)
   expect(stored.fuelLoads).toEqual([
-    { id: 'carga-api', odometer: 120100, liters: 300, amount: 280000 },
+    { id: 'carga-api', odometer: 120100, liters: 300, amount: 280000, paymentMethod: null },
   ])
 })
 
@@ -272,7 +273,7 @@ test('eliminar una carga de combustible con confirmación', async ({ page, reque
   expect(stored.startOdometer).toBe(120000)
   expect(stored.endOdometer).toBe(120600)
   expect(stored.fuelLoads).toEqual([
-    { id: 'carga-eliminar-2', odometer: 120400, liters: 200, amount: 190000 },
+    { id: 'carga-eliminar-2', odometer: 120400, liters: 200, amount: 190000, paymentMethod: null },
   ])
 
   // La carga eliminada dejó de persistirse en la API y no vuelve al reabrir el editor.

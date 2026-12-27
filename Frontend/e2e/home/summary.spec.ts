@@ -42,7 +42,9 @@ test('el inicio móvil cuenta fletes, borradores y gasto mensual de la API y ret
     origin: 'Otra',
     destination: '',
     product: 'Otro Producto',
-    fuelLoads: [{ id: 'carga-1', odometer: 1000, liters: 100, amount: 100000 }],
+    fuelLoads: [
+      { id: 'carga-1', odometer: 1000, liters: 100, amount: 100000, paymentMethod: 'cash' },
+    ],
   })
   const completedTrip = seedTrip({
     id: 'completado',
@@ -64,7 +66,7 @@ test('el inicio móvil cuenta fletes, borradores y gasto mensual de la API y ret
   const expenses = [
     seedExpense({
       id: 'gasto-peaje',
-      tripId: null,
+      tripId: completedTrip.id,
       date: currentMonthDate,
       concept: 'Peaje',
       amount: 4000,
@@ -73,7 +75,7 @@ test('el inicio móvil cuenta fletes, borradores y gasto mensual de la API y ret
     }),
     seedExpense({
       id: 'gasto-estacionamiento',
-      tripId: null,
+      tripId: completedTrip.id,
       date: currentMonthDate,
       concept: 'Estacionamiento',
       amount: 12000,

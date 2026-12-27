@@ -130,7 +130,7 @@ test('el acordeón «Por completar cuando puedas» muestra los textos exactos y 
 
   const rows = [
     { title: 'Combustible y odómetro', subtitle: 'Sin cargas anotadas', action: '+ Carga' },
-    { title: 'Gastos del flete', subtitle: 'Peajes, Combustible, Otros', action: '+ Gasto' },
+    { title: 'Gastos del flete', subtitle: 'Peajes y otros', action: '+ Gasto' },
     { title: 'Abonos', subtitle: 'Plata recibida de la empresa', action: '+ Abono' },
   ] as const
 
@@ -184,7 +184,9 @@ test('en escritorio con registros Guardar avance va arriba a la derecha y Combus
         destination: 'Rancagua',
         product: 'ca-24 Asfalto',
         arrival: '12:00',
-        fuelLoads: [{ id: 'carga-1', odometer: 120100, liters: 80, amount: 95000 }],
+        fuelLoads: [
+          { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: 'cash' },
+        ],
         advances: [{ id: 'abono-1', date: '2026-12-15', concept: 'Abono', amount: 150000 }],
       }),
     ],

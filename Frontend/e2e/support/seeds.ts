@@ -1,8 +1,11 @@
+export type SeedFuelPaymentMethod = 'cash' | 'shell' | 'copec'
+
 export type SeedFuelLoad = {
   id: string
   odometer: number | null
   liters: number | null
   amount: number | null
+  paymentMethod?: SeedFuelPaymentMethod | null
 }
 
 export type SeedAdvance = {
@@ -14,11 +17,11 @@ export type SeedAdvance = {
 
 export type SeedExpense = {
   id: string
-  tripId: string | null
+  tripId: string
   date: string
   concept: string
   amount: number | null
-  category: 'fuel' | 'toll' | 'other'
+  category: 'toll' | 'other'
   needsReview: boolean
 }
 
@@ -70,7 +73,7 @@ export function seedTrip(overrides: Partial<SeedTrip> = {}): SeedTrip {
 export function seedExpense(overrides: Partial<SeedExpense> = {}): SeedExpense {
   return {
     id: 'gasto',
-    tripId: null,
+    tripId: 'flete',
     date: '',
     concept: '',
     amount: null,
