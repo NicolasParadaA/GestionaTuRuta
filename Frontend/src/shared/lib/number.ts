@@ -19,8 +19,8 @@ const groupedPattern = /^\d{1,3}(?:\.\d{3})+$/
 /** Formato de lectura de es-CL: agrupa los miles con punto y escribe la coma decimal. */
 const decimalFormat = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 20 })
 
-/** Rendimiento: siempre dos decimales, con coma es-CL. */
-const efficiencyFormat = new Intl.NumberFormat('es-CL', {
+/** Rendimiento y litros del editor: siempre dos decimales, con coma es-CL. */
+const twoDecimalsFormat = new Intl.NumberFormat('es-CL', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
@@ -111,7 +111,22 @@ export function formatDecimal(value: number): string {
  * redondear y el formateador genérico `formatDecimal` no cambia.
  */
 export function formatEfficiency(value: number): string {
-  return `${efficiencyFormat.format(value)} km/L`
+  return `${twoDecimalsFormat.format(value)} km/L`
+}
+
+/**
+ * Litros tal como se muestran en el campo del editor: dos decimales y coma es-CL, sin unidad.
+ *
+ * El redondeo a dos decimales es solo de lectura: el valor crudo guardado en el dominio no se
+ * toca, y al guardar se persiste ese valor crudo sin redondearlo en silencio.
+ */
+export function formatLitersInput(value: number): string {
+  return twoDecimalsFormat.format(value)
+}
+
+/** Total de litros del flete en el editor: dos decimales es-CL con la unidad: `325,25 L`. */
+export function formatLiters(value: number): string {
+  return `${formatLitersInput(value)} L`
 }
 
 /**
