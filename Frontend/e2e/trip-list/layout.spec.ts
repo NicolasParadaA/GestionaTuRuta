@@ -60,6 +60,7 @@ test('en móvil las pestañas mantienen tamaño y posición al alternar entre Mi
 
   await tabsInList.getByRole('link', { name: 'Nuevo flete', exact: true }).click()
   await expect(page).toHaveURL('/fletes/nuevo')
+  await expect(page.getByRole('heading', { level: 1, name: 'Nuevo flete' })).toBeVisible()
   const tabsInForm = page.getByRole('navigation', { name: 'Navegación principal' })
   await expect(tabsInForm).toBeVisible()
   const formBox = await boxOf(tabsInForm)
