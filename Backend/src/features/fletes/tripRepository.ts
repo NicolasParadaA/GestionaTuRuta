@@ -1,6 +1,10 @@
 import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
-import { TripAlreadyExistsError, TripDeliveryDateRequiredError } from './domainErrors.js'
+import {
+  TripAlreadyExistsError,
+  TripDeliveryDateRequiredError,
+  TripFuelPaymentMethodRequiredError,
+} from './domainErrors.js'
 import {
   insertAdvances,
   insertFuelLoads,
@@ -76,6 +80,7 @@ const FUEL_LOAD_FIELDS = {
   odometer: true,
   liters: true,
   amount: true,
+  paymentMethod: true,
 } as const satisfies Record<keyof FuelLoadRecord, true>
 
 function sameFuelLoad(left: FuelLoadRecord, right: FuelLoadRecord): boolean {
@@ -338,6 +343,12 @@ export async function setTripFinished(
   finished: boolean,
 ): Promise<TripRecord | null> {
   return database.transaction(async (transaction) => {
+    const [previous] = await transaction
+      .select({ finished: trips.finished })
+      .from(trips)
+      .where(and(eq(trips.id, id), eq(trips.userId, ownerId), isNull(trips.deletedAt)))
+    if (previous === undefined) return null
+
     const [updated] = await transaction
       .update(trips)
       .set({ finished })
@@ -346,13 +357,19 @@ export async function setTripFinished(
 
     if (updated === undefined) return null
 
-    if (finished && (updated.deliveryDate === null || updated.deliveryDate === '')) {
+    const finishing = finished && !previous.finished
+    if (finishing && (updated.deliveryDate === null || updated.deliveryDate === '')) {
       throw new TripDeliveryDateRequiredError()
+    }
+
+    const storedLoads = await readTripFuelLoads(transaction, ownerId, id)
+    if (finishing && storedLoads.some((load) => load.paymentMethod === null)) {
+      throw new TripFuelPaymentMethodRequiredError()
     }
 
     return toTripRecord(
       updated,
-      await readTripFuelLoads(transaction, ownerId, id),
+      storedLoads,
       await readTripAdvances(transaction, ownerId, id),
     )
   })

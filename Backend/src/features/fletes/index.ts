@@ -3,6 +3,7 @@ export {
   TripAlreadyExistsError,
   TripDeliveryDateRequiredError,
   TripFinishedError,
+  TripFuelPaymentMethodRequiredError,
   TripNotFoundError,
 } from './domainErrors.js'
 export { createExpenseRouter, createTripExpenseRouter } from './expenseRoutes.js'

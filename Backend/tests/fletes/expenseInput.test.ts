@@ -29,12 +29,8 @@ function assertRejected(payload: unknown): void {
   assert.equal(parsed.success, false, `expected rejected input: ${JSON.stringify(payload)}`)
 }
 
-test('acepta un gasto completo y un gasto general con tripId null', () => {
+test('acepta un gasto completo asociado a un flete', () => {
   assert.deepStrictEqual(parseOk(VALID_EXPENSE), VALID_EXPENSE)
-  assert.deepStrictEqual(parseOk({ ...VALID_EXPENSE, tripId: null }), {
-    ...VALID_EXPENSE,
-    tripId: null,
-  })
 })
 
 test('needsReview por defecto es false y conserva true cuando llega', () => {
@@ -68,11 +64,10 @@ test('rechaza id vacío o no string', () => {
   }
 })
 
-test('tripId admite string no vacío o null y rechaza vacío o no string', () => {
+test('tripId exige un string no vacío y rechaza null, vacío o no string', () => {
   assert.equal(parseOk({ ...VALID_EXPENSE, tripId: 'otro-flete' }).tripId, 'otro-flete')
-  assert.equal(parseOk({ ...VALID_EXPENSE, tripId: null }).tripId, null)
 
-  for (const tripId of ['', 123, true, undefined]) {
+  for (const tripId of [null, '', 123, true, undefined]) {
     assertRejected({ ...VALID_EXPENSE, tripId })
   }
 })
@@ -122,12 +117,12 @@ test('amount admite null, cero y positivos y rechaza negativos y no finitos', ()
   }
 })
 
-test('category solo admite fuel, toll u other', () => {
-  for (const category of ['fuel', 'toll', 'other']) {
+test('category solo admite toll u other y rechaza fuel para datos nuevos', () => {
+  for (const category of ['toll', 'other']) {
     assert.equal(parseOk({ ...VALID_EXPENSE, category }).category, category)
   }
 
-  for (const category of ['', 'Fuel', 'food', null, 1]) {
+  for (const category of ['fuel', 'Fuel', 'Combustible', '', 'food', null, 1]) {
     assertRejected({ ...VALID_EXPENSE, category })
   }
 })

@@ -42,12 +42,16 @@ const FIXTURE: TripRecord = {
   startOdometer: 104200.25,
   endOdometer: 104518.75,
   finished: false,
-  fuelLoads: [{ id: 'carga-1', odometer: 104300, liters: 35, amount: 48000 }],
+  fuelLoads: [
+    { id: 'carga-1', odometer: 104300, liters: 35, amount: 48000, paymentMethod: null },
+  ],
   advances: [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }],
   departure: '08:15',
   arrival: '13:40',
   notes: 'Descarga en playa 3',
 }
+
+const ACTIVE_TRIP: TripRecord = { ...FIXTURE, id: 'flete-activo-2' }
 
 const TRIP_EXPENSE: ExpenseRecord = {
   id: 'gasto-papelera-1',
@@ -61,7 +65,7 @@ const TRIP_EXPENSE: ExpenseRecord = {
 
 const GENERAL_EXPENSE: ExpenseRecord = {
   id: 'gasto-general-1',
-  tripId: null,
+  tripId: 'flete-activo-2',
   date: '2026-03-14',
   concept: 'Almuerzo',
   amount: 1200,
@@ -101,6 +105,7 @@ async function putExpenses(baseUrl: string, body: unknown): Promise<Response> {
 test('DELETE /trips/:id oculta el flete y sus gastos de las APIs activas y los conserva en la papelera', async (t) => {
   const { baseUrl } = await setupApi(t)
 
+  assert.equal((await postTrip(baseUrl, ACTIVE_TRIP)).status, 201)
   const created = await postTrip(baseUrl, FIXTURE)
   assert.equal(created.status, 201)
   const createdBody = (await created.json()) as Record<string, unknown>
@@ -129,7 +134,7 @@ test('DELETE /trips/:id oculta el flete y sus gastos de las APIs activas y los c
 
   const listedTrips = await fetch(`${baseUrl}/trips`)
   assert.equal(listedTrips.status, 200)
-  assert.deepStrictEqual(await listedTrips.json(), [])
+  assert.deepStrictEqual(await listedTrips.json(), [ACTIVE_TRIP])
 
   const fetchedTrip = await fetch(`${baseUrl}/trips/${FIXTURE.id}`)
   assert.equal(fetchedTrip.status, 404)
@@ -223,6 +228,7 @@ test('GET /trips/trash ordena los fletes por borrado más reciente primero', asy
 test('POST /trips/:id/restore devuelve el flete activo con sus gastos, cargas y abonos', async (t) => {
   const { baseUrl } = await setupApi(t)
 
+  assert.equal((await postTrip(baseUrl, ACTIVE_TRIP)).status, 201)
   assert.equal((await postTrip(baseUrl, FIXTURE)).status, 201)
   assert.equal(
     (await putExpenses(baseUrl, { expenses: [GENERAL_EXPENSE, TRIP_EXPENSE] })).status,
@@ -239,7 +245,7 @@ test('POST /trips/:id/restore devuelve el flete activo con sus gastos, cargas y 
   assert.equal('deletedAt' in restored, false)
 
   const listedTrips = await fetch(`${baseUrl}/trips`)
-  assert.deepStrictEqual(await listedTrips.json(), [FIXTURE])
+  assert.deepStrictEqual(await listedTrips.json(), [ACTIVE_TRIP, FIXTURE])
 
   const listedExpenses = await fetch(`${baseUrl}/expenses`)
   assert.deepStrictEqual(await listedExpenses.json(), [GENERAL_EXPENSE, TRIP_EXPENSE])
@@ -267,6 +273,7 @@ test('POST /trips/:id/restore devuelve el flete activo con sus gastos, cargas y 
 test('DELETE /trips/:id/permanent solo borra fletes en papelera con sus gastos, cargas y abonos', async (t) => {
   const { baseUrl, database } = await setupApi(t)
 
+  assert.equal((await postTrip(baseUrl, ACTIVE_TRIP)).status, 201)
   assert.equal((await postTrip(baseUrl, FIXTURE)).status, 201)
   assert.equal(
     (await putExpenses(baseUrl, { expenses: [GENERAL_EXPENSE, TRIP_EXPENSE] })).status,
@@ -309,9 +316,18 @@ test('DELETE /trips/:id/permanent solo borra fletes en papelera con sus gastos, 
   const remainingLoads = await database.select().from(fuelLoads)
   const remainingAdvances = await database.select().from(advances)
   const remainingExpenses = await database.select().from(expenses)
-  assert.deepStrictEqual(remainingTrips, [])
-  assert.deepStrictEqual(remainingLoads, [])
-  assert.deepStrictEqual(remainingAdvances, [])
+  assert.deepStrictEqual(
+    remainingTrips.map((trip) => trip.id),
+    [ACTIVE_TRIP.id],
+  )
+  assert.deepStrictEqual(
+    remainingLoads.map((load) => [load.tripId, load.id]),
+    [[ACTIVE_TRIP.id, 'carga-1']],
+  )
+  assert.deepStrictEqual(
+    remainingAdvances.map((advance) => [advance.tripId, advance.id]),
+    [[ACTIVE_TRIP.id, 'abono-1']],
+  )
   assert.deepStrictEqual(
     remainingExpenses.map((expense) => expense.id),
     [GENERAL_EXPENSE.id],
@@ -384,6 +400,7 @@ test('PUT /expenses preserva los gastos de fletes en papelera y solo reescribe l
 test('PUT /expenses rechaza un gasto nuevo con tripId de flete en papelera sin modificar datos', async (t) => {
   const { baseUrl } = await setupApi(t)
 
+  assert.equal((await postTrip(baseUrl, ACTIVE_TRIP)).status, 201)
   assert.equal((await postTrip(baseUrl, FIXTURE)).status, 201)
   assert.equal(
     (await putExpenses(baseUrl, { expenses: [GENERAL_EXPENSE, TRIP_EXPENSE] })).status,
@@ -414,6 +431,7 @@ test('PUT /expenses rechaza un gasto nuevo con tripId de flete en papelera sin m
 test('PUT /expenses rechaza con 409 un id de gasto en papelera sin modificar datos', async (t) => {
   const { baseUrl } = await setupApi(t)
 
+  assert.equal((await postTrip(baseUrl, ACTIVE_TRIP)).status, 201)
   assert.equal((await postTrip(baseUrl, FIXTURE)).status, 201)
   assert.equal(
     (await putExpenses(baseUrl, { expenses: [GENERAL_EXPENSE, TRIP_EXPENSE] })).status,
@@ -425,7 +443,7 @@ test('PUT /expenses rechaza con 409 un id de gasto en papelera sin modificar dat
     expenses: [
       {
         ...TRIP_EXPENSE,
-        tripId: null,
+        tripId: 'flete-activo-2',
         concept: 'Reutilizar id en papelera',
       },
     ],
@@ -445,7 +463,7 @@ test('PUT /expenses rechaza con 409 un id de gasto en papelera sin modificar dat
 test('POST /trips/:id/restore reubica sus gastos después de los activos sin colisionar posiciones', async (t) => {
   const { baseUrl, database } = await setupApi(t)
   const tripA = FIXTURE
-  const tripB: TripRecord = { ...FIXTURE, id: 'flete-activo-b' }
+  const tripB: TripRecord = { ...FIXTURE, id: 'flete-activo-2' }
   assert.equal((await postTrip(baseUrl, tripA)).status, 201)
   assert.equal((await postTrip(baseUrl, tripB)).status, 201)
 
@@ -454,8 +472,8 @@ test('POST /trips/:id/restore reubica sus gastos después de los activos sin col
     ...TRIP_EXPENSE,
     id: 'gasto-a-2',
     tripId: tripA.id,
-    concept: 'Combustible',
-    category: 'fuel',
+    concept: 'Lavado',
+    category: 'other',
   }
   const b1: ExpenseRecord = {
     ...TRIP_EXPENSE,

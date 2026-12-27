@@ -164,7 +164,7 @@ test('cada usuario parte de listas vacías, descarta userId del payload y no ve 
   assert.deepStrictEqual(createdTrip, tripA)
   assert.equal('userId' in createdTrip, false)
 
-  const generalA = makeExpense('gasto-general-a', null)
+  const generalA = makeExpense('gasto-general-a', tripA.id)
   const createdExpenseResponse = await putExpenses(baseUrl, cookieA, {
     expenses: [{ ...generalA, userId: USER_B }],
   })
@@ -243,12 +243,16 @@ test('papelera, restauración y borrado permanente quedan acotados al dueño', a
 
   const tripA = makeTrip('flete-a-trash')
   const tripB = makeTrip('flete-b-trash', { notes: 'Flete B' })
+  const tripAKeeper = makeTrip('flete-a-keeper')
+  const tripBKeeper = makeTrip('flete-b-keeper')
   await createTrip(baseUrl, cookieA, tripA)
+  await createTrip(baseUrl, cookieA, tripAKeeper)
   await createTrip(baseUrl, cookieB, tripB)
+  await createTrip(baseUrl, cookieB, tripBKeeper)
 
-  const generalA = makeExpense('gasto-general-a', null)
+  const generalA = makeExpense('gasto-general-a', tripAKeeper.id)
   const tripExpenseA = makeExpense('gasto-a-trashed', tripA.id)
-  const generalB = makeExpense('gasto-general-b', null)
+  const generalB = makeExpense('gasto-general-b', tripBKeeper.id)
   const tripExpenseB = makeExpense('gasto-b-trashed', tripB.id)
   assert.equal(
     (await putExpenses(baseUrl, cookieA, { expenses: [generalA, tripExpenseA] })).status,
@@ -321,9 +325,9 @@ test('papelera, restauración y borrado permanente quedan acotados al dueño', a
   })
   assert.equal(bPermanent.status, 204)
 
-  assert.deepStrictEqual(await listTripsJson(baseUrl, cookieA), [tripA])
+  assert.deepStrictEqual(await listTripsJson(baseUrl, cookieA), [tripAKeeper, tripA])
   assert.deepStrictEqual(await listExpensesJson(baseUrl, cookieA), [generalA, tripExpenseA])
-  assert.deepStrictEqual(await listTripsJson(baseUrl, cookieB), [])
+  assert.deepStrictEqual(await listTripsJson(baseUrl, cookieB), [tripBKeeper])
   assert.deepStrictEqual(await listExpensesJson(baseUrl, cookieB), [generalB])
   assert.deepStrictEqual(await listTrashTrips(database, USER_A), [])
   assert.deepStrictEqual(await listTrashTrips(database, USER_B), [])
@@ -335,12 +339,14 @@ test('gastos ajenos no se roban, no se adjuntan a fletes ajenos y los ocultos qu
 
   const tripA = makeTrip('flete-a-exp')
   const tripB = makeTrip('flete-b-exp')
+  const tripBKeeper = makeTrip('flete-b-exp-keeper')
   await createTrip(baseUrl, cookieA, tripA)
   await createTrip(baseUrl, cookieB, tripB)
+  await createTrip(baseUrl, cookieB, tripBKeeper)
 
-  const generalA = makeExpense('gasto-general-a', null)
+  const generalA = makeExpense('gasto-general-a', tripA.id)
   const tripExpenseA = makeExpense('gasto-a-1', tripA.id)
-  const generalB = makeExpense('gasto-general-b', null)
+  const generalB = makeExpense('gasto-general-b', tripBKeeper.id)
   const tripExpenseB = makeExpense('gasto-b-1', tripB.id)
   assert.equal(
     (await putExpenses(baseUrl, cookieA, { expenses: [generalA, tripExpenseA] })).status,
@@ -442,7 +448,7 @@ test('gastos ajenos no se roban, no se adjuntan a fletes ajenos y los ocultos qu
   )
 
   const hiddenSteal = await putExpenses(baseUrl, cookieA, {
-    expenses: [{ ...tripExpenseB, tripId: null, concept: 'Robar oculto' }],
+    expenses: [{ ...tripExpenseB, tripId: tripA.id, concept: 'Robar oculto' }],
   })
   assert.equal(hiddenSteal.status, 409)
   assert.deepStrictEqual(await hiddenSteal.json(), EXPENSE_CONFLICT)
@@ -474,12 +480,14 @@ test('orden y posiciones máximas se calculan por usuario en restore y reemplazo
 
   const tripA = makeTrip('flete-a-pos')
   const tripA2 = makeTrip('flete-a-pos-2')
+  const tripAKeeper = makeTrip('flete-a-pos-keeper')
   const tripB = makeTrip('flete-b-pos')
   await createTrip(baseUrl, cookieA, tripA)
   await createTrip(baseUrl, cookieA, tripA2)
+  await createTrip(baseUrl, cookieA, tripAKeeper)
   await createTrip(baseUrl, cookieB, tripB)
 
-  const generalA = makeExpense('gasto-general-a', null)
+  const generalA = makeExpense('gasto-general-a', tripAKeeper.id)
   const a1 = makeExpense('gasto-a-pos-1', tripA.id)
   const a2 = makeExpense('gasto-a-pos-2', tripA.id)
   assert.equal(
@@ -488,7 +496,7 @@ test('orden y posiciones máximas se calculan por usuario en restore y reemplazo
   )
 
   const bExpenses = [
-    makeExpense('gasto-b-pos-0', null),
+    makeExpense('gasto-b-pos-0', tripB.id),
     makeExpense('gasto-b-pos-1', tripB.id),
     makeExpense('gasto-b-pos-2', tripB.id),
     makeExpense('gasto-b-pos-3', tripB.id),
@@ -523,7 +531,7 @@ test('orden y posiciones máximas se calculan por usuario en restore y reemplazo
     [0, 1, 2, 3],
   )
 
-  const newA2 = makeExpense('gasto-a-pos-3', null)
+  const newA2 = makeExpense('gasto-a-pos-3', tripA2.id)
   const replaceA2 = await apiFetch(baseUrl, cookieA, `/trips/${tripA2.id}/expenses`, {
     method: 'PUT',
     body: JSON.stringify({ expenses: [newA2] }),

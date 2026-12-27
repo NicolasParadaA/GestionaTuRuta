@@ -33,3 +33,10 @@ export class TripDeliveryDateRequiredError extends Error {
     this.name = 'TripDeliveryDateRequiredError'
   }
 }
+
+export class TripFuelPaymentMethodRequiredError extends Error {
+  constructor() {
+    super('Fuel load payment method is required')
+    this.name = 'TripFuelPaymentMethodRequiredError'
+  }
+}

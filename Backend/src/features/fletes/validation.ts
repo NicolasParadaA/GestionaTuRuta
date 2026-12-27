@@ -37,6 +37,10 @@ export const dateInputSchema = z.string().refine(isDateOrEmpty, { message: 'Inva
 export const nullableDateInputSchema = dateInputSchema.nullable()
 export const timeInputSchema = z.string().refine(isTimeOrEmpty, { message: 'Invalid time' })
 
+/** Canonical ids for fuel payment methods; UI labels live on the frontend. */
+export const fuelPaymentMethodSchema = z.enum(['cash', 'shell', 'copec'])
+export type FuelPaymentMethod = z.infer<typeof fuelPaymentMethodSchema>
+
 /** Rechaza ids repetidos dentro de una lista anidada (cargas o abonos). */
 export function refineUniqueIds(
   items: readonly { id: string }[] | undefined,

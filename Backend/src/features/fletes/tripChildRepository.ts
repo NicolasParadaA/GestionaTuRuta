@@ -33,6 +33,7 @@ export async function readTripFuelLoads(
       odometer: fuelLoads.odometer,
       liters: fuelLoads.liters,
       amount: fuelLoads.amount,
+      paymentMethod: fuelLoads.paymentMethod,
     })
     .from(fuelLoads)
     .innerJoin(trips, eq(fuelLoads.tripId, trips.id))
@@ -53,6 +54,7 @@ export async function readAllFuelLoads(
       odometer: fuelLoads.odometer,
       liters: fuelLoads.liters,
       amount: fuelLoads.amount,
+      paymentMethod: fuelLoads.paymentMethod,
     })
     .from(fuelLoads)
     .innerJoin(trips, eq(fuelLoads.tripId, trips.id))

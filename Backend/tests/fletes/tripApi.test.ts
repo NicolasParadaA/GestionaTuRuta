@@ -173,8 +173,8 @@ test('la API rechaza como viaje inválido un body sin Content-Type JSON', async 
 test('la API POST /trips es idempotente con el mismo id y contenido, y rechaza contenido distinto con 409 sin escribir', async (t) => {
   const baseUrl = await setupApi(t)
   const fuelLoads = [
-    { id: 'carga-1', odometer: 104300, liters: 35, amount: 48000 },
-    { id: 'carga-2', odometer: null, liters: 10, amount: null },
+    { id: 'carga-1', odometer: 104300, liters: 35, amount: 48000, paymentMethod: 'cash' },
+    { id: 'carga-2', odometer: null, liters: 10, amount: null, paymentMethod: 'shell' },
   ]
   const advances = [
     { id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 },
@@ -509,9 +509,9 @@ test('la API actualiza un flete existente y rechaza inválidos o inexistentes si
 test('la API crea, lista y obtiene un flete con cargas de combustible en orden', async (t) => {
   const baseUrl = await setupApi(t)
   const fuelLoads = [
-    { id: 'carga-3', odometer: 104300.5, liters: 35.5, amount: 48000 },
-    { id: 'carga-1', odometer: null, liters: 10, amount: null },
-    { id: 'carga-2', odometer: 104400, liters: null, amount: null },
+    { id: 'carga-3', odometer: 104300.5, liters: 35.5, amount: 48000, paymentMethod: null },
+    { id: 'carga-1', odometer: null, liters: 10, amount: null, paymentMethod: null },
+    { id: 'carga-2', odometer: 104400, liters: null, amount: null, paymentMethod: null },
   ]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-con-cargas', fuelLoads }
 
@@ -544,8 +544,8 @@ test('la API crea, lista y obtiene un flete con cargas de combustible en orden',
 test('la API reemplaza cargas al actualizar, preserva las existentes sin fuelLoads y las vacía con []', async (t) => {
   const baseUrl = await setupApi(t)
   const initialLoads = [
-    { id: 'carga-a', odometer: 104300, liters: 35, amount: 48000 },
-    { id: 'carga-b', odometer: null, liters: 10, amount: null },
+    { id: 'carga-a', odometer: 104300, liters: 35, amount: 48000, paymentMethod: null },
+    { id: 'carga-b', odometer: null, liters: 10, amount: null, paymentMethod: null },
   ]
 
   const createdResponse = await fetch(`${baseUrl}/trips`, {
@@ -557,8 +557,8 @@ test('la API reemplaza cargas al actualizar, preserva las existentes sin fuelLoa
 
   const { id: _id, fuelLoads: _fuelLoads, advances: _advances, ...core } = FIXTURE
   const replacement = [
-    { id: 'carga-c', odometer: 104500, liters: 20, amount: 30000 },
-    { id: 'carga-a', odometer: 104600, liters: null, amount: null },
+    { id: 'carga-c', odometer: 104500, liters: 20, amount: 30000, paymentMethod: null },
+    { id: 'carga-a', odometer: 104600, liters: null, amount: null, paymentMethod: null },
   ]
 
   const replacedResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
@@ -603,7 +603,7 @@ test('la API reemplaza cargas al actualizar, preserva las existentes sin fuelLoa
 
 test('la API rechaza cargas inválidas y fletes inexistentes sin modificar datos', async (t) => {
   const baseUrl = await setupApi(t)
-  const validLoads = [{ id: 'carga-1', odometer: 104300, liters: 35, amount: 48000 }]
+  const validLoads = [{ id: 'carga-1', odometer: 104300, liters: 35, amount: 48000, paymentMethod: null }]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-cargas-validas', fuelLoads: validLoads }
 
   const createdResponse = await fetch(`${baseUrl}/trips`, {
@@ -614,9 +614,9 @@ test('la API rechaza cargas inválidas y fletes inexistentes sin modificar datos
   assert.equal(createdResponse.status, 201)
 
   for (const invalidLoad of [
-    { id: '', odometer: 100, liters: 10, amount: 1000 },
-    { id: 'carga-2', odometer: -1, liters: 10, amount: 1000 },
-    { id: 'carga-2', odometer: 100, liters: '10', amount: 1000 },
+    { id: '', odometer: 100, liters: 10, amount: 1000, paymentMethod: null },
+    { id: 'carga-2', odometer: -1, liters: 10, amount: 1000, paymentMethod: null },
+    { id: 'carga-2', odometer: 100, liters: '10', amount: 1000, paymentMethod: null },
   ]) {
     const invalidPostResponse = await fetch(`${baseUrl}/trips`, {
       method: 'POST',
@@ -932,7 +932,7 @@ test('el manejador central traduce TripAlreadyExistsError a 409 y TripNotFoundEr
 
 test('la API rechaza ids duplicados en fuelLoads y advances con 400 sin modificar datos', async (t) => {
   const baseUrl = await setupApi(t)
-  const fuelLoads = [{ id: 'carga-1', odometer: 100, liters: 10, amount: 1000 }]
+  const fuelLoads = [{ id: 'carga-1', odometer: 100, liters: 10, amount: 1000, paymentMethod: null }]
   const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 500 }]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-duplicados', fuelLoads, advances }
 
@@ -1034,7 +1034,7 @@ test('la API mantiene 500 para errores no JSON y no toca la base ante JSON malfo
 
 test('la API termina y reabre un flete de forma idempotente y valida body e inexistente', async (t) => {
   const baseUrl = await setupApi(t)
-  const fuelLoads = [{ id: 'carga-fin', odometer: 100, liters: 10, amount: 1000 }]
+  const fuelLoads = [{ id: 'carga-fin', odometer: 100, liters: 10, amount: 1000, paymentMethod: 'cash' }]
   const advances = [{ id: 'abono-fin', date: '2026-03-14', concept: 'Peaje', amount: 500 }]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-finish', fuelLoads, advances }
 

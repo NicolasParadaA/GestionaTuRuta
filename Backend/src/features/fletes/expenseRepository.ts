@@ -9,7 +9,7 @@ import { trips } from './tripSchema.js'
 /** Un gasto tal como lo expone la API, sin `position`. */
 export type ExpenseRecord = {
   id: string
-  tripId: string | null
+  tripId: string
   date: string
   concept: string
   amount: number | null
@@ -26,16 +26,16 @@ type ExpenseTransaction = Parameters<
 export function toExpenseRecord(row: ExpenseRow): ExpenseRecord {
   return {
     id: row.id,
-    tripId: row.tripId,
+    tripId: row.tripId ?? '',
     date: row.date,
     concept: row.concept,
     amount: row.amount,
-    category: row.category,
+    category: row.category === 'toll' ? 'toll' : 'other',
     needsReview: row.needsReview,
   }
 }
 
-function normalizeExpense(expense: ExpenseInput | TripExpenseInput, tripId: string | null): ExpenseRecord {
+function normalizeExpense(expense: ExpenseInput | TripExpenseInput, tripId: string): ExpenseRecord {
   return {
     id: expense.id,
     tripId,
@@ -48,11 +48,11 @@ function normalizeExpense(expense: ExpenseInput | TripExpenseInput, tripId: stri
 }
 
 /**
- * Active expenses of one owner: owned, not trashed and not belonging to one of
- * that owner's trashed trips. A general expense (`trip_id` null) is always active.
+ * Active expenses of one owner: owned, not trashed, associated to a trip and not
+ * belonging to one of that owner's trashed trips. Legacy general expenses are excluded.
  */
 export function activeExpensesCondition(ownerId: string) {
-  return sql`${expenses.userId} = ${ownerId} and ${expenses.deletedAt} is null and not exists (
+  return sql`${expenses.userId} = ${ownerId} and ${expenses.tripId} is not null and ${expenses.deletedAt} is null and not exists (
     select 1 from ${trips}
     where ${trips.id} = ${expenses.tripId}
       and ${trips.userId} = ${ownerId}
@@ -139,7 +139,7 @@ export async function replaceAllExpenses(
       }
     }
 
-    const touchedTripIds: (string | null)[] = []
+    const touchedTripIds: string[] = []
 
     for (const removedId of removed) {
       const existingExpense = existingById.get(removedId)
@@ -166,13 +166,7 @@ export async function replaceAllExpenses(
     }
 
     const records = [...byId.values()]
-    const resultTripIds = [
-      ...new Set(
-        records
-          .map((expense) => expense.tripId)
-          .filter((tripId): tripId is string => tripId !== null),
-      ),
-    ]
+    const resultTripIds = [...new Set(records.map((expense) => expense.tripId))]
     if (resultTripIds.length > 0) {
       const activeTrips = await transaction
         .select({ id: trips.id })

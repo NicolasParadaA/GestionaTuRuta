@@ -214,9 +214,14 @@ test('fuelLoads es opcional y conserva el orden de las cargas con datos completo
   assert.equal('fuelLoads' in parsedWithoutFuelLoads, false)
 
   const fuelLoads = [
-    { id: 'carga-1', odometer: 104300.5, liters: 35.5, amount: 48000 },
-    { id: 'carga-2', odometer: null, liters: 10, amount: null },
+    { id: 'carga-1', odometer: 104300.5, liters: 35.5, amount: 48000, paymentMethod: 'cash' },
+    { id: 'carga-2', odometer: null, liters: 10, amount: null, paymentMethod: null },
     { id: 'carga-3', odometer: null, liters: null, amount: null },
+  ]
+  const expectedFuelLoads = [
+    fuelLoads[0],
+    fuelLoads[1],
+    { ...fuelLoads[2], paymentMethod: null },
   ]
   const parsed = parseOk({
     ...EMPTY_TRIP,
@@ -226,13 +231,36 @@ test('fuelLoads es opcional y conserva el orden de las cargas con datos completo
     ],
   })
 
-  assert.deepStrictEqual(parsed.fuelLoads, fuelLoads)
+  assert.deepStrictEqual(parsed.fuelLoads, expectedFuelLoads)
   assert.equal(parsed.fuelLoads[0] !== undefined && 'unknownNestedKey' in parsed.fuelLoads[0], false)
 })
 
 test('acepta fuelLoads vacío', () => {
   const parsed = parseOk({ ...EMPTY_TRIP, fuelLoads: [] })
   assert.deepStrictEqual(parsed.fuelLoads, [])
+})
+
+test('paymentMethod acepta los ids canónicos, null y ausente como null y rechaza etiquetas u otros valores', () => {
+  for (const paymentMethod of ['cash', 'shell', 'copec', null]) {
+    const parsed = parseOk({
+      ...EMPTY_TRIP,
+      fuelLoads: [{ id: 'carga-1', odometer: null, liters: null, amount: null, paymentMethod }],
+    })
+    assert.equal(parsed.fuelLoads?.[0]?.paymentMethod, paymentMethod)
+  }
+
+  const omitted = parseOk({
+    ...EMPTY_TRIP,
+    fuelLoads: [{ id: 'carga-1', odometer: null, liters: null, amount: null }],
+  })
+  assert.equal(omitted.fuelLoads?.[0]?.paymentMethod, null)
+
+  for (const paymentMethod of ['Efectivo', 'Shell', 'Copec', 'efectivo', '', 1, true]) {
+    assertRejected({
+      ...EMPTY_TRIP,
+      fuelLoads: [{ id: 'carga-1', odometer: null, liters: null, amount: null, paymentMethod }],
+    })
+  }
 })
 
 test('rechaza una carga de combustible inválida', () => {
@@ -382,7 +410,9 @@ test('la entrada de actualización aplica las mismas reglas del núcleo que el a
 
 test('la entrada de actualización acepta fuelLoads opcional y lo valida', () => {
   const { id: _id, ...withoutId } = EMPTY_TRIP
-  const fuelLoads = [{ id: 'carga-1', odometer: null, liters: 12.5, amount: null }]
+  const fuelLoads = [
+    { id: 'carga-1', odometer: null, liters: 12.5, amount: null, paymentMethod: 'shell' },
+  ]
 
   const parsed = tripUpdateInputSchema.safeParse({ ...withoutId, fuelLoads })
   if (!parsed.success) {

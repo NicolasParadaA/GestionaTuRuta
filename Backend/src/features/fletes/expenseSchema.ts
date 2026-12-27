@@ -2,12 +2,12 @@ import { boolean, doublePrecision, index, integer, pgTable, text } from 'drizzle
 import { authUsers } from '../auth/index.js'
 
 /**
- * Gastos del conductor, de un flete o generales.
+ * Gastos del conductor, siempre asociados a un flete.
  *
- * `id` es la identidad global del cliente y la clave primaria; `trip_id` es opcional
- * y no tiene clave foránea contra `trips` para conservar el comportamiento tolerante
- * actual (un gasto puede apuntar a un flete ausente o borrado). El orden de la lista
- * completa se conserva con `position`.
+ * `id` es la identidad global del cliente y la clave primaria; `trip_id` no tiene
+ * clave foránea contra `trips` para conservar el comportamiento tolerante actual (un
+ * gasto puede apuntar a un flete ausente o borrado). El orden de la lista completa se
+ * conserva con `position`. Las categorías vigentes son `toll` y `other`.
  */
 export const expenses = pgTable(
   'expenses',
@@ -18,7 +18,7 @@ export const expenses = pgTable(
     date: text('date').notNull(),
     concept: text('concept').notNull(),
     amount: doublePrecision('amount'),
-    category: text('category').$type<'fuel' | 'toll' | 'other'>().notNull(),
+    category: text('category').$type<'toll' | 'other'>().notNull(),
     needsReview: boolean('needs_review').notNull(),
     deletedAt: text('deleted_at'),
     userId: text('user_id')

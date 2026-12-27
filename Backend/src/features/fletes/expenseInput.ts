@@ -8,7 +8,7 @@ import {
   nullableAmountSchema,
 } from './validation.js'
 
-export const expenseCategorySchema = z.enum(['fuel', 'toll', 'other'])
+export const expenseCategorySchema = z.enum(['toll', 'other'])
 
 export type ExpenseCategory = z.infer<typeof expenseCategorySchema>
 
@@ -20,10 +20,10 @@ const expenseFields = {
   needsReview: z.boolean().default(false),
 }
 
-/** Un gasto de la lista completa: pertenece a un flete o es general (`tripId: null`). */
+/** Un gasto de la lista completa: siempre pertenece a un flete (`tripId` obligatorio). */
 export const expenseInputSchema = z.object({
   id: idInputSchema,
-  tripId: idInputSchema.nullable(),
+  tripId: idInputSchema,
   ...expenseFields,
 })
 
