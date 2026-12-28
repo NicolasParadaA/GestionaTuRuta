@@ -94,7 +94,10 @@ test('date admite vacío o fecha real y rechaza fechas inválidas', () => {
   }
 })
 
-test('concept admite hasta 120 caracteres y rechaza más o no string', () => {
+test('concept legado es opcional, admite hasta 120 caracteres y rechaza más o no string', () => {
+  const { concept: _concept, ...withoutConcept } = VALID_EXPENSE
+  assert.equal(parseOk(withoutConcept).concept, undefined)
+
   const atLimit = 'a'.repeat(120)
   assert.equal(parseOk({ ...VALID_EXPENSE, concept: atLimit }).concept, atLimit)
   assertRejected({ ...VALID_EXPENSE, concept: 'a'.repeat(121) })
@@ -117,18 +120,18 @@ test('amount admite null, cero y positivos y rechaza negativos y no finitos', ()
   }
 })
 
-test('category solo admite toll u other y rechaza fuel para datos nuevos', () => {
-  for (const category of ['toll', 'other']) {
+test('category admite el catálogo vigente y fuel legado, y rechaza otros valores', () => {
+  for (const category of ['toll', 'parts', 'food', 'other', 'fuel']) {
     assert.equal(parseOk({ ...VALID_EXPENSE, category }).category, category)
   }
 
-  for (const category of ['fuel', 'Fuel', 'Combustible', '', 'food', null, 1]) {
+  for (const category of ['Fuel', 'Combustible', '', 'peaje', 'maintenance', null, 1]) {
     assertRejected({ ...VALID_EXPENSE, category })
   }
 })
 
 test('rechaza campos obligatorios ausentes', () => {
-  for (const field of ['id', 'tripId', 'date', 'concept', 'amount', 'category']) {
+  for (const field of ['id', 'tripId', 'date', 'amount', 'category']) {
     const payload: Record<string, unknown> = { ...VALID_EXPENSE }
     delete payload[field]
     assertRejected(payload)

@@ -88,6 +88,39 @@ const TRIP_B_1: ExpenseRecord = {
   needsReview: false,
 }
 
+test('listExpenses conserva fuel legado y su concept sin exponerlo como categoría nueva', async (t) => {
+  const testDatabase = await createTestDatabase('test_gastos')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  await seedTrip(testDatabase.database, 'flete-a', false)
+  await testDatabase.database.insert(expenses).values({
+    id: 'gasto-fuel-legado',
+    tripId: 'flete-a',
+    position: 0,
+    date: '2026-03-14',
+    concept: 'Petroleo',
+    amount: 587103,
+    category: 'fuel',
+    needsReview: false,
+    userId: OWNER,
+  })
+
+  assert.deepStrictEqual(await listExpenses(testDatabase.database, OWNER), [
+    {
+      id: 'gasto-fuel-legado',
+      tripId: 'flete-a',
+      date: '2026-03-14',
+      concept: 'Petroleo',
+      amount: 587103,
+      category: 'fuel',
+      needsReview: false,
+    },
+  ])
+})
+
 test('el repositorio lista gastos vacío y guarda la lista completa en orden', async (t) => {
   const testDatabase = await createTestDatabase('test_gastos')
 
@@ -143,6 +176,57 @@ test('replaceAll conserva el orden, reemplaza por id, agrega al final y quita re
   const expected = [GENERAL, updatedTripA1, TRIP_B_1, newGeneral]
   assert.deepStrictEqual(merged, expected)
   assert.deepStrictEqual(await listExpenses(testDatabase.database, OWNER), expected)
+})
+
+test('replaceAll y replaceForTrip aceptan el catálogo vigente y conservan el concept legado omitido', async (t) => {
+  const testDatabase = await createTestDatabase('test_gastos')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  await seedTrip(testDatabase.database, 'flete-a', false)
+  await seedTrip(testDatabase.database, 'flete-b', false)
+  await replaceAllExpenses(testDatabase.database, OWNER, [TRIP_A_1, GENERAL])
+
+  const { concept: _legacyConcept, ...partsWithoutConcept } = TRIP_A_1
+  const newFoodWithoutConcept = {
+    id: 'gasto-comida',
+    tripId: 'flete-b',
+    date: '2026-03-16',
+    amount: 4500,
+    category: 'food' as const,
+    needsReview: false,
+  }
+
+  const updated = await replaceAllExpenses(testDatabase.database, OWNER, [
+    { ...partsWithoutConcept, category: 'parts', amount: 2100 },
+    newFoodWithoutConcept,
+  ])
+  assert.deepStrictEqual(updated, [
+    {
+      ...partsWithoutConcept,
+      concept: TRIP_A_1.concept,
+      category: 'parts',
+      amount: 2100,
+    },
+    GENERAL,
+    { ...newFoodWithoutConcept, concept: '' },
+  ])
+
+  const tripUpdated = await replaceForTripExpenses(testDatabase.database, OWNER, 'flete-a', [
+    { ...partsWithoutConcept, category: 'food', amount: 2200 },
+  ])
+  assert.deepStrictEqual(tripUpdated, [
+    GENERAL,
+    { ...newFoodWithoutConcept, concept: '' },
+    {
+      ...partsWithoutConcept,
+      concept: TRIP_A_1.concept,
+      category: 'food',
+      amount: 2200,
+    },
+  ])
 })
 
 test('replaceForTrip solo reemplaza los gastos del flete indicado y conserva el orden de los demás', async (t) => {

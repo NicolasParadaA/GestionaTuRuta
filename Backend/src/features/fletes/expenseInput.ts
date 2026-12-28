@@ -1,5 +1,10 @@
 import { z } from 'zod'
 import {
+  EXPENSE_CATEGORIES,
+  LEGACY_EXPENSE_CATEGORY,
+  type ExpenseCategory,
+} from './expenseCategories.js'
+import {
   EXPENSES_MAX,
   REMOVED_EXPENSES_MAX,
   TEXT_LIMIT,
@@ -8,13 +13,18 @@ import {
   nullableAmountSchema,
 } from './validation.js'
 
-export const expenseCategorySchema = z.enum(['toll', 'other'])
+// Acepta también `fuel` legado para que una fila existente pueda reenviarse sin cambios.
+export const expenseCategorySchema = z.enum([
+  ...EXPENSE_CATEGORIES,
+  LEGACY_EXPENSE_CATEGORY,
+] as const)
 
-export type ExpenseCategory = z.infer<typeof expenseCategorySchema>
+export type { ExpenseCategory }
 
 const expenseFields = {
   date: dateInputSchema,
-  concept: z.string().max(TEXT_LIMIT),
+  // Legacy free-text detail: accepted for backward compatibility and never required from new UIs.
+  concept: z.string().max(TEXT_LIMIT).optional(),
   amount: nullableAmountSchema,
   category: expenseCategorySchema,
   needsReview: z.boolean().default(false),

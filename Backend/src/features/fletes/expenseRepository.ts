@@ -1,7 +1,12 @@
 import { and, asc, eq, inArray, isNotNull, isNull, max, ne, or, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { ExpenseTripConflictError, TripNotFoundError } from './domainErrors.js'
-import type { ExpenseCategory, ExpenseInput, TripExpenseInput } from './expenseInput.js'
+import {
+  DEFAULT_EXPENSE_CATEGORY,
+  isExpenseCategory,
+  type ExpenseCategoryValue,
+} from './expenseCategories.js'
+import type { ExpenseInput, TripExpenseInput } from './expenseInput.js'
 import { expenses } from './expenseSchema.js'
 import { lockExpenseWrites, lockTripsForUpdate } from './tripLock.js'
 import { trips } from './tripSchema.js'
@@ -13,7 +18,7 @@ export type ExpenseRecord = {
   date: string
   concept: string
   amount: number | null
-  category: ExpenseCategory
+  category: ExpenseCategoryValue
   needsReview: boolean
 }
 
@@ -30,17 +35,24 @@ export function toExpenseRecord(row: ExpenseRow): ExpenseRecord {
     date: row.date,
     concept: row.concept,
     amount: row.amount,
-    category: row.category === 'toll' ? 'toll' : 'other',
+    category:
+      row.category === 'fuel' || isExpenseCategory(row.category)
+        ? row.category
+        : DEFAULT_EXPENSE_CATEGORY,
     needsReview: row.needsReview,
   }
 }
 
-function normalizeExpense(expense: ExpenseInput | TripExpenseInput, tripId: string): ExpenseRecord {
+function normalizeExpense(
+  expense: ExpenseInput | TripExpenseInput,
+  tripId: string,
+  existingConcept = '',
+): ExpenseRecord {
   return {
     id: expense.id,
     tripId,
     date: expense.date,
-    concept: expense.concept,
+    concept: expense.concept ?? existingConcept,
     amount: expense.amount,
     category: expense.category,
     needsReview: expense.needsReview,
@@ -162,7 +174,11 @@ export async function replaceAllExpenses(
     }
 
     for (const expense of incoming) {
-      byId.set(expense.id, normalizeExpense(expense, expense.tripId))
+      const existingExpense = existingById.get(expense.id)
+      byId.set(
+        expense.id,
+        normalizeExpense(expense, expense.tripId, existingExpense?.concept ?? ''),
+      )
     }
 
     const records = [...byId.values()]
@@ -204,9 +220,26 @@ export async function replaceForTripExpenses(
     const lockedTrips = await lockTripsForUpdate(transaction, ownerId, [tripId])
     if (lockedTrips.length === 0) throw new TripNotFoundError()
 
+    const existingTripRows = await transaction
+      .select()
+      .from(expenses)
+      .where(
+        and(
+          eq(expenses.userId, ownerId),
+          eq(expenses.tripId, tripId),
+          isNull(expenses.deletedAt),
+        ),
+      )
+    const existingConceptById = new Map(
+      existingTripRows.map((row) => [row.id, row.concept]),
+    )
+
     const uniqueById = new Map<string, ExpenseRecord>()
     for (const expense of incoming) {
-      uniqueById.set(expense.id, normalizeExpense(expense, tripId))
+      uniqueById.set(
+        expense.id,
+        normalizeExpense(expense, tripId, existingConceptById.get(expense.id) ?? ''),
+      )
     }
 
     const incomingIds = [...uniqueById.keys()]
