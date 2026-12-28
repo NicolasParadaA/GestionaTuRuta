@@ -4,7 +4,7 @@ import { Dialog } from 'primereact/dialog'
 import { Spinner } from '../../../shared/ui/LoadingSpinner'
 import { formatDate } from '../../../shared/lib/date'
 import { isContentfulExpense, type Expense } from '../domain/expense'
-import { tripDateOf } from '../domain/expenseOrder'
+import { tripDeliveryDateOf } from '../domain/expenseOrder'
 import { isTripLocked } from '../domain/finishedLock'
 import type { Trip } from '../domain/trip'
 import { ExpenseFields, expenseSelectClass } from './ExpenseFields'
@@ -74,7 +74,7 @@ export function ExpenseDialog({
       ? { ...draft, tripId: firstSelectableTrip.id }
       : draft
 
-  const tripDate = tripDateOf(effectiveDraft, trips)
+  const tripDate = tripDeliveryDateOf(effectiveDraft, trips)
 
   const handleCancel = () => {
     if (savingRef.current) return

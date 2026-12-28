@@ -7,19 +7,29 @@ import { monthlySummaryLabels, type MonthlySummary } from '../domain/monthlySumm
  * (`monthlySummaryOf`); acá solo se muestran con los rótulos aprobados y el formato es-CL, con el
  * total de litros entero y separado por miles (`325.250 L`).
  */
-export function MonthlySummaryCard({ summary }: { summary: MonthlySummary }) {
+type Props = {
+  summary: MonthlySummary
+  /** Rótulo del total: el del mes actual o el del período filtrado. */
+  totalLabel?: string
+  /** Nombre accesible de la tarjeta, según el alcance de los filtros. */
+  ariaLabel?: string
+}
+
+export function MonthlySummaryCard({
+  summary,
+  totalLabel = monthlySummaryLabels.totalSpent,
+  ariaLabel = 'Resumen mensual',
+}: Props) {
   const fuelLabel = `${monthlySummaryLabels.fuel} (${formatAggregateLiters(summary.fuelLiters)})`
 
   return (
     <aside
-      aria-label="Resumen mensual"
+      aria-label={ariaLabel}
       className="flex flex-col gap-3 rounded-md border border-gray-200 bg-white p-4 lg:gap-4 lg:p-6"
     >
       <div className="flex items-baseline justify-between gap-2 lg:flex-col lg:items-start lg:justify-start lg:gap-1">
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-gray-500">
-            {monthlySummaryLabels.totalSpent}
-          </span>
+          <span className="text-xs font-medium text-gray-500">{totalLabel}</span>
           <p className="text-3xl font-bold tracking-tight text-gray-900 tabular-nums lg:text-4xl">
             {formatMoney(summary.totalSpent)}
           </p>

@@ -1,7 +1,12 @@
 import { useMemo, useState } from 'react'
 import { LoadErrorState } from '../../../shared/ui/LoadErrorState'
 import { LoadingState } from '../../../shared/ui/LoadingSpinner'
-import { formatMonthYear, formatMonthYearLower, formatShortDate } from '../../../shared/lib/date'
+import {
+  formatMonthYear,
+  formatMonthYearLower,
+  formatShortDate,
+  normalizeDate,
+} from '../../../shared/lib/date'
 import { cn } from '../../../shared/lib/utils'
 import { useExpenseCommands } from '../data/useExpenseCommands'
 import { useExpensesQuery, useTripsQuery } from '../data/queries'
@@ -11,16 +16,18 @@ import { expenseEffectiveDateOf } from '../domain/expenseOrder'
 import { isExpenseLockedByFinishedTrip } from '../domain/finishedLock'
 import type { Trip } from '../domain/trip'
 import {
-  filterMovements,
-  movementFilterLabels,
-  movementFilters,
-  movementsOf,
-  type MovementFilter,
-} from '../domain/movements'
-import { monthlySummaryOf } from '../domain/monthlySummary'
+  defaultExpenseFilters,
+  expenseSummaryOf,
+  filterMovementsWithFilters,
+  isDefaultExpenseFilters,
+  type ExpenseFilters,
+} from '../domain/expenseFilters'
+import { movementsOf } from '../domain/movements'
+import { monthlySummaryLabels } from '../domain/monthlySummary'
 import { BackButton } from '../../../shared/ui/BackButton'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { ExpenseDialog } from './ExpenseDialog'
+import { ExpenseFilterPanel } from './ExpenseFilterPanel'
 import { MonthlySummaryCard } from './MonthlySummaryCard'
 import { MovementList } from './MovementList'
 import { countLabelOf } from './display'
@@ -32,10 +39,37 @@ const primaryActionClass =
 const noTrips: readonly Trip[] = []
 const noExpenses: readonly Expense[] = []
 
-/** Subtítulo dinámico de escritorio con el período local en es-CL. */
-const desktopSubtitleOf = (period: string): string => {
-  const sentence = 'Resumen de combustible, peajes y otros gastos asociados a tus fletes'
-  return period === '' ? `${sentence}.` : `${sentence} de ${period}.`
+/** Texto de período común a los subtítulos de la pantalla. */
+const summarySentence = 'Resumen de combustible, peajes y otros gastos asociados a tus fletes'
+
+/** Subtítulo de escritorio con el alcance real de los filtros, en es-CL. */
+const desktopSubtitleOf = (filters: ExpenseFilters, defaults: ExpenseFilters): string => {
+  const from = normalizeDate(filters.dateFrom)
+  const to = normalizeDate(filters.dateTo)
+  if (from === defaults.dateFrom && to === defaults.dateTo) {
+    return `${summarySentence} de ${formatMonthYearLower()}.`
+  }
+  if (from === '' && to === '') return `${summarySentence}.`
+  if (from !== '' && to !== '') {
+    return `${summarySentence} del ${formatShortDate(from)} al ${formatShortDate(to)}.`
+  }
+  if (from !== '') return `${summarySentence} desde el ${formatShortDate(from)}.`
+  return `${summarySentence} hasta el ${formatShortDate(to)}.`
+}
+
+/** Copia visible que documenta qué período se está listando y los filtros por defecto. */
+const filterScopeTextOf = (filters: ExpenseFilters, defaults: ExpenseFilters): string => {
+  const from = normalizeDate(filters.dateFrom)
+  const to = normalizeDate(filters.dateTo)
+  if (from === defaults.dateFrom && to === defaults.dateTo) {
+    return `Mostrando movimientos de ${formatMonthYearLower()}.`
+  }
+  if (from === '' && to === '') return 'Mostrando todos los movimientos.'
+  if (from !== '' && to !== '') {
+    return `Mostrando movimientos del ${formatShortDate(from)} al ${formatShortDate(to)}.`
+  }
+  if (from !== '') return `Mostrando movimientos desde el ${formatShortDate(from)}.`
+  return `Mostrando movimientos hasta el ${formatShortDate(to)}.`
 }
 
 /**
@@ -54,15 +88,18 @@ const deleteTitleOf = (expense: Expense | undefined, trips: readonly Trip[]): st
 type DialogTarget = { mode: 'create' } | { mode: 'edit'; expenseId: string }
 
 /**
- * Pantalla «Mis gastos» (S5, S8): cabecera con período y acción principal, chips de filtro,
- * resumen mensual del mes calendario actual y lista unificada «Movimientos registrados» con
- * cargas de combustible y gastos.
+ * Pantalla «Mis gastos» (S10): cabecera con período y acción principal, filtros combinables por
+ * rango de fechas inclusivo, categoría/concepto y método de pago, resumen de los movimientos
+ * filtrados y lista unificada «Movimientos registrados» con cargas de combustible y gastos.
  *
- * En móvil la cabecera es fija con volver, la acción principal vive al pie y el listado toma el
- * formato de dos líneas; en escritorio el resumen va a la izquierda y la lista a la derecha. El
- * modal «Anotar gasto en flete» crea y edita gastos, y eliminarlos pregunta con `ConfirmDialog`.
- * Los gastos y los fletes del selector se leen de la API, preservando las categorías, los filtros
- * por categoría o método de pago y la fecha efectiva de los gastos.
+ * Los filtros parten en el mes calendario local actual y «Limpiar filtros» vuelve a ese valor por
+ * defecto: así la lista, el resumen y el total de litros miran el mismo período y el resumen
+ * mensual nunca contradice una lista histórica. Los filtros se combinan entre sí; el rango de
+ * fechas incluye ambos bordes y, sin rango, también se listan los movimientos sin fecha.
+ *
+ * En móvil la cabecera es fija con volver y la acción principal vive al pie; en escritorio el
+ * resumen va a la izquierda y la lista a la derecha. El modal «Anotar gasto en flete» crea y
+ * edita gastos, y eliminarlos pregunta con `ConfirmDialog`.
  */
 export function ExpensesScreen() {
   const tripsQuery = useTripsQuery()
@@ -71,12 +108,13 @@ export function ExpensesScreen() {
   const trips = tripsQuery.data ?? noTrips
   const expenses = expensesQuery.data ?? noExpenses
   const { saveExpense, deleteExpense } = useExpenseCommands(trips)
+  const defaultFilters = defaultExpenseFilters()
 
   // Los gastos y los fletes llegan de la API después del primer render; la caché compartida los
   // reutiliza al volver. Un fallo requerido sin datos en caché muestra el aviso con reintento
   // en vez del resumen en cero o el estado vacío; la cabecera y las acciones siguen usables.
   const loading = !loadError.failed && (tripsQuery.isPending || expensesQuery.isPending)
-  const [filter, setFilter] = useState<MovementFilter>('all')
+  const [filters, setFilters] = useState<ExpenseFilters>(defaultFilters)
   const [dialogTarget, setDialogTarget] = useState<DialogTarget | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [dialogError, setDialogError] = useState<string | null>(null)
@@ -84,13 +122,18 @@ export function ExpensesScreen() {
 
   const movements = useMemo(() => movementsOf(trips, expenses), [trips, expenses])
   const visibleMovements = useMemo(
-    () => filterMovements(movements, filter),
-    [movements, filter],
+    () => filterMovementsWithFilters(movements, filters),
+    [movements, filters],
   )
-  const summary = useMemo(() => monthlySummaryOf(trips, expenses), [trips, expenses])
+  const summary = useMemo(
+    () => expenseSummaryOf(trips, expenses, filters),
+    [trips, expenses, filters],
+  )
   const countLabel = countLabelOf(visibleMovements.length)
   const currentPeriod = formatMonthYear()
-  const desktopSubtitle = desktopSubtitleOf(formatMonthYearLower())
+  const filtersAreDefault = isDefaultExpenseFilters(filters)
+  const desktopSubtitle = desktopSubtitleOf(filters, defaultFilters)
+  const scopeText = filterScopeTextOf(filters, defaultFilters)
 
   const editingExpense =
     dialogTarget?.mode === 'edit'
@@ -185,35 +228,17 @@ export function ExpensesScreen() {
             <span>Anotar gasto en flete</span>
           </button>
         </div>
-
-        <div
-          role="group"
-          aria-label="Filtrar gastos"
-          className="flex items-center gap-2 overflow-x-auto"
-        >
-          {movementFilters.map((value) => {
-            const selected = filter === value
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setFilter(value)}
-                className={cn(
-                  'inline-flex min-h-12 shrink-0 items-center justify-center rounded-full px-3 text-xs font-medium transition-colors',
-                  selected
-                    ? 'bg-blue-600 text-white'
-                    : 'border border-gray-300 bg-white text-gray-600 hover:bg-gray-50',
-                )}
-              >
-                {movementFilterLabels[value]}
-              </button>
-            )
-          })}
-        </div>
       </header>
 
-      <div className="px-4 pb-24 pt-4 lg:px-0 lg:pb-0 lg:pt-6">
+      <div className="flex flex-col gap-4 px-4 pb-24 pt-4 lg:gap-6 lg:px-0 lg:pb-0 lg:pt-6">
+        <ExpenseFilterPanel
+          filters={filters}
+          isDefault={filtersAreDefault}
+          scopeText={scopeText}
+          onChange={setFilters}
+          onClear={() => setFilters(defaultFilters)}
+        />
+
         {loading ? (
           <LoadingState label="Cargando gastos" />
         ) : loadError.failed ? (
@@ -226,7 +251,17 @@ export function ExpensesScreen() {
         ) : (
           <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
             <div className="lg:col-span-4">
-              <MonthlySummaryCard summary={summary} />
+              <MonthlySummaryCard
+                summary={summary}
+                totalLabel={
+                  filtersAreDefault
+                    ? monthlySummaryLabels.totalSpent
+                    : 'Total gastado con filtros'
+                }
+                ariaLabel={
+                  filtersAreDefault ? 'Resumen mensual' : 'Resumen de gastos filtrados'
+                }
+              />
             </div>
 
             <section

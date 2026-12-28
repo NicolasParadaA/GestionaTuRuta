@@ -23,7 +23,7 @@ type Props = {
   onChange: (expenses: Expense[]) => void
   /** La identidad del flete al que pertenecen los gastos nuevos de esta lista. */
   tripId: string
-  /** La fecha del flete, que es la propuesta para los gastos que no tienen fecha propia. */
+  /** La fecha de entrega del flete, propuesta para los gastos sin fecha propia (S10). */
   tripDate: string
   readOnly?: boolean
 }
