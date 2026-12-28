@@ -20,6 +20,7 @@ const main = (page: Page) => page.getByRole('main')
 const tripBase = {
   id: 'con-registros',
   date: '2026-12-15',
+  deliveryDate: '2026-12-15',
   guide: '4825',
   origin: 'Maipú',
   destination: 'Rancagua',
@@ -220,12 +221,17 @@ test('en escritorio las filas de Gasto y Abono son condensadas con título, aria
   await expect(main(page).getByRole('button', { name: 'Agregar otro gasto', exact: true })).toHaveCount(0)
   await expect(main(page).getByRole('button', { name: 'Agregar otro abono', exact: true })).toHaveCount(0)
 
-  // La fecha del viaje actualiza el título de las filas sin fecha propia y conserva las guardadas.
+  // La fecha de entrega actualiza el título de los gastos sin fecha propia; la de inicio hace lo
+  // mismo con los abonos sin fecha propia (S10). Las fechas guardadas no se tocan.
   await page.getByLabel('Fecha', { exact: true }).fill('2026-12-20')
+  await expect(firstExpense.getByText('Gasto 1 · 15-12-2026', { exact: true })).toBeVisible()
   await expect(secondExpense.getByText('Gasto 2 · 10-12-2026', { exact: true })).toBeVisible()
-  await expect(main(page).getByText('Gasto 1 · 20-12-2026', { exact: true })).toBeVisible()
   await expect(secondAdvance.getByText('Abono 2 · 13-12-2026', { exact: true })).toBeVisible()
   await expect(main(page).getByText('Abono 1 · 20-12-2026', { exact: true })).toBeVisible()
+
+  await page.getByLabel('Fecha de entrega', { exact: true }).fill('2026-12-20')
+  await expect(main(page).getByText('Gasto 1 · 20-12-2026', { exact: true })).toBeVisible()
+  await expect(secondExpense.getByText('Gasto 2 · 10-12-2026', { exact: true })).toBeVisible()
 })
 
 test('sin window.matchMedia el formulario del flete cae al layout móvil sin romperse', async ({

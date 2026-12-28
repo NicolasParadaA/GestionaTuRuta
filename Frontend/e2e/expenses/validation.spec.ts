@@ -31,10 +31,13 @@ const otherTripOption = 'Flete del 20 de junio de 2026'
 /** Una fecha propia del gasto, distinta de la del flete, para ver que deja de seguirla. */
 const ownDate = '2026-06-18'
 
+/** Mediodía del 15 de junio de 2026: junio es el mes actual de las pruebas con fechas de junio. */
+const juneNow = new Date(2026, 5, 15, 12, 0, 0)
+
 test('guardar un gasto sin monto lo deja por completar, no como cero', async ({ page, request }) => {
   await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: legacyTripId, date: tripDate }),
-  ])
+  ], undefined, { now: juneNow })
   await page.goto('/gastos')
   await createExpense(page, { date: '2026-06-14', concept: 'Peaje', amount: '' })
 
@@ -108,9 +111,19 @@ test('un gasto hereda la fecha del viaje, sigue la del nuevo flete y conserva su
   request,
 }) => {
   await seedApiTripsWithExpenses(page, request, [
-    seedTrip({ id: legacyTripId, date: tripDate, destination: 'Rancagua' }),
-    seedTrip({ id: otherTripId, date: '2026-06-20', destination: 'Talca' }),
-  ])
+    seedTrip({
+      id: legacyTripId,
+      date: tripDate,
+      deliveryDate: tripDate,
+      destination: 'Rancagua',
+    }),
+    seedTrip({
+      id: otherTripId,
+      date: '2026-06-20',
+      deliveryDate: '2026-06-20',
+      destination: 'Talca',
+    }),
+  ], undefined, { now: juneNow })
 
   await page.goto('/gastos')
   const dialog = await openCreateExpense(page)

@@ -4,8 +4,8 @@ import type { Page } from '../fixtures'
 export const fixedNow = new Date(2026, 11, 15, 12, 0, 0)
 
 /** Instala el reloj de Playwright antes de cargar la aplicación. */
-export async function installClock(page: Page): Promise<void> {
-  await page.clock.install({ time: fixedNow })
+export async function installClock(page: Page, time: Date = fixedNow): Promise<void> {
+  await page.clock.install({ time })
 }
 
 /** «Diciembre» para el mes local fijado. */

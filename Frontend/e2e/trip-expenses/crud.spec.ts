@@ -54,14 +54,28 @@ const advance = { concept: 'Peaje y petróleo', amount: '150000' } as const
 /** La identidad del flete sembrado en la API que abre el editor. */
 const localTripId = 'flete-local-1'
 
+/** Mediodía del 15 de junio de 2026: junio es el mes actual de estas pruebas. */
+const juneNow = new Date(2026, 5, 15, 12, 0, 0)
+
 /** Abre el editor de un flete sembrado en la API. */
 const openSeededEditor = (page: Page): Promise<void> => openTripEditor(page, localTripId)
 
 /** Siembra un flete de la API sin registros y abre su editor, listo para anotar gastos. */
 async function openSavedTrip(page: Page, request: APIRequestContext): Promise<void> {
-  await seedApiTripsWithExpenses(page, request, [
-    seedTrip({ id: localTripId, date: trip.date, destination: trip.destination }),
-  ])
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
+      seedTrip({
+        id: localTripId,
+        date: trip.date,
+        deliveryDate: trip.date,
+        destination: trip.destination,
+      }),
+    ],
+    undefined,
+    { now: juneNow },
+  )
   await openSeededEditor(page)
   await expandSection(page, '+ Gasto')
 }

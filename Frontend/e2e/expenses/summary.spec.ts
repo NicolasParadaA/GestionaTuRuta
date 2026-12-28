@@ -20,6 +20,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
   const decTrip = seedTrip({
     id: 'diciembre',
     date: '2026-12-10',
+    deliveryDate: '2026-12-10',
     origin: 'Santiago',
     destination: 'Temuco',
     fuelLoads: [
@@ -34,6 +35,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
   const decStartTrip = seedTrip({
     id: 'diciembre-inicio',
     date: '2026-12-01',
+    deliveryDate: '2026-12-01',
     origin: 'Valparaíso',
     destination: 'Santiago',
     fuelLoads: [
@@ -44,6 +46,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
   const novTrip = seedTrip({
     id: 'noviembre',
     date: '2026-11-30',
+    deliveryDate: '2026-11-30',
     origin: 'Rancagua',
     destination: 'Talca',
     fuelLoads: [
@@ -54,6 +57,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
   const janTrip = seedTrip({
     id: 'enero',
     date: '2027-01-01',
+    deliveryDate: '2027-01-01',
     origin: 'Talca',
     destination: 'Concepción',
     fuelLoads: [
@@ -147,6 +151,7 @@ test('el agregado de litros de Mis gastos usa el mes actual y redondea una sola 
   const decTrip = seedTrip({
     id: 'litros-diciembre',
     date: '2026-12-10',
+    deliveryDate: '2026-12-10',
     origin: 'Santiago',
     destination: 'Temuco',
     fuelLoads: [
@@ -157,6 +162,7 @@ test('el agregado de litros de Mis gastos usa el mes actual y redondea una sola 
   const novTrip = seedTrip({
     id: 'litros-noviembre',
     date: '2026-11-30',
+    deliveryDate: '2026-11-30',
     origin: 'Rancagua',
     destination: 'Talca',
     fuelLoads: [
