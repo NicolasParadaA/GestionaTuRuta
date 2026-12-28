@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from './fixtures'
 import { seedExpensesViaApi } from './apiExpenses'
 import { seedTripsViaApi } from './apiTrips'
-import { seedExpense, selectTripTab } from './support'
+import { openTripCard, seedExpense, selectTripTab } from './support'
 
 /**
  * Historia 4 — Saldo del flete (`plan.md`, «Historia 4»).
@@ -82,6 +82,7 @@ test('el saldo de un flete es sus abonos menos sus gastos', async ({ page, reque
 
   const row = onlyRow(page)
   await expect(row).toHaveCount(1)
+  await openTripCard(row)
   await expect(row.getByText('Saldo')).toBeVisible()
   await expect(
     row,
@@ -128,6 +129,7 @@ test('un flete que gastó más de lo abonado muestra el saldo en negativo', asyn
 
   const row = onlyRow(page)
   await expect(row).toHaveCount(1)
+  await openTripCard(row)
   const negative = row.getByText('-$60.000', { exact: true })
   await expect(
     row,
@@ -174,6 +176,7 @@ test('un gasto sin monto cuenta como cero en el saldo', async ({ page, request }
 
   const row = onlyRow(page)
   await expect(row).toHaveCount(1)
+  await openTripCard(row)
   await expect(
     row,
     'el abono y el gasto sin monto cuentan como cero: $300.000 menos $98.000 dejan $202.000',
@@ -187,6 +190,7 @@ test('corregir un monto en el editor cambia el saldo al volver a la lista', asyn
   await page.goto('/fletes')
   const initialRow = onlyRow(page)
   await expect(initialRow).toHaveCount(1)
+  await openTripCard(initialRow)
   await expect(initialRow, 'saldo antes de corregir el gasto: $300.000 menos $98.000').toContainText(
     '$202.000',
   )
@@ -212,6 +216,7 @@ test('corregir un monto en el editor cambia el saldo al volver a la lista', asyn
 
   const updatedRow = onlyRow(page)
   await expect(updatedRow).toHaveCount(1)
+  await openTripCard(updatedRow)
   await expect(
     updatedRow,
     'los $300.000 abonados menos $48.000 gastados dejan $252.000',

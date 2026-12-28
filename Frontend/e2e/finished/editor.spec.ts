@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '../fixtures'
 import {
   group,
+  openTripCard,
   openTripEditor,
   seedApiTripsWithExpenses,
   seedExpense,
@@ -153,6 +154,7 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
   await expect(page).toHaveURL('/fletes')
   const finishedRow = page.getByRole('listitem').filter({ hasText: 'Maipú → Rancagua' })
   await expect(finishedRow.getByText('Terminado', { exact: true })).toBeVisible()
+  await openTripCard(finishedRow)
   await expect(finishedRow.getByRole('link', { name: 'Seguir editando', exact: true })).toHaveCount(0)
 
   // El enlace del título sigue abriendo el flete terminado en solo lectura.
@@ -189,6 +191,7 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
   await expect(page).toHaveURL('/fletes')
   const reopenedRow = page.getByRole('listitem').filter({ hasText: 'Maipú → San Bernardo' })
   await expect(reopenedRow.getByText('Sin terminar', { exact: true })).toBeVisible()
+  await openTripCard(reopenedRow)
   await expect(
     reopenedRow.getByRole('link', { name: 'Seguir editando', exact: true }),
   ).toBeVisible()

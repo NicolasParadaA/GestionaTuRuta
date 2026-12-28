@@ -29,6 +29,8 @@ import { countLabelOf } from './display'
  * separada en dos secciones: «Sin terminar» arriba y «Terminados» al final. Dentro de cada grupo
  * los fletes van de la fecha más reciente a la más antigua, con los sin fecha agrupados al final
  * bajo «Fecha por completar». Cada sección pagina de a 4 cards con su propio estado de página.
+ * Todas las tarjetas parten contraídas; el estado expandido es local de la pantalla y los botones
+ * superiores despliegan o contraen los fletes del filtro actual en ambas secciones y páginas.
  *
  * En móvil muestra cabecera fija con volver, cantidad y chips de filtro, tarjetas apiladas y
  * acceso a la Papelera, sin pie fijo al pie. En escritorio el encabezado se alinea con la página
@@ -56,6 +58,9 @@ export function TripListScreen() {
   const trips = tripsQuery.data ?? noTrips
   const expenses = expensesQuery.data ?? noExpenses
   const [filter, setFilter] = useState<TripFilter>('all')
+  // El detalle expandido vive solo en esta pantalla: parte contraído, no se persiste y cada
+  // tarjeta mantiene su estado aunque cambie el filtro o la página.
+  const [expandedTripIds, setExpandedTripIds] = useState<ReadonlySet<string>>(() => new Set())
   const { trashTrip } = useTrashCommands()
   const [deletingTripId, setDeletingTripId] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -79,6 +84,32 @@ export function TripListScreen() {
   }, [filteredTrips])
   const currentMonthCount = useMemo(() => tripsInCurrentMonthOf(sortedTrips), [sortedTrips])
 
+  const toggleTripExpanded = (tripId: string) => {
+    setExpandedTripIds((previous) => {
+      const next = new Set(previous)
+      if (next.has(tripId)) next.delete(tripId)
+      else next.add(tripId)
+      return next
+    })
+  }
+
+  // Las acciones masivas actúan sobre los fletes del filtro actual, en ambas secciones y páginas.
+  const expandFilteredTrips = () => {
+    setExpandedTripIds((previous) => {
+      const next = new Set(previous)
+      for (const trip of filteredTrips) next.add(trip.id)
+      return next
+    })
+  }
+
+  const collapseFilteredTrips = () => {
+    setExpandedTripIds((previous) => {
+      const next = new Set(previous)
+      for (const trip of filteredTrips) next.delete(trip.id)
+      return next
+    })
+  }
+
   /** Gastos agrupados por flete para no recorrer la lista completa en cada fila. */
   const expensesByTrip = useMemo(() => {
     const byTrip = new Map<string, Expense[]>()
@@ -99,6 +130,8 @@ export function TripListScreen() {
         trip={trip}
         expenses={tripExpenses}
         balance={balanceOf(trip, tripExpenses)}
+        expanded={expandedTripIds.has(trip.id)}
+        onToggle={() => toggleTripExpanded(trip.id)}
         onDelete={() => {
           setDeleteError(null)
           setDeletingTripId(trip.id)
@@ -217,21 +250,43 @@ export function TripListScreen() {
             {tripFilterEmptyMessageOf(filter)}
           </p>
         ) : (
-          <div className="flex flex-col gap-6 lg:gap-8">
-            {groupSections.map(({ key, title, dated: datedTrips, undated: undatedTrips }) => {
-              if (datedTrips.length === 0 && undatedTrips.length === 0) return null
-              return (
-                <TripListSection
-                  key={key}
-                  sectionKey={key}
-                  title={title}
-                  dated={datedTrips}
-                  undated={undatedTrips}
-                  filter={filter}
-                  renderRow={renderRow}
-                />
-              )
-            })}
+          <div className="flex flex-col gap-4 lg:gap-6">
+            <div
+              role="group"
+              aria-label="Acciones de los fletes"
+              className="flex flex-wrap items-center justify-end gap-2"
+            >
+              <button
+                type="button"
+                onClick={expandFilteredTrips}
+                className="inline-flex min-h-12 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 transition-colors hover:bg-gray-50"
+              >
+                Desplegar todo
+              </button>
+              <button
+                type="button"
+                onClick={collapseFilteredTrips}
+                className="inline-flex min-h-12 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 transition-colors hover:bg-gray-50"
+              >
+                Contraer todo
+              </button>
+            </div>
+            <div className="flex flex-col gap-6 lg:gap-8">
+              {groupSections.map(({ key, title, dated: datedTrips, undated: undatedTrips }) => {
+                if (datedTrips.length === 0 && undatedTrips.length === 0) return null
+                return (
+                  <TripListSection
+                    key={key}
+                    sectionKey={key}
+                    title={title}
+                    dated={datedTrips}
+                    undated={undatedTrips}
+                    filter={filter}
+                    renderRow={renderRow}
+                  />
+                )
+              })}
+            </div>
           </div>
         )}
       </div>

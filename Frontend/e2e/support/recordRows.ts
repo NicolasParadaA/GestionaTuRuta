@@ -1,7 +1,16 @@
-import type { Locator, Page } from '../fixtures'
+import { expect, type Locator, type Page } from '../fixtures'
 
 /** Las filas de una lista dentro del contenido principal. */
 export const mainRows = (page: Page): Locator => page.getByRole('main').getByRole('listitem')
+
+/** Abre explícitamente el detalle de una tarjeta de «Mis fletes» antes de inspeccionarla o accionarla. */
+export async function openTripCard(row: Locator): Promise<void> {
+  const toggle = row.getByRole('button', { name: 'Detalles del flete', exact: true })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click()
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+}
 
 /** La tarjeta de una sección del formulario, ubicada por su encabezado. */
 export const card = (page: Page, title: string): Locator =>

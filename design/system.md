@@ -108,8 +108,9 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 ### Tarjetas y secciones
 
-- Mis fletes muestra cada sección («Sin terminar» y «Terminados») con un máximo de 4 cards `article` por página usando PrimeReact `Paginator`, con estado de página independiente por sección, reinicio al cambiar filtro y ajuste a la última página válida; cada card usa PrimeReact `Accordion` (desplegada por defecto) y cada sección muestra un `Divider` de PrimeReact.
-- Tarjeta de flete: `rounded-xl border border-gray-200 bg-white p-4`.
+- Mis fletes muestra cada sección («Sin terminar» y «Terminados») con un máximo de 4 cards `article` por página usando PrimeReact `Paginator`, con estado de página independiente por sección, reinicio al cambiar filtro y ajuste a la última página válida; cada card usa PrimeReact `Accordion` controlado, contraída por defecto, y cada sección muestra un `Divider` de PrimeReact.
+- Arriba de la lista, el grupo «Acciones de los fletes» ofrece botones «Desplegar todo» y «Contraer todo» (`min-h-12`, borde `border-gray-300`, fondo blanco) solo cuando hay fletes filtrados; actúan sobre los fletes del filtro actual en ambas secciones y páginas. En listas vacías, filtradas a cero, cargando o con error no se muestran. El estado expandido es local de la pantalla, parte vacío (todas contraídas) y no se persiste.
+- Tarjeta de flete: `rounded-xl border border-gray-200 bg-white p-4`. Toda la tarjeta (fondo, encabezado y zonas no interactivas) alterna el detalle con clic o toque; los enlaces, botones, campos y el encabezado del `Accordion` ignoran ese clic para no duplicar el toggle ni interferir con su acción. El `article` conserva su semántica sin rol interactivo anidado y el foco visible y el teclado (Enter/Espacio, flechas, Home/End) viven en el encabezado nativo del `Accordion`.
 - Tarjeta de sección del formulario (`TripFormSection`): `rounded-xl border border-gray-200 bg-white p-4 lg:p-6`, con encabezado `text-base font-semibold` e icono PrimeIcons opcional.
 - Bloque anidado (carga, abono, gasto): `rounded-lg border border-gray-200 bg-gray-50 p-3` (`lg:p-2` en escritorio) con leyenda `text-xs font-medium text-gray-600`.
 - Las acciones de agregar son `Button outlined` de PrimeReact (`min-h-12 w-full gap-2`, `lg:min-h-10` en escritorio) con icono `pi pi-plus-circle` y textos del mockup (`Agregar otra carga`, `Agregar otro gasto`, `Agregar otro abono` en móvil; `Agregar gasto`, `Agregar abono` en escritorio).
@@ -161,6 +162,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 - Landmarks y nombres: `nav` «Navegación principal», encabezados `h1` por pantalla, listas etiquetadas y `fieldset`/`legend` por fila.
 - Los enlaces de abrir flete conservan el nombre accesible `Abrir flete <recorrido>`; los accesos de Inicio usan `aria-labelledby`/`aria-describedby`.
+- En «Mis fletes» el encabezado nativo del `Accordion` («Detalles del flete») conserva el foco visible y responde a Enter y Espacio; las tarjetas parten contraídas, el clic en zonas no interactivas alterna su detalle y los controles internos (enlaces, «Eliminar») mantienen su acción independiente.
 - `ConfirmDialog` cubre Cancelar, Escape y clic en el fondo sin borrar; solo la confirmación explícita elimina.
 - El saldo negativo conserva el signo antes de `$` y el color `text-red-600`; los positivos y el cero son neutros.
 - Se respeta `prefers-reduced-motion` con la regla base de `index.css`.

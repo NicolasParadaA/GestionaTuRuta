@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures'
 import {
   installClock,
   mainRows,
+  openTripCard,
   openTripEditor,
   saveTripAndReturnToList,
   seedApiTripsWithExpenses,
@@ -40,6 +41,7 @@ test('Valor del flete se guarda como borrador vacío o cero, alerta su falta y l
 
   const row = mainRows(page).filter({ hasText: 'Maipú → Rancagua' })
   await expect(row).toHaveCount(1)
+  await openTripCard(row)
   const cardAlert = row.getByLabel('Datos obligatorios faltantes')
   await expect(cardAlert).toBeVisible()
   await expect(cardAlert).toHaveClass(/bg-red-50/)
@@ -153,6 +155,7 @@ test('Terminar exige el valor del flete guardado y tarjeta y editor muestran el 
 
   await saveTripAndReturnToList(page)
   const row = mainRows(page).filter({ hasText: 'Maipú → Rancagua' })
+  await openTripCard(row)
   await expect(row.getByLabel('Datos obligatorios faltantes')).toHaveCount(0)
   const cardBreakdown = row.getByRole('region', { name: 'Ganancia del flete' })
   await expect(cardBreakdown).toContainText('$1.000.000')

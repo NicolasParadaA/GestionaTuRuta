@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './fixtures'
 import {
   mainRows,
+  openTripCard,
   openTripEditor,
   saveTripAndReturnToList,
   seedApiTripsWithExpenses,
@@ -43,6 +44,7 @@ test('Nuevo flete permite guardar borrador sin fecha de entrega y luego persiste
 
   const row = mainRows(page).filter({ hasText: 'Maipú → Rancagua' })
   await expect(row).toHaveCount(1)
+  await openTripCard(row)
   await expect(row.getByText('Fecha de entrega', { exact: true })).toBeVisible()
   await expect(row.getByText('Falta especificar', { exact: true })).toBeVisible()
   const cardAlert = row.getByLabel('Datos obligatorios faltantes')
@@ -68,6 +70,7 @@ test('Nuevo flete permite guardar borrador sin fecha de entrega y luego persiste
   await saveTripAndReturnToList(page)
 
   const updatedRow = mainRows(page).filter({ hasText: 'Maipú → Rancagua' })
+  await openTripCard(updatedRow)
   await expect(updatedRow).toContainText('Fecha de entrega')
   await expect(updatedRow).toContainText('15-12-2026')
   await expect(updatedRow.getByText('Falta especificar', { exact: true })).toHaveCount(0)
@@ -192,6 +195,7 @@ test('un flete completado con fecha de entrega histórica null muestra alerta ro
 
   const row = mainRows(page).filter({ hasText: 'Valparaíso → Santiago' })
   await expect(row.getByText('Completado', { exact: true })).toBeVisible()
+  await openTripCard(row)
   await expect(row.getByLabel('Datos obligatorios faltantes')).toBeVisible()
   await expect(row.getByText('Fecha de entrega', { exact: true })).toBeVisible()
   await expect(row.getByText('Falta especificar', { exact: true })).toBeVisible()

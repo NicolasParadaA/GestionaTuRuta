@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures'
 import {
   fuelLoadGroup,
   mainRows,
+  openTripCard,
   openTripEditor,
   saveTripAndReturnToList,
   seedApiTripsWithExpenses,
@@ -91,8 +92,10 @@ test('guardar avance permite una carga con método null y la API conserva el bor
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
   await saveTripAndReturnToList(page)
 
-  const row = mainRows(page).filter({ hasText: 'Falta especificar' })
+  const row = mainRows(page).filter({ hasText: 'Maipú → Rancagua' })
   await expect(row).toHaveCount(1)
+  await openTripCard(row)
+  await expect(mainRows(page).filter({ hasText: 'Falta especificar' })).toHaveCount(1)
   const stored = (await (await request.get(`/trips/${tripId}`)).json()) as {
     finished: boolean
     fuelLoads: readonly { paymentMethod: string | null }[]
@@ -181,6 +184,7 @@ test('una carga histórica sin método muestra Falta especificar y el aviso de D
   await page.goto('/fletes')
   const row = mainRows(page).filter({ hasText: 'Valparaíso → Santiago' })
   await expect(row).toHaveCount(1)
+  await openTripCard(row)
   const cardAlert = row.getByLabel('Datos obligatorios faltantes')
   await expect(cardAlert).toHaveClass(/bg-red-50/)
   await expect(cardAlert).toContainText('Método de pago')

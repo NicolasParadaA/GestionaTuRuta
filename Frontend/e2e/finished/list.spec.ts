@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../fixtures'
-import { boxOf, mainRows, seedApiTripsWithExpenses, seedTrip } from '../support'
+import { boxOf, mainRows, openTripCard, seedApiTripsWithExpenses, seedTrip } from '../support'
 
 /**
  * S3 — indicadores de terminado en «Mis fletes» y «Seguir editando» para todo flete sin terminar.
@@ -55,6 +55,7 @@ test('Mis fletes muestra rojo sin terminar y verde terminado, con Seguir editand
 
   for (const { id, route } of unfinished) {
     const row = rowWith(page, route)
+    await openTripCard(row)
     const indicator = row.getByText('Sin terminar', { exact: true })
     await expect(indicator).toBeVisible()
     await expect(indicator.locator('..')).toHaveClass(/text-red-700/)
@@ -68,6 +69,7 @@ test('Mis fletes muestra rojo sin terminar y verde terminado, con Seguir editand
   }
 
   const finishedRow = rowWith(page, 'Terminado → Sur')
+  await openTripCard(finishedRow)
   const finishedIndicator = finishedRow.getByText('Terminado', { exact: true })
   await expect(finishedIndicator).toBeVisible()
   await expect(finishedIndicator.locator('..')).toHaveClass(/text-green-700/)

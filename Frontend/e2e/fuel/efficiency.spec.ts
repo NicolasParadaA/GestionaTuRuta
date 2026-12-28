@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures'
 import {
   fuelLoadGroup,
+  openTripCard,
   seedApiTripsWithExpenses,
   seedTrip,
   selectTripTab,
@@ -145,6 +146,7 @@ test('avisar no hay registro de cargas o carga incompleta sin km/L cuando no hay
   await page.goto('/fletes')
   const cards = page.getByRole('main').getByRole('listitem')
   const cardWithoutLoads = cards.filter({ hasText: 'Rancagua' })
+  await openTripCard(cardWithoutLoads)
   await expect(
     cardWithoutLoads.getByText('Rendimiento: no hay registro de cargas', { exact: true }),
   ).toBeVisible()
@@ -152,6 +154,7 @@ test('avisar no hay registro de cargas o carga incompleta sin km/L cuando no hay
   await expect(cardWithoutLoads.getByText('carga incompleta', { exact: true })).toHaveCount(0)
 
   const cardIncomplete = cards.filter({ hasText: 'Talca' })
+  await openTripCard(cardIncomplete)
   await expect(cardIncomplete.getByText('carga incompleta', { exact: true })).toBeVisible()
   await expect(
     cardIncomplete.getByText('Rendimiento: no hay registro de cargas', { exact: true }),

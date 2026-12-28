@@ -140,6 +140,10 @@ Cada flete guarda un estado `finished` (falso por defecto). En «Mis fletes» la
 
 La API expone `PUT /trips/:id/finished` con `{ "finished": boolean }` y, mientras el flete está terminado, responde `409 {"error":{"message":"Trip is finished"}}` ante cambios en el flete o en sus gastos (incluidos los cambios desde «Mis gastos», donde además se deshabilitan los controles de gastos de un flete terminado).
 
+### Lista «Mis fletes»
+
+«Mis fletes» separa «Sin terminar» y «Terminados» en dos columnas independientes en escritorio (orden lineal en móvil), con 4 cards por página, paginador propio por sección y un `Divider` de PrimeReact. Todas las tarjetas parten contraídas; el detalle se abre o cierra con clic o toque en la tarjeta o con el encabezado nativo del `Accordion` (Enter/Espacio), y los botones superiores «Desplegar todo» / «Contraer todo» actúan sobre los fletes del filtro actual en ambas secciones y páginas. El estado expandido vive solo en la pantalla y no se persiste; los enlaces, botones y campos internos conservan su acción sin duplicar el toggle.
+
 ### Papelera y retención de 30 días
 
 Eliminar un flete desde «Mis fletes» pide confirmación y lo mueve a la papelera junto con sus gastos, cargas de combustible y abonos; nada se borra físicamente en ese momento. Las lecturas y escrituras activas (`GET /trips`, `GET /trips/:id`, `PUT /trips/:id`, `PUT /trips/:id/finished`, `PUT /trips/:id/expenses` y `GET /expenses`) ocultan los fletes en papelera y sus gastos, y `POST /trips` con el id de un flete en papelera responde `409` sin resucitarlo. `PUT /expenses` conserva los gastos en papelera y solo reescribe los activos; rechaza con `404 {"error":{"message":"Trip not found"}}` cualquier gasto resultante cuyo `tripId` no sea un flete activo (inexistente o en papelera) y responde `409 {"error":{"message":"Expense id belongs to another trip"}}` si un id entrante coincide con un gasto oculto o en papelera, sin modificar datos en ambos casos.

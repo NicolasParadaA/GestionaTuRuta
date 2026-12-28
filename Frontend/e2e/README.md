@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **233 tests across 61 spec files**. Pure domain rules live separately
+The E2E suite currently has **241 tests across 62 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -125,9 +125,15 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   desktop subtitle), `layout.spec.ts` (desktop header with Papelera and no Nuevo flete CTA, and
   48 px mobile header/Papelera without local fletes tabs), `pagination-accordion.spec.ts` (S3:
   at most 4 `article` cards per page in both sections with independent PrimeReact Paginator state,
-  pagination returning to the top of the screen, filter reset/count clamp, default-expanded
-  Accordion collapse/expand, independent desktop columns with linear mobile order, 48 px
-  targets, and PrimeReact Divider visible in each section).
+  pagination returning to the top of the screen, filter reset/count clamp, default-collapsed
+  controlled Accordion with explicit open to inspect details, independent desktop columns with
+  linear mobile order, 48 px targets, and PrimeReact Divider visible in each section), and
+  `collapse-controls.spec.ts` (S11: all cards start collapsed with no persisted state, card
+  click/tap opens and closes details on desktop and mobile, top «Desplegar todo» / «Contraer todo»
+  apply to the filtered trips across both sections and pages without overriding per-card state,
+  native Accordion Enter/Space with visible focus and `article` semantics, independent links and
+  delete without double toggles, and no bulk controls in empty, filtered-empty, loading or error
+  states).
 - **Fuel, advances and trip expenses**: `fuel/` splits CRUD, payment method draft/terminate
   rules with historical missing-data warnings, efficiency UI, liters precision and validation
   and seeds fuel loads through the API; `advances/` splits CRUD and validation/edge cases and
@@ -192,6 +198,9 @@ npm test
 
 - **One test = one observable rule**, named after the expected behavior. Keep assertions focused
   on what the driver sees (accessible labels, roles, visible text, URLs) or on the HTTP contract.
+- **Trip cards start collapsed.** Tests that inspect or act on a trip card's detail call
+  `openTripCard(row)` from `support/` before asserting hidden details or clicking contained
+  actions; the Accordion header and route link stay visible without opening.
 - **Organize by functionality, not by test level.** Files under a feature folder (`expenses/`,
   `trip-list/`, `fuel/`, …) group one screen or capability; `behavior` and `layout` specs are
   separate. Prefer 100–300 lines per file and split when a file mixes more than one capability.

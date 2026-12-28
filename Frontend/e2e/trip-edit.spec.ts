@@ -1,5 +1,10 @@
 import { expect, test, type Page } from './fixtures'
-import { openTripEditor, saveTripAndReturnToList, seedApiTripsWithExpenses } from './support'
+import {
+  openTripCard,
+  openTripEditor,
+  saveTripAndReturnToList,
+  seedApiTripsWithExpenses,
+} from './support'
 
 /**
  * P6b (CA3, segunda mitad): completar o corregir un flete guardado conserva sus otros datos
@@ -83,6 +88,7 @@ test('corregir un flete guardado conserva sus otros datos, sin duplicarlo y tras
   await expect(rows).toHaveCount(1)
   const row = rows.first()
   await expect(row).toContainText(`Maipú → ${correctedDestination}`)
+  await openTripCard(row)
   await expect(row).toContainText(saved.product)
 
   // La API guardó el cambio en el mismo flete.

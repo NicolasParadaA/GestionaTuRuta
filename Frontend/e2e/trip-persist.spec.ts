@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures'
+import { openTripCard } from './support'
 
 /**
  * P3 (CA2): recargar la aplicación conserva los fletes guardados y sus datos.
@@ -33,6 +34,7 @@ test('Crear un flete lo muestra en Mis fletes y sigue ahí tras recargar', async
 
   const trip = trips.first()
   await expect(trip).toBeVisible()
+  await openTripCard(trip)
 
   for (const value of ['Maipú', 'Rancagua', '28,00 toneladas']) {
     await expect(trip, `dato «${value}» antes de recargar`).toContainText(value)
@@ -43,6 +45,7 @@ test('Crear un flete lo muestra en Mis fletes y sigue ahí tras recargar', async
   await expect(page).toHaveURL('/fletes')
   await expect(trips).toHaveCount(1)
   await expect(trip).toBeVisible()
+  await openTripCard(trip)
 
   for (const value of ['Maipú', 'Rancagua', '28,00 toneladas']) {
     await expect(trip, `dato «${value}» después de recargar`).toContainText(value)

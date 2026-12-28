@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from './fixtures'
-import { seedApiTripsWithExpenses, seedTrip } from './support'
+import { openTripCard, seedApiTripsWithExpenses, seedTrip } from './support'
 
 /**
  * S3: el peso se edita en toneladas y se muestra siempre en toneladas con dos decimales es-CL.
@@ -30,6 +30,7 @@ async function saveTripWithTypedWeight(page: Page, typed: string): Promise<Locat
 
   const trip = trips.first()
   await expect(trip).toBeVisible()
+  await openTripCard(trip)
   return trip
 }
 
@@ -114,6 +115,7 @@ test('editar otro dato preserva el peso crudo guardado aunque la pantalla lo mue
   await expect(page).toHaveURL('/fletes')
 
   const row = page.getByRole('listitem').first()
+  await openTripCard(row)
   await expect(row).toContainText('28,13 toneladas')
 
   const storedResponse = await request.get(`/trips/${tripId}`)
@@ -162,5 +164,7 @@ test('rechazar un peso negativo o inválido sin guardar y conservar el valor ant
 
   const storedResponse = await request.get(`/trips/${trip.id}`)
   expect(((await storedResponse.json()) as { weight: number }).weight).toBe(30500)
-  await expect(page.getByRole('listitem').first()).toContainText('30,50 toneladas')
+  const updatedRow = page.getByRole('listitem').first()
+  await openTripCard(updatedRow)
+  await expect(updatedRow).toContainText('30,50 toneladas')
 })

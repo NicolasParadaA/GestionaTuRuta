@@ -3,6 +3,7 @@ import {
   boxOf,
   expectMinTouchTarget,
   mainRows,
+  openTripCard,
   seedApiTripsWithExpenses,
   seedTrip,
 } from '../support'
@@ -77,13 +78,17 @@ test('al cerrar un flete solo sube el siguiente de su columna y en móvil se con
   expect(third.x).toBeGreaterThan(first.x)
   expect(fourth.x).toBe(third.x)
   const toggle = cards.first().getByRole('button', { name: 'Detalles del flete' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await toggle.click()
-  await expect(cards.first().getByRole('link', { name: 'Seguir editando' })).toBeHidden()
-  const [closed, next, ...right] = await positions()
-  expect(next.y).toBeLessThan(second.y)
-  expect(next.y - closed.bottom).toBe(second.y - first.bottom)
-  expect(right).toEqual([third, fourth])
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(cards.first().getByRole('link', { name: 'Seguir editando' })).toBeVisible()
+  const [openFirst, openSecond, openThird, openFourth] = await positions()
+  expect(openFirst.bottom).toBeGreaterThan(first.bottom)
+  expect(openSecond.y).toBeGreaterThan(second.y)
+  expect([openThird, openFourth]).toEqual([third, fourth])
   await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(cards.first().getByRole('link', { name: 'Seguir editando' })).toHaveCount(0)
   await expect.poll(positions).toEqual([first, second, third, fourth])
 
   await page.setViewportSize({ width: 390, height: 844 })
@@ -217,6 +222,7 @@ test('el filtro reinicia la página de cada sección y al reducir la cantidad se
   // En la página 2, borrar un flete mantiene la página mientras sigue siendo válida.
   await unfinishedPager.getByRole('button', { name: 'Página siguiente' }).click()
   const rowToDelete = mainRows(page).filter({ hasText: 'SinUno5 → Norte' })
+  await openTripCard(rowToDelete)
   await rowToDelete.getByRole('button', { name: 'Eliminar', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '¿Eliminar este flete?' })
   await expect(dialog).toBeVisible()
@@ -226,6 +232,7 @@ test('el filtro reinicia la página de cada sección y al reducir la cantidad se
 
   // Al quedar 4 fletes, la página 2 deja de existir y el paginador desaparece.
   const lastRow = mainRows(page).filter({ hasText: 'SinUno6 → Norte' })
+  await openTripCard(lastRow)
   await lastRow.getByRole('button', { name: 'Eliminar', exact: true }).click()
   const lastDialog = page.getByRole('dialog', { name: '¿Eliminar este flete?' })
   await expect(lastDialog).toBeVisible()
@@ -237,7 +244,7 @@ test('el filtro reinicia la página de cada sección y al reducir la cantidad se
   ).toHaveCount(0)
 })
 
-test('las cards se contraen y despliegan con PrimeReact Accordion por defecto desplegadas', async ({
+test('las cards inician contraídas y se despliegan con el Accordion nativo de PrimeReact', async ({
   page,
   request,
 }) => {
@@ -274,40 +281,42 @@ test('las cards se contraen y despliegan con PrimeReact Accordion por defecto de
   })
   await expect(openRow.locator('.p-accordion')).toHaveCount(1)
   await expect(finishedRow.locator('.p-accordion')).toHaveCount(1)
-  await expect(openToggle).toHaveAttribute('aria-expanded', 'true')
-  await expect(finishedToggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(openToggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(finishedToggle).toHaveAttribute('aria-expanded', 'false')
   await expectMinTouchTarget(openToggle)
   await expectMinTouchTarget(finishedToggle)
 
-  // Por defecto las cards están desplegadas: el contenido y las acciones siguen visibles.
+  // Por defecto las cards están contraídas: el detalle no está montado y el encabezado sigue visible.
+  await expect(
+    openRow.getByRole('link', { name: 'Seguir editando', exact: true }),
+  ).toHaveCount(0)
+  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0)
+  await expect(openRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
+  await expect(finishedRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
+
+  await openToggle.click()
+  await expect(openToggle).toHaveAttribute('aria-expanded', 'true')
   await expect(
     openRow.getByRole('link', { name: 'Seguir editando', exact: true }),
   ).toBeVisible()
-  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible()
+  // La otra card conserva su estado contraído.
+  await expect(finishedToggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0)
 
   await openToggle.click()
   await expect(openToggle).toHaveAttribute('aria-expanded', 'false')
   await expect(
     openRow.getByRole('link', { name: 'Seguir editando', exact: true }),
   ).toHaveCount(0)
-  // El encabezado con el enlace para abrir el flete sigue disponible al contraer.
   await expect(openRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
-  // La otra card conserva su estado desplegado.
-  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible()
 
-  await openToggle.click()
-  await expect(openToggle).toHaveAttribute('aria-expanded', 'true')
-  await expect(
-    openRow.getByRole('link', { name: 'Seguir editando', exact: true }),
-  ).toBeVisible()
-
-  await finishedToggle.click()
-  await expect(finishedToggle).toHaveAttribute('aria-expanded', 'false')
-  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0)
-  await expect(finishedRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
   await finishedToggle.click()
   await expect(finishedToggle).toHaveAttribute('aria-expanded', 'true')
   await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible()
+  await expect(finishedRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
+  await finishedToggle.click()
+  await expect(finishedToggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0)
 })
 
 test('ambas secciones muestran un Divider de PrimeReact como separador visible', async ({

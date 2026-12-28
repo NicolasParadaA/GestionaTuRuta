@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures'
+import { openTripCard } from './support'
 
 /**
  * P2 (CA1): guardar un flete a medio completar muestra en «Mis fletes» los datos ingresados.
@@ -30,6 +31,7 @@ test('guardar un flete a medio completar muestra los datos ingresados', async ({
 
   const trip = trips.first()
   await expect(trip).toBeVisible()
+  await openTripCard(trip)
 
   for (const value of ['Maipú', 'Rancagua', 'ca-24 Asfalto', '28,00 toneladas']) {
     await expect(trip, `dato «${value}»`).toContainText(value)

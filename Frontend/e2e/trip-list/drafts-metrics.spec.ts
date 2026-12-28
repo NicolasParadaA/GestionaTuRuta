@@ -4,6 +4,7 @@ import {
   currentMonthDate,
   currentPeriodLower,
   mainRows,
+  openTripCard,
   seedApiTripsWithExpenses,
   seedTrip,
   todayAt,
@@ -33,6 +34,7 @@ test('un borrador muestra faltantes, tiempo guardado y «Seguir editando»', asy
   await page.goto('/fletes')
 
   const row = rowWith(page, 'Maipú → Destino por completar')
+  await openTripCard(row)
   await expect(row).toContainText('ca-24 Asfalto')
   await expect(row.getByText('Faltan combustible y gastos', { exact: true })).toBeVisible()
   await expect(row.getByText('Guardado Hoy 14:20', { exact: true })).toBeVisible()
@@ -80,9 +82,11 @@ test('el aviso del borrador marca la falta de combustible cuando hay gasto', asy
   await page.goto('/fletes')
 
   const withExpense = rowWith(page, 'ConGasto → Destino por completar')
+  await openTripCard(withExpense)
   await expect(withExpense.getByText('Falta combustible', { exact: true })).toBeVisible()
 
   const withoutRecords = rowWith(page, 'SinRegistros → Destino por completar')
+  await openTripCard(withoutRecords)
   await expect(withoutRecords.getByText('Faltan combustible y gastos', { exact: true })).toBeVisible()
 })
 
@@ -101,6 +105,7 @@ test('un borrador legado sin updatedAt conserva «Seguir editando» sin inventar
   await page.goto('/fletes')
 
   const row = rowWith(page, 'Maipú → Destino por completar')
+  await openTripCard(row)
   await expect(row.getByRole('link', { name: 'Seguir editando', exact: true })).toBeVisible()
   await expect(row.getByText(/^Guardado /)).toHaveCount(0)
 })
@@ -162,6 +167,7 @@ test('un flete en curso muestra Diésel, Gastos, Abonos, km y saldo con los gast
 
   const row = rowWith(page, 'Santiago → Temuco')
   await expect(mainRows(page)).toHaveCount(2)
+  await openTripCard(row)
   await expect(row).toContainText('ca-24 Asfalto · 18,50 toneladas · 412 km')
   await expect(row.getByText('En ruta', { exact: true })).toBeVisible()
 

@@ -4,6 +4,7 @@ import {
   boxOf,
   expectMinTouchTarget,
   mainRows,
+  openTripCard,
   seedApiTripsWithExpenses,
   seedExpense,
   seedTrip,
@@ -56,6 +57,7 @@ test('eliminar un flete pide confirmación y cancelar conserva el flete y sus ga
   await page.goto('/fletes')
 
   const row = mainRows(page).filter({ hasText: 'Maipú → Rancagua' })
+  await openTripCard(row)
   await row.getByRole('button', { name: 'Eliminar', exact: true }).click()
 
   const dialog = page.getByRole('dialog', { name: '¿Eliminar este flete?' })
@@ -87,10 +89,9 @@ test('confirmar la eliminación quita el flete de Mis fletes y su gasto de Mis g
   )
   await page.goto('/fletes')
 
-  await mainRows(page)
-    .filter({ hasText: 'Maipú → Rancagua' })
-    .getByRole('button', { name: 'Eliminar', exact: true })
-    .click()
+  const row = mainRows(page).filter({ hasText: 'Maipú → Rancagua' })
+  await openTripCard(row)
+  await row.getByRole('button', { name: 'Eliminar', exact: true }).click()
 
   const dialog = page.getByRole('dialog', { name: '¿Eliminar este flete?' })
   await dialog.getByRole('button', { name: 'Sí, eliminar flete', exact: true }).click()

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { seedApiTripsWithExpenses, seedTrip } from './support'
+import { openTripCard, seedApiTripsWithExpenses, seedTrip } from './support'
 
 /**
  * P6a (CA3, primera mitad): abrir un flete guardado muestra el formulario con sus datos.
@@ -30,6 +30,7 @@ test('crear un flete lo muestra en Mis fletes con su enlace al editor por id', a
   await expect(trips).toHaveCount(1)
 
   const trip = trips.first()
+  await openTripCard(trip)
   await expect(trip).toContainText('Maipú → Rancagua')
   await expect(trip).toContainText('ca-24 Asfalto')
   await expect(trip).toContainText('28,00 toneladas')

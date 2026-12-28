@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '../fixtures'
 import {
   installClock,
+  openTripCard,
   seedApiTripsWithExpenses,
   seedTrip,
   selectTripStep,
@@ -80,6 +81,7 @@ test('Datos del flete muestra las etiquetas y placeholders exactos y conserva el
   await expect(page).toHaveURL('/fletes')
   const trip = page.getByRole('listitem').first()
   await expect(trip).toContainText('Maipú → Rancagua')
+  await openTripCard(trip)
   await expect(trip).toContainText('ca-24 Asfalto')
   await expect(trip).toContainText('15-12-2026')
 })

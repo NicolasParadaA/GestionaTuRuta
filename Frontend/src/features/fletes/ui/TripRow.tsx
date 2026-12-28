@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, type MouseEvent } from 'react'
 import { Accordion, AccordionTab } from 'primereact/accordion'
 import { Link } from 'react-router'
 import { formatSavedTime, formatShortDate } from '../../../shared/lib/date'
@@ -19,27 +19,36 @@ import { TripFuelSummary } from './TripFuelSummary'
 import { tripStatusBadgeClass } from './display'
 import { descriptionPartsOf, metaOf, routeOf } from './tripRowModel'
 
+const INTERACTIVE_CARD_TARGET =
+  'a, button, input, select, textarea, label, summary, [role="button"], [role="link"], [data-pc-section="header"]'
+
 /**
  * Una tarjeta de «Mis fletes»: estado derivado del contenido, recorrido, descripción breve y la
  * acción principal de la tarjeta (métricas o borrador) sobre el saldo y el resumen de combustible
  * en un área secundaria compacta, para conservar la funcionalidad previa sin alterar el diseño.
  *
- * La fila sigue siendo un `<li>` y el título del recorrido es el enlace «Abrir flete ...» que
+ * La fila conserva el rol `listitem` y el título del recorrido es el enlace «Abrir flete ...» que
  * lleva al editor. El resumen de combustible es el mismo del editor (`TripFuelSummary`).
  *
- * El cuerpo de la card se contrae y despliega con `Accordion` de PrimeReact, por defecto
- * desplegado, para conservar visibles los flujos existentes; el encabezado con el recorrido y el
- * estado queda siempre visible.
+ * El cuerpo de la card se contrae y despliega con `Accordion` controlado de PrimeReact: parte
+ * contraído y el estado expandido lo posee la pantalla. El encabezado con el recorrido y el
+ * estado queda siempre visible. Toda la tarjeta (fondo, encabezado y zonas no interactivas)
+ * alterna el detalle con clic o toque; los enlaces, botones, campos y el encabezado nativo del
+ * Accordion se ignoran para no duplicar el toggle ni interferir con su acción.
  */
 export function TripRow({
   trip,
   expenses,
   balance,
+  expanded,
+  onToggle,
   onDelete,
 }: {
   trip: Trip
   expenses: readonly Expense[]
   balance: number
+  expanded: boolean
+  onToggle: () => void
   onDelete: () => void
 }) {
   const status = tripStatusOf(trip)
@@ -54,6 +63,14 @@ export function TripRow({
   const deliveryDate = hasDeliveryDate(trip) ? formatShortDate(trip.deliveryDate) : ''
   const savedTime = formatSavedTime(trip.updatedAt)
   const editPath = `/fletes/${trip.id}/editar`
+
+  const handleCardClick = (event: MouseEvent<HTMLElement>) => {
+    if (event.defaultPrevented) return
+    const target = event.target
+    if (!(target instanceof Element)) return
+    if (target.closest(INTERACTIVE_CARD_TARGET) !== null) return
+    onToggle()
+  }
 
   const metrics = [
     {
@@ -75,7 +92,10 @@ export function TripRow({
 
   return (
     <div role="listitem">
-      <article className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4">
+      <article
+        className="flex cursor-pointer flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4"
+        onClick={handleCardClick}
+      >
         <header className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-1">
             <span className="text-xs font-medium text-gray-500 tabular-nums">{meta}</span>
@@ -102,7 +122,14 @@ export function TripRow({
           </div>
         </header>
 
-        <Accordion activeIndex={0} className="flex flex-col">
+        <Accordion
+          activeIndex={expanded ? 0 : null}
+          onTabChange={(event) => {
+            const nextExpanded = event.index === 0
+            if (nextExpanded !== expanded) onToggle()
+          }}
+          className="flex flex-col"
+        >
           <AccordionTab
             header={
               <span className="text-xs font-medium text-gray-600">Detalles del flete</span>
