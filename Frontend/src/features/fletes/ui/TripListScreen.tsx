@@ -20,7 +20,6 @@ import {
 } from '../domain/tripStatus'
 import { BackButton } from '../../../shared/ui/BackButton'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
-import { FletesSectionTabs } from './FletesSectionTabs'
 import { TripRow } from './TripRow'
 import { countLabelOf } from './display'
 
@@ -30,11 +29,11 @@ import { countLabelOf } from './display'
  * los fletes van de la fecha más reciente a la más antigua, con los sin fecha agrupados al final
  * bajo «Fecha por completar».
  *
- * En móvil muestra cabecera fija con volver, cantidad, pestañas y chips de filtro y tarjetas
- * apiladas; el único CTA «Nuevo flete» es el de la pestaña superior, sin pie fijo al pie. En
- * escritorio el encabezado se alinea con la página, las tarjetas se reparten en dos columnas y
- * la acción principal vive en el encabezado. Los chips filtran por estado derivado del contenido
- * sin alterar el orden de lectura.
+ * En móvil muestra cabecera fija con volver, cantidad y chips de filtro, tarjetas apiladas y
+ * acceso a la Papelera, sin pie fijo al pie. En escritorio el encabezado se alinea con la página
+ * y conserva el acceso a la Papelera; el alta y la lista se abren desde Inicio. Las tarjetas se
+ * reparten en dos columnas. Los chips filtran por estado derivado del contenido sin alterar el
+ * orden de lectura.
  */
 
 /** Subtítulo dinámico de escritorio con el período local en es-CL y los fletes de ese mes. */
@@ -154,10 +153,6 @@ export function TripListScreen() {
           </div>
         </div>
 
-        <div className="lg:hidden">
-          <FletesSectionTabs />
-        </div>
-
         <div className="hidden items-end justify-between gap-4 lg:flex">
           <div className="flex flex-col gap-1">
             <h1 className="text-2xl font-semibold text-gray-900">Mis fletes</h1>
@@ -172,13 +167,6 @@ export function TripListScreen() {
             >
               <i aria-hidden="true" className="pi pi-trash" />
               <span>Papelera</span>
-            </Link>
-            <Link
-              to="/fletes/nuevo"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
-            >
-              <i aria-hidden="true" className="pi pi-plus" />
-              <span>Nuevo flete</span>
             </Link>
           </div>
         </div>
