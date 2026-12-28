@@ -28,6 +28,7 @@ async function seedTrip(
     updatedAt: '2026-03-14T10:00:00.000Z',
     date: '2026-03-14',
     deliveryDate: '2026-03-15',
+    freightValue: 1000000,
     guide: 'GR-4821',
     origin: 'Rosario',
     destination: 'Cordoba',

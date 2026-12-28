@@ -1,5 +1,6 @@
 import { InputText } from 'primereact/inputtext'
 import { InputTextarea } from 'primereact/inputtextarea'
+import { freightValuePrompt } from '../domain/freightProfit'
 import { guideLimit, notesLimit, textLimit } from './fieldLimits'
 import type { TextField } from './tripFormModel'
 
@@ -8,6 +9,9 @@ type Props = {
   onDateChange: (date: string) => void
   deliveryDate: string
   onDeliveryDateChange: (date: string) => void
+  freightValue: string
+  onFreightValueChange: (value: string) => void
+  freightError: string | null
   saved: (field: TextField) => string
   weight: string
   onWeightChange: (weight: string) => void
@@ -22,6 +26,9 @@ export function TripDataFields({
   onDateChange,
   deliveryDate,
   onDeliveryDateChange,
+  freightValue,
+  onFreightValueChange,
+  freightError,
   saved,
   weight,
   onWeightChange,
@@ -61,6 +68,30 @@ export function TripDataFields({
           disabled={readOnly}
           onChange={(event) => onDeliveryDateChange(event.currentTarget.value)}
         />
+      </div>
+
+      <div className="col-span-full grid gap-2">
+        <label htmlFor="freightValue" className="text-sm leading-none font-medium text-gray-900">
+          Valor del flete
+        </label>
+        <InputText
+          id="freightValue"
+          className="h-12 w-full min-w-0"
+          name="freightValue"
+          type="text"
+          inputMode="decimal"
+          placeholder={freightValuePrompt}
+          value={freightValue}
+          disabled={readOnly}
+          aria-invalid={freightError !== null ? true : undefined}
+          aria-describedby={freightError !== null ? 'freight-value-error' : undefined}
+          onChange={(event) => onFreightValueChange(event.currentTarget.value)}
+        />
+        {freightError !== null && (
+          <p id="freight-value-error" role="alert" className="text-xs font-medium text-red-600">
+            {freightError}
+          </p>
+        )}
       </div>
 
       <div className="grid gap-2">

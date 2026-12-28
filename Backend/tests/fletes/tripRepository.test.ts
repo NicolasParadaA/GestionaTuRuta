@@ -21,6 +21,7 @@ const FIXTURE_CORE = {
   updatedAt: '2026-03-14T10:00:00.000Z',
   date: '2026-03-14',
   deliveryDate: '2026-03-15',
+  freightValue: 1000000,
   guide: 'GR-4821',
   origin: 'Rosario',
   destination: 'Cordoba',
@@ -107,6 +108,7 @@ test('el repositorio obtiene y actualiza un flete y devuelve null si no existe',
   const expectedUpdated: TripRecord = {
     ...updatedFields,
     id: FIXTURE.id,
+    freightValue: 1000000,
     finished: false,
     fuelLoads: [],
     advances: [],
@@ -168,6 +170,7 @@ test('el repositorio guarda, lista y reemplaza cargas de combustible en orden', 
   const expectedReplaced: TripRecord = {
     ...updatedFields,
     id: FIXTURE.id,
+    freightValue: 1000000,
     finished: false,
     fuelLoads: replacement,
     advances: [],
@@ -251,6 +254,7 @@ test('el repositorio guarda, lista y reemplaza abonos en orden', async (t) => {
   const expectedReplaced: TripRecord = {
     ...updatedFields,
     id: FIXTURE.id,
+    freightValue: 1000000,
     finished: false,
     fuelLoads: [],
     advances: replacement,
@@ -479,6 +483,7 @@ test('terminar de nuevo un flete histórico ya terminado no exige método ni fec
     ...FIXTURE_CORE,
     id: 'flete-historico',
     deliveryDate: null,
+    freightValue: null,
     fuelLoads: loads,
   })
   await testDatabase.database.execute(
@@ -488,6 +493,45 @@ test('terminar de nuevo un flete histórico ya terminado no exige método ni fec
   const retried = await setTripFinished(testDatabase.database, OWNER, 'flete-historico', true)
   assert.equal(retried?.finished, true)
   assert.deepStrictEqual(retried?.fuelLoads, loads)
+})
+
+test('el repositorio persiste freightValue, permite borrador null o cero y rechaza terminar sin valor positivo', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const draft = { ...FIXTURE_CORE, id: 'flete-sin-flete', freightValue: null }
+  const savedDraft = await saveTrip(testDatabase.database, OWNER, draft)
+  assert.equal(savedDraft.freightValue, null)
+
+  await assert.rejects(
+    setTripFinished(testDatabase.database, OWNER, 'flete-sin-flete', true),
+    (error: unknown) =>
+      error instanceof Error && error.message === 'Trip freight value is required',
+  )
+  assert.equal((await getTripById(testDatabase.database, OWNER, 'flete-sin-flete'))?.finished, false)
+
+  const withZero = await updateTrip(testDatabase.database, OWNER, 'flete-sin-flete', {
+    ...draft,
+    freightValue: 0,
+  })
+  assert.equal(withZero?.freightValue, 0)
+  await assert.rejects(
+    setTripFinished(testDatabase.database, OWNER, 'flete-sin-flete', true),
+    (error: unknown) =>
+      error instanceof Error && error.message === 'Trip freight value is required',
+  )
+
+  const withValue = await updateTrip(testDatabase.database, OWNER, 'flete-sin-flete', {
+    ...draft,
+    freightValue: 1000000,
+  })
+  assert.equal(withValue?.freightValue, 1000000)
+  const finished = await setTripFinished(testDatabase.database, OWNER, 'flete-sin-flete', true)
+  assert.equal(finished?.finished, true)
+  assert.equal(finished?.freightValue, 1000000)
 })
 
 test('createTrip es idempotente con el mismo contenido y rechaza distinto sin escribir', async (t) => {

@@ -6,13 +6,18 @@ import {
   missingFuelPaymentMethodLabel,
   type FuelLoad,
 } from './fuelLoad'
+import { hasFreightValue } from './freightProfit'
 import type { Trip } from './trip'
 
 /** Texto exacto con el que se muestra un dato obligatorio que falta (S6/S15). */
 export const missingFieldValue = missingFuelPaymentMethodLabel
 
 /** Campos obligatorios que un flete puede tener pendientes; las tareas siguientes suman más. */
-export type MissingTripFieldKey = 'deliveryDate' | `fuelMethod:${string}` | `fuelWarning:${string}`
+export type MissingTripFieldKey =
+  | 'freightValue'
+  | 'deliveryDate'
+  | `fuelMethod:${string}`
+  | `fuelWarning:${string}`
 
 export type MissingTripField = {
   key: MissingTripFieldKey
@@ -21,6 +26,7 @@ export type MissingTripField = {
 }
 
 type TripAlertInput = Pick<Trip, 'deliveryDate'> & {
+  freightValue?: number | null | undefined
   fuelLoads?: readonly FuelLoad[] | undefined
 }
 
@@ -34,6 +40,13 @@ export function hasDeliveryDate(
 /** Datos obligatorios faltantes de un registro existente, en el orden de los campos. */
 export function missingTripFieldsOf(trip: TripAlertInput): MissingTripField[] {
   const missing: MissingTripField[] = []
+  if (!hasFreightValue(trip.freightValue)) {
+    missing.push({
+      key: 'freightValue',
+      label: 'Valor del flete',
+      value: missingFieldValue,
+    })
+  }
   if (!hasDeliveryDate(trip)) {
     missing.push({
       key: 'deliveryDate',

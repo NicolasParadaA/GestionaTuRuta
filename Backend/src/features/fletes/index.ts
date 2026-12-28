@@ -3,6 +3,7 @@ export {
   TripAlreadyExistsError,
   TripDeliveryDateRequiredError,
   TripFinishedError,
+  TripFreightValueRequiredError,
   TripFuelPaymentMethodRequiredError,
   TripNotFoundError,
 } from './domainErrors.js'

@@ -19,6 +19,7 @@ const FIXTURE: TripRecord = {
   updatedAt: '2026-03-14T10:00:00.000Z',
   date: '2026-03-14',
   deliveryDate: '2026-03-15',
+  freightValue: 1000000,
   guide: 'GR-4821',
   origin: 'Rosario',
   destination: 'Cordoba',
@@ -39,6 +40,7 @@ const EMPTY_TRIP: TripRecord = {
   updatedAt: '2026-03-14T10:00:00.000Z',
   date: '',
   deliveryDate: null,
+  freightValue: null,
   guide: '',
   origin: '',
   destination: '',
@@ -361,6 +363,91 @@ test('la API rechaza terminar un flete sin deliveryDate y lo permite cuando ya t
   const finishedBody = (await finished.json()) as TripRecord
   assert.equal(finishedBody.finished, true)
   assert.equal(finishedBody.deliveryDate, '2026-03-20')
+})
+
+test('la API persiste freightValue, acepta borrador null o cero y rechaza terminar sin valor positivo', async (t) => {
+  const baseUrl = await setupApi(t)
+
+  const withValue: TripRecord = { ...FIXTURE, id: 'flete-valor', freightValue: 1000000 }
+  const created = await fetch(baseUrl + '/trips', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(withValue),
+  })
+  assert.equal(created.status, 201)
+  assert.deepStrictEqual(await created.json(), withValue)
+
+  const draftWithoutValue: TripRecord = { ...EMPTY_TRIP, id: 'flete-borrador-sin-valor' }
+  const draftResponse = await fetch(baseUrl + '/trips', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(draftWithoutValue),
+  })
+  assert.equal(draftResponse.status, 201)
+  assert.deepStrictEqual(await draftResponse.json(), draftWithoutValue)
+
+  const zeroDraft: TripRecord = { ...FIXTURE, id: 'flete-borrador-cero', freightValue: 0 }
+  const zeroResponse = await fetch(baseUrl + '/trips', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(zeroDraft),
+  })
+  assert.equal(zeroResponse.status, 201)
+  assert.deepStrictEqual(await zeroResponse.json(), zeroDraft)
+
+  for (const freightValue of [-1, -0.01, '1000000', true]) {
+    const invalid = await fetch(baseUrl + '/trips', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...withValue, id: 'flete-valor-invalido', freightValue }),
+    })
+    assert.equal(invalid.status, 400)
+    assert.deepStrictEqual(await invalid.json(), { error: { message: 'Invalid trip' } })
+  }
+
+  const noFreight: TripRecord = { ...FIXTURE, id: 'flete-sin-valor-api', freightValue: null }
+  const createdNoFreight = await fetch(baseUrl + '/trips', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(noFreight),
+  })
+  assert.equal(createdNoFreight.status, 201)
+
+  for (const freightValue of [null, 0]) {
+    const saved = await fetch(baseUrl + '/trips/' + noFreight.id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...noFreight, freightValue }),
+    })
+    assert.equal(saved.status, 200)
+
+    const rejected = await fetch(baseUrl + '/trips/' + noFreight.id + '/finished', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ finished: true }),
+    })
+    assert.equal(rejected.status, 400)
+    assert.deepStrictEqual(await rejected.json(), {
+      error: { message: 'Trip freight value is required' },
+    })
+  }
+
+  const withFreight = await fetch(baseUrl + '/trips/' + noFreight.id, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...noFreight, freightValue: 1000000 }),
+  })
+  assert.equal(withFreight.status, 200)
+
+  const finished = await fetch(baseUrl + '/trips/' + noFreight.id + '/finished', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finished: true }),
+  })
+  assert.equal(finished.status, 200)
+  const finishedBody = (await finished.json()) as TripRecord
+  assert.equal(finishedBody.finished, true)
+  assert.equal(finishedBody.freightValue, 1000000)
 })
 
 test('la API expone health y responde 404 JSON en rutas desconocidas', async (t) => {

@@ -25,7 +25,7 @@ test('isDateOnly acepta solo fechas reales YYYY-MM-DD sin corrimiento de zona', 
 
 test('missingTripFieldsOf marca deliveryDate null, vacío o inválido como Falta especificar', () => {
   for (const deliveryDate of [null, '', '2026-02-31', '16-12-2026']) {
-    deepStrictEqual(missingTripFieldsOf({ deliveryDate }), [
+    deepStrictEqual(missingTripFieldsOf({ deliveryDate, freightValue: 1000000 }), [
       {
         key: 'deliveryDate',
         label: 'Fecha de entrega',
@@ -33,13 +33,13 @@ test('missingTripFieldsOf marca deliveryDate null, vacío o inválido como Falta
       },
     ])
     strictEqual(hasDeliveryDate({ deliveryDate }), false)
-    strictEqual(canFinishTrip({ deliveryDate }), false)
+    strictEqual(canFinishTrip({ deliveryDate, freightValue: 1000000 }), false)
   }
   strictEqual(missingFieldValue, 'Falta especificar')
 })
 
 test('missingTripFieldsOf no marca nada cuando deliveryDate es una fecha real', () => {
-  const trip = sampleTrip({ deliveryDate: '2026-12-16' })
+  const trip = sampleTrip({ deliveryDate: '2026-12-16', freightValue: 1000000 })
   deepStrictEqual(missingTripFieldsOf(trip), [])
   strictEqual(hasDeliveryDate(trip), true)
   strictEqual(canFinishTrip(trip), true)
@@ -48,6 +48,7 @@ test('missingTripFieldsOf no marca nada cuando deliveryDate es una fecha real', 
 test('missingTripFieldsOf marca Falta especificar por cada carga sin método de pago', () => {
   const trip = sampleTrip({
     deliveryDate: '2026-12-16',
+    freightValue: 1000000,
     fuelLoads: [
       sampleFuelLoad({ id: 'carga-historica', amount: 587103, paymentMethod: null }),
       sampleFuelLoad({ id: 'carga-al-dia', amount: 10000, paymentMethod: 'shell' }),
@@ -67,6 +68,7 @@ test('missingTripFieldsOf marca Falta especificar por cada carga sin método de 
 test('missingTripFieldsOf no marca cargas vacías ni cargas completas con método', () => {
   const trip = sampleTrip({
     deliveryDate: '2026-12-16',
+    freightValue: 1000000,
     fuelLoads: [
       sampleFuelLoad({ id: 'vacia' }),
       sampleFuelLoad({ id: 'completa', odometer: 10, liters: 5, amount: 100, paymentMethod: 'copec' }),

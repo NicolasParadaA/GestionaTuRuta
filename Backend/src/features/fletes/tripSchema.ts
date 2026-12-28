@@ -16,6 +16,7 @@ export const trips = pgTable(
     updatedAt: text('updated_at').notNull(),
     date: text('date').notNull(),
     deliveryDate: text('delivery_date'),
+    freightValue: doublePrecision('freight_value'),
     guide: text('guide').notNull(),
     origin: text('origin').notNull(),
     destination: text('destination').notNull(),

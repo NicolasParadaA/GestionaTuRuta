@@ -11,6 +11,7 @@ const EMPTY_TRIP = {
   updatedAt: '2026-03-14T10:00:00.000Z',
   date: '',
   deliveryDate: null,
+  freightValue: null,
   guide: '',
   origin: '',
   destination: '',
@@ -85,6 +86,26 @@ test('deliveryDate acepta null, vacío y fechas reales y rechaza fechas inválid
   ]) {
     assertRejected({ ...EMPTY_TRIP, deliveryDate })
   }
+})
+
+test('freightValue acepta null, cero y positivos y rechaza negativos y no numéricos', () => {
+  for (const freightValue of [null, 0, 1000000, 1250.5]) {
+    const parsed = parseOk({ ...EMPTY_TRIP, freightValue })
+    assert.equal(parsed.freightValue, freightValue)
+  }
+
+  for (const freightValue of [-1, -0.01, '1000000', true, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assertRejected({ ...EMPTY_TRIP, freightValue })
+  }
+})
+
+test('omite freightValue y resuelve null en alta y actualización', () => {
+  const legacyPayload: Record<string, unknown> = { ...EMPTY_TRIP }
+  delete legacyPayload.freightValue
+  assert.equal(parseOk(legacyPayload).freightValue, null)
+  const update = tripUpdateInputSchema.safeParse(legacyPayload)
+  assert.equal(update.success, true)
+  if (update.success) assert.equal(update.data.freightValue, null)
 })
 
 test('omite deliveryDate y resuelve null en alta y actualización', () => {

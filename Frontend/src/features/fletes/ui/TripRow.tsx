@@ -7,11 +7,13 @@ import type { Expense } from '../domain/expense'
 import { isTripLocked } from '../domain/finishedLock'
 import { fuelSummaryOf } from '../domain/fuelEfficiency'
 import type { Trip } from '../domain/trip'
+import { tripRealExpensesOf } from '../domain/freightProfit'
 import { advanceTotalOf, fuelTotalOf, tripExpenseTotalOf } from '../domain/tripMetrics'
 import { hasDeliveryDate, missingTripFieldsOf, tripWarningsOf } from '../domain/tripAlerts'
 import { tripStatusLabels, tripStatusOf } from '../domain/tripStatus'
 import { TripFinishedIndicator } from './TripFinishedIndicator'
 import { TripMissingFieldsAlert } from './TripMissingFieldsAlert'
+import { TripProfitBreakdown } from './TripProfitBreakdown'
 import { TripFuelSummary } from './TripFuelSummary'
 import { tripStatusBadgeClass } from './display'
 import { descriptionPartsOf, metaOf, routeOf } from './tripRowModel'
@@ -43,6 +45,7 @@ export function TripRow({
   const fuelSummary = fuelSummaryOf(trip)
   const missingFields = missingTripFieldsOf(trip)
   const warnings = tripWarningsOf(trip)
+  const realExpenses = tripRealExpensesOf(trip, expenses)
   const deliveryDate = hasDeliveryDate(trip) ? formatShortDate(trip.deliveryDate) : ''
   const savedTime = formatSavedTime(trip.updatedAt)
   const editPath = `/fletes/${trip.id}/editar`
@@ -117,6 +120,8 @@ export function TripRow({
           {(missingFields.length > 0 || warnings.length > 0) && (
             <TripMissingFieldsAlert fields={missingFields} warnings={warnings} />
           )}
+
+          <TripProfitBreakdown freightValue={trip.freightValue} realExpenses={realExpenses} />
         </div>
 
         <div className="flex flex-col gap-2 border-t border-gray-200 pt-2">
