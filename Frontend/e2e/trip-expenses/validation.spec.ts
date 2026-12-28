@@ -46,14 +46,28 @@ const correctedExpense = {
 /** La identidad del flete sembrado en la API que abre el editor. */
 const localTripId = 'flete-local-1'
 
+/** Mediodía del 15 de junio de 2026: junio es el mes actual de estas pruebas. */
+const juneNow = new Date(2026, 5, 15, 12, 0, 0)
+
 /** Abre el editor de un flete sembrado en la API. */
 const openSeededEditor = (page: Page): Promise<void> => openTripEditor(page, localTripId)
 
 /** Siembra un flete de la API sin registros y abre su editor, listo para anotar gastos. */
 async function openSavedTrip(page: Page, request: APIRequestContext): Promise<void> {
-  await seedApiTripsWithExpenses(page, request, [
-    seedTrip({ id: localTripId, date: trip.date, destination: trip.destination }),
-  ])
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [
+      seedTrip({
+        id: localTripId,
+        date: trip.date,
+        deliveryDate: trip.date,
+        destination: trip.destination,
+      }),
+    ],
+    undefined,
+    { now: juneNow },
+  )
   await openSeededEditor(page)
   await expandSection(page, '+ Gasto')
 }
@@ -105,18 +119,19 @@ test('guardar un gasto sin monto y mostrarlo por completar, no como cero', async
 test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', async ({ page, request }) => {
   await openSavedTrip(page, request)
 
-  const tripDate = page.getByLabel('Fecha', { exact: true })
+  const deliveryDate = page.getByLabel('Fecha de entrega', { exact: true })
   const firstDate = expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })
   const secondDate = expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })
 
-  // La primera fila sigue a la fecha del viaje, que se escribió después de que la fila existiera.
+  // La primera fila sigue a la fecha de entrega del viaje, que se escribió después de que la fila
+  // existiera (S10: la fecha de inicio ya no es el respaldo del gasto).
   await expect(firstDate).toHaveValue('14-06-2026')
   await expect(firstDate).toHaveAttribute('readonly', '')
 
-  await tripDate.fill(movedTripDate)
+  await deliveryDate.fill(movedTripDate)
   await expect(firstDate).toHaveValue('15-06-2026')
 
-  // Al agregar otro gasto, la fecha del viaje también es la propuesta.
+  // Al agregar otro gasto, la fecha de entrega también es la propuesta.
   await page.getByRole('button', { name: 'Agregar otro gasto' }).click()
   await expect(secondDate).toHaveValue('15-06-2026')
 
@@ -125,7 +140,7 @@ test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', 
     amount: correctedExpense.amount,
   })
   await fillExpense(page, 1, { concept: expense.concept, amount: expense.amount })
-  await tripDate.fill('2026-06-20')
+  await deliveryDate.fill('2026-06-20')
   await expect(secondDate).toHaveValue('20-06-2026')
   await expect(firstDate).toHaveValue('20-06-2026')
 
@@ -133,8 +148,9 @@ test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', 
 
   const storedResponse = await request.get(`/trips/${localTripId}`)
   expect(storedResponse.status()).toBe(200)
-  const stored = (await storedResponse.json()) as { date: string }
-  expect(stored.date).toBe('2026-06-20')
+  const stored = (await storedResponse.json()) as { date: string; deliveryDate: string | null }
+  expect(stored.date).toBe('2026-06-14')
+  expect(stored.deliveryDate).toBe('2026-06-20')
 
   await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
     '20-06-2026',
@@ -163,6 +179,7 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
   const legacy = {
     id: 'viejo-sin-gastos',
     date: '2026-04-20',
+    deliveryDate: '2026-04-20',
     guide: '8802',
     origin: 'San Antonio',
     destination: 'Rancagua',

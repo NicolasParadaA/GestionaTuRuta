@@ -19,6 +19,7 @@ const main = (page: Page) => page.getByRole('main')
 const tripBase = {
   id: 'con-registros',
   date: '2026-12-15',
+  deliveryDate: '2026-12-15',
   guide: '4825',
   origin: 'Maipú',
   destination: 'Rancagua',
@@ -124,7 +125,10 @@ test('las fechas readonly siguen la fecha del flete cuando están vacías y cons
   await expect(secondAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('13-12-2026')
 
   await page.getByLabel('Fecha', { exact: true }).fill('2026-12-20')
+  await expect(firstExpense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('15-12-2026')
+  await expect(firstAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('20-12-2026')
 
+  await page.getByLabel('Fecha de entrega', { exact: true }).fill('2026-12-20')
   await expect(firstExpense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('20-12-2026')
   await expect(secondExpense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('10-12-2026')
   await expect(firstAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('20-12-2026')

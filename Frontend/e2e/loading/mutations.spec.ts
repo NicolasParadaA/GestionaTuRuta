@@ -18,6 +18,9 @@ import { deferredGate } from './gates'
 
 const tripExpensesPath = /\/trips\/[^/]+\/expenses$/
 
+/** Mediodía del 15 de junio de 2026 para las pruebas de gastos con fechas de junio. */
+const juneNow = new Date(2026, 5, 15, 12, 0, 0)
+
 test('guardar un flete nuevo muestra spinner, deshabilita Guardar avance y no duplica el alta', async ({
   page,
 }) => {
@@ -281,7 +284,7 @@ test('crear un gasto muestra spinner, deshabilita Guardar gasto, no duplica el g
 }) => {
   await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: 'flete-gasto', date: '2026-06-14' }),
-  ])
+  ], undefined, { now: juneNow })
   const saveGate = deferredGate()
   let putCount = 0
   await page.route('**/expenses', async (route) => {
@@ -338,6 +341,7 @@ test('editar un gasto muestra spinner, deshabilita Guardar cambios y no duplica 
         category: 'toll',
       }),
     ],
+    { now: juneNow },
   )
   const saveGate = deferredGate()
   let putCount = 0
@@ -381,7 +385,7 @@ test('si guardar un gasto falla, el diálogo muestra el aviso, sigue abierto y l
 }) => {
   await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: 'flete-gasto', date: '2026-06-14' }),
-  ])
+  ], undefined, { now: juneNow })
   await page.goto('/gastos')
   let putCount = 0
   let failNextPut = true
@@ -452,6 +456,7 @@ test('eliminar un gasto muestra spinner, deshabilita Sí, eliminar gasto y cierr
         category: 'toll',
       }),
     ],
+    { now: juneNow },
   )
   const deleteGate = deferredGate()
   let putCount = 0
@@ -508,6 +513,7 @@ test('si eliminar un gasto falla, el diálogo muestra el aviso, sigue abierto y 
         category: 'toll',
       }),
     ],
+    { now: juneNow },
   )
   let putCount = 0
   let failNextPut = true

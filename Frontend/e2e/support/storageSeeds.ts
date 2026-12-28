@@ -14,9 +14,9 @@ export async function seedApiTripsWithExpenses(
   request: APIRequestContext,
   trips: readonly Record<string, unknown>[],
   expenses?: readonly Record<string, unknown>[],
-  { clock = true }: { clock?: boolean } = {},
+  { clock = true, now }: { clock?: boolean; now?: Date } = {},
 ): Promise<void> {
   await seedTripsViaApi(request, trips)
   if (expenses !== undefined) await seedExpensesViaApi(request, expenses)
-  if (clock) await installClock(page)
+  if (clock) await installClock(page, now)
 }

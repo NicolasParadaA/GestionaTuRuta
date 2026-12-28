@@ -45,11 +45,14 @@ const correctedExpense = {
   amount: '13500',
 } as const
 
+/** Mediodía del 15 de junio de 2026: junio es el mes actual de las pruebas con fechas de junio. */
+const juneNow = new Date(2026, 5, 15, 12, 0, 0)
+
 test('anotar un gasto en un flete y verlo al reabrir Mis gastos', async ({ page, request }) => {
   const tripId = 'flete-base'
   await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: tripId, date: tripDate, destination: 'Rancagua' }),
-  ])
+  ], undefined, { now: juneNow })
   await page.goto('/gastos')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mis gastos')
 
@@ -158,7 +161,7 @@ test('crear un gasto con flete por defecto conserva los defaults y no guarda fil
 test('asignarle un flete y verlo también en el editor de ese flete', async ({ page, request }) => {
   await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: legacyTripId, date: tripDate, destination: 'Rancagua' }),
-  ])
+  ], undefined, { now: juneNow })
 
   await page.goto('/gastos')
   const dialog = await openCreateExpense(page)
@@ -203,12 +206,27 @@ test('reasignar un gasto a otro flete lo mueve del editor anterior al nuevo', as
   const otherTripId = 'flete-otro'
   const otherTripOption = 'Flete del 15 de junio de 2026'
   await seedApiTripsWithExpenses(page, request, [
-    seedTrip({ id: legacyTripId, date: tripDate, destination: 'Rancagua' }),
-    seedTrip({ id: otherTripId, date: '2026-06-15', destination: 'Talca' }),
-  ])
+    seedTrip({
+      id: legacyTripId,
+      date: tripDate,
+      deliveryDate: tripDate,
+      destination: 'Rancagua',
+    }),
+    seedTrip({
+      id: otherTripId,
+      date: '2026-06-15',
+      deliveryDate: '2026-06-15',
+      destination: 'Talca',
+    }),
+  ], undefined, { now: juneNow })
 
   await page.goto('/gastos')
-  await createExpense(page, { ...expense, tripOption })
+  // Sin fecha propia: el gasto hereda la fecha de entrega del flete al que pertenece.
+  await createExpense(page, {
+    concept: expense.concept,
+    amount: expense.amount,
+    tripOption,
+  })
   const edit = await openEditExpense(page, expense.concept)
   await expect(edit.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
     tripOption,
@@ -245,7 +263,7 @@ test('corregir un gasto guardado conserva sus datos nuevos y su categoría/revis
 }) => {
   await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: 'flete-base', date: tripDate }),
-  ])
+  ], undefined, { now: juneNow })
   await page.goto('/gastos')
   await createExpense(page, expense)
 
@@ -293,7 +311,7 @@ test('corregir un gasto guardado conserva sus datos nuevos y su categoría/revis
 test('eliminar un gasto pregunta antes y solo confirma lo que corresponde', async ({ page, request }) => {
   await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: 'flete-base', date: tripDate }),
-  ])
+  ], undefined, { now: juneNow })
   await page.goto('/gastos')
   await createExpense(page, expense)
   await createExpense(page, secondExpense)
@@ -352,7 +370,7 @@ test('eliminar un gasto pregunta antes y solo confirma lo que corresponde', asyn
 test('borrar un gasto recién guardado en la misma sesión lo borra de verdad', async ({ page, request }) => {
   await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: 'flete-base', date: tripDate }),
-  ])
+  ], undefined, { now: juneNow })
   await page.goto('/gastos')
   await createExpense(page, expense)
 

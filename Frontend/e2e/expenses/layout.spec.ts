@@ -77,6 +77,7 @@ test('en escritorio la cabecera muestra el período dinámico y la acción princ
       seedTrip({
         id: 'flete-a',
         date: '2026-12-10',
+        deliveryDate: '2026-12-10',
         origin: 'Santiago',
         destination: 'Temuco',
         fuelLoads: [
@@ -124,4 +125,48 @@ test('en escritorio la cabecera muestra el período dinámico y la acción princ
   await expect(page.getByRole('dialog', { name: 'Anotar gasto en flete' })).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
+})
+
+test('los filtros de Mis gastos miden 48 px en móvil y se alinean en una fila en escritorio', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    [seedTrip({ id: 'flete', date: '2026-12-10', deliveryDate: '2026-12-10' })],
+    [
+      seedExpense({
+        id: 'gasto',
+        tripId: 'flete',
+        date: '2026-12-10',
+        concept: 'Peaje',
+        amount: 4000,
+        category: 'toll',
+      }),
+    ],
+  )
+  await page.goto('/gastos')
+
+  const filters = page.getByRole('group', { name: 'Filtrar gastos' })
+  const controls = [
+    filters.getByLabel('Desde', { exact: true }),
+    filters.getByLabel('Hasta', { exact: true }),
+    filters.getByLabel('Categoría o concepto', { exact: true }),
+    filters.getByLabel('Método de pago', { exact: true }),
+    filters.getByRole('button', { name: 'Limpiar filtros', exact: true }),
+  ]
+  for (const control of controls) {
+    await expect(control).toBeVisible()
+    const box = await boxOf(control)
+    expect(box.height).toBeGreaterThanOrEqual(48)
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const boxes = await Promise.all(controls.slice(0, 4).map((control) => boxOf(control)))
+  const firstY = boxes[0]?.y ?? 0
+  for (const box of boxes) {
+    expect(Math.abs(box.y - firstY)).toBeLessThan(8)
+  }
 })

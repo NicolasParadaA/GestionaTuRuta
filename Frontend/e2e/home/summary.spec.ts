@@ -39,6 +39,7 @@ test('el inicio móvil cuenta fletes, borradores y gasto mensual de la API y ret
     id: 'borrador-viejo',
     updatedAt: yesterdayAt(10, 0),
     date: currentMonthDate,
+    deliveryDate: currentMonthDate,
     origin: 'Otra',
     destination: '',
     product: 'Otro Producto',

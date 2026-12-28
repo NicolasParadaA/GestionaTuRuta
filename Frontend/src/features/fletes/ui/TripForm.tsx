@@ -353,7 +353,7 @@ export function TripForm({
             expenses={expenses}
             onChange={setExpenses}
             tripId={trip?.id ?? ''}
-            tripDate={date}
+            tripDate={deliveryDate}
             readOnly={readOnly}
           />
         </TripFormSection>

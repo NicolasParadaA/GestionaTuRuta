@@ -8,7 +8,7 @@ import { conceptLimit } from './fieldLimits'
 
 type Props = {
   expense: Expense
-  /** La fecha del flete de este gasto: la que el gasto sigue mientras no tenga una propia. */
+  /** La fecha de entrega de este flete: la que el gasto sigue mientras no tenga una propia (S10). */
   tripDate: string
   onChange: (expense: Expense) => void
   /** `dialog` conserva el modal editable; las variantes de viaje son de solo lectura en la fecha. */

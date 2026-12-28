@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **203 tests across 54 spec files**. Pure domain rules live separately
+The E2E suite currently has **208 tests across 55 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -126,11 +126,14 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   seeds advances through the API; `trip-expenses/` splits CRUD and validation, seeds the trip
   through the API and verifies expenses persisted by `PUT /trips/:id/expenses`.
 - **Expenses (`expenses/`)**: `summary.spec.ts` (monthly summary, calendar boundaries and
-  aggregate liters as es-CL integer thousands rounded once),
-  `movements.spec.ts` (category/method chips, ordering, metadata, keyboard), `crud.spec.ts`
+  aggregate liters as es-CL integer thousands rounded once), `filters.spec.ts` (S10: filters open
+  on the current calendar month and document it in page copy; combinable inclusive date range,
+  category/concept text and payment method, filtered totals/liters, «Limpiar filtros», no-results
+  state, delivery-date basis, trashed/finished and per-user ownership),
+  `movements.spec.ts` (combinable filter controls, ordering, metadata, keyboard), `crud.spec.ts`
   (create/edit/delete and reassigning trips), `general.spec.ts` (S8: no general expenses or
   Combustible category for new data; API rejects them), `validation.spec.ts` (completeness,
-  limits, effective dates) and `layout.spec.ts` (mobile/desktop headers and 48 px).
+  limits, effective dates) and `layout.spec.ts` (mobile/desktop headers, filters and 48 px).
 - **Home, form and records**: `home/summary.spec.ts` (counters, latest draft) and
   `home/layout.spec.ts` (dynamic session greeting, no truck/plate placeholders, mobile/desktop
   layout); `form/behavior.spec.ts` (step transition, labels/placeholders,
@@ -156,8 +159,8 @@ npm run test:unit
 ```
 
 These tests live in `Frontend/tests/unit/` and cover derived trip status, balance, fuel efficiency,
-monthly summary, ordering/effective dates, expense categories, unified movements, and number/date
-helpers. Backend schema and API rules run against temporary PostgreSQL schemas:
+monthly summary, ordering/effective dates, expense categories, unified movements, expense filters
+and filtered summary, and number/date helpers. Backend schema and API rules run against temporary PostgreSQL schemas:
 
 ```bash
 cd Backend

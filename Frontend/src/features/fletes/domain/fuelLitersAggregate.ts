@@ -19,8 +19,9 @@ export type AggregateFuelLitersOptions = {
 /**
  * Litros totales de cargas de combustible para el agregado de «Mis gastos».
  *
- * Sin filtros activos suma sólo los fletes del mes calendario de `referenceDate` (el mes actual
- * por defecto). Con filtros activos recorre todos los fletes y suma las cargas que el filtro
+ * Sin filtros activos suma sólo los fletes cuya fecha de entrega cae en el mes calendario de
+ * `referenceDate` (el mes actual por defecto), tal como pide S10; un flete sin fecha de entrega
+ * queda en «Sin fecha». Con filtros activos recorre los fletes y suma las cargas que el filtro
  * acepta. Devuelve la suma cruda —sin redondear, con los `null` como cero— para que el redondeo
  * ocurra una sola vez al mostrar con `formatAggregateLiters`.
  */
@@ -32,7 +33,7 @@ export function aggregateFuelLitersOf(
 
   let total = 0
   for (const trip of trips) {
-    if (filter === undefined && !isInMonth(trip.date, referenceDate)) continue
+    if (filter === undefined && !isInMonth(trip.deliveryDate ?? '', referenceDate)) continue
     const loads =
       filter === undefined
         ? trip.fuelLoads

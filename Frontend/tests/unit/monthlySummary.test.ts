@@ -9,7 +9,8 @@ const december = new Date(2026, 11, 15, 12, 0, 0)
 test('monthlySummaryOf atribuye cargas y abonos de fletes del mes y gastos por su fecha efectiva', () => {
   const decTrip = sampleTrip({
     id: 'diciembre',
-    date: '2026-12-10',
+    date: '2026-11-20',
+    deliveryDate: '2026-12-10',
     fuelLoads: [
       sampleFuelLoad({ id: 'carga-1', liters: 80, amount: 95000 }),
       sampleFuelLoad({ id: 'carga-2', liters: 40, amount: 43000 }),
@@ -21,19 +22,22 @@ test('monthlySummaryOf atribuye cargas y abonos de fletes del mes y gastos por s
   })
   const decStartTrip = sampleTrip({
     id: 'diciembre-inicio',
-    date: '2026-12-01',
+    date: '2026-11-25',
+    deliveryDate: '2026-12-01',
     fuelLoads: [sampleFuelLoad({ id: 'carga-3', liters: 15, amount: 7600 })],
     advances: [sampleAdvance({ id: 'abono-3', date: '2026-12-01', amount: 50000 })],
   })
   const novTrip = sampleTrip({
     id: 'noviembre',
     date: '2026-11-30',
+    deliveryDate: '2026-11-30',
     fuelLoads: [sampleFuelLoad({ id: 'carga-4', liters: 100, amount: 100000 })],
     advances: [sampleAdvance({ id: 'abono-4', date: '2026-11-30', amount: 999999 })],
   })
   const janTrip = sampleTrip({
     id: 'enero',
     date: '2027-01-01',
+    deliveryDate: '2027-01-01',
     fuelLoads: [sampleFuelLoad({ id: 'carga-5', liters: 50, amount: 50000 })],
     advances: [sampleAdvance({ id: 'abono-5', date: '2027-01-01', amount: 888888 })],
   })
@@ -121,24 +125,28 @@ test('monthlySummaryOf incluye los bordes del mes calendario local y excluye los
     sampleTrip({
       id: 'inicio',
       date: '2026-12-01',
+      deliveryDate: '2026-12-01',
       fuelLoads: [sampleFuelLoad({ liters: 3, amount: 2 })],
       advances: [sampleAdvance({ amount: 1 })],
     }),
     sampleTrip({
       id: 'fin',
       date: '2026-12-31',
+      deliveryDate: '2026-12-31',
       fuelLoads: [sampleFuelLoad({ liters: 30, amount: 20 })],
       advances: [sampleAdvance({ amount: 10 })],
     }),
     sampleTrip({
       id: 'anterior',
       date: '2026-11-30',
+      deliveryDate: '2026-11-30',
       fuelLoads: [sampleFuelLoad({ liters: 300, amount: 200 })],
       advances: [sampleAdvance({ amount: 100 })],
     }),
     sampleTrip({
       id: 'siguiente',
       date: '2027-01-01',
+      deliveryDate: '2027-01-01',
       fuelLoads: [sampleFuelLoad({ liters: 3000, amount: 2000 })],
       advances: [sampleAdvance({ amount: 1000 })],
     }),
@@ -156,7 +164,8 @@ test('monthlySummaryOf incluye los bordes del mes calendario local y excluye los
 test('monthlySummaryOf acepta fechas legadas y excluye gastos sin fecha de un flete inexistente', () => {
   const trip = sampleTrip({
     id: 'legado',
-    date: '10-12-2026',
+    date: '01-12-2026',
+    deliveryDate: '10-12-2026',
     fuelLoads: [sampleFuelLoad({ liters: 10, amount: 10000 })],
     advances: [sampleAdvance({ amount: 20000 })],
   })
@@ -190,6 +199,7 @@ test('monthlySummaryOf cuenta como cero los montos y litros sin completar', () =
   const trip = sampleTrip({
     id: 'sin-montos',
     date: '2026-12-10',
+    deliveryDate: '2026-12-10',
     fuelLoads: [sampleFuelLoad({ id: 'carga-sin-datos', liters: null, amount: null })],
     advances: [sampleAdvance({ amount: null })],
   })
@@ -216,5 +226,53 @@ test('monthlySummaryOf cuenta como cero los montos y litros sin completar', () =
     fuelLiters: 0,
     fuelAmount: 0,
     tollAndOtherAmount: 0,
+  })
+})
+
+test('monthlySummaryOf usa la fecha de entrega y deja en Sin fecha los fletes sin entrega', () => {
+  const sinEntrega = sampleTrip({
+    id: 'sin-entrega',
+    date: '2026-12-10',
+    deliveryDate: null,
+    fuelLoads: [sampleFuelLoad({ liters: 500, amount: 50000 })],
+    advances: [sampleAdvance({ date: '2026-12-10', amount: 70000 })],
+  })
+  const conEntrega = sampleTrip({
+    id: 'con-entrega',
+    date: '2026-11-20',
+    deliveryDate: '2026-12-05',
+    fuelLoads: [sampleFuelLoad({ liters: 10, amount: 10000 })],
+    advances: [sampleAdvance({ date: '2026-12-03', amount: 20000 })],
+  })
+  const expenses = [
+    sampleExpense({
+      id: 'hereda-sin-entrega',
+      tripId: 'sin-entrega',
+      date: '',
+      amount: 5000,
+      category: 'toll',
+    }),
+    sampleExpense({
+      id: 'propia-sin-entrega',
+      tripId: 'sin-entrega',
+      date: '2026-12-11',
+      amount: 3000,
+      category: 'other',
+    }),
+    sampleExpense({
+      id: 'hereda-con-entrega',
+      tripId: 'con-entrega',
+      date: '',
+      amount: 4000,
+      category: 'toll',
+    }),
+  ]
+
+  deepStrictEqual(monthlySummaryOf([sinEntrega, conEntrega], expenses, december), {
+    totalSpent: 17000,
+    advancesReceived: 90000,
+    fuelLiters: 10,
+    fuelAmount: 10000,
+    tollAndOtherAmount: 7000,
   })
 })

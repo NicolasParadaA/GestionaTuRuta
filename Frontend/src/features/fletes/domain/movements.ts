@@ -1,20 +1,24 @@
 import { normalizeDate } from '../../../shared/lib/date'
-import type { Expense, ExpenseCategory } from './expense'
-import {
-  matchesExpenseCategoryFilter,
-  type ExpenseCategoryFilter,
-} from './expenseCategories'
+import type { Expense, ExpenseCategory, ExpenseCategoryValue } from './expense'
+import { expenseCategoryLabels } from './expenseCategories'
 import { expenseEffectiveDateOf } from './expenseOrder'
-import {
-  fuelPaymentMethodLabels,
-  isContentfulFuelLoad,
-  missingFuelPaymentMethodLabel,
-  type FuelPaymentMethod,
-} from './fuelLoad'
+import { isContentfulFuelLoad, type FuelPaymentMethod } from './fuelLoad'
 import type { Trip } from './trip'
 
 /** El título exacto de una carga de combustible en «Movimientos registrados». */
 export const fuelMovementTitle = 'Diésel'
+
+/** La categoría visible de cada movimiento: las cargas son «Combustible»; los gastos su categoría. */
+export const movementCategoryLabels: Record<'fuel' | ExpenseCategory, string> = {
+  fuel: 'Combustible',
+  toll: expenseCategoryLabels.toll,
+  other: expenseCategoryLabels.other,
+}
+
+/** Etiqueta visible de la categoría de un movimiento legado o vigente. */
+export function movementCategoryLabelOf(category: ExpenseCategoryValue): string {
+  return category === 'fuel' ? movementCategoryLabels.fuel : movementCategoryLabels[category]
+}
 
 /** Una carga de combustible vista como movimiento de la lista unificada. */
 export type FuelMovement = {
@@ -23,7 +27,7 @@ export type FuelMovement = {
   kind: 'fuel'
   category: 'fuel'
   title: string
-  /** Fecha local del flete, normalizada a `YYYY-MM-DD`, o `''` si el flete no tiene fecha. */
+  /** Fecha de entrega local del flete, normalizada a `YYYY-MM-DD`, o `''` si falta. */
   date: string
   /** `origen → destino` del flete, o la parte que exista; `''` si no hay ruta. */
   route: string
@@ -44,9 +48,9 @@ export type ExpenseMovement = {
   category: ExpenseCategory
   /** El concepto del gasto, tal como lo escribió el chofer. */
   title: string
-  /** Fecha efectiva normalizada a `YYYY-MM-DD` (la propia o la de su flete), o `''`. */
+  /** Fecha efectiva normalizada a `YYYY-MM-DD` (la propia o la entrega del flete), o `''`. */
   date: string
-  /** `origen → destino` de su flete; `''` si no tiene flete o el flete no tiene ruta. */
+  /** `origen → destino` de su flete; `''` si el flete no tiene ruta. */
   route: string
   amount: number | null
   liters: null
@@ -59,29 +63,6 @@ export type ExpenseMovement = {
 
 export type Movement = FuelMovement | ExpenseMovement
 
-/** Filtros de la lista unificada: todos, categoría de gasto o método de combustible. */
-export type MovementFilter = 'all' | ExpenseCategory | FuelPaymentMethod | 'missing'
-
-export const movementFilters: readonly MovementFilter[] = [
-  'all',
-  'toll',
-  'other',
-  'cash',
-  'shell',
-  'copec',
-  'missing',
-]
-
-export const movementFilterLabels: Record<MovementFilter, string> = {
-  all: 'Todos',
-  toll: 'Peajes',
-  other: 'Otros',
-  cash: fuelPaymentMethodLabels.cash,
-  shell: fuelPaymentMethodLabels.shell,
-  copec: fuelPaymentMethodLabels.copec,
-  missing: missingFuelPaymentMethodLabel,
-}
-
 /** «origen → destino» con el mismo criterio que la tarjeta del flete: sin flecha si falta un extremo. */
 const routeTextOf = (trip: Trip | undefined): string => {
   if (trip === undefined) return ''
@@ -90,13 +71,20 @@ const routeTextOf = (trip: Trip | undefined): string => {
   return trip.destination
 }
 
+/** La fecha de entrega local del flete, normalizada, o `''` cuando aún no la tiene. */
+export const tripDeliveryDateKeyOf = (trip: Trip): string => normalizeDate(trip.deliveryDate ?? '')
+
 /**
- * Lista unificada «Movimientos registrados»: cargas de combustible y gastos de todos los fletes.
+ * Lista unificada «Movimientos registrados»: cargas de combustible y gastos de los fletes activos.
  *
- * Orden: fecha (efectiva para gastos, la del flete para cargas) de más reciente a más antigua;
- * los movimientos sin fecha van al final. Los empates mantienen el orden de origen —primero las
- * cargas en el orden de sus fletes y luego los gastos en el de su lista—, así el orden es estable.
- * Los importes y litros quedan sin formatear para que la UI use `formatMoney`/`formatDecimal`.
+ * Las cargas y los gastos sin fecha propia usan la fecha de entrega del flete (S10); los gastos con
+ * fecha propia usan la suya. Los gastos generales, huérfanos o de fletes fuera de la lista activa
+ * (por ejemplo, en papelera) no se muestran: solo se listan gastos propios de fletes activos.
+ *
+ * Orden: fecha de más reciente a más antigua; los movimientos sin fecha van al final. Los empates
+ * mantienen el orden de origen —primero las cargas en el orden de sus fletes y luego los gastos en
+ * el de su lista—, así el orden es estable. Los importes y litros quedan sin formatear para que la
+ * UI use `formatMoney`/`formatDecimal`.
  */
 export function movementsOf(
   trips: readonly Trip[],
@@ -111,7 +99,7 @@ export function movementsOf(
   }
 
   for (const trip of trips) {
-    const date = normalizeDate(trip.date)
+    const date = tripDeliveryDateKeyOf(trip)
     const route = routeTextOf(trip)
 
     for (const load of trip.fuelLoads) {
@@ -136,10 +124,8 @@ export function movementsOf(
 
   for (const expense of expenses) {
     if (expense.category === 'fuel') continue
-    const trip =
-      expense.tripId === null
-        ? undefined
-        : trips.find((candidate) => candidate.id === expense.tripId)
+    const trip = trips.find((candidate) => candidate.id === expense.tripId)
+    if (trip === undefined) continue
 
     add({
       id: `expense:${expense.id}`,
@@ -164,37 +150,4 @@ export function movementsOf(
   })
 
   return [...dated, ...undated]
-}
-
-/** Si un movimiento pasa el filtro de categoría o método elegido. */
-export function matchesMovementFilter(movement: Movement, filter: MovementFilter): boolean {
-  if (filter === 'all') return true
-  if (filter === 'toll' || filter === 'other') {
-    return movement.kind === 'expense' && movement.category === filter
-  }
-  if (movement.kind !== 'fuel') return false
-  if (filter === 'missing') return movement.paymentMethod === null
-  return movement.paymentMethod === filter
-}
-
-/** Filtra los movimientos por el filtro elegido (`all` devuelve una copia). */
-export function filterMovements(
-  movements: readonly Movement[],
-  filter: MovementFilter,
-): Movement[] {
-  if (filter === 'all') return [...movements]
-  return movements.filter((movement) => matchesMovementFilter(movement, filter))
-}
-
-/** Filtra los movimientos por el chip de categoría elegido (`all` devuelve una copia). */
-export function filterMovementsByCategory(
-  movements: readonly Movement[],
-  filter: ExpenseCategoryFilter,
-): Movement[] {
-  if (filter === 'all') return [...movements]
-  return movements.filter(
-    (movement) =>
-      movement.kind === 'expense' &&
-      matchesExpenseCategoryFilter(movement.category, filter),
-  )
 }
