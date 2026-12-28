@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **208 tests across 55 spec files**. Pure domain rules live separately
+The E2E suite currently has **211 tests across 56 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -130,13 +130,15 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   on the current calendar month and document it in page copy; combinable inclusive date range,
   category/concept text and payment method, filtered totals/liters, «Limpiar filtros», no-results
   state, delivery-date basis, trashed/finished and per-user ownership),
-  `movements.spec.ts` (combinable filter controls, ordering, metadata, keyboard), `crud.spec.ts`
+  `monthly-balance.spec.ts` (S11: current-month balance in Home, detailed balance with positive
+  carryover and negative carryover in red with `-$...` formatting, active Desde/Hasta range
+  recalculation and exclusion of `Sin fecha` movements), `movements.spec.ts` (combinable filter controls, ordering, metadata, keyboard), `crud.spec.ts`
   (create/edit/delete and reassigning trips), `general.spec.ts` (S8: no general expenses or
   Combustible category for new data; API rejects them), `validation.spec.ts` (completeness,
   limits, effective dates) and `layout.spec.ts` (mobile/desktop headers, filters and 48 px).
 - **Home, form and records**: `home/summary.spec.ts` (counters, latest draft) and
   `home/layout.spec.ts` (dynamic session greeting, no truck/plate placeholders, mobile/desktop
-  layout); `form/behavior.spec.ts` (step transition, labels/placeholders,
+  layout and current-month balance); `form/behavior.spec.ts` (step transition, labels/placeholders,
   derived badge, odometers/focus) and `form/layout.spec.ts` (mobile/desktop shell, 48 px, accordion
   and desktop layout); `records/behavior.spec.ts` (totals, readonly dates, edit/delete condensed
   rows) and `records/layout.spec.ts` (mobile cards, desktop rows, `matchMedia` fallback). Expense

@@ -38,7 +38,9 @@ test('el inicio móvil con la API vacía muestra identidad, período, acciones c
   await expect(page.getByRole('main').getByText('GestionaTuRuta', { exact: true })).toBeVisible()
   await expect(page.getByRole('main')).not.toContainText('Sin patente')
   await expect(page.getByRole('main')).not.toContainText('Camión')
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText('¿Qué quieres hacer hoy?')
+  await expect(
+    page.getByRole('heading', { level: 2, name: '¿Qué quieres hacer hoy?' }),
+  ).toBeVisible()
 
   const newTrip = mainLink(page, 'Nuevo flete')
   await expect(newTrip).toBeVisible()
