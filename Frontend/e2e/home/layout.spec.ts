@@ -161,3 +161,41 @@ test('el inicio de escritorio con fletes de la API muestra contadores, el borrad
   await expect(page.locator('body')).not.toContainText('Rodrigo')
   await expect(page.locator('body')).not.toContainText('PPU-KL84')
 })
+
+test('en escritorio las cards mensuales quedan centradas y al mismo ancho que la sección de acciones', async ({
+  page,
+  request,
+}) => {
+  const trip = seedTrip({
+    id: 'flete-alineacion',
+    updatedAt: todayAt(14, 20),
+    date: currentMonthDate,
+    deliveryDate: currentMonthDate,
+    freightValue: 1000000,
+    origin: 'Santiago',
+    destination: 'Talca',
+    product: 'Carga general',
+    arrival: '18:00',
+  })
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await seedApiTripsWithExpenses(page, request, [trip])
+  await page.goto('/')
+
+  const main = page.getByRole('main')
+  const actions = main.getByRole('region', { name: 'Gestión de fletes' })
+  const monthlyCards = [
+    main.getByRole('region', { name: 'Saldo del mes' }),
+    main.getByRole('region', { name: 'Gastos del mes' }),
+    main.getByRole('region', { name: 'Ganancia del mes' }),
+  ]
+
+  const actionsBox = await boxOf(actions)
+  const mainBox = await boxOf(main)
+  for (const card of monthlyCards) {
+    await expect(card).toBeVisible()
+    const box = await boxOf(card)
+    expect(Math.abs(box.width - actionsBox.width)).toBeLessThanOrEqual(2)
+    expect(Math.abs(box.x + box.width / 2 - (mainBox.x + mainBox.width / 2))).toBeLessThanOrEqual(2)
+  }
+})

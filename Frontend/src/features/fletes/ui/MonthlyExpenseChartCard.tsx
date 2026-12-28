@@ -17,7 +17,7 @@ export function MonthlyExpenseChartCard({ chart }: Props) {
   return (
     <section
       aria-label={expenseChartLabels.title}
-      className="mt-6 flex flex-col gap-3 lg:mt-8 lg:gap-4"
+      className="flex flex-col gap-3 lg:gap-4"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold text-gray-900">{expenseChartLabels.title}</h2>
