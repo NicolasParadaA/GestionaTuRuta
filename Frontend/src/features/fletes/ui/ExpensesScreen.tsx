@@ -23,11 +23,13 @@ import {
   type ExpenseFilters,
 } from '../domain/expenseFilters'
 import { movementsOf } from '../domain/movements'
+import { monthlyBalanceInRangeOf, monthlyBalanceLabels } from '../domain/monthlyBalance'
 import { monthlySummaryLabels } from '../domain/monthlySummary'
 import { BackButton } from '../../../shared/ui/BackButton'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { ExpenseDialog } from './ExpenseDialog'
 import { ExpenseFilterPanel } from './ExpenseFilterPanel'
+import { MonthlyBalanceCard } from './MonthlyBalanceCard'
 import { MonthlySummaryCard } from './MonthlySummaryCard'
 import { MovementList } from './MovementList'
 import { countLabelOf } from './display'
@@ -129,9 +131,16 @@ export function ExpensesScreen() {
     () => expenseSummaryOf(trips, expenses, filters),
     [trips, expenses, filters],
   )
+  const balance = useMemo(
+    () => monthlyBalanceInRangeOf(trips, expenses, filters.dateFrom, filters.dateTo),
+    [trips, expenses, filters.dateFrom, filters.dateTo],
+  )
   const countLabel = countLabelOf(visibleMovements.length)
   const currentPeriod = formatMonthYear()
   const filtersAreDefault = isDefaultExpenseFilters(filters)
+  const dateRangeIsDefault =
+    normalizeDate(filters.dateFrom) === defaultFilters.dateFrom &&
+    normalizeDate(filters.dateTo) === defaultFilters.dateTo
   const desktopSubtitle = desktopSubtitleOf(filters, defaultFilters)
   const scopeText = filterScopeTextOf(filters, defaultFilters)
 
@@ -250,7 +259,7 @@ export function ExpensesScreen() {
           />
         ) : (
           <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
-            <div className="lg:col-span-4">
+            <div className="flex flex-col gap-4 lg:col-span-4">
               <MonthlySummaryCard
                 summary={summary}
                 totalLabel={
@@ -260,6 +269,13 @@ export function ExpensesScreen() {
                 }
                 ariaLabel={
                   filtersAreDefault ? 'Resumen mensual' : 'Resumen de gastos filtrados'
+                }
+              />
+              <MonthlyBalanceCard
+                balance={balance}
+                ariaLabel={dateRangeIsDefault ? 'Saldo del mes' : 'Saldo del período'}
+                title={
+                  dateRangeIsDefault ? monthlyBalanceLabels.title : 'Saldo del período'
                 }
               />
             </div>

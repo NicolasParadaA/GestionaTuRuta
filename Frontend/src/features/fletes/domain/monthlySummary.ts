@@ -1,16 +1,22 @@
-import type { Advance } from './advance'
-import { effectiveDateOf, isInMonth, normalizeDate } from '../../../shared/lib/date'
+import { isInMonth, normalizeDate } from '../../../shared/lib/date'
 import type { Expense } from './expense'
 import { expenseEffectiveDateOf } from './expenseOrder'
 import { aggregateFuelLitersOf } from './fuelLitersAggregate'
+import {
+  advanceEffectiveDateOf,
+  monthlyBalanceOf,
+  type MonthlyBalance,
+} from './monthlyBalance'
 import type { Trip } from './trip'
+
+export { advanceEffectiveDateOf } from './monthlyBalance'
 
 /**
  * Resumen del mes calendario local (S8, S10).
  *
  * Las cargas de combustible se atribuyen a la fecha de entrega de su flete (S10); los gastos, a su
  * fecha efectiva (la propia o la fecha de entrega de su flete). Los abonos usan su fecha propia o,
- * si no la tienen, la fecha de inicio del viaje. Un monto sin completar suma cero. Las cargas son
+ * si no la tienen, la fecha de entrega del flete (S11). Un monto sin completar suma cero. Las cargas son
  * el único registro de combustible: los gastos legados de categoría `fuel` no se vuelven a sumar.
  */
 export type MonthlySummary = {
@@ -34,9 +40,15 @@ export const monthlySummaryLabels = {
   tollAndOther: 'Peajes y otros',
 } as const
 
-/** Fecha efectiva de un abono: la propia normalizada o, si falta, la fecha de inicio del flete. */
-export const advanceEffectiveDateOf = (advance: Advance, trip: Trip): string =>
-  effectiveDateOf(advance.date, trip.date)
+/** Resumen mensual con el desglose de saldo cuando el llamador lo solicita. */
+export type MonthlySummaryWithBalance = MonthlySummary & {
+  balance: MonthlyBalance
+}
+
+/** Opciones de `monthlySummaryOf`; por defecto conserva exactamente el resumen de siempre. */
+export type MonthlySummaryOptions = {
+  includeBalance?: boolean
+}
 
 /**
  * Calcula el resumen del mes calendario local de `referenceDate` (hoy por defecto): total gastado,
@@ -45,8 +57,21 @@ export const advanceEffectiveDateOf = (advance: Advance, trip: Trip): string =>
 export function monthlySummaryOf(
   trips: readonly Trip[],
   expenses: readonly Expense[],
+  referenceDate?: Date,
+  options?: MonthlySummaryOptions & { includeBalance?: false },
+): MonthlySummary
+export function monthlySummaryOf(
+  trips: readonly Trip[],
+  expenses: readonly Expense[],
+  referenceDate: Date | undefined,
+  options: { includeBalance: true },
+): MonthlySummaryWithBalance
+export function monthlySummaryOf(
+  trips: readonly Trip[],
+  expenses: readonly Expense[],
   referenceDate: Date = new Date(),
-): MonthlySummary {
+  options: MonthlySummaryOptions = {},
+): MonthlySummary | MonthlySummaryWithBalance {
   let fuelLoadsAmount = 0
   let advancesReceived = 0
 
@@ -79,11 +104,15 @@ export function monthlySummaryOf(
 
   const fuelAmount = fuelLoadsAmount
 
-  return {
+  const summary: MonthlySummary = {
     totalSpent: fuelAmount + tollAndOtherAmount,
     advancesReceived,
     fuelLiters: aggregateFuelLitersOf(trips, { referenceDate }),
     fuelAmount,
     tollAndOtherAmount,
   }
+
+  return options.includeBalance
+    ? { ...summary, balance: monthlyBalanceOf(trips, expenses, referenceDate) }
+    : summary
 }
