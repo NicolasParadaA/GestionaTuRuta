@@ -59,13 +59,13 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - **Área táctil de móvil**: la regla de **48 px** aplica a los controles táctiles de móvil y a las acciones de las pantallas móviles (`min-h-12`, enlaces de volver `min-w-12`, controles de paso anterior/siguiente y botones de paso, chips, botones fijos y ConfirmDialog). Las pruebas E2E miden 48 px en esos controles.
 - **Controles compactos de escritorio**: las filas condensadas de Gasto/Abono, sus campos y botones de eliminar usan alturas nativas menores (`min-h-8`, `min-h-10`, `lg:min-h-10`, `min-h-11`). La barra superior usa `px-3 py-2` en sus enlaces. No son objetivos táctiles primarios y no se fuerzan a 48 px.
 - **Separación**: `gap-3`/`gap-4` en móvil y `gap-6` en escritorio; `p-4` en tarjetas móviles y `lg:p-6` en escritorio.
-- **Grillas**: Inicio en `lg:grid-cols-12` (accesos en 8 y «Para retomar» en 4); Mis fletes en `lg:grid-cols-2`; Mis gastos en `lg:grid-cols-12` (resumen en 4 y movimientos en 8); editor de flete en una columna con un slider horizontal por pasos (riel de pasos desplazable en móvil y una fila en escritorio) y un solo panel visible a la vez; campos internos en `sm:grid-cols-2`.
+- **Grillas**: Inicio en `lg:grid-cols-12` (accesos y secciones mensuales a ancho completo alineados con la cabecera; con «Para retomar» la fila superior usa 8+4); Mis fletes en `lg:grid-cols-2`; Mis gastos en `lg:grid-cols-12` (resumen en 4 y movimientos en 8); editor de flete en una columna con un slider horizontal por pasos (riel de pasos desplazable en móvil y una fila en escritorio) y un solo panel visible a la vez; campos internos en `sm:grid-cols-2`.
 
 ## Layout responsive
 
 ### Escritorio (`lg`, 1024 px y más)
 
-- `TopBar` visible: marca «GestionaTuRuta» y `<nav aria-label="Navegación principal">` con los destinos generales (`Menú inicio`, `Ver mis gastos`, `Utilidad`, más `Usuarios` solo para administradores); no muestra identidad ni patente. «Nuevo flete» y «Ver mis fletes» no viven en la navegación: se abren desde las tarjetas de acción de Inicio.
+- `TopBar` visible: marca «GestionaTuRuta» y `<nav aria-label="Navegación principal">` con los destinos generales (`Menú inicio`, `Ver mis fletes`, `Ver mis gastos`, `Utilidad`, más `Usuarios` solo para administradores); no muestra identidad ni patente. «Nuevo flete» no vive en la navegación: se abre desde la tarjeta de acción de Inicio.
 - «Cerrar sesión» vive únicamente en el encabezado de Inicio (botón compacto en móvil y botón con texto en escritorio) y pide confirmación antes de cerrar.
 - El destino activo usa `NavLink` con `aria-current="page"` y se pinta con `bg-blue-50 text-blue-700`.
 - No hay rail lateral ni barra inferior fija.
@@ -93,7 +93,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - `InputText` y `InputTextarea` de PrimeReact con `className="h-12 w-full min-w-0"`; los campos compactos de las filas condensadas usan `min-h-10 w-full min-w-0`. El textarea usa `field-sizing-content min-h-20 w-full`.
 - Controles nativos cuando corresponde: `<input type="date">`, `<input type="time">`, `<textarea>` y `<select>` con clases estándar de Tailwind y foco `focus:border-blue-600 focus:ring-2 focus:ring-blue-100`.
 - Cada campo conserva `<label htmlFor>`; los grupos dinámicos usan `<fieldset>` y `<legend>` con nombres `Carga N`, `Abono N` y `Gasto N`.
-- Las filas condensadas de escritorio llevan `aria-label` en sus campos (`Concepto del gasto`, `Monto del gasto`, `Concepto del abono`, `Monto recibido`) y en el botón de eliminar (`Eliminar gasto N`, `Eliminar abono N`).
+- Las filas condensadas de escritorio llevan `aria-label` en sus campos (`Categoría del gasto`, `Monto del gasto`, `Concepto del abono`, `Monto recibido`) y en el botón de eliminar (`Eliminar gasto N`, `Eliminar abono N`).
 
 ### Badges de estado
 
@@ -104,10 +104,11 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 - Grupo `role="group"` con `aria-label` (`Filtrar fletes` o `Filtrar gastos`), chips `rounded-full px-3 text-xs font-medium` con `aria-pressed`.
 - Chip activo: `bg-blue-600 text-white`. Chip inactivo: `border border-gray-300 bg-white text-gray-600 hover:bg-gray-50`. En móvil miden `min-h-12`.
-- Mis fletes filtra por estado (`Todos`, `En borrador`, `En ruta`, `Completados`); Mis gastos filtra la lista unificada por categoría (`Todos`, `Combustible`, `Peajes`, `Otros`).
+- Mis fletes filtra por estado (`Todos`, `En borrador`, `En ruta`, `Completados`); Mis gastos filtra la lista unificada por categoría estática (`Todos`, `Peajes`, `Repuestos`, `Alimentación`, `Otros`).
 
 ### Tarjetas y secciones
 
+- Mis fletes muestra cada sección («Sin terminar» y «Terminados») con un máximo de 4 cards `article` por página usando PrimeReact `Paginator`, con estado de página independiente por sección, reinicio al cambiar filtro y ajuste a la última página válida; cada card usa PrimeReact `Accordion` (desplegada por defecto) y cada sección muestra un `Divider` de PrimeReact.
 - Tarjeta de flete: `rounded-xl border border-gray-200 bg-white p-4`.
 - Tarjeta de sección del formulario (`TripFormSection`): `rounded-xl border border-gray-200 bg-white p-4 lg:p-6`, con encabezado `text-base font-semibold` e icono PrimeIcons opcional.
 - Bloque anidado (carga, abono, gasto): `rounded-lg border border-gray-200 bg-gray-50 p-3` (`lg:p-2` en escritorio) con leyenda `text-xs font-medium text-gray-600`.
@@ -118,7 +119,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 ### Slider de pasos del editor de flete
 
 - Nuevo y Editar flete comparten cuatro pasos en orden con etiquetas exactas: `Datos del flete`, `Combustible y odómetro`, `Gastos del flete` y `Abonos del flete`.
-- El primitivo compartido `StepSlider` muestra un indicador `Paso N de 4` en una región `role="status"` con `aria-live="polite"`, controles anterior/siguiente (`Paso anterior`/`Paso siguiente`) de 48 px (`min-h-12 min-w-12`) y deshabilitados en los extremos, una pista horizontal con los pasos clicables (cada uno con número visible `aria-hidden`, etiqueta exacta como nombre accesible, `aria-current="step"` en el activo, `aria-controls` hacia su panel y roving tabindex `0`/`-1`) y una barra de progreso horizontal con transición.
+- El primitivo compartido `StepSlider` muestra un indicador `Paso N de 4` en una región `role="status"` con `aria-live="polite"`, controles anterior/siguiente (`Paso anterior`/`Paso siguiente`) de 48 px (`min-h-12 min-w-12`) y deshabilitados en los extremos, una pista horizontal con los pasos clicables (cada uno con número visible `aria-hidden`, etiqueta exacta como nombre accesible, `aria-current="step"` en el activo, `aria-controls` hacia su panel y roving tabindex `0`/`-1`) y una barra de progreso horizontal con transición. La pista oculta su barra de scroll (`step-slider-track`) y desplaza automáticamente el paso activo a la vista al avanzar o retroceder.
 - El grupo de controles usa `role="group"` con `aria-label="Secciones del flete"`. Los botones de paso miden al menos 48 px de alto (`min-h-12`) y la pista se desplaza horizontalmente en móvil (`overflow-x-auto`); en escritorio los cuatro pasos quedan en una fila.
 - El paso activo se resalta con `border-blue-600 bg-blue-600 font-semibold text-white` y su número con `bg-blue-700 text-white`; el inactivo conserva fondo blanco, borde gris y texto oscuro. El foco visible usa `focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2`, distinto de la selección.
 - Se navega con clics, flechas izquierda/derecha (con vuelta circular), `Home` y `End`; los paneles se deslizan horizontalmente con `transition-transform` y cada panel inactivo permanece montado pero con `inert`, `aria-hidden="true"`, `invisible` y altura cero para que no sea alcanzable por teclado y no se pierdan inputs no controlados ni borradores.
@@ -152,7 +153,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 ### Modal «Anotar gasto en flete» y ConfirmDialog
 
-- `ExpenseDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `draggable={false}`, `resizable={false}` y `className="w-11/12 max-w-lg"`. Se usa para alta y edición; incluye selector `Flete` con `Sin flete`, fecha, concepto, categoría, monto y `Por revisar`, y acciones `Cancelar`/`Guardar gasto`/`Guardar cambios` y `Eliminar gasto` al editar, con `min-h-12`.
+- `ExpenseDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `draggable={false}`, `resizable={false}` y `className="w-11/12 max-w-lg"`. Se usa para alta y edición; incluye selector `Flete` con `Sin flete`, fecha, categoría estática (`Peajes`, `Repuestos`, `Alimentación`, `Otros`), monto y `Por revisar`, y acciones `Cancelar`/`Guardar gasto`/`Guardar cambios` y `Eliminar gasto` al editar, con `min-h-12`. El texto libre de concepto ya no se edita ni se muestra; se preserva como dato legado.
 - `ConfirmDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `showCloseIcon={false}`, `draggable={false}` y `resizable={false}`. El pie usa `Button` secundario outlined para «Cancelar» y `Button severity="danger"` para confirmar; ambos `min-h-12`.
 - El título de confirmación de un gasto en Mis gastos nombra el movimiento visible por su concepto (o su fecha efectiva si no tiene concepto); en el editor de un flete usa la posición visible del grupo (`¿Eliminar Gasto N?`, `¿Eliminar Abono N?`, `¿Eliminar Carga N?`).
 

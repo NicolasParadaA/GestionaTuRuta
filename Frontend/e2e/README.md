@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **225 tests across 59 spec files**. Pure domain rules live separately
+The E2E suite currently has **230 tests across 61 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -108,7 +108,7 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   delete with confirmation, mobile/desktop access and 48 px touch targets.
 - **Finished trips (`finished/`), delivery date and expense protection**: `delivery-date.spec.ts` covers the `Fecha de entrega` field, draft saves without it, persistence and invalid-date rejection, finish blocked/allowed in UI and API, and the red missing-field alert on cards and editor; `freight-profit.spec.ts` covers `Valor del flete` with its prompt, draft save empty/zero, the `Falta especificar` alert, finish blocked/allowed with a saved value, the CLP profit breakdown on cards/editor and the Home current-month profit chart by delivery date excluding missing values; `finished/list.spec.ts` covers the red «Sin terminar» / green «Terminado» indicators, the «Sin terminar» and «Terminados» sections with date ordering inside each group, «Seguir editando» on every unfinished trip and its absence on finished ones; `finished/editor.spec.ts` covers finish/reopen confirmations, read-only finished editing, cache refresh and API 409 lock; `expenses/protection.spec.ts` covers blocked editing/deleting of expenses assigned to finished trips while general and unfinished-trip expenses stay editable.
 - **Shell, navigation and original trip flows**: `navigation.spec.ts` and `desktop-layout.spec.ts`
-  cover the desktop top bar without «Nuevo flete»/«Ver mis fletes» (Home action cards remain the
+  cover the desktop top bar with «Ver mis fletes» and without «Nuevo flete» (Home action cards remain the
   entry points), skip link, mobile/desktop headers, the step-slider editor columns and 48 px
   mobile actions; `back-navigation.spec.ts` covers the PrimeReact «Volver atrás» button and the
   editor's return path on mobile and desktop;
@@ -122,7 +122,10 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
 - **Trip list (`trip-list/`)**: `status-filters.spec.ts` (derived states, chips and `aria-pressed`,
   filter empty state), `drafts-metrics.spec.ts` (draft hints/saved time, metrics and monthly
   desktop subtitle), `layout.spec.ts` (desktop header with Papelera and no Nuevo flete CTA, and
-  48 px mobile header/Papelera without local fletes tabs).
+  48 px mobile header/Papelera without local fletes tabs), `pagination-accordion.spec.ts` (S3:
+  at most 4 `article` cards per page in both sections with independent PrimeReact Paginator state,
+  filter reset/count clamp, default-expanded Accordion collapse/expand and 48 px targets, and
+  PrimeReact Divider visible in each section).
 - **Fuel, advances and trip expenses**: `fuel/` splits CRUD, payment method draft/terminate
   rules with historical missing-data warnings, efficiency UI, liters precision and validation
   and seeds fuel loads through the API; `advances/` splits CRUD and validation/edge cases and
@@ -131,7 +134,7 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
 - **Expenses (`expenses/`)**: `summary.spec.ts` (monthly summary, calendar boundaries and
   aggregate liters as es-CL integer thousands rounded once), `filters.spec.ts` (S10: filters open
   on the current calendar month and document it in page copy; combinable inclusive date range,
-  category/concept text and payment method, filtered totals/liters, «Limpiar filtros», no-results
+  category and payment method, filtered totals/liters, «Limpiar filtros», no-results
   state, delivery-date basis, trashed/finished and per-user ownership),
   `monthly-balance.spec.ts` (S11: current-month balance in Home, detailed balance with positive
   carryover and negative carryover in red with `-$...` formatting, active Desde/Hasta range
@@ -149,11 +152,12 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   delivery date across months, `Sin fecha`, month switching, empty month, mobile/desktop layout
   and admin ownership isolation);
   `form/behavior.spec.ts` (completion transition, labels/placeholders,
-  derived badge without fletes nav links, odometers/focus), `form/layout.spec.ts` (mobile/desktop
+  derived badge without Nuevo flete nav link, odometers/focus), `form/layout.spec.ts` (mobile/desktop
   shell, 48 px, step-slider layout and persistent actions) and `form/steps.spec.ts` (S1: exact
-  step labels, horizontal track, `Paso N de 4` indicator, previous/next controls, keyboard and
+  step labels, horizontal track with hidden scrollbar and auto-scroll to the active step, `Paso N de 4` indicator, previous/next controls, keyboard and
   clickable steps, mounted inert inactive panels, value preservation, create/edit flows and
-  validation/finish routing to the responsible step); `records/behavior.spec.ts` (totals, readonly
+  validation/finish routing to the responsible step) and `form/steps-scroll.spec.ts` (S6: mobile
+  hidden horizontal scrollbar and automatic scroll to the active step in both directions); `records/behavior.spec.ts` (totals, readonly
   dates, edit/delete condensed rows) and `records/layout.spec.ts` (mobile cards, desktop rows,
   `matchMedia` fallback). Expense fixtures in these specs are seeded through the API.
 - **Support (`support/`)**: shared clock/date/format helpers, seed factories, API trip/expense
