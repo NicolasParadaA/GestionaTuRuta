@@ -85,6 +85,13 @@
       "when": 1798410900000,
       "tag": "0011_add_fuel_payment_method",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798497300000,
+      "tag": "0012_add_trip_freight_value",
+      "breakpoints": true
     }
   ]
 }

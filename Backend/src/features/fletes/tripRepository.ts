@@ -3,6 +3,7 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
   TripAlreadyExistsError,
   TripDeliveryDateRequiredError,
+  TripFreightValueRequiredError,
   TripFuelPaymentMethodRequiredError,
 } from './domainErrors.js'
 import {
@@ -131,6 +132,7 @@ const TRIP_FIELD_MATCHERS: TripFieldMatchers = {
   updatedAt: scalarEqual,
   date: scalarEqual,
   deliveryDate: scalarEqual,
+  freightValue: scalarEqual,
   guide: scalarEqual,
   origin: scalarEqual,
   destination: scalarEqual,
@@ -360,6 +362,14 @@ export async function setTripFinished(
     const finishing = finished && !previous.finished
     if (finishing && (updated.deliveryDate === null || updated.deliveryDate === '')) {
       throw new TripDeliveryDateRequiredError()
+    }
+    if (
+      finishing &&
+      (updated.freightValue === null ||
+        !Number.isFinite(updated.freightValue) ||
+        updated.freightValue <= 0)
+    ) {
+      throw new TripFreightValueRequiredError()
     }
 
     const storedLoads = await readTripFuelLoads(transaction, ownerId, id)

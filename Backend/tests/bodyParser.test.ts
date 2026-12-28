@@ -11,6 +11,8 @@ const FIXTURE = {
   id: 'flete-body-1',
   updatedAt: '2026-03-14T10:00:00.000Z',
   date: '2026-03-14',
+  deliveryDate: null,
+  freightValue: null,
   guide: 'GR-4821',
   origin: 'Rosario',
   destination: 'Cordoba',

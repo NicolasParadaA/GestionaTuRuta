@@ -47,6 +47,7 @@ const tripCoreFields = {
   updatedAt: z.string().max(UPDATED_AT_LIMIT),
   date: dateInputSchema,
   deliveryDate: nullableDateInputSchema.default(null),
+  freightValue: nullableAmountSchema.default(null),
   guide: z.string().max(GUIDE_LIMIT),
   origin: z.string().max(TEXT_LIMIT),
   destination: z.string().max(TEXT_LIMIT),
