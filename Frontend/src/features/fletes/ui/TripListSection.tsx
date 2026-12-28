@@ -9,6 +9,14 @@ import {
 } from '../domain/tripListPagination'
 import type { TripFilter } from '../domain/tripStatus'
 
+/** Al cambiar de página, la lista vuelve arriba para mostrar el inicio de la nueva página. */
+const scrollPageToTop = () => {
+  const reduceMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
+}
+
 type Props = {
   sectionKey: 'unfinished' | 'finished'
   title: string
@@ -85,7 +93,10 @@ export function TripListSection({
           totalRecords={total}
           rows={TRIP_LIST_PAGE_SIZE}
           first={page.page * TRIP_LIST_PAGE_SIZE}
-          onPageChange={(event) => setPageState({ filter, page: event.page })}
+          onPageChange={(event) => {
+            setPageState({ filter, page: event.page })
+            scrollPageToTop()
+          }}
           role="group"
           aria-label={`Paginación de ${title}`}
           className="mt-4"
