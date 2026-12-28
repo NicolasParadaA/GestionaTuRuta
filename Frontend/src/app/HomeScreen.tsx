@@ -1,8 +1,10 @@
 import { Link } from 'react-router'
 import { LogoutButton, useSessionQuery } from '../features/auth'
 import {
+  MonthlyExpenseChartCard,
   countLabelOf,
   latestDraftOf,
+  monthlyExpenseChartOf,
   monthlyProfitChartOf,
   monthlySummaryOf,
   tripCountsOf,
@@ -55,6 +57,7 @@ export function HomeScreen() {
   })
   const summary = summaryWithBalance
   const balance = summaryWithBalance.balance
+  const expenseChart = monthlyExpenseChartOf(trips, expenses)
   const profitChart = monthlyProfitChartOf(trips, expenses)
   const maxProfitMagnitude = Math.max(
     ...profitChart.bars.map((bar) => Math.abs(bar.utility)),
@@ -297,6 +300,8 @@ export function HomeScreen() {
             </dl>
           </section>
         )}
+
+        {!loading && !loadError.failed && <MonthlyExpenseChartCard chart={expenseChart} />}
 
         {!loading && !loadError.failed && profitChart.bars.length > 0 && (
           <section

@@ -1,8 +1,10 @@
 export { useExpensesQuery, useTripsQuery } from './data/queries'
+export { monthlyExpenseChartOf } from './domain/expenseChart'
 export { monthlyProfitChartOf } from './domain/freightProfit'
 export { monthlySummaryOf } from './domain/monthlySummary'
 export { latestDraftOf, tripCountsOf } from './domain/tripStatus'
 export { countLabelOf } from './ui/display'
+export { MonthlyExpenseChartCard } from './ui/MonthlyExpenseChartCard'
 
 // Lazy screen loaders are the public-index mechanism that preserves per-screen code
 // splitting; keep them as dynamic imports instead of replacing them with direct re-exports.
