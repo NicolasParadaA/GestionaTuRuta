@@ -4,6 +4,7 @@ import {
   seedApiTripsWithExpenses,
   seedExpense,
   seedTrip,
+  selectTripTab,
 } from '../support'
 import { deferredGate } from './gates'
 
@@ -138,6 +139,7 @@ test('abrir un flete guardado muestra el indicador de carga hasta que llegan el 
   await expect(loading).toHaveCount(0)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
   await expect(page.getByLabel('Origen', { exact: true })).toHaveValue('Maipú')
+  await selectTripTab(page, 'Gastos del flete')
   await expect(page.getByRole('group', { name: 'Gasto 1' })).toBeVisible()
 })
 

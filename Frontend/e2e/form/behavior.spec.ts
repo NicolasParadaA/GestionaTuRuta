@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '../fixtures'
-import { installClock, seedApiTripsWithExpenses, seedTrip } from '../support'
+import {
+  installClock,
+  seedApiTripsWithExpenses,
+  seedTrip,
+  selectTripTab,
+} from '../support'
 
 /**
  * T6 — shell del formulario Nuevo/Editar flete: comportamiento (S5, S6, S9, S10).
@@ -14,35 +19,30 @@ import { installClock, seedApiTripsWithExpenses, seedTrip } from '../support'
 
 const main = (page: Page) => page.getByRole('main')
 
-test('al escribir contenido en las tres secciones pasa de «Paso 1 de 4» a «Completado» y muestra Registros del flete', async ({
+test('al escribir contenido en las tres pestañas de registros pasa de «Paso 1 de 4» a «Completado»', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await installClock(page)
   await page.goto('/fletes/nuevo')
 
-  await main(page).getByRole('button', { name: '+ Carga', exact: true }).click()
+  await selectTripTab(page, 'Combustible y odómetro')
   await main(page)
     .getByRole('group', { name: 'Carga 1', exact: true })
     .getByLabel('Litros', { exact: true })
     .fill('80')
 
-  await expect(main(page).getByRole('heading', { name: 'Registros del flete' })).toBeVisible()
-  await expect(main(page).getByText('Paso 1 de 4', { exact: true })).toBeVisible()
-
-  // Con solo una sección con contenido, las otras dos siguen accesibles como tarjetas expandidas.
+  await selectTripTab(page, 'Gastos del flete')
   const gasto = main(page).getByRole('group', { name: 'Gasto 1', exact: true })
   await gasto.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje')
-  await expect(main(page).getByText('Paso 1 de 4', { exact: true })).toBeVisible()
 
+  await selectTripTab(page, 'Abonos del flete')
   const abono = main(page).getByRole('group', { name: 'Abono 1', exact: true })
   await abono.getByLabel('Concepto del abono', { exact: true }).fill('Abono')
+
+  await selectTripTab(page, 'Datos del flete')
   await expect(main(page).getByText('Completado', { exact: true })).toBeVisible()
   await expect(main(page).getByText('Paso 1 de 4', { exact: true })).toHaveCount(0)
-
-  for (const heading of ['Combustible y odómetro', 'Gastos del flete', 'Abonos']) {
-    await expect(main(page).getByRole('heading', { level: 2, name: heading })).toBeVisible()
-  }
 })
 
 test('Datos del flete muestra las etiquetas y placeholders exactos y conserva el guardado', async ({
@@ -125,7 +125,7 @@ test('al editar el badge se deriva del flete y «Ver mis fletes» queda activa',
   await expect(main(page).getByText('Completado', { exact: true })).toBeVisible()
 })
 
-test('al pasar a registros se conservan los odómetros escritos y el foco de la fila activa', async ({
+test('al pasar a Combustible se conservan los odómetros escritos y el foco de la fila activa', async ({
   page,
   request,
 }) => {
@@ -133,7 +133,7 @@ test('al pasar a registros se conservan los odómetros escritos y el foco de la 
   await installClock(page)
   await page.goto('/fletes/nuevo')
 
-  await main(page).getByRole('button', { name: '+ Carga' }).click()
+  await selectTripTab(page, 'Combustible y odómetro')
 
   const startOdometer = page.getByLabel('Odómetro inicial (km)', { exact: true })
   const endOdometer = page.getByLabel('Odómetro final (km)', { exact: true })

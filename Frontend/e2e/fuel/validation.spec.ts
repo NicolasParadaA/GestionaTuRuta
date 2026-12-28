@@ -1,5 +1,10 @@
 import { expect, test } from '../fixtures'
-import { fuelLoadGroup, seedApiTripsWithExpenses, seedTrip } from '../support'
+import {
+  fuelLoadGroup,
+  seedApiTripsWithExpenses,
+  seedTrip,
+  selectTripTab,
+} from '../support'
 
 /** Un viaje de 600 km con una sola carga completa de 300 L: 2,00 km/L. */
 const tripWithOneCompleteFuel = seedTrip({
@@ -34,6 +39,7 @@ test('mostrar «carga incompleta» cuando las cargas completas suman cero litros
 
   await page.goto(`/fletes/${tripWithZeroLiters.id}/editar`)
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+  await selectTripTab(page, 'Combustible y odómetro')
 
   const editor = page.getByRole('region', { name: 'Editar flete' })
   await expect(editor).toBeVisible()
@@ -72,6 +78,7 @@ test('mostrar «carga incompleta» cuando la distancia no es positiva', async ({
   // Cada editor de la API se abre por su ruta.
   await page.goto('/fletes/flete-distancia-cero/editar')
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+  await selectTripTab(page, 'Combustible y odómetro')
   const editor = page.getByRole('region', { name: 'Editar flete' })
   await expect(editor).toBeVisible()
   await expect(editor.getByText('carga incompleta', { exact: true })).toBeVisible()
@@ -79,6 +86,7 @@ test('mostrar «carga incompleta» cuando la distancia no es positiva', async ({
 
   await page.goto('/fletes/flete-distancia-negativa/editar')
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+  await selectTripTab(page, 'Combustible y odómetro')
   await expect(editor).toBeVisible()
   await expect(editor.getByText('carga incompleta', { exact: true })).toBeVisible()
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)

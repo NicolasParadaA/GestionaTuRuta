@@ -6,6 +6,7 @@ import {
   saveTripAndReturnToList,
   seedApiTripsWithExpenses,
   seedTrip,
+  selectTripTab,
   type AdvanceFields,
 } from '../support'
 
@@ -59,7 +60,10 @@ const localTripId = 'flete-local-1'
 const firstAdvance = (page: Page) => advanceGroup(page, 1)
 
 /** Abre el editor de un flete sembrado en la API. */
-const openSeededEditor = (page: Page): Promise<void> => openTripEditor(page, localTripId)
+async function openSeededEditor(page: Page): Promise<void> {
+  await openTripEditor(page, localTripId)
+  await selectTripTab(page, 'Abonos del flete')
+}
 
 type StoredAdvance = { id: string; date: string; concept: string; amount: number | null }
 type StoredTrip = {
@@ -87,8 +91,7 @@ async function openLocalTrip(page: Page, request: APIRequestContext): Promise<vo
 test('anotar un abono en un flete y verlo al volver a abrirlo', async ({ page, request }) => {
   await openLocalTrip(page, request)
 
-  // El flete sembrado no trae abonos y parte con el acordeón colapsado: + Abono despliega la sección.
-  await page.getByRole('button', { name: '+ Abono', exact: true }).click()
+  await selectTripTab(page, 'Abonos del flete')
   const abono = firstAdvance(page)
   await expect(abono, 'el bloque del abono').toBeVisible()
 
@@ -193,6 +196,7 @@ test('recuperar los abonos y sus datos después de recargar', async ({ page, req
 
   // Segunda recarga: sobre la dirección del flete abierto.
   await page.reload()
+  await selectTripTab(page, 'Abonos del flete')
 
   await expect(page.getByRole('group', { name: /^Abono \d+$/ }), 'los abonos guardados').toHaveCount(
     2,
@@ -369,6 +373,7 @@ test('eliminar un abono deja intactos los demás y no vuelve al recargar', async
 
   // Y después de recargar sigue habiendo uno: el borrado no vuelve.
   await page.reload()
+  await selectTripTab(page, 'Abonos del flete')
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
   await expect(
     advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true }),
@@ -435,6 +440,7 @@ test('corregir concepto y monto de un abono deja el flete como estaba', async ({
   ).toHaveValue('150.000')
 
   // Y los datos del flete, como estaban.
+  await selectTripTab(page, 'Datos del flete')
   await expect(page.getByLabel('Fecha', { exact: true })).toHaveValue(trip.date)
   await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(trip.destination)
 })

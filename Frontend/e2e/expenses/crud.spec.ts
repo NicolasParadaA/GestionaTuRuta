@@ -8,6 +8,7 @@ import {
   openTripEditor,
   seedApiTripsWithExpenses,
   seedTrip,
+  selectTripTab,
 } from '../support'
 
 /**
@@ -192,6 +193,7 @@ test('asignarle un flete y verlo también en el editor de ese flete', async ({ p
   // Y aparece en el editor de ese flete, con sus datos.
   await openTripEditor(page, legacyTripId)
   await expect(page.getByRole('heading', { name: 'Datos del flete' })).toBeVisible()
+  await selectTripTab(page, 'Gastos del flete')
   const tripExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
   await expect(tripExpenses, 'el flete tiene el gasto que se le asignó').toHaveCount(1)
   const group = expenseGroup(page, 1)
@@ -246,11 +248,12 @@ test('reasignar un gasto a otro flete lo mueve del editor anterior al nuevo', as
   // El editor del flete anterior ya no lo muestra; el nuevo flete sí lo tiene.
   await openTripEditor(page, legacyTripId)
   await expect(page.getByRole('heading', { name: 'Datos del flete' })).toBeVisible()
-  await page.getByRole('button', { name: '+ Gasto', exact: true }).click()
+  await selectTripTab(page, 'Gastos del flete')
   const previousExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
   await expect(previousExpenses).toHaveCount(1)
   await expect(previousExpenses.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('')
   await openTripEditor(page, otherTripId)
+  await selectTripTab(page, 'Gastos del flete')
   const newExpenseGroup = expenseGroup(page, 1)
   await expect(newExpenseGroup.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
     expense.concept,

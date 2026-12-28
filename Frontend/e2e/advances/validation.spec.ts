@@ -7,6 +7,7 @@ import {
   saveTripAndReturnToList,
   seedApiTripsWithExpenses,
   seedTrip,
+  selectTripTab,
   type AdvanceFields,
 } from '../support'
 
@@ -54,7 +55,10 @@ const localTripId = 'flete-local-1'
 const firstAdvance = (page: Page) => advanceGroup(page, 1)
 
 /** Abre el editor de un flete sembrado en la API. */
-const openSeededEditor = (page: Page): Promise<void> => openTripEditor(page, localTripId)
+async function openSeededEditor(page: Page): Promise<void> {
+  await openTripEditor(page, localTripId)
+  await selectTripTab(page, 'Abonos del flete')
+}
 
 type StoredAdvance = { id: string; date: string; concept: string; amount: number | null }
 type StoredTrip = { date: string; destination: string; notes: string; advances: StoredAdvance[] }
@@ -88,7 +92,7 @@ test('guardar un abono sin monto y mostrarlo por completar, no como cero', async
   await openLocalTrip(page, request)
 
   // Fecha y concepto, sin tocar el monto.
-  await page.getByRole('button', { name: '+ Abono', exact: true }).click()
+  await selectTripTab(page, 'Abonos del flete')
   const abono = firstAdvance(page)
   await abono.getByLabel('Concepto del abono', { exact: true }).fill(advance.concept)
   await expect(abono.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('')
@@ -102,6 +106,7 @@ test('guardar un abono sin monto y mostrarlo por completar, no como cero', async
   await openSeededEditor(page)
 
   await page.reload()
+  await selectTripTab(page, 'Abonos del flete')
 
   // El abono está, con lo que se anotó y con el monto todavía en blanco.
   const recovered = firstAdvance(page)
@@ -160,8 +165,8 @@ test('abrir un flete guardado antes de los abonos sin perder sus datos', async (
   await expect(page.getByLabel('Hora de llegada', { exact: true })).toHaveValue(legacy.arrival)
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
 
-  // Sin abonos guardados el editor parte colapsado y, al expandir, ofrece la fila vacía de siempre.
-  await page.getByRole('button', { name: '+ Abono', exact: true }).click()
+  // Sin abonos guardados la pestaña ofrece la fila vacía de siempre.
+  await selectTripTab(page, 'Abonos del flete')
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
   await expect(firstAdvance(page).getByLabel('Concepto del abono', { exact: true })).toHaveValue('')
 
@@ -170,7 +175,7 @@ test('abrir un flete guardado antes de los abonos sin perder sus datos', async (
 
   await openTripEditor(page, legacy.id)
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
-  await page.getByRole('button', { name: '+ Abono', exact: true }).click()
+  await selectTripTab(page, 'Abonos del flete')
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
 
   const stored = await storedTrip(request, legacy.id)
@@ -196,6 +201,7 @@ test('mostrar y conservar los abonos de la API en un flete', async ({ page, requ
   ])
 
   await openTripEditor(page, tripId)
+  await selectTripTab(page, 'Abonos del flete')
 
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
   const shown = firstAdvance(page)
@@ -212,6 +218,7 @@ test('mostrar y conservar los abonos de la API en un flete', async ({ page, requ
   ])
 
   await openTripEditor(page, tripId)
+  await selectTripTab(page, 'Abonos del flete')
   await expect(page.getByRole('group', { name: /^Abono \d+$/ })).toHaveCount(1)
   await expect(
     firstAdvance(page).getByLabel('Monto recibido (CLP)', { exact: true }),

@@ -10,11 +10,30 @@ export type FuelLoadFields = {
   paymentMethod?: 'Efectivo' | 'Shell' | 'Copec'
 }
 
-/** Expande la sección colapsada del acordeón antes de editar una fila nueva. */
+export type TripEditorTab =
+  | 'Datos del flete'
+  | 'Combustible y odómetro'
+  | 'Gastos del flete'
+  | 'Abonos del flete'
+
+/** Selecciona una pestaña del editor de flete y espera a que quede activa. */
+export async function selectTripTab(page: Page, tab: TripEditorTab): Promise<void> {
+  const control = page.getByRole('tab', { name: tab, exact: true })
+  await control.click()
+  await expect(control).toHaveAttribute('aria-selected', 'true')
+}
+
+const actionTabs: Record<string, TripEditorTab> = {
+  '+ Carga': 'Combustible y odómetro',
+  '+ Gasto': 'Gastos del flete',
+  '+ Abono': 'Abonos del flete',
+}
+
+/** Selecciona la pestaña que contiene la sección que antes se expandía desde el acordeón. */
 export async function expandSection(page: Page, action: string): Promise<void> {
-  await page.getByRole('heading', { name: 'Datos del flete' }).waitFor()
-  const button = page.getByRole('button', { name: action, exact: true })
-  if ((await button.count()) > 0) await button.click()
+  await page.getByRole('tablist', { name: 'Secciones del flete' }).waitFor()
+  const tab = actionTabs[action]
+  if (tab !== undefined) await selectTripTab(page, tab)
 }
 
 export async function expandFuel(page: Page): Promise<void> {

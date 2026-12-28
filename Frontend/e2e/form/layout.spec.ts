@@ -6,22 +6,26 @@ import {
   seedApiTripsWithExpenses,
   seedExpense,
   seedTrip,
+  selectTripTab,
 } from '../support'
 
 /**
- * T6 — shell del formulario Nuevo/Editar flete: layout y responsive (S5, S6, S7, S9, S10).
+ * T15 — Editor de flete con cuatro pestañas: layout y responsive (S14).
  *
- * Cubre la cabecera fija móvil con volver, badge, subtítulo y pestañas locales; la acción fija
- * «Guardar avance» de 48 px; la cabecera y grilla de 12 columnas en escritorio; el layout del
- * estado vacío con el acordeón «Por completar cuando puedas»; los textos exactos del acordeón y
- * el orden/ubicación de «Guardar avance» con registros en escritorio.
- *
- * El reloj se fija en diciembre de 2026 para que cualquier fecha o estado derivado sea estable.
+ * Cubre la cabecera fija móvil con volver, badge y pestañas locales; la acción fija
+ * «Guardar avance» de 48 px; las cuatro pestañas en matriz 2x2 móvil y una fila de cuatro
+ * columnas en escritorio; un solo panel visible a la vez y las acciones persistentes.
  */
 
 const main = (page: Page) => page.getByRole('main')
+const tripTabs = [
+  'Datos del flete',
+  'Combustible y odómetro',
+  'Gastos del flete',
+  'Abonos del flete',
+] as const
 
-test('en móvil la cabecera fija, el volver, las pestañas, el badge y Guardar avance fijo cumplen 48 px', async ({
+test('en móvil la cabecera fija, el volver, las pestañas locales y Guardar avance fijo cumplen 48 px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -53,6 +57,10 @@ test('en móvil la cabecera fija, el volver, las pestañas, el badge y Guardar a
     expect(box.height).toBeGreaterThanOrEqual(48)
   }
 
+  const editorTabs = main(page).getByRole('tab', { name: 'Datos del flete', exact: true })
+  await expect(editorTabs).toBeVisible()
+  await expect(editorTabs).toHaveAttribute('aria-selected', 'true')
+
   const save = main(page).getByRole('button', { name: 'Guardar avance' })
   await expect(save).toBeVisible()
   await expect(save).toHaveAttribute('type', 'submit')
@@ -71,7 +79,7 @@ test('en móvil la cabecera fija, el volver, las pestañas, el badge y Guardar a
   expect(scrolledSave.y + scrolledSave.height).toBeGreaterThan(844 - 40)
 })
 
-test('en escritorio el estado vacío muestra Datos a la izquierda, el acordeón y Guardar avance bajo la columna derecha', async ({
+test('en escritorio las cuatro pestañas van en una fila, hay un solo panel visible y Guardar avance queda en la cabecera', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -80,32 +88,43 @@ test('en escritorio el estado vacío muestra Datos a la izquierda, el acordeón 
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nuevo flete')
   await expect(main(page).getByText('En borrador', { exact: true })).toBeVisible()
-  await expect(
-    main(page).getByText('Escribe lo que tengas a mano. El resto puede esperar.', {
-      exact: true,
-    }),
-  ).toHaveCount(0)
+
+  const tablist = main(page).getByRole('tablist', { name: 'Secciones del flete' })
+  await expect(tablist).toBeVisible()
+  await expect(tablist.getByRole('tab')).toHaveCount(4)
+  const tabBoxes = []
+  for (const label of tripTabs) {
+    const tab = tablist.getByRole('tab', { name: label, exact: true })
+    await expect(tab).toBeVisible()
+    tabBoxes.push(await boxOf(tab))
+  }
+  for (let index = 1; index < tabBoxes.length; index += 1) {
+    const previous = tabBoxes[index - 1]!
+    const current = tabBoxes[index]!
+    expect(current.x).toBeGreaterThan(previous.x)
+    expect(Math.abs(current.y - previous.y)).toBeLessThan(4)
+    expect(Math.abs(current.width - previous.width)).toBeLessThan(4)
+  }
 
   const dataHeading = main(page).getByRole('heading', { level: 2, name: 'Datos del flete' })
-  const sideHeading = main(page).getByRole('heading', {
-    level: 2,
-    name: 'Por completar cuando puedas',
-  })
   await expect(dataHeading).toBeVisible()
-  await expect(sideHeading).toBeVisible()
-  const dataBox = await boxOf(dataHeading)
-  const sideBox = await boxOf(sideHeading)
-  expect(sideBox.x).toBeGreaterThan(dataBox.x)
+  await expect(
+    main(page).getByRole('heading', { level: 2, name: 'Combustible y odómetro' }),
+  ).toHaveCount(0)
+  await expect(main(page).locator('[role="tabpanel"]:visible')).toHaveCount(1)
+  await expect(
+    main(page).getByRole('heading', { level: 2, name: 'Por completar cuando puedas' }),
+  ).toHaveCount(0)
+  await expect(main(page).getByRole('button', { name: '+ Carga', exact: true })).toHaveCount(0)
 
   await expect(main(page).getByText('Paso 1 de 4', { exact: true })).toBeVisible()
 
   const topBarTabs = page
     .getByRole('banner')
     .getByRole('navigation', { name: 'Navegación principal' })
-  await expect(topBarTabs.getByRole('link', { name: 'Nuevo flete', exact: true })).toHaveAttribute(
-    'aria-current',
-    'page',
-  )
+  await expect(
+    topBarTabs.getByRole('link', { name: 'Nuevo flete', exact: true }),
+  ).toHaveAttribute('aria-current', 'page')
   await expect(
     topBarTabs.getByRole('link', { name: 'Ver mis fletes', exact: true }),
   ).not.toHaveAttribute('aria-current', 'page')
@@ -115,60 +134,43 @@ test('en escritorio el estado vacío muestra Datos a la izquierda, el acordeón 
   const save = main(page).getByRole('button', { name: 'Guardar avance' })
   await expect(save).toBeVisible()
   const saveBox = await boxOf(save)
-  const collapsed = main(page).getByRole('button', { name: '+ Carga', exact: true })
-  const collapsedBox = await boxOf(collapsed)
-  expect(saveBox.y).toBeGreaterThan(collapsedBox.y)
+  const dataBox = await boxOf(dataHeading)
+  expect(saveBox.y).toBeLessThan(dataBox.y)
   expect(saveBox.x).toBeGreaterThan(dataBox.x)
 })
 
-test('el acordeón «Por completar cuando puedas» muestra los textos exactos y al expandir no duplica filas vacías', async ({
+test('cada pestaña muestra su panel con una sola fila vacía por sección y conserva el paso de Datos', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await installClock(page)
   await page.goto('/fletes/nuevo')
 
-  const rows = [
-    { title: 'Combustible y odómetro', subtitle: 'Sin cargas anotadas', action: '+ Carga' },
-    { title: 'Gastos del flete', subtitle: 'Peajes y otros', action: '+ Gasto' },
-    { title: 'Abonos', subtitle: 'Plata recibida de la empresa', action: '+ Abono' },
-  ] as const
-
-  for (const row of rows) {
-    await expect(main(page).getByText(row.title, { exact: true })).toBeVisible()
-    await expect(main(page).getByText(row.subtitle, { exact: true })).toBeVisible()
-    const button = main(page).getByRole('button', { name: row.action, exact: true })
-    await expect(button).toBeVisible()
-    await expect(button).toHaveAttribute('type', 'button')
-    const box = await boxOf(button)
-    expect(box.height).toBeGreaterThanOrEqual(48)
-  }
-
-  // Expandir Combustible no crea una segunda fila vacía y deja las otras dos acciones disponibles.
-  await main(page).getByRole('button', { name: '+ Carga', exact: true }).click()
+  await expect(main(page).getByRole('heading', { level: 2, name: 'Datos del flete' })).toBeVisible()
+  await selectTripTab(page, 'Combustible y odómetro')
   await expect(
     main(page).getByRole('heading', { level: 2, name: 'Combustible y odómetro' }),
   ).toBeVisible()
   await expect(main(page).getByRole('group', { name: 'Carga 1', exact: true })).toHaveCount(1)
-  await expect(main(page).getByRole('button', { name: '+ Gasto', exact: true })).toBeVisible()
-  await expect(main(page).getByRole('button', { name: '+ Abono', exact: true })).toBeVisible()
+  await expect(main(page).locator('[role="tabpanel"]:visible')).toHaveCount(1)
 
-  // Expandir Gastos mantiene Abonos disponible y tampoco duplica filas.
-  await main(page).getByRole('button', { name: '+ Gasto', exact: true }).click()
+  await selectTripTab(page, 'Gastos del flete')
   await expect(
     main(page).getByRole('heading', { level: 2, name: 'Gastos del flete' }),
   ).toBeVisible()
   await expect(main(page).getByRole('group', { name: 'Gasto 1', exact: true })).toHaveCount(1)
-  await expect(main(page).getByRole('button', { name: '+ Abono', exact: true })).toBeVisible()
+  await expect(main(page).locator('[role="tabpanel"]:visible')).toHaveCount(1)
 
-  // Expandir Abonos deja las tres secciones abiertas, todavía en «Paso 1 de 4».
-  await main(page).getByRole('button', { name: '+ Abono', exact: true }).click()
+  await selectTripTab(page, 'Abonos del flete')
+  await expect(main(page).getByRole('heading', { level: 2, name: 'Abonos' })).toBeVisible()
   await expect(main(page).getByRole('group', { name: 'Abono 1', exact: true })).toHaveCount(1)
-  await expect(main(page).getByRole('button', { name: '+ Carga', exact: true })).toHaveCount(0)
+  await expect(main(page).locator('[role="tabpanel"]:visible')).toHaveCount(1)
+
+  await selectTripTab(page, 'Datos del flete')
   await expect(main(page).getByText('Paso 1 de 4', { exact: true })).toBeVisible()
 })
 
-test('en escritorio con registros Guardar avance va arriba a la derecha y Combustible queda sobre Gastos y Abonos', async ({
+test('en escritorio con registros las secciones se consultan por pestaña y Guardar avance sigue en la cabecera', async ({
   page,
   request,
 }) => {
@@ -204,35 +206,24 @@ test('en escritorio con registros Guardar avance va arriba a la derecha y Combus
   )
 
   await page.goto('/fletes/con-registros/editar')
-  await expect(main(page).getByRole('heading', { name: 'Registros del flete' })).toBeVisible()
-  for (const heading of ['Combustible y odómetro', 'Gastos del flete', 'Abonos']) {
-    await expect(main(page).getByRole('heading', { level: 2, name: heading })).toBeVisible()
-  }
-  await expect(main(page).getByText('Completado', { exact: true })).toHaveCount(2)
-
   await page.setViewportSize({ width: 1440, height: 900 })
-  await expect(main(page).getByRole('heading', { name: 'Registros del flete' })).toBeHidden()
 
   const save = main(page).getByRole('button', { name: 'Guardar avance' })
-  const dataHeading = main(page).getByRole('heading', { level: 2, name: 'Datos del flete' })
-  const fuelHeading = main(page).getByRole('heading', {
-    level: 2,
-    name: 'Combustible y odómetro',
-  })
-  const expensesHeading = main(page).getByRole('heading', { level: 2, name: 'Gastos del flete' })
-  const advancesHeading = main(page).getByRole('heading', { level: 2, name: 'Abonos' })
+  await expect(save).toBeVisible()
+  await expect(main(page).getByText('Completado', { exact: true })).toHaveCount(2)
 
+  const dataHeading = main(page).getByRole('heading', { level: 2, name: 'Datos del flete' })
   const saveBox = await boxOf(save)
   const dataBox = await boxOf(dataHeading)
-  const fuelBox = await boxOf(fuelHeading)
-  const expensesBox = await boxOf(expensesHeading)
-  const advancesBox = await boxOf(advancesHeading)
-
   expect(saveBox.y).toBeLessThan(dataBox.y)
   expect(saveBox.x).toBeGreaterThan(dataBox.x)
-  expect(fuelBox.x).toBeGreaterThan(dataBox.x)
-  expect(expensesBox.x).toBeGreaterThan(dataBox.x)
-  expect(advancesBox.x).toBeGreaterThan(expensesBox.x)
-  expect(Math.abs(advancesBox.y - expensesBox.y)).toBeLessThan(4)
-  expect(fuelBox.y).toBeLessThan(expensesBox.y)
+
+  for (const label of tripTabs.slice(1)) {
+    await selectTripTab(page, label)
+    const heading = label === 'Abonos del flete' ? 'Abonos' : label
+    await expect(main(page).getByRole('heading', { level: 2, name: heading })).toBeVisible()
+  }
+  await expect(
+    main(page).getByRole('heading', { level: 2, name: 'Combustible y odómetro' }),
+  ).toHaveCount(0)
 })

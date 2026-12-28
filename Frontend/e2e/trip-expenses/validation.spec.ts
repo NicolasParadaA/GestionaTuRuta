@@ -8,6 +8,7 @@ import {
   saveTripAndReturnToList,
   seedApiTripsWithExpenses,
   seedTrip,
+  selectTripTab,
 } from '../support'
 
 test.use({ viewport: { width: 390, height: 844 } })
@@ -76,6 +77,7 @@ async function openSavedTrip(page: Page, request: APIRequestContext): Promise<vo
 async function saveAndReopen(page: Page): Promise<void> {
   await saveTripAndReturnToList(page)
   await openSeededEditor(page)
+  await expandSection(page, '+ Gasto')
 }
 
 /**
@@ -128,7 +130,9 @@ test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', 
   await expect(firstDate).toHaveValue('14-06-2026')
   await expect(firstDate).toHaveAttribute('readonly', '')
 
+  await selectTripTab(page, 'Datos del flete')
   await deliveryDate.fill(movedTripDate)
+  await selectTripTab(page, 'Gastos del flete')
   await expect(firstDate).toHaveValue('15-06-2026')
 
   // Al agregar otro gasto, la fecha de entrega también es la propuesta.
@@ -140,7 +144,9 @@ test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', 
     amount: correctedExpense.amount,
   })
   await fillExpense(page, 1, { concept: expense.concept, amount: expense.amount })
+  await selectTripTab(page, 'Datos del flete')
   await deliveryDate.fill('2026-06-20')
+  await selectTripTab(page, 'Gastos del flete')
   await expect(secondDate).toHaveValue('20-06-2026')
   await expect(firstDate).toHaveValue('20-06-2026')
 
@@ -199,11 +205,13 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
   await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(legacy.destination)
   await expect(page.getByLabel('Toneladas', { exact: true })).toHaveValue('31,00')
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
+  await selectTripTab(page, 'Abonos del flete')
   await expect(
     advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true }),
   ).toHaveValue('160.000')
 
   // Sin gastos guardados el editor ofrece la fila vacía de siempre, con la fecha del viaje propuesta.
+  await selectTripTab(page, 'Gastos del flete')
   const expensesShown = page.getByRole('group', { name: /^Gasto \d+$/ })
   await expect(expensesShown).toHaveCount(1)
   await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
@@ -216,6 +224,7 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
   // Guardar el flete viejo no le inventa un gasto ni le borra lo que tenía.
   await saveTripAndReturnToList(page)
   await openTripEditor(page, legacy.id)
+  await selectTripTab(page, 'Gastos del flete')
 
   await expect(expensesShown).toHaveCount(1)
   await expect(
@@ -257,6 +266,7 @@ test('descartar la eliminación desde el fondo conserva el gasto guardado', asyn
 
   await saveTripAndReturnToList(page)
   await openSeededEditor(page)
+  await selectTripTab(page, 'Gastos del flete')
   await expect(expenseRows).toHaveCount(1)
   await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
     expense.concept,

@@ -57,9 +57,9 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - **Radios**: `rounded-md` (6 px) en controles, tarjetas de resumen, listas y bloques; `rounded-lg` (8 px) en bloques anidados; `rounded-xl` (12 px) en tarjetas de pantalla y secciones del formulario; `rounded-full` en badges y chips de filtro.
 - **Campos y botones móviles**: `h-12`/`min-h-12` (48 px) en campos, botones de acción, enlaces de volver, pestañas, chips y acciones de tarjeta.
 - **Área táctil de móvil**: la regla de **48 px** aplica a los controles táctiles de móvil y a las acciones de las pantallas móviles (`min-h-12`, enlaces de volver `min-w-12`, pestañas, chips, botones fijos y ConfirmDialog). Las pruebas E2E miden 48 px en esos controles.
-- **Controles compactos de escritorio**: las filas condensadas de Gasto/Abono, sus campos y botones de eliminar, las acciones del acordeón en escritorio y el botón «Nuevo flete» del encabezado de escritorio usan alturas nativas menores (`min-h-8`, `min-h-10`, `lg:min-h-10`, `min-h-11`). La barra superior usa `px-3 py-2` en sus enlaces. No son objetivos táctiles primarios y no se fuerzan a 48 px.
+- **Controles compactos de escritorio**: las filas condensadas de Gasto/Abono, sus campos y botones de eliminar y el botón «Nuevo flete» del encabezado de escritorio usan alturas nativas menores (`min-h-8`, `min-h-10`, `lg:min-h-10`, `min-h-11`). La barra superior usa `px-3 py-2` en sus enlaces. No son objetivos táctiles primarios y no se fuerzan a 48 px.
 - **Separación**: `gap-3`/`gap-4` en móvil y `gap-6` en escritorio; `p-4` en tarjetas móviles y `lg:p-6` en escritorio.
-- **Grillas**: Inicio en `lg:grid-cols-12` (accesos en 8 y «Para retomar» en 4); Mis fletes en `lg:grid-cols-2`; Mis gastos en `lg:grid-cols-12` (resumen en 4 y movimientos en 8); formulario de flete en `lg:grid-cols-12` (Datos a la izquierda y registros/acordeón a la derecha); campos internos en `sm:grid-cols-2`.
+- **Grillas**: Inicio en `lg:grid-cols-12` (accesos en 8 y «Para retomar» en 4); Mis fletes en `lg:grid-cols-2`; Mis gastos en `lg:grid-cols-12` (resumen en 4 y movimientos en 8); editor de flete en una columna con una barra de cuatro pestañas (matriz 2×2 en móvil y cuatro columnas en escritorio) y un solo panel visible a la vez; campos internos en `sm:grid-cols-2`.
 
 ## Layout responsive
 
@@ -78,7 +78,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - No hay navegación global fija; cada pantalla muestra su encabezado blanco con borde inferior y, cuando corresponde, enlace de volver de 48 px.
 - Mis fletes y Mis gastos muestran cabecera fija con volver, título, contador/período y chips de filtro; Mis fletes y Nuevo flete muestran pestañas locales `Nuevo flete`/`Ver mis fletes`.
 - Mis fletes y Mis gastos tienen una acción principal fija al pie (`Nuevo flete`, `Anotar gasto en flete`); Nuevo/Editar flete tiene `Guardar avance` fijo al pie.
-- El contenido de cada pantalla usa `px-4` y `py-4`/`py-6`; el formulario del flete apila Datos y luego las tarjetas de registros o el acordeón.
+- El contenido de cada pantalla usa `px-4` y `py-4`/`py-6`; el editor del flete muestra las cuatro pestañas en una matriz 2×2 y luego el panel activo, con las acciones de guardado y término fijas al pie.
 
 ## Componentes
 
@@ -115,11 +115,16 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - Las acciones de eliminar son `Button text severity="danger"` con icono `pi pi-trash`.
 - El resumen de combustible conserva los textos y el `<output>` etiquetado «Rendimiento» en un nivel secundario.
 
-### Acordeón «Por completar cuando puedas»
+### Pestañas del editor de flete
 
-- En Nuevo/Editar flete sin registros, la columna derecha muestra filas plegadas con icono, título, subtítulo y acción (`+ Carga`, `+ Gasto`, `+ Abono`) dentro de un contenedor `divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white`.
-- Cada fila es `min-h-16`; la acción usa `min-h-12` en móvil y `lg:min-h-10` en escritorio. Al agregar una fila la sección se expande y las demás siguen disponibles.
-- El rótulo de avance de Datos del flete alterna entre `Paso 1 de 4` y `Completado` según el contenido de las tres secciones.
+- Nuevo y Editar flete comparten cuatro pestañas con etiquetas exactas: `Datos del flete`, `Combustible y odómetro`, `Gastos del flete` y `Abonos del flete`.
+- La barra usa `role="tablist"` con `aria-label="Secciones del flete"`, `aria-orientation="horizontal"` y botones `role="tab"` con `aria-selected`, `aria-controls` y roving tabindex (`0` en la activa, `-1` en las demás). Cada panel es `role="tabpanel"` con `aria-labelledby`.
+- En móvil las pestañas forman una matriz 2×2 (`grid-cols-2`) y en escritorio una sola fila de cuatro columnas (`lg:grid-cols-4`). Todas miden al menos 48 px de alto (`min-h-12`).
+- La pestaña activa se resalta con `border-blue-600 bg-blue-600 font-semibold text-white`; la inactiva conserva fondo blanco, borde gris y texto oscuro. El foco visible usa `focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2`, distinto de la selección.
+- Se navega con flechas izquierda/derecha (con vuelta circular), `Home` y `End`; cada panel inactivo permanece montado con el atributo `hidden` para no perder inputs no controlados ni borradores al cambiar de pestaña.
+- Si la validación falla, el editor cambia a la pestaña del primer campo inválido (`Datos del flete` para valor del flete o peso, `Combustible y odómetro` para litros o método de pago) y enfoca el control correspondiente.
+- Las acciones `Guardar avance`, `Terminar flete` y `Reabrir flete` viven fuera de los paneles: en la cabecera de escritorio y en el pie fijo móvil. Un flete terminado mantiene las cuatro pestañas navegables con todos sus campos bloqueados.
+- El rótulo de avance de Datos del flete alterna entre `Paso 1 de 4` y `Completado` según el contenido de las tres secciones de registros.
 
 ### Filas condensadas de escritorio
 
@@ -158,6 +163,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - `ConfirmDialog` cubre Cancelar, Escape y clic en el fondo sin borrar; solo la confirmación explícita elimina.
 - El saldo negativo conserva el signo antes de `$` y el color `text-red-600`; los positivos y el cero son neutros.
 - Se respeta `prefers-reduced-motion` con la regla base de `index.css`.
+- Las pestañas del editor exponen `tablist`/`tab`/`tabpanel`, selección con `aria-selected`, asociación con `aria-controls`/`aria-labelledby`, roving tabindex y navegación por flechas, `Home` y `End`.
 - En móvil los controles táctiles mantienen un objetivo mínimo de 48 px (`min-h-12`), incluidos los enlaces de volver, pestañas y chips; las pruebas E2E lo verifican.
 
 ## Historia

@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '../fixtures'
-import { card, group, installClock, seedApiTripsWithExpenses, seedExpense, seedTrip } from '../support'
+import {
+  card,
+  group,
+  installClock,
+  seedApiTripsWithExpenses,
+  seedExpense,
+  seedTrip,
+  selectTripTab,
+} from '../support'
 
 /**
  * T6 — Editor de flete con registros: comportamiento (S2, S4, S5, S6, S9, S10).
@@ -34,7 +42,7 @@ test('el total de cada sección se actualiza al agregar y quitar filas', async (
   await installClock(page)
   await page.goto('/fletes/nuevo')
 
-  await main(page).getByRole('button', { name: '+ Gasto', exact: true }).click()
+  await selectTripTab(page, 'Gastos del flete')
   const expensesCard = card(page, 'Gastos del flete')
   await expect(expensesCard.getByText('$0', { exact: true })).toBeVisible()
 
@@ -57,6 +65,7 @@ test('el total de cada sección se actualiza al agregar y quitar filas', async (
   await expect(expensesCard.getByText('$4.000', { exact: true })).toBeVisible()
 
   // Combustible y Abonos también muestran y actualizan su total.
+  await selectTripTab(page, 'Combustible y odómetro')
   const fuelCard = card(page, 'Combustible y odómetro')
   await expect(fuelCard.getByText('$0', { exact: true })).toBeVisible()
   const load = group(page, 'Carga 1')
@@ -65,6 +74,7 @@ test('el total de cada sección se actualiza al agregar y quitar filas', async (
   await load.getByLabel('Monto de combustible (CLP)', { exact: true }).fill('95000')
   await expect(fuelCard.getByText('$95.000', { exact: true })).toBeVisible()
 
+  await selectTripTab(page, 'Abonos del flete')
   const advancesCard = card(page, 'Abonos')
   await expect(advancesCard.getByText('$0', { exact: true })).toBeVisible()
   const advance = group(page, 'Abono 1')
@@ -114,23 +124,31 @@ test('las fechas readonly siguen la fecha del flete cuando están vacías y cons
 
   await page.goto('/fletes/con-registros/editar')
 
+  await selectTripTab(page, 'Gastos del flete')
   const firstExpense = group(page, 'Gasto 1')
   const secondExpense = group(page, 'Gasto 2')
-  const firstAdvance = group(page, 'Abono 1')
-  const secondAdvance = group(page, 'Abono 2')
-
   await expect(firstExpense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('15-12-2026')
   await expect(secondExpense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('10-12-2026')
+
+  await selectTripTab(page, 'Abonos del flete')
+  const firstAdvance = group(page, 'Abono 1')
+  const secondAdvance = group(page, 'Abono 2')
   await expect(firstAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('15-12-2026')
   await expect(secondAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('13-12-2026')
 
+  await selectTripTab(page, 'Datos del flete')
   await page.getByLabel('Fecha', { exact: true }).fill('2026-12-20')
+  await selectTripTab(page, 'Gastos del flete')
   await expect(firstExpense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('15-12-2026')
+  await selectTripTab(page, 'Abonos del flete')
   await expect(firstAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('20-12-2026')
 
+  await selectTripTab(page, 'Datos del flete')
   await page.getByLabel('Fecha de entrega', { exact: true }).fill('2026-12-20')
+  await selectTripTab(page, 'Gastos del flete')
   await expect(firstExpense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('20-12-2026')
   await expect(secondExpense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('10-12-2026')
+  await selectTripTab(page, 'Abonos del flete')
   await expect(firstAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('20-12-2026')
   await expect(secondAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('13-12-2026')
 
@@ -142,8 +160,10 @@ test('las fechas readonly siguen la fecha del flete cuando están vacías y cons
   await page.goto('/fletes/con-registros/editar')
   await expect(page).toHaveURL(/\/fletes\/con-registros\/editar$/)
 
+  await selectTripTab(page, 'Gastos del flete')
   await expect(firstExpense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('20-12-2026')
   await expect(secondExpense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('10-12-2026')
+  await selectTripTab(page, 'Abonos del flete')
   await expect(firstAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('20-12-2026')
   await expect(secondAdvance.getByLabel('Fecha del abono', { exact: true })).toHaveValue('13-12-2026')
 })
@@ -178,6 +198,7 @@ test('en escritorio editar y eliminar un gasto condensado guarda y borra de verd
   )
   await page.goto('/fletes/con-registros/editar')
 
+  await selectTripTab(page, 'Gastos del flete')
   const expensesCard = card(page, 'Gastos del flete')
   const firstExpense = group(page, 'Gasto 1')
   await expect(firstExpense.getByText('Gasto 1 · 15-12-2026', { exact: true })).toBeVisible()
@@ -192,6 +213,7 @@ test('en escritorio editar y eliminar un gasto condensado guarda y borra de verd
   await page.goto('/fletes/con-registros/editar')
   await expect(page).toHaveURL(/\/fletes\/con-registros\/editar$/)
 
+  await selectTripTab(page, 'Gastos del flete')
   const reopened = group(page, 'Gasto 1')
   await expect(reopened.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje Ruta 5')
   await expect(reopened.getByLabel('Monto del gasto', { exact: true })).toHaveValue('20.500')
@@ -212,6 +234,7 @@ test('en escritorio editar y eliminar un gasto condensado guarda y borra de verd
 
   // Al reabrir, el gasto borrado ya no está: queda solo la fila vacía que el formulario ofrece
   // para anotar uno nuevo.
+  await selectTripTab(page, 'Gastos del flete')
   const remaining = group(page, 'Gasto 1')
   await expect(remaining.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('')
   await expect(remaining.getByLabel('Monto del gasto', { exact: true })).toHaveValue('')

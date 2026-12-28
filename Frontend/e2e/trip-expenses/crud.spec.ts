@@ -10,6 +10,7 @@ import {
   saveTripAndReturnToList,
   seedApiTripsWithExpenses,
   seedTrip,
+  selectTripTab,
 } from '../support'
 
 test.use({ viewport: { width: 390, height: 844 } })
@@ -84,6 +85,7 @@ async function openSavedTrip(page: Page, request: APIRequestContext): Promise<vo
 async function saveAndReopen(page: Page): Promise<void> {
   await saveTripAndReturnToList(page)
   await openSeededEditor(page)
+  await expandSection(page, '+ Gasto')
 }
 
 /**
@@ -172,6 +174,7 @@ test('corregir concepto y monto de un gasto deja los demás y los abonos como es
   // Se guarda con el mismo botón de siempre y se reabre el flete sembrado.
   await saveTripAndReturnToList(page)
   await openSeededEditor(page)
+  await selectTripTab(page, 'Gastos del flete')
 
   // El gasto corregido conserva la fecha del viaje y muestra concepto y monto nuevos.
   await expect(expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
@@ -196,12 +199,14 @@ test('corregir concepto y monto de un gasto deja los demás y los abonos como es
   )
 
   // El abono, intacto.
+  await selectTripTab(page, 'Abonos del flete')
   const abono = advanceGroup(page, 1)
   await expect(abono.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-06-2026')
   await expect(abono.getByLabel('Concepto del abono', { exact: true })).toHaveValue(advance.concept)
   await expect(abono.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
 
   // Y el viaje, como estaba.
+  await selectTripTab(page, 'Datos del flete')
   await expect(page.getByLabel('Fecha', { exact: true })).toHaveValue(trip.date)
   await expect(page.getByLabel('Destino', { exact: true })).toHaveValue(trip.destination)
 })
@@ -280,6 +285,7 @@ test('eliminar un gasto deja intactos los demás y no vuelve al recargar', async
   await saveTripAndReturnToList(page)
   await openSeededEditor(page)
   await page.reload()
+  await selectTripTab(page, 'Gastos del flete')
 
   // El borrado sobrevive a la recarga, y el gasto que quedaba sigue con sus datos.
   const expensesShown = page.getByRole('group', { name: /^Gasto \d+$/ })
