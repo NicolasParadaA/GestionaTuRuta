@@ -15,6 +15,7 @@ import {
   NewTripRoute,
   TrashRoute,
   TripListRoute,
+  UtilityRoute,
 } from './routeScreens'
 
 /**
@@ -50,6 +51,7 @@ export const router = createBrowserRouter([
           { path: 'fletes/papelera', Component: TrashRoute },
           { path: 'fletes/:tripId/editar', Component: EditTripRoute },
           { path: 'gastos', Component: ExpensesRoute },
+          { path: 'utilidad', Component: UtilityRoute },
           { path: 'usuarios', Component: AdminUsersRoute },
         ],
       },

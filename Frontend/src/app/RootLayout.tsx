@@ -4,7 +4,7 @@ import { TopBar } from './TopBar'
 /**
  * Armazón de la aplicación: barra superior de escritorio, contenido activo y enlace de salto.
  * En móvil no hay barra global ni barra inferior fija: cada pantalla muestra su encabezado y
- * sus acciones locales. Desde `lg` (1024 px) aparece la barra superior con los cuatro destinos.
+ * sus acciones locales. Desde `lg` (1024 px) aparece la barra superior con los destinos.
  */
 export function RootLayout() {
   return (
