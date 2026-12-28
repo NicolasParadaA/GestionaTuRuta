@@ -101,7 +101,7 @@ test('en escritorio la cabecera muestra el período dinámico y la acción princ
   await expect(page.getByRole('heading', { level: 1, name: 'Mis gastos' })).toBeVisible()
   await expect(
     page.getByText(
-      'Resumen de combustible, peajes y otros gastos asociados a tus fletes de diciembre de 2026.',
+      'Resumen de combustible y gastos por categoría asociados a tus fletes de diciembre de 2026.',
       { exact: true },
     ),
   ).toBeVisible()
@@ -153,7 +153,7 @@ test('los filtros de Mis gastos miden 48 px en móvil y se alinean en una fila e
   const controls = [
     filters.getByLabel('Desde', { exact: true }),
     filters.getByLabel('Hasta', { exact: true }),
-    filters.getByLabel('Categoría o concepto', { exact: true }),
+    filters.getByLabel('Categoría', { exact: true }),
     filters.getByLabel('Método de pago', { exact: true }),
     filters.getByRole('button', { name: 'Limpiar filtros', exact: true }),
   ]

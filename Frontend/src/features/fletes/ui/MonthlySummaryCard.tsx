@@ -3,9 +3,9 @@ import { monthlySummaryLabels, type MonthlySummary } from '../domain/monthlySumm
 
 /**
  * Tarjeta «Resumen mensual» de «Mis gastos» (S8): total gastado del mes, abonos recibidos,
- * litros/monto de combustible y monto de peajes y otros gastos. Los valores vienen calculados por T1
- * (`monthlySummaryOf`); acá solo se muestran con los rótulos aprobados y el formato es-CL, con el
- * total de litros entero y separado por miles (`325.250 L`).
+ * litros/monto de combustible y monto de gastos por categoría. Los valores vienen calculados por
+ * T1 (`monthlySummaryOf`); acá solo se muestran con los rótulos aprobados y el formato es-CL, con
+ * el total de litros entero y separado por miles (`325.250 L`).
  */
 type Props = {
   summary: MonthlySummary

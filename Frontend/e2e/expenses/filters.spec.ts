@@ -21,8 +21,8 @@ import {
  * «Mis gastos» — filtros combinables (S10).
  *
  * Cubre el comportamiento por defecto (mes calendario actual documentado en pantalla), la
- * combinación de rango de fechas inclusivo, texto de categoría/concepto y método de pago, los
- * totales y litros filtrados, «Limpiar filtros», el estado sin resultados, la base de fechas por
+ * combinación de rango de fechas inclusivo, búsqueda de categoría y método de pago, los totales y
+ * litros filtrados, «Limpiar filtros», el estado sin resultados, la base de fechas por
  * entrega del flete, los gastos de fletes en papelera o terminados y el aislamiento por usuario.
  */
 
@@ -87,7 +87,7 @@ const seedFilterData = async (
         date: '2026-12-12',
         concept: 'Colación',
         amount: 9500,
-        category: 'other',
+        category: 'food',
       }),
       seedExpense({
         id: 'e-lavado',
@@ -95,7 +95,7 @@ const seedFilterData = async (
         date: '2026-12-01',
         concept: 'Lavado',
         amount: 12000,
-        category: 'other',
+        category: 'parts',
       }),
       seedExpense({
         id: 'e-peaje-nov',
@@ -121,7 +121,7 @@ test('los filtros combinables recortan lista, totales y litros, y Limpiar filtro
   const filters = page.getByRole('group', { name: 'Filtrar gastos' })
   const from = filters.getByLabel('Desde', { exact: true })
   const to = filters.getByLabel('Hasta', { exact: true })
-  const query = filters.getByLabel('Categoría o concepto', { exact: true })
+  const query = filters.getByLabel('Categoría', { exact: true })
   const method = filters.getByLabel('Método de pago', { exact: true })
   const clear = filters.getByRole('button', { name: 'Limpiar filtros', exact: true })
   const summary = page.getByRole('complementary', { name: 'Resumen mensual' })
@@ -139,29 +139,29 @@ test('los filtros combinables recortan lista, totales y litros, y Limpiar filtro
   ).toBeVisible()
   await expect(
     page.getByText(
-      'Resumen de combustible, peajes y otros gastos asociados a tus fletes de diciembre de 2026.',
+      'Resumen de combustible y gastos por categoría asociados a tus fletes de diciembre de 2026.',
       { exact: true },
     ),
   ).toBeVisible()
   await expect(clear).toBeDisabled()
   await expect(rows.getByText('Diésel', { exact: true })).toHaveCount(2)
-  await expect(rows.getByText('Peaje noviembre', { exact: true })).toHaveCount(0)
-  await expect(rows.getByText('Colación', { exact: true })).toBeVisible()
-  await expect(rows.getByText('Lavado', { exact: true })).toBeVisible()
+  await expect(rows.getByText('Peajes', { exact: true })).toHaveCount(1)
+  await expect(rows.getByText('Alimentación', { exact: true })).toBeVisible()
+  await expect(rows.getByText('Repuestos', { exact: true })).toBeVisible()
 
   await expect(summary.getByText('Total gastado este mes', { exact: true })).toBeVisible()
   await expect(summary.getByText('$119.900', { exact: true })).toBeVisible()
   await expect(summary.getByText('Abonos recibidos: $100.000', { exact: true })).toBeVisible()
   await expect(summary.getByText('Combustible (100 L)', { exact: true })).toBeVisible()
   await expect(summary.getByText('$80.000', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Peajes y otros', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Gastos por categoría', { exact: true })).toBeVisible()
   await expect(summary.getByText('$39.900', { exact: true })).toBeVisible()
 
   // Rango inclusivo 01-12 al 10-12: entran el borde del 01-12 y el del 10-12; sale el 12-12.
   await from.fill('2026-12-01')
   await to.fill('2026-12-10')
   await expect(rows).toHaveCount(4)
-  await expect(rows.getByText('Colación', { exact: true })).toHaveCount(0)
+  await expect(rows.getByText('Alimentación', { exact: true })).toHaveCount(0)
   await expect(
     page.getByText('Mostrando movimientos del 01-12-2026 al 10-12-2026.', { exact: true }),
   ).toBeVisible()
@@ -222,9 +222,9 @@ test('el rango usa la fecha de entrega, incluye ambos bordes y sin rango lista t
   await from.fill('2026-12-10')
   await to.fill('2026-12-10')
   await expect(rows).toHaveCount(3)
-  await expect(rows.getByText('Peaje Angostura', { exact: true })).toBeVisible()
-  await expect(rows.getByText('Lavado', { exact: true })).toHaveCount(0)
-  await expect(rows.getByText('Colación', { exact: true })).toHaveCount(0)
+  await expect(rows.getByText('Peajes', { exact: true })).toBeVisible()
+  await expect(rows.getByText('Repuestos', { exact: true })).toHaveCount(0)
+  await expect(rows.getByText('Alimentación', { exact: true })).toHaveCount(0)
   await expect(summary.getByText('$98.400', { exact: true })).toBeVisible()
   await expect(summary.getByText('Abonos recibidos: $0', { exact: true })).toBeVisible()
 
@@ -232,7 +232,7 @@ test('el rango usa la fecha de entrega, incluye ambos bordes y sin rango lista t
   await from.fill('2026-11-30')
   await to.fill('2026-11-30')
   await expect(rows).toHaveCount(2)
-  await expect(rows.getByText('Peaje noviembre', { exact: true })).toBeVisible()
+  await expect(rows.getByText('Peajes', { exact: true })).toBeVisible()
   await expect(rows.first()).toContainText('Copec')
   await expect(summary.getByText('$97.000', { exact: true })).toBeVisible()
   await expect(summary.getByText('Combustible (200 L)', { exact: true })).toBeVisible()
@@ -245,7 +245,7 @@ test('el rango usa la fecha de entrega, incluye ambos bordes y sin rango lista t
     page.getByText('Mostrando todos los movimientos.', { exact: true }),
   ).toBeVisible()
   await expect(rows).toHaveCount(8)
-  await expect(rows.getByText('Peaje noviembre', { exact: true })).toBeVisible()
+  await expect(rows.getByText('Peajes', { exact: true })).toHaveCount(2)
   await expect(rows.getByText('Diésel', { exact: true })).toHaveCount(4)
   await expect(summary.getByText('$217.900', { exact: true })).toBeVisible()
   await expect(summary.getByText('Combustible (800 L)', { exact: true })).toBeVisible()
@@ -305,9 +305,9 @@ test('los gastos de fletes en papelera no aparecen y los de un flete terminado s
   await page.goto('/gastos')
   const rows = mainRows(page)
   await expect(rows).toHaveCount(1)
-  await expect(rows.first()).toContainText('Peaje terminado')
+  await expect(rows.first()).toContainText('Peajes')
   await expect(rows.first()).toContainText('Flete terminado: solo lectura')
-  await expect(page.getByText('Peaje papelera', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Peajes', { exact: true })).toHaveCount(1)
   const summary = page.getByRole('complementary', { name: 'Resumen mensual' })
   await expect(summary.getByText('$6.000', { exact: true }).first()).toBeVisible()
 })
@@ -360,8 +360,8 @@ test('cada usuario ve solo sus propios gastos en Mis gastos', async ({ page, req
   await page.goto('/gastos')
   const rows = mainRows(page)
   await expect(rows).toHaveCount(1)
-  await expect(rows.first()).toContainText('Peaje admin')
-  await expect(page.getByText('Peaje conductor', { exact: true })).toHaveCount(0)
+  await expect(rows.first()).toContainText('Peajes')
+  await expect(page.getByText('Peajes', { exact: true })).toHaveCount(1)
   const summary = page.getByRole('complementary', { name: 'Resumen mensual' })
   await expect(summary.getByText('$6.000', { exact: true }).first()).toBeVisible()
 })

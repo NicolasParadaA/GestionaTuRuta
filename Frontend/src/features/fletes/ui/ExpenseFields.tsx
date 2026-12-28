@@ -4,7 +4,6 @@ import { formatDecimal, parseDecimal } from '../../../shared/lib/number'
 import type { Expense } from '../domain/expense'
 import { expenseCategories, normalizeExpenseCategory } from '../domain/expense'
 import { expenseCategoryLabels } from '../domain/expenseCategories'
-import { conceptLimit } from './fieldLimits'
 
 type Props = {
   expense: Expense
@@ -26,9 +25,10 @@ const condensedSelectClass =
 
 /**
  * Los casilleros compartidos por el modal de «Mis gastos» y las filas de gasto del editor del
- * flete: fecha, concepto, categoría, monto y «Por revisar». Se renderizan como hijos directos de
- * la grilla del contenedor; el selector de flete, que solo tiene el modal de «Mis gastos», queda
- * en `ExpenseDialog`.
+ * flete: fecha, categoría, monto y «Por revisar». Se renderizan como hijos directos de la grilla
+ * del contenedor; el selector de flete, que solo tiene el modal de «Mis gastos», queda en
+ * `ExpenseDialog`. El concepto de texto libre se reemplazó por la categoría del catálogo
+ * estático.
  *
  * En el editor del flete la fecha es de solo lectura y muestra la fecha efectiva: la propia del
  * gasto o, si está vacía, la del viaje. Sigue guardándose `''` en ese caso para que el gasto siga
@@ -63,27 +63,6 @@ export function ExpenseFields({
             value={dateLabel}
             readOnly
             disabled={readOnly}
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <label
-            htmlFor={`${expense.id}-concept`}
-            className="text-xs leading-none font-medium text-gray-900"
-          >
-            Concepto
-          </label>
-          <InputText
-            id={`${expense.id}-concept`}
-            aria-label="Concepto del gasto"
-            className="h-12 w-full min-w-0"
-            type="text"
-            maxLength={conceptLimit}
-            spellCheck={false}
-            placeholder="Peaje, estacionamiento…"
-            defaultValue={expense.concept}
-            disabled={readOnly}
-            onChange={(event) => update({ concept: event.currentTarget.value })}
           />
         </div>
 
@@ -153,17 +132,6 @@ export function ExpenseFields({
   if (variant === 'trip-desktop') {
     return (
       <>
-        <InputText
-          aria-label="Concepto del gasto"
-          className="min-h-10 w-full min-w-0"
-          type="text"
-          maxLength={conceptLimit}
-          spellCheck={false}
-          placeholder="Concepto"
-          defaultValue={expense.concept}
-          disabled={readOnly}
-          onChange={(event) => update({ concept: event.currentTarget.value })}
-        />
         <InputText
           aria-label="Monto del gasto"
           className="min-h-10 w-full min-w-0"
@@ -244,26 +212,6 @@ export function ExpenseFields({
           value={expense.date === '' ? tripDate : expense.date}
           disabled={readOnly}
           onChange={(event) => update({ date: event.currentTarget.value })}
-        />
-      </div>
-
-      <div className="grid gap-2">
-        <label
-          htmlFor={`${expense.id}-concept`}
-          className="text-sm leading-none font-medium text-gray-900"
-        >
-          Concepto del gasto
-        </label>
-        <InputText
-          id={`${expense.id}-concept`}
-          className="h-12 w-full min-w-0"
-          type="text"
-          maxLength={conceptLimit}
-          spellCheck={false}
-          placeholder="Peaje, estacionamiento…"
-          defaultValue={expense.concept}
-          disabled={readOnly}
-          onChange={(event) => update({ concept: event.currentTarget.value })}
         />
       </div>
 

@@ -2,22 +2,16 @@ import { expect, test } from './fixtures'
 import { boxOf } from './support'
 
 /**
- * Layout responsive del rediseño: en escritorio la navegación vive en la barra superior de 64 px
- * con los cinco destinos, y el editor del flete usa cuatro pestañas con un solo panel visible.
- * En móvil no hay barra global fija: cada pantalla usa su encabezado y el editor conserva una
- * sola columna.
+ * Layout responsive del rediseño (S1): en escritorio la navegación vive en la barra superior con
+ * los destinos generales (sin «Nuevo flete», conservando «Ver mis fletes»), y el editor del
+ * flete usa un slider horizontal por pasos con un solo panel visible. En móvil no hay barra
+ * global fija ni navegación local de fletes: cada pantalla usa su encabezado y el editor conserva
+ * una columna.
  */
 
-const destinations = [
-  'Menú inicio',
-  'Nuevo flete',
-  'Ver mis fletes',
-  'Ver mis gastos',
-  'Utilidad',
-] as const
+const destinations = ['Menú inicio', 'Ver mis fletes', 'Ver mis gastos', 'Utilidad'] as const
 
-
-test('en escritorio la navegación vive en la barra superior y el editor muestra pestañas', async ({
+test('en escritorio la navegación vive en la barra superior y el editor muestra pasos', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -49,6 +43,8 @@ test('en escritorio la navegación vive en la barra superior y el editor muestra
   for (const label of destinations) {
     await expect(nav.getByRole('link', { name: label })).toBeVisible()
   }
+  await expect(nav.getByRole('link', { name: 'Nuevo flete', exact: true })).toHaveCount(0)
+  await expect(nav.getByRole('link', { name: 'Ver mis fletes', exact: true })).toBeVisible()
 
   const navBox = await boxOf(nav)
   expect(navBox.y).toBeGreaterThanOrEqual(0)
@@ -62,29 +58,31 @@ test('en escritorio la navegación vive en la barra superior y el editor muestra
     'page',
   )
 
-  await nav.getByRole('link', { name: 'Nuevo flete' }).click()
+  // «Nuevo flete» se abre desde la tarjeta de acción de Inicio.
+  await nav.getByRole('link', { name: 'Menú inicio' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Nuevo flete', exact: true }).click()
   await expect(page).toHaveURL('/fletes/nuevo')
 
-  const tablist = page.getByRole('tablist', { name: 'Secciones del flete' })
-  await expect(tablist).toBeVisible()
-  await expect(tablist.getByRole('tab')).toHaveCount(4)
+  const steps = page.getByRole('group', { name: 'Secciones del flete' })
+  await expect(steps).toBeVisible()
+  await expect(steps.getByRole('button')).toHaveCount(4)
   await expect(page.getByRole('heading', { level: 2, name: 'Datos del flete' })).toBeVisible()
-  await expect(page.locator('[role="tabpanel"]:visible')).toHaveCount(1)
+  await expect(page.locator('[id^="trip-editor-panel-"]:visible')).toHaveCount(1)
 })
 
-test('en móvil no hay navegación global fija y el editor conserva una columna', async ({ page }) => {
+test('en móvil no hay navegación global ni local de fletes y el editor conserva una columna', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/fletes/nuevo')
 
   await expect(page.getByRole('banner')).toBeHidden()
-
-  // Las pestañas locales del formulario reemplazan a la navegación global de escritorio.
-  const tabs = page.getByRole('navigation', { name: 'Navegación principal' })
-  await expect(tabs).toBeVisible()
-  await expect(tabs.getByRole('link')).toHaveCount(2)
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Nuevo flete', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Ver mis fletes', exact: true })).toHaveCount(0)
 
   const data = await boxOf(page.getByRole('heading', { level: 2, name: 'Datos del flete' }))
-  const tabsBox = await boxOf(page.getByRole('tablist', { name: 'Secciones del flete' }))
-  expect(data.y).toBeGreaterThan(tabsBox.y)
-  await expect(page.locator('[role="tabpanel"]:visible')).toHaveCount(1)
+  const stepsBox = await boxOf(page.getByRole('group', { name: 'Secciones del flete' }))
+  expect(data.y).toBeGreaterThan(stepsBox.y)
+  await expect(page.locator('[id^="trip-editor-panel-"]:visible')).toHaveCount(1)
 })

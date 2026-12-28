@@ -3,19 +3,23 @@ import assert from 'node:assert/strict'
 import {
   firstFinishTripBlockerFieldOf,
   firstInvalidTripFieldOf,
-  tripFormTabLabels,
-  tripFormTabs,
-} from '../../src/features/fletes/domain/tripFormTabs'
+  tripFormStepLabels,
+  tripFormSteps,
+} from '../../src/features/fletes/domain/tripFormSteps'
 
-test('the trip editor exposes the four exact tab labels in order', () => {
+test('the trip editor exposes the four exact step labels in order', () => {
   assert.deepEqual(
-    tripFormTabs.map((tab) => tab.label),
+    tripFormSteps.map((step) => step.label),
     ['Datos del flete', 'Combustible y odómetro', 'Gastos del flete', 'Abonos del flete'],
   )
-  assert.equal(tripFormTabLabels.data, 'Datos del flete')
+  assert.deepEqual(
+    tripFormSteps.map((step) => step.id),
+    ['data', 'fuel', 'expenses', 'advances'],
+  )
+  assert.equal(tripFormStepLabels.data, 'Datos del flete')
 })
 
-test('the first invalid save field decides the responsible tab and focus target', () => {
+test('the first invalid save field decides the responsible step and focus target', () => {
   assert.equal(
     firstInvalidTripFieldOf({
       freightInvalid: false,
@@ -30,7 +34,7 @@ test('the first invalid save field decides the responsible tab and focus target'
       weightInvalid: true,
       fuelLitersInvalidIds: ['carga-1'],
     }),
-    { tab: 'data', elementId: 'freightValue' },
+    { step: 'data', elementId: 'freightValue' },
   )
   assert.deepEqual(
     firstInvalidTripFieldOf({
@@ -38,7 +42,7 @@ test('the first invalid save field decides the responsible tab and focus target'
       weightInvalid: true,
       fuelLitersInvalidIds: ['carga-1'],
     }),
-    { tab: 'data', elementId: 'weight' },
+    { step: 'data', elementId: 'weight' },
   )
   assert.deepEqual(
     firstInvalidTripFieldOf({
@@ -46,18 +50,18 @@ test('the first invalid save field decides the responsible tab and focus target'
       weightInvalid: false,
       fuelLitersInvalidIds: ['carga-2', 'carga-1'],
     }),
-    { tab: 'fuel', elementId: 'carga-2-liters' },
+    { step: 'fuel', elementId: 'carga-2-liters' },
   )
 })
 
-test('a blocked finish points to the first missing field tab', () => {
+test('a blocked finish points to the first missing field step', () => {
   assert.deepEqual(
     firstFinishTripBlockerFieldOf({
       deliveryDateBlocked: true,
       freightValueBlocked: true,
       paymentMethodLoadIds: ['carga-1'],
     }),
-    { tab: 'data', elementId: 'deliveryDate' },
+    { step: 'data', elementId: 'deliveryDate' },
   )
   assert.deepEqual(
     firstFinishTripBlockerFieldOf({
@@ -65,7 +69,7 @@ test('a blocked finish points to the first missing field tab', () => {
       freightValueBlocked: true,
       paymentMethodLoadIds: ['carga-1'],
     }),
-    { tab: 'data', elementId: 'freightValue' },
+    { step: 'data', elementId: 'freightValue' },
   )
   assert.deepEqual(
     firstFinishTripBlockerFieldOf({
@@ -73,6 +77,14 @@ test('a blocked finish points to the first missing field tab', () => {
       freightValueBlocked: false,
       paymentMethodLoadIds: ['carga-1'],
     }),
-    { tab: 'fuel', elementId: 'carga-1-payment-method' },
+    { step: 'fuel', elementId: 'carga-1-payment-method' },
+  )
+  assert.equal(
+    firstFinishTripBlockerFieldOf({
+      deliveryDateBlocked: false,
+      freightValueBlocked: false,
+      paymentMethodLoadIds: [],
+    }),
+    null,
   )
 })

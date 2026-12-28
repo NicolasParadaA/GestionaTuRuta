@@ -92,6 +92,13 @@
       "when": 1798497300000,
       "tag": "0012_add_trip_freight_value",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798583700000,
+      "tag": "0013_add_expense_category_catalog",
+      "breakpoints": true
     }
   ]
 }

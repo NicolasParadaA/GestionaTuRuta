@@ -1,6 +1,6 @@
 import { effectiveDateOf, localMonthRangeOf, normalizeDate } from '../../../shared/lib/date'
 import type { Advance } from './advance'
-import type { Expense, ExpenseCategory } from './expense'
+import { isExpenseCategory, type Expense, type ExpenseCategory } from './expense'
 import { expenseEffectiveDateOf } from './expenseOrder'
 import type { FuelPaymentMethod } from './fuelLoad'
 import { tripDeliveryDateKeyOf } from './movements'
@@ -44,8 +44,8 @@ export const advanceEffectiveDateOf = (advance: Advance, trip: Trip): string =>
 
 /**
  * Gasto real fechado de un flete activo: una carga de combustible (fecha de entrega del flete y
- * método de pago) o un gasto `toll`/`other` (fecha efectiva y categoría). `date` queda en `''`
- * cuando el movimiento no tiene fecha (`Sin fecha`).
+ * método de pago) o un gasto del catálogo vigente (fecha efectiva y categoría). `date` queda en
+ * `''` cuando el movimiento no tiene fecha (`Sin fecha`).
  */
 export type MonthlyExpenseMovement =
   | {
@@ -63,10 +63,10 @@ export type MonthlyExpenseMovement =
 
 /**
  * Gastos reales de los fletes activos con su fecha: cargas de combustible atribuidas a la fecha de
- * entrega de su flete y gastos `toll`/`other` con su fecha efectiva (propia o de entrega). Ignora
- * gastos legados de categoría `fuel` (la carga ya los representa), gastos generales o huérfanos y
- * fletes fuera de `trips` (por ejemplo, en papelera). Los movimientos sin fecha se conservan con
- * `date: ''` para que cada consumidor los trate igual.
+ * entrega de su flete y gastos del catálogo vigente con su fecha efectiva (propia o de entrega).
+ * Ignora gastos legados de categoría `fuel` (la carga ya los representa), gastos generales o
+ * huérfanos y fletes fuera de `trips` (por ejemplo, en papelera). Los movimientos sin fecha se
+ * conservan con `date: ''` para que cada consumidor los trate igual.
  */
 export function monthlyExpenseMovementsOf(
   trips: readonly Trip[],
@@ -88,7 +88,7 @@ export function monthlyExpenseMovementsOf(
 
   const activeTripIds = new Set(trips.map((trip) => trip.id))
   for (const expense of expenses) {
-    if (expense.category !== 'toll' && expense.category !== 'other') continue
+    if (!isExpenseCategory(expense.category)) continue
     const tripId: string | null = expense.tripId
     if (tripId === null || !activeTripIds.has(tripId)) continue
 

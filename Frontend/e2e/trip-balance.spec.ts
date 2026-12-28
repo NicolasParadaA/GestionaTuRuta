@@ -46,6 +46,7 @@ const expenses = [
     concept: 'Peaje',
     amount: 4000,
     tripId: 'flete-1',
+    category: 'toll',
   }),
   seedExpense({
     id: 'gasto-2',
@@ -53,6 +54,7 @@ const expenses = [
     concept: 'Almuerzo',
     amount: 94000,
     tripId: 'flete-1',
+    category: 'food',
   }),
 ]
 
@@ -194,7 +196,7 @@ test('corregir un monto en el editor cambia el saldo al volver a la lista', asyn
   await page.goto(`/fletes/${trip.id}/editar`)
   await selectTripTab(page, 'Gastos del flete')
   const secondExpense = page.getByRole('group', { name: 'Gasto 2', exact: true })
-  await expect(secondExpense.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Almuerzo')
+  await expect(secondExpense.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('food')
   await secondExpense.getByLabel('Monto del gasto', { exact: true }).fill('44000')
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')

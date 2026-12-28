@@ -17,7 +17,7 @@ La identidad visible es el `username` de la sesión autenticada: Inicio saluda �
 | Texto de apoyo | `text-gray-500` | Contadores, rótulos pequeños, leyendas |
 | Borde de tarjeta | `border-gray-200` | Tarjetas, listas y divisores |
 | Borde de campo | `border-gray-300` | Inputs nativos y `<select>` |
-| Primario | `bg-blue-600`, `hover:bg-blue-700`, `text-white` | Acción principal, tarjeta de Inicio, pestañas y chips activos |
+| Primario | `bg-blue-600`, `hover:bg-blue-700`, `text-white` | Acción principal, tarjeta de Inicio, paso activo y chips activos |
 | Primario suave | `bg-blue-50`, `text-blue-700` | Destino activo de la barra superior y badge «En ruta» |
 | Sobre primario | `text-blue-100` | Texto de ayuda sobre `bg-blue-600` |
 | Foco de campo nativo | `focus:border-blue-600`, `focus:ring-2`, `focus:ring-blue-100` | `<select>` nativo |
@@ -55,17 +55,17 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - **Contenedor de escritorio**: `mx-auto max-w-6xl` con `px-6` y `py-8`.
 - **Barra superior**: `h-16` (64 px), borde inferior `border-gray-200`, fondo `bg-white`.
 - **Radios**: `rounded-md` (6 px) en controles, tarjetas de resumen, listas y bloques; `rounded-lg` (8 px) en bloques anidados; `rounded-xl` (12 px) en tarjetas de pantalla y secciones del formulario; `rounded-full` en badges y chips de filtro.
-- **Campos y botones móviles**: `h-12`/`min-h-12` (48 px) en campos, botones de acción, enlaces de volver, pestañas, chips y acciones de tarjeta.
-- **Área táctil de móvil**: la regla de **48 px** aplica a los controles táctiles de móvil y a las acciones de las pantallas móviles (`min-h-12`, enlaces de volver `min-w-12`, pestañas, chips, botones fijos y ConfirmDialog). Las pruebas E2E miden 48 px en esos controles.
-- **Controles compactos de escritorio**: las filas condensadas de Gasto/Abono, sus campos y botones de eliminar y el botón «Nuevo flete» del encabezado de escritorio usan alturas nativas menores (`min-h-8`, `min-h-10`, `lg:min-h-10`, `min-h-11`). La barra superior usa `px-3 py-2` en sus enlaces. No son objetivos táctiles primarios y no se fuerzan a 48 px.
+- **Campos y botones móviles**: `h-12`/`min-h-12` (48 px) en campos, botones de acción, enlaces de volver, controles de paso, chips y acciones de tarjeta.
+- **Área táctil de móvil**: la regla de **48 px** aplica a los controles táctiles de móvil y a las acciones de las pantallas móviles (`min-h-12`, enlaces de volver `min-w-12`, controles de paso anterior/siguiente y botones de paso, chips, botones fijos y ConfirmDialog). Las pruebas E2E miden 48 px en esos controles.
+- **Controles compactos de escritorio**: las filas condensadas de Gasto/Abono, sus campos y botones de eliminar usan alturas nativas menores (`min-h-8`, `min-h-10`, `lg:min-h-10`, `min-h-11`). La barra superior usa `px-3 py-2` en sus enlaces. No son objetivos táctiles primarios y no se fuerzan a 48 px.
 - **Separación**: `gap-3`/`gap-4` en móvil y `gap-6` en escritorio; `p-4` en tarjetas móviles y `lg:p-6` en escritorio.
-- **Grillas**: Inicio en `lg:grid-cols-12` (accesos en 8 y «Para retomar» en 4); Mis fletes en `lg:grid-cols-2`; Mis gastos en `lg:grid-cols-12` (resumen en 4 y movimientos en 8); editor de flete en una columna con una barra de cuatro pestañas (matriz 2×2 en móvil y cuatro columnas en escritorio) y un solo panel visible a la vez; campos internos en `sm:grid-cols-2`.
+- **Grillas**: Inicio en `lg:grid-cols-12` (accesos y secciones mensuales a ancho completo alineados con la cabecera; con «Para retomar» la fila superior usa 8+4); Mis fletes en `lg:grid-cols-2`; Mis gastos en `lg:grid-cols-12` (resumen en 4 y movimientos en 8); editor de flete en una columna con un slider horizontal por pasos (riel de pasos desplazable en móvil y una fila en escritorio) y un solo panel visible a la vez; campos internos en `sm:grid-cols-2`.
 
 ## Layout responsive
 
 ### Escritorio (`lg`, 1024 px y más)
 
-- `TopBar` visible: marca «GestionaTuRuta» y `<nav aria-label="Navegación principal">` con los cuatro destinos (`Inicio`, `Nuevo flete`, `Mis fletes`, `Gastos`); no muestra identidad ni patente.
+- `TopBar` visible: marca «GestionaTuRuta» y `<nav aria-label="Navegación principal">` con los destinos generales (`Menú inicio`, `Ver mis fletes`, `Ver mis gastos`, `Utilidad`, más `Usuarios` solo para administradores); no muestra identidad ni patente. «Nuevo flete» no vive en la navegación: se abre desde la tarjeta de acción de Inicio.
 - «Cerrar sesión» vive únicamente en el encabezado de Inicio (botón compacto en móvil y botón con texto en escritorio) y pide confirmación antes de cerrar.
 - El destino activo usa `NavLink` con `aria-current="page"` y se pinta con `bg-blue-50 text-blue-700`.
 - No hay rail lateral ni barra inferior fija.
@@ -76,9 +76,9 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 ### Móvil (menos de `lg`)
 
 - No hay navegación global fija; cada pantalla muestra su encabezado blanco con borde inferior y, cuando corresponde, enlace de volver de 48 px.
-- Mis fletes y Mis gastos muestran cabecera fija con volver, título, contador/período y chips de filtro; Mis fletes y Nuevo flete muestran pestañas locales `Nuevo flete`/`Ver mis fletes`.
-- Mis fletes y Mis gastos tienen una acción principal fija al pie (`Nuevo flete`, `Anotar gasto en flete`); Nuevo/Editar flete tiene `Guardar avance` fijo al pie.
-- El contenido de cada pantalla usa `px-4` y `py-4`/`py-6`; el editor del flete muestra las cuatro pestañas en una matriz 2×2 y luego el panel activo, con las acciones de guardado y término fijas al pie.
+- Mis fletes y Mis gastos muestran cabecera fija con volver, título, contador/período y chips de filtro; Mis fletes conserva la Papelera y ya no muestra pestañas locales `Nuevo flete`/`Ver mis fletes` ni el CTA «Nuevo flete» del encabezado.
+- Mis gastos tiene una acción principal fija al pie (`Anotar gasto en flete`); Nuevo/Editar flete tiene las acciones fijas al pie (Guardar avance y terminar/reabrir). Mis fletes no tiene pie fijo.
+- El contenido de cada pantalla usa `px-4` y `py-4`/`py-6`; el editor del flete muestra el slider horizontal por pasos con riel desplazable en móvil y el panel activo debajo, con las acciones de guardado y término fijas al pie.
 
 ## Componentes
 
@@ -93,7 +93,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - `InputText` y `InputTextarea` de PrimeReact con `className="h-12 w-full min-w-0"`; los campos compactos de las filas condensadas usan `min-h-10 w-full min-w-0`. El textarea usa `field-sizing-content min-h-20 w-full`.
 - Controles nativos cuando corresponde: `<input type="date">`, `<input type="time">`, `<textarea>` y `<select>` con clases estándar de Tailwind y foco `focus:border-blue-600 focus:ring-2 focus:ring-blue-100`.
 - Cada campo conserva `<label htmlFor>`; los grupos dinámicos usan `<fieldset>` y `<legend>` con nombres `Carga N`, `Abono N` y `Gasto N`.
-- Las filas condensadas de escritorio llevan `aria-label` en sus campos (`Concepto del gasto`, `Monto del gasto`, `Concepto del abono`, `Monto recibido`) y en el botón de eliminar (`Eliminar gasto N`, `Eliminar abono N`).
+- Las filas condensadas de escritorio llevan `aria-label` en sus campos (`Categoría del gasto`, `Monto del gasto`, `Concepto del abono`, `Monto recibido`) y en el botón de eliminar (`Eliminar gasto N`, `Eliminar abono N`).
 
 ### Badges de estado
 
@@ -104,10 +104,11 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 - Grupo `role="group"` con `aria-label` (`Filtrar fletes` o `Filtrar gastos`), chips `rounded-full px-3 text-xs font-medium` con `aria-pressed`.
 - Chip activo: `bg-blue-600 text-white`. Chip inactivo: `border border-gray-300 bg-white text-gray-600 hover:bg-gray-50`. En móvil miden `min-h-12`.
-- Mis fletes filtra por estado (`Todos`, `En borrador`, `En ruta`, `Completados`); Mis gastos filtra la lista unificada por categoría (`Todos`, `Combustible`, `Peajes`, `Otros`).
+- Mis fletes filtra por estado (`Todos`, `En borrador`, `En ruta`, `Completados`); Mis gastos filtra la lista unificada por categoría estática (`Todos`, `Peajes`, `Repuestos`, `Alimentación`, `Otros`).
 
 ### Tarjetas y secciones
 
+- Mis fletes muestra cada sección («Sin terminar» y «Terminados») con un máximo de 4 cards `article` por página usando PrimeReact `Paginator`, con estado de página independiente por sección, reinicio al cambiar filtro y ajuste a la última página válida; cada card usa PrimeReact `Accordion` (desplegada por defecto) y cada sección muestra un `Divider` de PrimeReact.
 - Tarjeta de flete: `rounded-xl border border-gray-200 bg-white p-4`.
 - Tarjeta de sección del formulario (`TripFormSection`): `rounded-xl border border-gray-200 bg-white p-4 lg:p-6`, con encabezado `text-base font-semibold` e icono PrimeIcons opcional.
 - Bloque anidado (carga, abono, gasto): `rounded-lg border border-gray-200 bg-gray-50 p-3` (`lg:p-2` en escritorio) con leyenda `text-xs font-medium text-gray-600`.
@@ -115,16 +116,16 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - Las acciones de eliminar son `Button text severity="danger"` con icono `pi pi-trash`.
 - El resumen de combustible conserva los textos y el `<output>` etiquetado «Rendimiento» en un nivel secundario.
 
-### Pestañas del editor de flete
+### Slider de pasos del editor de flete
 
-- Nuevo y Editar flete comparten cuatro pestañas con etiquetas exactas: `Datos del flete`, `Combustible y odómetro`, `Gastos del flete` y `Abonos del flete`.
-- La barra usa `role="tablist"` con `aria-label="Secciones del flete"`, `aria-orientation="horizontal"` y botones `role="tab"` con `aria-selected`, `aria-controls` y roving tabindex (`0` en la activa, `-1` en las demás). Cada panel es `role="tabpanel"` con `aria-labelledby`.
-- En móvil las pestañas forman una matriz 2×2 (`grid-cols-2`) y en escritorio una sola fila de cuatro columnas (`lg:grid-cols-4`). Todas miden al menos 48 px de alto (`min-h-12`).
-- La pestaña activa se resalta con `border-blue-600 bg-blue-600 font-semibold text-white`; la inactiva conserva fondo blanco, borde gris y texto oscuro. El foco visible usa `focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2`, distinto de la selección.
-- Se navega con flechas izquierda/derecha (con vuelta circular), `Home` y `End`; cada panel inactivo permanece montado con el atributo `hidden` para no perder inputs no controlados ni borradores al cambiar de pestaña.
-- Si la validación falla, el editor cambia a la pestaña del primer campo inválido (`Datos del flete` para valor del flete o peso, `Combustible y odómetro` para litros o método de pago) y enfoca el control correspondiente.
-- Las acciones `Guardar avance`, `Terminar flete` y `Reabrir flete` viven fuera de los paneles: en la cabecera de escritorio y en el pie fijo móvil. Un flete terminado mantiene las cuatro pestañas navegables con todos sus campos bloqueados.
-- El rótulo de avance de Datos del flete alterna entre `Paso 1 de 4` y `Completado` según el contenido de las tres secciones de registros.
+- Nuevo y Editar flete comparten cuatro pasos en orden con etiquetas exactas: `Datos del flete`, `Combustible y odómetro`, `Gastos del flete` y `Abonos del flete`.
+- El primitivo compartido `StepSlider` muestra un indicador `Paso N de 4` en una región `role="status"` con `aria-live="polite"`, controles anterior/siguiente (`Paso anterior`/`Paso siguiente`) de 48 px (`min-h-12 min-w-12`) y deshabilitados en los extremos, una pista horizontal con los pasos clicables (cada uno con número visible `aria-hidden`, etiqueta exacta como nombre accesible, `aria-current="step"` en el activo, `aria-controls` hacia su panel y roving tabindex `0`/`-1`) y una barra de progreso horizontal con transición. La pista oculta su barra de scroll (`step-slider-track`) y desplaza automáticamente el paso activo a la vista al avanzar o retroceder.
+- El grupo de controles usa `role="group"` con `aria-label="Secciones del flete"`. Los botones de paso miden al menos 48 px de alto (`min-h-12`) y la pista se desplaza horizontalmente en móvil (`overflow-x-auto`); en escritorio los cuatro pasos quedan en una fila.
+- El paso activo se resalta con `border-blue-600 bg-blue-600 font-semibold text-white` y su número con `bg-blue-700 text-white`; el inactivo conserva fondo blanco, borde gris y texto oscuro. El foco visible usa `focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2`, distinto de la selección.
+- Se navega con clics, flechas izquierda/derecha (con vuelta circular), `Home` y `End`; los paneles se deslizan horizontalmente con `transition-transform` y cada panel inactivo permanece montado pero con `inert`, `aria-hidden="true"`, `invisible` y altura cero para que no sea alcanzable por teclado y no se pierdan inputs no controlados ni borradores.
+- Cada panel activo es `role="region"` con `aria-labelledby` al botón de su paso. Si la validación falla, el editor cambia al paso del primer campo inválido (`Datos del flete` para valor del flete o peso, `Combustible y odómetro` para litros o método de pago) y enfoca el control correspondiente; un bloqueo de término también mueve al paso responsable.
+- Las acciones `Guardar avance`, `Terminar flete` y `Reabrir flete` viven fuera de los paneles: en la cabecera de escritorio y en el pie fijo móvil. Un flete terminado mantiene los cuatro pasos navegables con todos sus campos bloqueados. El volver del editor está disponible también en escritorio.
+- El rótulo de avance de Datos del flete muestra `Completado` cuando las tres secciones de registros tienen contenido; mientras tanto el indicador global del slider sigue mostrando `Paso N de 4`.
 
 ### Filas condensadas de escritorio
 
@@ -152,7 +153,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 ### Modal «Anotar gasto en flete» y ConfirmDialog
 
-- `ExpenseDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `draggable={false}`, `resizable={false}` y `className="w-11/12 max-w-lg"`. Se usa para alta y edición; incluye selector `Flete` con `Sin flete`, fecha, concepto, categoría, monto y `Por revisar`, y acciones `Cancelar`/`Guardar gasto`/`Guardar cambios` y `Eliminar gasto` al editar, con `min-h-12`.
+- `ExpenseDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `draggable={false}`, `resizable={false}` y `className="w-11/12 max-w-lg"`. Se usa para alta y edición; incluye selector `Flete` con `Sin flete`, fecha, categoría estática (`Peajes`, `Repuestos`, `Alimentación`, `Otros`), monto y `Por revisar`, y acciones `Cancelar`/`Guardar gasto`/`Guardar cambios` y `Eliminar gasto` al editar, con `min-h-12`. El texto libre de concepto ya no se edita ni se muestra; se preserva como dato legado.
 - `ConfirmDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `showCloseIcon={false}`, `draggable={false}` y `resizable={false}`. El pie usa `Button` secundario outlined para «Cancelar» y `Button severity="danger"` para confirmar; ambos `min-h-12`.
 - El título de confirmación de un gasto en Mis gastos nombra el movimiento visible por su concepto (o su fecha efectiva si no tiene concepto); en el editor de un flete usa la posición visible del grupo (`¿Eliminar Gasto N?`, `¿Eliminar Abono N?`, `¿Eliminar Carga N?`).
 
@@ -163,8 +164,8 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - `ConfirmDialog` cubre Cancelar, Escape y clic en el fondo sin borrar; solo la confirmación explícita elimina.
 - El saldo negativo conserva el signo antes de `$` y el color `text-red-600`; los positivos y el cero son neutros.
 - Se respeta `prefers-reduced-motion` con la regla base de `index.css`.
-- Las pestañas del editor exponen `tablist`/`tab`/`tabpanel`, selección con `aria-selected`, asociación con `aria-controls`/`aria-labelledby`, roving tabindex y navegación por flechas, `Home` y `End`.
-- En móvil los controles táctiles mantienen un objetivo mínimo de 48 px (`min-h-12`), incluidos los enlaces de volver, pestañas y chips; las pruebas E2E lo verifican.
+- El slider de pasos del editor expone el indicador `role="status"`, grupo de pasos con `aria-label`, asociación con `aria-controls`/`aria-labelledby`, `aria-current="step"`, roving tabindex y navegación por flechas, `Home` y `End`; los paneles inactivos quedan `inert` y `aria-hidden`.
+- En móvil los controles táctiles mantienen un objetivo mínimo de 48 px (`min-h-12`), incluidos los enlaces de volver, controles de paso, chips y botones fijos; las pruebas E2E lo verifican.
 
 ## Historia
 

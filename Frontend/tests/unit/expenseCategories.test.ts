@@ -2,6 +2,7 @@ import { deepStrictEqual, strictEqual } from 'node:assert'
 import { test } from 'node:test'
 import {
   expenseCategories,
+  isExpenseCategory,
   normalizeExpenseCategory,
 } from '../../src/features/fletes/domain/expense'
 import {
@@ -12,38 +13,57 @@ import {
 } from '../../src/features/fletes/domain/expenseCategories'
 
 test('expenseCategoryFilters ofrece todos y las categorías vigentes en su orden', () => {
-  deepStrictEqual(expenseCategoryFilters, ['all', 'toll', 'other'])
-  deepStrictEqual(expenseCategories, ['toll', 'other'])
+  deepStrictEqual(expenseCategoryFilters, ['all', 'toll', 'parts', 'food', 'other'])
+  deepStrictEqual(expenseCategories, ['toll', 'parts', 'food', 'other'])
 })
 
-test('las etiquetas de categorías y chips ya no ofrecen Combustible', () => {
+test('las etiquetas de categorías y chips usan el catálogo estático es-CL', () => {
   deepStrictEqual(expenseCategoryLabels, {
     toll: 'Peajes',
+    parts: 'Repuestos',
+    food: 'Alimentación',
     other: 'Otros',
   })
   deepStrictEqual(expenseCategoryFilterLabels, {
     all: 'Todos',
     toll: 'Peajes',
+    parts: 'Repuestos',
+    food: 'Alimentación',
     other: 'Otros',
   })
 })
 
 test('matchesExpenseCategoryFilter deja pasar cualquier categoría con el chip all', () => {
-  strictEqual(matchesExpenseCategoryFilter('toll', 'all'), true)
-  strictEqual(matchesExpenseCategoryFilter('other', 'all'), true)
+  for (const category of expenseCategories) {
+    strictEqual(matchesExpenseCategoryFilter(category, 'all'), true)
+  }
 })
 
 test('matchesExpenseCategoryFilter solo acepta la categoría del chip elegido', () => {
   strictEqual(matchesExpenseCategoryFilter('toll', 'toll'), true)
-  strictEqual(matchesExpenseCategoryFilter('other', 'toll'), false)
-
+  strictEqual(matchesExpenseCategoryFilter('parts', 'toll'), false)
+  strictEqual(matchesExpenseCategoryFilter('food', 'food'), true)
+  strictEqual(matchesExpenseCategoryFilter('other', 'food'), false)
+  strictEqual(matchesExpenseCategoryFilter('parts', 'parts'), true)
+  strictEqual(matchesExpenseCategoryFilter('toll', 'parts'), false)
   strictEqual(matchesExpenseCategoryFilter('other', 'other'), true)
   strictEqual(matchesExpenseCategoryFilter('toll', 'other'), false)
+})
+
+test('isExpenseCategory reconoce solo el catálogo vigente', () => {
+  for (const category of expenseCategories) {
+    strictEqual(isExpenseCategory(category), true)
+  }
+  for (const value of ['fuel', 'Combustible', 'peaje', '', null, undefined, 3]) {
+    strictEqual(isExpenseCategory(value), false)
+  }
 })
 
 test('normalizeExpenseCategory conserva fuel legado y lee valores inválidos como other', () => {
   strictEqual(normalizeExpenseCategory('fuel'), 'fuel')
   strictEqual(normalizeExpenseCategory('toll'), 'toll')
+  strictEqual(normalizeExpenseCategory('parts'), 'parts')
+  strictEqual(normalizeExpenseCategory('food'), 'food')
   strictEqual(normalizeExpenseCategory('other'), 'other')
   strictEqual(normalizeExpenseCategory('transporte'), 'other')
   strictEqual(normalizeExpenseCategory(''), 'other')

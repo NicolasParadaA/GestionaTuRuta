@@ -58,7 +58,7 @@ const expenses = () => [
     date: '2026-12-31',
     concept: 'Colación',
     amount: 9500,
-    category: 'other',
+    category: 'food',
   }),
   sampleExpense({
     id: 'e-lavado',
@@ -66,7 +66,7 @@ const expenses = () => [
     date: '2026-12-01',
     concept: 'Lavado',
     amount: 12000,
-    category: 'other',
+    category: 'parts',
   }),
   sampleExpense({
     id: 'e-peaje-nov',
@@ -152,20 +152,19 @@ test('el rango de fechas es inclusivo en ambos bordes y usa la fecha de entrega 
   ])
 })
 
-test('el texto busca por categoría o concepto sin distinguir mayúsculas ni tildes', () => {
+test('el texto busca por la etiqueta de categoría sin distinguir mayúsculas ni tildes', () => {
   const defaults = defaultExpenseFilters(december)
   deepStrictEqual(idsOf({ ...defaults, query: 'peaje' }), ['expense:e-peaje'])
   deepStrictEqual(idsOf({ ...defaults, query: '  PEAJE  ' }), ['expense:e-peaje'])
-  deepStrictEqual(idsOf({ ...defaults, query: 'colacion' }), ['expense:e-colacion'])
+  deepStrictEqual(idsOf({ ...defaults, query: 'alimentacion' }), ['expense:e-colacion'])
+  deepStrictEqual(idsOf({ ...defaults, query: '  ALIMENTACIÓN  ' }), ['expense:e-colacion'])
+  deepStrictEqual(idsOf({ ...defaults, query: 'repuestos' }), ['expense:e-lavado'])
   deepStrictEqual(idsOf({ ...defaults, query: 'Combustible' }), [
     'fuel:flete-a:c1',
     'fuel:flete-a:c2',
     'fuel:flete-a:c3',
   ])
-  deepStrictEqual(idsOf({ ...defaults, query: 'otros' }), [
-    'expense:e-colacion',
-    'expense:e-lavado',
-  ])
+  deepStrictEqual(idsOf({ ...defaults, query: 'colacion' }), [])
   deepStrictEqual(idsOf({ ...defaults, query: 'diesel' }), [
     'fuel:flete-a:c1',
     'fuel:flete-a:c2',

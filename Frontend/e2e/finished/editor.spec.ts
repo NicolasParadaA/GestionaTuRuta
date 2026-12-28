@@ -15,7 +15,6 @@ import {
  */
 
 const main = (page: Page) => page.getByRole('main')
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navegación principal' })
 
 const tripId = 'flete-por-terminar'
 
@@ -114,7 +113,7 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
 
   await selectTripTab(page, 'Gastos del flete')
   const expense = group(page, 'Gasto 1')
-  await expect(expense.getByLabel('Concepto del gasto', { exact: true })).toBeDisabled()
+  await expect(expense.getByLabel('Categoría del gasto', { exact: true })).toBeDisabled()
   await expect(expense.getByRole('button', { name: 'Eliminar gasto 1', exact: true })).toBeDisabled()
   await expect(main(page).getByRole('button', { name: 'Agregar gasto', exact: true })).toBeDisabled()
 
@@ -150,7 +149,7 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
   expect(await rejectedExpenses.json()).toEqual({ error: { message: 'Trip is finished' } })
 
   // La lista lee la caché actualizada y muestra el flete en verde, sin «Seguir editando».
-  await nav(page).getByRole('link', { name: 'Ver mis fletes' }).click()
+  await main(page).getByRole('button', { name: 'Volver atrás' }).click()
   await expect(page).toHaveURL('/fletes')
   const finishedRow = page.getByRole('listitem').filter({ hasText: 'Maipú → Rancagua' })
   await expect(finishedRow.getByText('Terminado', { exact: true })).toBeVisible()
@@ -182,7 +181,7 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
   await expect(main(page).getByRole('button', { name: 'Guardar avance', exact: true })).toBeVisible()
   await expect(page.getByLabel('Destino', { exact: true })).toBeEnabled()
   await selectTripTab(page, 'Gastos del flete')
-  await expect(group(page, 'Gasto 1').getByLabel('Concepto del gasto', { exact: true })).toBeEnabled()
+  await expect(group(page, 'Gasto 1').getByLabel('Categoría del gasto', { exact: true })).toBeEnabled()
 
   await selectTripTab(page, 'Datos del flete')
   await page.getByLabel('Destino', { exact: true }).fill('San Bernardo')

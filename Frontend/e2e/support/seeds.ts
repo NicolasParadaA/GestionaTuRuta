@@ -21,7 +21,7 @@ export type SeedExpense = {
   date: string
   concept: string
   amount: number | null
-  category: 'toll' | 'other'
+  category: 'toll' | 'parts' | 'food' | 'other'
   needsReview: boolean
 }
 

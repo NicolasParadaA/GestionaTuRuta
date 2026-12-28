@@ -1,12 +1,11 @@
 /**
  * Destinos de la navegación principal de la aplicación.
  *
- * Desde la Historia 3b «Gastos» se suma como destino propio al lado de «Mis fletes», porque un
- * gasto puede no ser de ningún viaje y necesita un lugar donde anotarse y mirarse. S13 agrega
- * «Utilidad» como destino mensual propio.
+ * S1 quita «Nuevo flete» de la navegación (se abre desde la tarjeta de acción de Inicio);
+ * «Ver mis fletes» se conserva en la barra superior de escritorio. Quedan «Menú inicio»,
+ * «Ver mis fletes», «Ver mis gastos» y «Utilidad» (más «Usuarios» solo para administradores).
  *
- * La barra superior de escritorio (`TopBar`) consume esta lista; las pantallas móviles enlazan
- * a los mismos destinos desde sus encabezados, pestañas y acciones locales.
+ * La barra superior de escritorio (`TopBar`) consume esta lista.
  */
 
 import { isAdminRole } from '../shared/lib/roles'
@@ -19,7 +18,6 @@ export type Destination = {
 
 export const destinations: readonly Destination[] = [
   { to: '/', label: 'Menú inicio' },
-  { to: '/fletes/nuevo', label: 'Nuevo flete' },
   { to: '/fletes', label: 'Ver mis fletes' },
   { to: '/gastos', label: 'Ver mis gastos' },
   { to: '/utilidad', label: 'Utilidad' },

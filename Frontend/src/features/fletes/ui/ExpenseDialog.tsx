@@ -38,9 +38,10 @@ type Props = {
  * Modal «Anotar gasto en flete» (S8): se usa para crear y para editar un gasto.
  *
  * Todo gasto pertenece a un flete —los gastos generales se retiraron en S8— y la categoría arranca
- * en `other` con «Por revisar» desmarcado, igual que los legados. Una fila sin fecha, concepto ni
- * monto no se guarda. Los campos se comportan como los del editor del flete para preservar sus
- * límites y validaciones.
+ * en `other` con «Por revisar» desmarcado, igual que los legados. El concepto libre se reemplazó
+ * por la categoría del catálogo estático; una fila sin fecha, detalle legado ni monto no se
+ * guarda. Los campos se comportan como los del editor del flete para preservar sus límites y
+ * validaciones.
  */
 export function ExpenseDialog({
   expense,

@@ -1,5 +1,5 @@
 import { isInMonth } from '../../../shared/lib/date'
-import type { Expense } from './expense'
+import { expenseCategories, type Expense, type ExpenseCategory } from './expense'
 import { expenseCategoryLabels } from './expenseCategories'
 import {
   fuelPaymentMethodLabels,
@@ -23,8 +23,7 @@ export type ExpenseChartBucketId =
   | 'fuel:shell'
   | 'fuel:copec'
   | 'fuel:missing'
-  | 'toll'
-  | 'other'
+  | ExpenseCategory
 
 type BucketDefinition = {
   id: ExpenseChartBucketId
@@ -36,8 +35,10 @@ const bucketDefinitions: readonly BucketDefinition[] = [
   { id: 'fuel:shell', label: fuelPaymentMethodLabels.shell },
   { id: 'fuel:copec', label: fuelPaymentMethodLabels.copec },
   { id: 'fuel:missing', label: missingFuelPaymentMethodLabel },
-  { id: 'toll', label: expenseCategoryLabels.toll },
-  { id: 'other', label: expenseCategoryLabels.other },
+  ...expenseCategories.map((category) => ({
+    id: category,
+    label: expenseCategoryLabels[category],
+  })),
 ]
 
 const fuelBucketIds: Record<FuelPaymentMethod, ExpenseChartBucketId> = {
@@ -58,9 +59,9 @@ export type ExpenseChartBucket = {
 }
 
 export type MonthlyExpenseChart = {
-  /** Barras con monto distinto de cero, en el orden aprobado: métodos, Falta especificar, Peajes y Otros. */
+  /** Barras con monto distinto de cero, en el orden del catálogo: métodos, Falta especificar y categorías. */
   buckets: ExpenseChartBucket[]
-  /** Todas las cargas de combustible y gastos `toll`/`other` del mes, incluidas las cargas sin método. */
+  /** Todas las cargas de combustible y gastos del catálogo vigente del mes, incluidas las cargas sin método. */
   total: number
 }
 
@@ -69,9 +70,9 @@ export type MonthlyExpenseChart = {
  * (S12). Usa las mismas reglas de fecha y elegibilidad que el saldo mensual (S11): cargas de
  * combustible de fletes activos atribuidas a la fecha de entrega de su flete, agrupadas por
  * método de pago (`Efectivo`, `Shell`, `Copec` o `Falta especificar` cuando una carga no lo
- * tiene) y gastos no combustibles `toll`/`other` con su fecha efectiva. Ignora gastos legados
- * `fuel`, gastos generales o huérfanos y movimientos sin fecha o con entrega faltante. El total
- * reconcilia con los gastos reales del mes.
+ * tiene) y gastos por categoría (`Peajes`, `Repuestos`, `Alimentación`, `Otros`) con su fecha
+ * efectiva. Ignora gastos legados `fuel`, gastos generales o huérfanos y movimientos sin fecha o
+ * con entrega faltante. El total reconcilia con los gastos reales del mes.
  */
 export function monthlyExpenseChartOf(
   trips: readonly Trip[],
@@ -84,6 +85,8 @@ export function monthlyExpenseChartOf(
     'fuel:copec': 0,
     'fuel:missing': 0,
     toll: 0,
+    parts: 0,
+    food: 0,
     other: 0,
   }
 
@@ -94,9 +97,7 @@ export function monthlyExpenseChartOf(
     const bucketId: ExpenseChartBucketId =
       movement.kind === 'fuel'
         ? fuelBucketIdOf(movement.paymentMethod)
-        : movement.category === 'toll'
-          ? 'toll'
-          : 'other'
+        : movement.category
     amounts[bucketId] += movement.amount
     total += movement.amount
   }

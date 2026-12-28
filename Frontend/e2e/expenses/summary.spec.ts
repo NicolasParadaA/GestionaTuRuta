@@ -4,7 +4,7 @@ import { seedApiTripsWithExpenses, seedExpense, seedTrip } from '../support'
 /**
  * «Mis gastos» — resumen mensual.
  *
- * Cubre el cálculo del resumen mensual (cargas, combustible, peajes y otros, total gastado y
+ * Cubre el cálculo del resumen mensual (cargas, combustible, gastos por categoría, total gastado y
  * abonos recibidos) y los bordes del mes calendario: lo que cae antes o después queda fuera.
  *
  * El reloj se fija en diciembre de 2026 antes de navegar: el resumen y el período visible
@@ -71,7 +71,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
     request,
     [decTrip, decStartTrip, novTrip, janTrip],
     [
-      // Peaje con fecha vacía: hereda la del flete y suma a Peajes y otros.
+      // Peaje con fecha vacía: hereda la del flete y suma a Gastos por categoría.
       seedExpense({
         id: 'gasto-peaje',
         tripId: 'diciembre',
@@ -81,14 +81,14 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
         category: 'toll',
         needsReview: true,
       }),
-      // Gasto de otros dentro del mes.
+      // Gasto de alimentación dentro del mes.
       seedExpense({
         id: 'gasto-otros',
         tripId: 'diciembre',
         date: '2026-12-15',
         concept: 'Colación',
         amount: 9500,
-        category: 'other',
+        category: 'food',
       }),
       // Gasto de un flete de noviembre con fecha vacía: queda fuera del mes de diciembre.
       seedExpense({
@@ -117,7 +117,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
   await expect(summary).toBeVisible()
 
   // Cargas de diciembre: 138.000 + 7.600 = 145.600; litros 80 + 40 + 15 = 135 L.
-  // Peajes y otros del mes: 18.400 (hereda 10-12) + 9.500 = 27.900.
+  // Gastos por categoría del mes: 18.400 (hereda 10-12) + 9.500 = 27.900.
   // Total gastado: 145.600 + 27.900 = 173.500 (las cargas no se duplican como gasto).
   // Abonos de fletes de diciembre: 300.000 + 130.000 + 50.000 = 480.000.
   await expect(summary.getByText('Total gastado este mes', { exact: true })).toBeVisible()
@@ -125,7 +125,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
   await expect(summary.getByText('Abonos recibidos: $480.000', { exact: true })).toBeVisible()
   await expect(summary.getByText('Combustible (135 L)', { exact: true })).toBeVisible()
   await expect(summary.getByText('$145.600', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Peajes y otros', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Gastos por categoría', { exact: true })).toBeVisible()
   await expect(summary.getByText('$27.900', { exact: true })).toBeVisible()
 
   // Los bordes excluidos no contaminan los importes del mes.
@@ -136,7 +136,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
   // El subtítulo de escritorio usa el período dinámico en es-CL.
   await expect(
     page.getByText(
-      'Resumen de combustible, peajes y otros gastos asociados a tus fletes de diciembre de 2026.',
+      'Resumen de combustible y gastos por categoría asociados a tus fletes de diciembre de 2026.',
       { exact: true },
     ),
   ).toBeVisible()

@@ -9,7 +9,7 @@ import {
   seedApiTripsWithExpenses,
   seedExpense,
   seedTrip,
-  selectTripTab,
+  selectTripStep,
 } from '../support'
 
 /**
@@ -38,6 +38,8 @@ function trackApiGets(page: Page): ApiGetCounts {
 }
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navegación principal' })
+const homeAction = (page: Page, name: string) =>
+  page.getByRole('main').getByRole('link', { name, exact: true })
 const loadingText = (page: Page) => page.getByRole('status').filter({ hasText: 'Cargando' })
 
 test('navegar Inicio → Mis fletes → Mis gastos → Inicio reutiliza la caché sin GET nuevos', async ({
@@ -80,7 +82,7 @@ test('navegar Inicio → Mis fletes → Mis gastos → Inicio reutiliza la cach�
   ).toBeVisible()
   expect(gets).toEqual({ trips: 1, trip: 0, expenses: 1 })
 
-  await nav(page).getByRole('link', { name: 'Ver mis fletes' }).click()
+  await homeAction(page, 'Ver mis fletes').click()
   await expect(page).toHaveURL('/fletes')
   await expect(loadingText(page)).toHaveCount(0)
   await expect(page.getByRole('main').getByText('Maipú → Rancagua')).toBeVisible()
@@ -141,13 +143,13 @@ test('volver a abrir un flete visitado renderiza su editor desde la caché sin G
     page.getByRole('main').getByText('1 flete · 0 en borrador', { exact: true }),
   ).toBeVisible()
 
-  await nav(page).getByRole('link', { name: 'Ver mis fletes' }).click()
+  await homeAction(page, 'Ver mis fletes').click()
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
   await expect(page).toHaveURL(`/fletes/${tripId}/editar`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
   expect(gets).toEqual({ trips: 1, trip: 1, expenses: 1 })
 
-  await nav(page).getByRole('link', { name: 'Ver mis fletes' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Volver atrás' }).click()
   await expect(page).toHaveURL('/fletes')
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
   await expect(page).toHaveURL(`/fletes/${tripId}/editar`)
@@ -166,7 +168,7 @@ test('crear y editar un flete actualiza la caché de Inicio, Mis fletes y el edi
     page.getByRole('main').getByText('0 fletes · 0 en borrador', { exact: true }),
   ).toBeVisible()
 
-  await nav(page).getByRole('link', { name: 'Nuevo flete' }).click()
+  await homeAction(page, 'Nuevo flete').click()
   await expect(page).toHaveURL('/fletes/nuevo')
   await page.getByLabel('Fecha', { exact: true }).fill(currentMonthDate)
   await page.getByLabel('Origen', { exact: true }).fill('Maipú')
@@ -184,7 +186,7 @@ test('crear y editar un flete actualiza la caché de Inicio, Mis fletes y el edi
     page.getByRole('main').getByText('1 flete · 0 en borrador', { exact: true }),
   ).toBeVisible()
 
-  await nav(page).getByRole('link', { name: 'Ver mis fletes' }).click()
+  await homeAction(page, 'Ver mis fletes').click()
   await expect(page).toHaveURL('/fletes')
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
   await expect(page).toHaveURL(/\/fletes\/[^/]+\/editar$/)
@@ -222,7 +224,7 @@ test('crear, editar y eliminar un gasto actualiza la caché de Mis gastos e Inic
 
   let dialog = await openCreateExpense(page)
   await dialog.getByLabel('Fecha del gasto', { exact: true }).fill(currentMonthDate)
-  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje')
+  await dialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Peajes' })
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('4000')
   await dialog.getByRole('button', { name: 'Guardar gasto' }).click()
   await expect(dialog).toBeHidden()
@@ -236,12 +238,12 @@ test('crear, editar y eliminar un gasto actualiza la caché de Mis gastos e Inic
 
   await nav(page).getByRole('link', { name: 'Ver mis gastos' }).click()
   await expect(page).toHaveURL('/gastos')
-  dialog = await openEditExpense(page, 'Peaje')
-  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje Ruta 5')
+  dialog = await openEditExpense(page, 'Peajes')
+  await dialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Otros' })
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('5000')
   await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(dialog).toBeHidden()
-  await expect(mainRows(page).filter({ hasText: 'Peaje Ruta 5' })).toHaveCount(1)
+  await expect(mainRows(page).filter({ hasText: 'Otros' })).toHaveCount(1)
 
   await nav(page).getByRole('link', { name: 'Menú inicio' }).click()
   await expect(page).toHaveURL('/')
@@ -251,9 +253,9 @@ test('crear, editar y eliminar un gasto actualiza la caché de Mis gastos e Inic
 
   await nav(page).getByRole('link', { name: 'Ver mis gastos' }).click()
   await expect(page).toHaveURL('/gastos')
-  dialog = await openEditExpense(page, 'Peaje Ruta 5')
+  dialog = await openEditExpense(page, 'Otros')
   await dialog.getByRole('button', { name: 'Eliminar gasto' }).click()
-  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Peaje Ruta 5»?' })
+  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Otros»?' })
   await confirmation.getByRole('button', { name: 'Sí, eliminar gasto' }).click()
   await expect(confirmation).toBeHidden()
   await expect(mainRows(page)).toHaveCount(0)
@@ -299,20 +301,20 @@ test('reemplazar los gastos de un flete actualiza la caché de Mis gastos e Inic
     page.getByRole('main').getByText(`${currentMonthName} · $4.000`, { exact: true }),
   ).toBeVisible()
 
-  await nav(page).getByRole('link', { name: 'Ver mis fletes' }).click()
+  await homeAction(page, 'Ver mis fletes').click()
   await expect(page).toHaveURL('/fletes')
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
   await expect(page).toHaveURL(`/fletes/${tripId}/editar`)
-  await selectTripTab(page, 'Gastos del flete')
+  await selectTripStep(page, 'Gastos del flete')
   const expense = page.getByRole('group', { name: 'Gasto 1', exact: true })
-  await expense.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje Ruta 5')
+  await expense.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Repuestos' })
   await expense.getByLabel(/Monto del gasto/).fill('5500')
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')
 
   await nav(page).getByRole('link', { name: 'Ver mis gastos' }).click()
   await expect(page).toHaveURL('/gastos')
-  const row = mainRows(page).filter({ hasText: 'Peaje Ruta 5' })
+  const row = mainRows(page).filter({ hasText: 'Repuestos' })
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('$5.500')
 

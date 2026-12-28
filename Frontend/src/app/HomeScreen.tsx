@@ -123,7 +123,10 @@ export function HomeScreen() {
         <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
           <section
             aria-label="Gestión de fletes"
-            className="flex flex-col gap-3 lg:col-span-8 lg:gap-4"
+            className={cn(
+              'flex flex-col gap-3 lg:gap-4',
+              latestDraft === null ? 'lg:col-span-12' : 'lg:col-span-8',
+            )}
           >
             <h2 className="text-base font-semibold text-gray-900">¿Qué quieres hacer hoy?</h2>
 
@@ -306,10 +309,11 @@ export function HomeScreen() {
         </div>
 
         {!loading && !loadError.failed && (
-          <section
-            aria-label="Saldo del mes"
-            className="mt-6 flex flex-col gap-3 lg:mt-8 lg:gap-4"
-          >
+          <div className="mt-6 grid gap-6 lg:mt-8 lg:grid-cols-12 lg:gap-x-6 lg:gap-y-8">
+            <section
+              aria-label="Saldo del mes"
+              className="flex flex-col gap-3 lg:col-span-12 lg:gap-4"
+            >
             <h2 className="text-base font-semibold text-gray-900">Saldo del mes</h2>
             <dl className="grid grid-cols-2 gap-4 rounded-md border border-gray-200 bg-white p-4 sm:grid-cols-4 lg:p-6">
               {balanceItems.map((item) => (
@@ -326,16 +330,17 @@ export function HomeScreen() {
                 </div>
               ))}
             </dl>
-          </section>
-        )}
+            </section>
 
-        {!loading && !loadError.failed && <MonthlyExpenseChartCard chart={expenseChart} />}
+            <div className="lg:col-span-12">
+              <MonthlyExpenseChartCard chart={expenseChart} />
+            </div>
 
-        {!loading && !loadError.failed && profitChart.bars.length > 0 && (
-          <section
-            aria-label="Ganancia del mes"
-            className="mt-6 flex flex-col gap-3 lg:mt-8 lg:gap-4"
-          >
+            {profitChart.bars.length > 0 && (
+              <section
+                aria-label="Ganancia del mes"
+                className="flex flex-col gap-3 lg:col-span-12 lg:gap-4"
+              >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-base font-semibold text-gray-900">Ganancia del mes</h2>
               <p className="flex items-baseline gap-2 text-sm text-gray-600">
@@ -379,7 +384,9 @@ export function HomeScreen() {
                 )
               })}
             </ul>
-          </section>
+              </section>
+            )}
+          </div>
         )}
       </div>
     </div>

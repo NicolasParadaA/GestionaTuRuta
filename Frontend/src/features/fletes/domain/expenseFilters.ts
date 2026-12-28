@@ -38,16 +38,16 @@ export const expenseMethodFilterLabels: Record<ExpenseMethodFilter, string> = {
 }
 
 /**
- * Filtros combinables de «Mis gastos» (S10): rango de fechas inclusivo, texto de categoría o
- * concepto y método de pago. El rango vacío en ambos extremos significa «sin límite de fechas»;
- * un extremo vacío deja ese lado abierto.
+ * Filtros combinables de «Mis gastos» (S10): rango de fechas inclusivo, búsqueda por categoría y
+ * método de pago. El rango vacío en ambos extremos significa «sin límite de fechas»; un extremo
+ * vacío deja ese lado abierto.
  */
 export type ExpenseFilters = {
   /** Primer día incluido en `YYYY-MM-DD`, o `''` sin límite inferior. */
   dateFrom: string
   /** Último día incluido en `YYYY-MM-DD`, o `''` sin límite superior. */
   dateTo: string
-  /** Texto a buscar en la categoría o el concepto del movimiento. */
+  /** Texto a buscar en la categoría visible del movimiento. */
   query: string
   method: ExpenseMethodFilter
 }
@@ -124,8 +124,8 @@ export function filterMovementsWithFilters(
 }
 
 /**
- * Totales de la lista filtrada: gasto total, monto de combustible, monto de peajes/otros y litros
- * crudos de cargas. Los montos y litros nulos suman cero; los litros no se redondean acá.
+ * Totales de la lista filtrada: gasto total, monto de combustible, monto de gastos por categoría y
+ * litros crudos de cargas. Los montos y litros nulos suman cero; los litros no se redondean acá.
  */
 function movementTotalsOf(movements: readonly Movement[]): Pick<
   MonthlySummary,
@@ -155,7 +155,7 @@ function movementTotalsOf(movements: readonly Movement[]): Pick<
  * las cargas que pasan los filtros y abonos cuya fecha efectiva cae en el rango de fechas.
  *
  * Con los filtros por defecto (mes calendario actual) coincide con el resumen mensual de Inicio.
- * Los filtros de texto y método solo recortan movimientos; los abonos no tienen método ni concepto
+ * Los filtros de texto y método solo recortan movimientos; los abonos no tienen método ni categoría
  * de gasto, así que se recortan solo por el rango de fechas.
  */
 export function expenseSummaryOf(

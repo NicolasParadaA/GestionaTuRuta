@@ -11,8 +11,7 @@ export const fuelMovementTitle = 'Diésel'
 /** La categoría visible de cada movimiento: las cargas son «Combustible»; los gastos su categoría. */
 export const movementCategoryLabels: Record<'fuel' | ExpenseCategory, string> = {
   fuel: 'Combustible',
-  toll: expenseCategoryLabels.toll,
-  other: expenseCategoryLabels.other,
+  ...expenseCategoryLabels,
 }
 
 /** Etiqueta visible de la categoría de un movimiento legado o vigente. */
@@ -46,7 +45,7 @@ export type ExpenseMovement = {
   id: string
   kind: 'expense'
   category: ExpenseCategory
-  /** El concepto del gasto, tal como lo escribió el chofer. */
+  /** La etiqueta visible de la categoría del gasto. */
   title: string
   /** Fecha efectiva normalizada a `YYYY-MM-DD` (la propia o la entrega del flete), o `''`. */
   date: string
@@ -131,7 +130,7 @@ export function movementsOf(
       id: `expense:${expense.id}`,
       kind: 'expense',
       category: expense.category,
-      title: expense.concept,
+      title: movementCategoryLabels[expense.category],
       date: expenseEffectiveDateOf(expense, trips),
       route: routeTextOf(trip),
       amount: expense.amount,

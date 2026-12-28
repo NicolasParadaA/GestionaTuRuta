@@ -68,6 +68,8 @@ test('tripUtilityOf resta cargas y gastos no combustibles del flete, pero no res
   })
   const expenses = [
     sampleExpense({ id: 'peaje', tripId: 'flete-utilidad', amount: 15000, category: 'toll' }),
+    sampleExpense({ id: 'repuesto', tripId: 'flete-utilidad', amount: 3000, category: 'parts' }),
+    sampleExpense({ id: 'comida', tripId: 'flete-utilidad', amount: 2000, category: 'food' }),
     sampleExpense({ id: 'otro', tripId: 'flete-utilidad', amount: 5000, category: 'other' }),
     sampleExpense({
       id: 'legado-combustible',
@@ -78,8 +80,8 @@ test('tripUtilityOf resta cargas y gastos no combustibles del flete, pero no res
     sampleExpense({ id: 'ajeno', tripId: 'otro-flete', amount: 77777, category: 'other' }),
   ]
 
-  strictEqual(tripRealExpensesOf(trip, expenses), 100000)
-  strictEqual(tripUtilityOf(trip, expenses), 683000)
+  strictEqual(tripRealExpensesOf(trip, expenses), 105000)
+  strictEqual(tripUtilityOf(trip, expenses), 678000)
 
   const example = sampleTrip({
     id: 'flete-ejemplo',

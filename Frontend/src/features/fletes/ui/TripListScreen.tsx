@@ -20,21 +20,21 @@ import {
 } from '../domain/tripStatus'
 import { BackButton } from '../../../shared/ui/BackButton'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
-import { FletesSectionTabs } from './FletesSectionTabs'
 import { TripRow } from './TripRow'
+import { TripListSection } from './TripListSection'
 import { countLabelOf } from './display'
 
 /**
  * Pantalla «Mis fletes»: una tarjeta por flete guardado, leída por el puerto de guardado y
  * separada en dos secciones: «Sin terminar» arriba y «Terminados» al final. Dentro de cada grupo
  * los fletes van de la fecha más reciente a la más antigua, con los sin fecha agrupados al final
- * bajo «Fecha por completar».
+ * bajo «Fecha por completar». Cada sección pagina de a 4 cards con su propio estado de página.
  *
- * En móvil muestra cabecera fija con volver, cantidad, pestañas y chips de filtro y tarjetas
- * apiladas; el único CTA «Nuevo flete» es el de la pestaña superior, sin pie fijo al pie. En
- * escritorio el encabezado se alinea con la página, las tarjetas se reparten en dos columnas y
- * la acción principal vive en el encabezado. Los chips filtran por estado derivado del contenido
- * sin alterar el orden de lectura.
+ * En móvil muestra cabecera fija con volver, cantidad y chips de filtro, tarjetas apiladas y
+ * acceso a la Papelera, sin pie fijo al pie. En escritorio el encabezado se alinea con la página
+ * y conserva el acceso a la Papelera; el alta y la lista se abren desde Inicio. Las tarjetas se
+ * reparten en dos columnas. Los chips filtran por estado derivado del contenido sin alterar el
+ * orden de lectura.
  */
 
 /** Subtítulo dinámico de escritorio con el período local en es-CL y los fletes de ese mes. */
@@ -154,10 +154,6 @@ export function TripListScreen() {
           </div>
         </div>
 
-        <div className="lg:hidden">
-          <FletesSectionTabs />
-        </div>
-
         <div className="hidden items-end justify-between gap-4 lg:flex">
           <div className="flex flex-col gap-1">
             <h1 className="text-2xl font-semibold text-gray-900">Mis fletes</h1>
@@ -172,13 +168,6 @@ export function TripListScreen() {
             >
               <i aria-hidden="true" className="pi pi-trash" />
               <span>Papelera</span>
-            </Link>
-            <Link
-              to="/fletes/nuevo"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
-            >
-              <i aria-hidden="true" className="pi pi-plus" />
-              <span>Nuevo flete</span>
             </Link>
           </div>
         </div>
@@ -231,35 +220,16 @@ export function TripListScreen() {
           <div className="flex flex-col gap-6 lg:gap-8">
             {groupSections.map(({ key, title, dated: datedTrips, undated: undatedTrips }) => {
               if (datedTrips.length === 0 && undatedTrips.length === 0) return null
-              const titleId = `trip-list-${key}-title`
-              const undatedTitleId = `trip-list-${key}-undated-title`
-
               return (
-                <section key={key} aria-labelledby={titleId}>
-                  <h2 id={titleId} className="text-base font-semibold text-gray-900">
-                    {title}
-                  </h2>
-
-                  {datedTrips.length > 0 && (
-                    <ul className="mt-2 grid gap-3 lg:mt-3 lg:grid-cols-2 lg:gap-4">
-                      {datedTrips.map(renderRow)}
-                    </ul>
-                  )}
-
-                  {undatedTrips.length > 0 && (
-                    <div className={datedTrips.length > 0 ? 'mt-4 lg:mt-6' : 'mt-2 lg:mt-3'}>
-                      <h3 id={undatedTitleId} className="text-base font-semibold text-gray-900">
-                        Fecha por completar
-                      </h3>
-                      <ul
-                        aria-labelledby={undatedTitleId}
-                        className="mt-2 grid gap-3 lg:mt-3 lg:grid-cols-2 lg:gap-4"
-                      >
-                        {undatedTrips.map(renderRow)}
-                      </ul>
-                    </div>
-                  )}
-                </section>
+                <TripListSection
+                  key={key}
+                  sectionKey={key}
+                  title={title}
+                  dated={datedTrips}
+                  undated={undatedTrips}
+                  filter={filter}
+                  renderRow={renderRow}
+                />
               )
             })}
           </div>

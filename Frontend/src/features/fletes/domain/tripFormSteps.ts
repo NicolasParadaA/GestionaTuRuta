@@ -1,27 +1,27 @@
-/** Las cuatro pestañas del editor de fletes, en el orden en que se muestran. */
-export type TripFormTabKey = 'data' | 'fuel' | 'expenses' | 'advances'
+/** Los cuatro pasos del editor de fletes, en el orden en que se muestran. */
+export type TripFormStepKey = 'data' | 'fuel' | 'expenses' | 'advances'
 
-export const tripFormTabKeys: readonly TripFormTabKey[] = [
+export const tripFormStepKeys: readonly TripFormStepKey[] = [
   'data',
   'fuel',
   'expenses',
   'advances',
 ]
 
-export const tripFormTabLabels: Record<TripFormTabKey, string> = {
+export const tripFormStepLabels: Record<TripFormStepKey, string> = {
   data: 'Datos del flete',
   fuel: 'Combustible y odómetro',
   expenses: 'Gastos del flete',
   advances: 'Abonos del flete',
 }
 
-export const tripFormTabs = tripFormTabKeys.map((id) => ({
+export const tripFormSteps = tripFormStepKeys.map((id) => ({
   id,
-  label: tripFormTabLabels[id],
+  label: tripFormStepLabels[id],
 }))
 
 export type TripFormFieldTarget = {
-  tab: TripFormTabKey
+  step: TripFormStepKey
   elementId: string
 }
 
@@ -33,16 +33,16 @@ export type TripSaveValidationState = {
 }
 
 /**
- * Primer campo inválido al guardar: decide la pestaña y el control que recibe el foco. El orden
+ * Primer campo inválido al guardar: decide el paso y el control que recibe el foco. El orden
  * sigue el orden visual del formulario: Datos del flete (valor, luego peso) y después las cargas.
  */
 export function firstInvalidTripFieldOf(
   state: TripSaveValidationState,
 ): TripFormFieldTarget | null {
-  if (state.freightInvalid) return { tab: 'data', elementId: 'freightValue' }
-  if (state.weightInvalid) return { tab: 'data', elementId: 'weight' }
+  if (state.freightInvalid) return { step: 'data', elementId: 'freightValue' }
+  if (state.weightInvalid) return { step: 'data', elementId: 'weight' }
   const loadId = state.fuelLitersInvalidIds[0]
-  if (loadId !== undefined) return { tab: 'fuel', elementId: `${loadId}-liters` }
+  if (loadId !== undefined) return { step: 'fuel', elementId: `${loadId}-liters` }
   return null
 }
 
@@ -54,15 +54,15 @@ export type TripFinishValidationState = {
 }
 
 /**
- * Primer dato faltante que bloquea Terminar: la pestaña responsable y el control asociado. El
- * orden refleja las reglas actuales de término (fecha de entrega, valor del flete, método de pago).
+ * Primer dato faltante que bloquea Terminar: el paso responsable y el control asociado. El orden
+ * refleja las reglas actuales de término (fecha de entrega, valor del flete, método de pago).
  */
 export function firstFinishTripBlockerFieldOf(
   state: TripFinishValidationState,
 ): TripFormFieldTarget | null {
-  if (state.deliveryDateBlocked) return { tab: 'data', elementId: 'deliveryDate' }
-  if (state.freightValueBlocked) return { tab: 'data', elementId: 'freightValue' }
+  if (state.deliveryDateBlocked) return { step: 'data', elementId: 'deliveryDate' }
+  if (state.freightValueBlocked) return { step: 'data', elementId: 'freightValue' }
   const loadId = state.paymentMethodLoadIds[0]
-  if (loadId !== undefined) return { tab: 'fuel', elementId: `${loadId}-payment-method` }
+  if (loadId !== undefined) return { step: 'fuel', elementId: `${loadId}-payment-method` }
   return null
 }

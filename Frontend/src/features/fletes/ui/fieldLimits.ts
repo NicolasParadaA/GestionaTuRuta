@@ -1,4 +1,4 @@
-/** Largo del concepto del abono y del gasto, con el mismo criterio que los textos del flete. */
+/** Largo del concepto del abono y de la búsqueda de categoría, con el mismo criterio que los textos del flete. */
 export const conceptLimit = 120
 
 /**

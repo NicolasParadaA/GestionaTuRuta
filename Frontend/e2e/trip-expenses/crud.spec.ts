@@ -20,7 +20,7 @@ test.use({ viewport: { width: 390, height: 844 } })
  *
  * Historia 3a — Gastos del flete (`plan.md`, «Historia 3a — Gastos del flete»).
  *
- * Un gasto tiene fecha, concepto y monto. En el editor del flete la fecha es de solo lectura y
+ * Un gasto tiene fecha, categoría y monto. En el editor del flete la fecha es de solo lectura y
  * sigue la fecha del viaje; el monto puede quedar sin completar, igual que el del abono.
  *
  * Historia 7: el flete, sus cargas, sus abonos y sus gastos viven en la API. Por eso estas
@@ -38,14 +38,14 @@ test.use({ viewport: { width: 390, height: 844 } })
 const trip = { date: '2026-06-14', destination: 'Rancagua' } as const
 
 /** El gasto que se repite en casi todas las pruebas: un peaje. */
-const expense = { concept: 'Peaje', amount: '4000' } as const
+const expense = { category: 'Peajes', amount: '4000' } as const
 
 /** El segundo gasto de un mismo flete: un estacionamiento. */
-const secondExpense = { concept: 'Estacionamiento', amount: '12000' } as const
+const secondExpense = { category: 'Otros', amount: '12000' } as const
 
-/** Concepto y monto corregidos del segundo gasto. */
+/** Categoría y monto corregidos del segundo gasto. */
 const correctedExpense = {
-  concept: 'Lavado y estacionamiento',
+  category: 'Repuestos',
   amount: '13500',
 } as const
 
@@ -103,8 +103,8 @@ test('anotar un gasto en un flete y verlo al volver a abrirlo', async ({ page, r
   await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
     '14-06-2026',
   )
-  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    expense.concept,
+  await expect(expenseGroup(page, 1).getByLabel('Categoría del gasto', { exact: true })).toHaveValue(
+    'toll',
   )
   await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
     '4.000',
@@ -116,7 +116,7 @@ test('anotar un gasto en un flete y verlo al volver a abrirlo', async ({ page, r
  *
  * Un viaje tiene varios gastos —peaje, lavado, estacionamiento—, así que la lista tiene que
  * crecer sin que el segundo borre al primero ni se confundan: cada uno se distingue por su
- * `legend` y conserva su concepto y su monto.
+ * `legend` y conserva su categoría y su monto.
  */
 test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page, request }) => {
   await openSavedTrip(page, request)
@@ -129,8 +129,8 @@ test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page, req
 
   await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(2)
 
-  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    expense.concept,
+  await expect(expenseGroup(page, 1).getByLabel('Categoría del gasto', { exact: true })).toHaveValue(
+    'toll',
   )
   await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
     '4.000',
@@ -138,8 +138,8 @@ test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page, req
   await expect(expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
     '14-06-2026',
   )
-  await expect(expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    secondExpense.concept,
+  await expect(expenseGroup(page, 2).getByLabel('Categoría del gasto', { exact: true })).toHaveValue(
+    'other',
   )
   await expect(expenseGroup(page, 2).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
     '12.000',
@@ -147,12 +147,12 @@ test('anotar dos gastos en el mismo flete y conservar ambos', async ({ page, req
 })
 
 /**
- * G3 (CA3). Corregir concepto y monto de un gasto deja los demás y los abonos como estaban.
+ * G3 (CA3). Corregir categoría y monto de un gasto deja los demás y los abonos como estaban.
  *
  * Un gasto se corrige mal de dos maneras: no cambia nada, o se lleva puesto lo que estaba al lado.
- * Por eso se cambian concepto y monto de un gasto y se afirma el otro gasto, el abono y el viaje.
+ * Por eso se cambian categoría y monto de un gasto y se afirma el otro gasto, el abono y el viaje.
  */
-test('corregir concepto y monto de un gasto deja los demás y los abonos como estaban', async ({
+test('corregir categoría y monto de un gasto deja los demás y los abonos como estaban', async ({
   page,
   request,
 }) => {
@@ -165,8 +165,8 @@ test('corregir concepto y monto de un gasto deja los demás y los abonos como es
   await saveAndReopen(page)
 
   await expenseGroup(page, 2)
-    .getByLabel('Concepto del gasto', { exact: true })
-    .fill(correctedExpense.concept)
+    .getByLabel('Categoría del gasto', { exact: true })
+    .selectOption({ label: correctedExpense.category })
   await expenseGroup(page, 2)
     .getByLabel('Monto del gasto (CLP)', { exact: true })
     .fill(correctedExpense.amount)
@@ -176,12 +176,12 @@ test('corregir concepto y monto de un gasto deja los demás y los abonos como es
   await openSeededEditor(page)
   await selectTripTab(page, 'Gastos del flete')
 
-  // El gasto corregido conserva la fecha del viaje y muestra concepto y monto nuevos.
+  // El gasto corregido conserva la fecha del viaje y muestra categoría y monto nuevos.
   await expect(expenseGroup(page, 2).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
     '14-06-2026',
   )
-  await expect(expenseGroup(page, 2).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    correctedExpense.concept,
+  await expect(expenseGroup(page, 2).getByLabel('Categoría del gasto', { exact: true })).toHaveValue(
+    'parts',
   )
   await expect(expenseGroup(page, 2).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
     '13.500',
@@ -191,8 +191,8 @@ test('corregir concepto y monto de un gasto deja los demás y los abonos como es
   await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
     '14-06-2026',
   )
-  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    expense.concept,
+  await expect(expenseGroup(page, 1).getByLabel('Categoría del gasto', { exact: true })).toHaveValue(
+    'toll',
   )
   await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
     '4.000',
@@ -259,8 +259,8 @@ test('cancelar y Escape no eliminan el gasto, y confirmar lo elimina', async ({ 
   await expect(confirmation).toBeHidden()
 
   await expect(expensesShown).toHaveCount(1)
-  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    expense.concept,
+  await expect(expenseGroup(page, 1).getByLabel('Categoría del gasto', { exact: true })).toHaveValue(
+    'toll',
   )
 })
 
@@ -293,8 +293,8 @@ test('eliminar un gasto deja intactos los demás y no vuelve al recargar', async
   await expect(expenseGroup(page, 1).getByLabel('Fecha del gasto', { exact: true })).toHaveValue(
     '14-06-2026',
   )
-  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    expense.concept,
+  await expect(expenseGroup(page, 1).getByLabel('Categoría del gasto', { exact: true })).toHaveValue(
+    'toll',
   )
   await expect(expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue(
     '4.000',
@@ -306,7 +306,7 @@ test('elegir categoría y Por revisar en un gasto del flete se guarda y se ve en
   request,
 }) => {
   await openSavedTrip(page, request)
-  await fillExpense(page, 1, expense)
+  await fillExpense(page, 1, { category: 'Otros', amount: expense.amount })
 
   const group = expenseGroup(page, 1)
   await expect(group.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
@@ -322,16 +322,13 @@ test('elegir categoría y Por revisar en un gasto del flete se guarda y se ve en
   const reopened = expenseGroup(page, 1)
   await expect(reopened.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('toll')
   await expect(reopened.getByLabel('Por revisar', { exact: true })).toBeChecked()
-  await expect(reopened.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    expense.concept,
-  )
   await expect(reopened.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
 
   // La categoría y la revisión también se reflejan en «Mis gastos».
   await page.goto('/gastos')
   const rows = mainRows(page)
   await expect(rows).toHaveCount(1)
-  await expect(rows.first().getByText(expense.concept, { exact: true })).toBeVisible()
+  await expect(rows.first().getByText('Peajes', { exact: true })).toBeVisible()
   await expect(rows.first().getByText(/Por revisar/)).toBeVisible()
   await expect(rows.first().locator('i.pi-ticket')).toBeVisible()
 })

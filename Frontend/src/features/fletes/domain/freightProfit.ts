@@ -1,6 +1,6 @@
 import { isInMonth } from '../../../shared/lib/date'
 import { parseDecimal } from '../../../shared/lib/number'
-import type { Expense } from './expense'
+import { isExpenseCategory, type Expense } from './expense'
 import type { FuelLoad } from './fuelLoad'
 import type { Trip } from './trip'
 
@@ -58,7 +58,7 @@ export function realExpensesOf(
   for (const load of fuelLoads) total += load.amount ?? 0
   for (const expense of expenses) {
     if (expense.tripId !== tripId) continue
-    if (expense.category !== 'toll' && expense.category !== 'other') continue
+    if (!isExpenseCategory(expense.category)) continue
     total += expense.amount ?? 0
   }
   return total

@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { Accordion, AccordionTab } from 'primereact/accordion'
 import { Link } from 'react-router'
 import { formatSavedTime, formatShortDate } from '../../../shared/lib/date'
 import { formatMoney } from '../../../shared/lib/number'
@@ -25,6 +26,10 @@ import { descriptionPartsOf, metaOf, routeOf } from './tripRowModel'
  *
  * La fila sigue siendo un `<li>` y el título del recorrido es el enlace «Abrir flete ...» que
  * lleva al editor. El resumen de combustible es el mismo del editor (`TripFuelSummary`).
+ *
+ * El cuerpo de la card se contrae y despliega con `Accordion` de PrimeReact, por defecto
+ * desplegado, para conservar visibles los flujos existentes; el encabezado con el recorrido y el
+ * estado queda siempre visible.
  */
 export function TripRow({
   trip,
@@ -70,127 +75,147 @@ export function TripRow({
 
   return (
     <li>
-      <article className="flex h-full flex-col justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
-        <div className="flex flex-col gap-2">
-          <header className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 flex-col gap-1">
-              <span className="text-xs font-medium text-gray-500 tabular-nums">{meta}</span>
-              <h2 className="text-base font-semibold leading-snug text-gray-900">
-                <Link
-                  to={editPath}
-                  aria-label={`Abrir flete ${route}`}
-                  className="inline-flex min-h-12 items-center rounded-md wrap-break-word transition-colors hover:text-blue-700"
-                >
-                  {route}
-                </Link>
-              </h2>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-1">
-              <span
-                className={cn(
-                  'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
-                  tripStatusBadgeClass[status],
-                )}
+      <article className="flex h-full flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4">
+        <header className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-xs font-medium text-gray-500 tabular-nums">{meta}</span>
+            <h2 className="text-base font-semibold leading-snug text-gray-900">
+              <Link
+                to={editPath}
+                aria-label={`Abrir flete ${route}`}
+                className="inline-flex min-h-12 items-center rounded-md wrap-break-word transition-colors hover:text-blue-700"
               >
-                {tripStatusLabels[status]}
-              </span>
-              <TripFinishedIndicator finished={locked} />
-            </div>
-          </header>
-
-          {descriptionParts.length > 0 && (
-            <p className="text-sm wrap-break-word text-gray-600 tabular-nums">
-              {descriptionParts.map((part, index) => (
-                <Fragment key={`${part}-${index}`}>
-                  {index > 0 && <span aria-hidden="true"> · </span>}
-                  <span>{part}</span>
-                </Fragment>
-              ))}
-            </p>
-          )}
-
-          {deliveryDate !== '' && (
-            <p className="text-xs font-medium text-gray-600 tabular-nums">
-              <span>Fecha de entrega</span>
-              <span aria-hidden="true">: </span>
-              <span>{deliveryDate}</span>
-            </p>
-          )}
-
-          {(missingFields.length > 0 || warnings.length > 0) && (
-            <TripMissingFieldsAlert fields={missingFields} warnings={warnings} />
-          )}
-
-          <TripProfitBreakdown freightValue={trip.freightValue} realExpenses={realExpenses} />
-        </div>
-
-        <div className="flex flex-col gap-2 border-t border-gray-200 pt-2">
-          {status === 'draft' && !locked ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {savedTime !== '' && (
-                <span className="text-xs font-medium text-gray-600">
-                  Guardado {savedTime}
-                </span>
+                {route}
+              </Link>
+            </h2>
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <span
+              className={cn(
+                'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
+                tripStatusBadgeClass[status],
               )}
-              <Link
-                to={editPath}
-                className="ml-auto inline-flex min-h-12 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 transition-colors hover:bg-gray-50"
-              >
-                Seguir editando
-              </Link>
-            </div>
-          ) : (
-            <dl className="grid grid-cols-3 gap-2">
-              {metrics.map((metric, index) => (
-                <div
-                  key={metric.label}
-                  className={cn('flex flex-col', index === 2 && 'text-right')}
-                >
-                  <dt className="text-xs font-medium text-gray-500">{metric.label}</dt>
-                  <dd className={metric.valueClass}>{formatMoney(metric.value)}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-
-          {!locked && status !== 'draft' && (
-            <div className="flex justify-end">
-              <Link
-                to={editPath}
-                className="inline-flex min-h-12 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 transition-colors hover:bg-gray-50"
-              >
-                Seguir editando
-              </Link>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-gray-100 pt-2">
-            <dl className="flex items-baseline gap-2">
-              <dt className="text-xs font-medium text-gray-500">Saldo</dt>
-              <dd
-                className={cn(
-                  'text-sm font-semibold tabular-nums',
-                  balance < 0 ? 'text-red-600' : 'text-gray-900',
-                )}
-              >
-                {formatMoney(balance)}
-              </dd>
-            </dl>
-            <div className="min-w-0">
-              <TripFuelSummary summary={fuelSummary} showEfficiency />
-            </div>
-          </div>
-
-          <div className="flex justify-end border-t border-gray-100 pt-2">
-            <button
-              type="button"
-              onClick={onDelete}
-              className="inline-flex min-h-12 items-center justify-center rounded-md border border-red-200 bg-white px-3 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
             >
-              Eliminar
-            </button>
+              {tripStatusLabels[status]}
+            </span>
+            <TripFinishedIndicator finished={locked} />
           </div>
-        </div>
+        </header>
+
+        <Accordion activeIndex={0} className="flex flex-col">
+          <AccordionTab
+            header={
+              <span className="text-xs font-medium text-gray-600">Detalles del flete</span>
+            }
+            pt={{
+              root: { className: 'mb-0' },
+              header: { className: 'border-t border-gray-100' },
+              headerAction: {
+                className:
+                  'min-h-12 rounded-none border-0 bg-transparent px-0 py-2 text-gray-600 hover:bg-transparent',
+              },
+              toggleableContent: { className: 'border-0 bg-transparent' },
+              content: { className: 'border-0 bg-transparent p-0' },
+            }}
+          >
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2">
+                {descriptionParts.length > 0 && (
+                  <p className="text-sm wrap-break-word text-gray-600 tabular-nums">
+                    {descriptionParts.map((part, index) => (
+                      <Fragment key={`${part}-${index}`}>
+                        {index > 0 && <span aria-hidden="true"> · </span>}
+                        <span>{part}</span>
+                      </Fragment>
+                    ))}
+                  </p>
+                )}
+
+                {deliveryDate !== '' && (
+                  <p className="text-xs font-medium text-gray-600 tabular-nums">
+                    <span>Fecha de entrega</span>
+                    <span aria-hidden="true">: </span>
+                    <span>{deliveryDate}</span>
+                  </p>
+                )}
+
+                {(missingFields.length > 0 || warnings.length > 0) && (
+                  <TripMissingFieldsAlert fields={missingFields} warnings={warnings} />
+                )}
+
+                <TripProfitBreakdown freightValue={trip.freightValue} realExpenses={realExpenses} />
+              </div>
+
+              <div className="flex flex-col gap-2 border-t border-gray-200 pt-2">
+                {status === 'draft' && !locked ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {savedTime !== '' && (
+                      <span className="text-xs font-medium text-gray-600">
+                        Guardado {savedTime}
+                      </span>
+                    )}
+                    <Link
+                      to={editPath}
+                      className="ml-auto inline-flex min-h-12 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 transition-colors hover:bg-gray-50"
+                    >
+                      Seguir editando
+                    </Link>
+                  </div>
+                ) : (
+                  <dl className="grid grid-cols-3 gap-2">
+                    {metrics.map((metric, index) => (
+                      <div
+                        key={metric.label}
+                        className={cn('flex flex-col', index === 2 && 'text-right')}
+                      >
+                        <dt className="text-xs font-medium text-gray-500">{metric.label}</dt>
+                        <dd className={metric.valueClass}>{formatMoney(metric.value)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+
+                {!locked && status !== 'draft' && (
+                  <div className="flex justify-end">
+                    <Link
+                      to={editPath}
+                      className="inline-flex min-h-12 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 transition-colors hover:bg-gray-50"
+                    >
+                      Seguir editando
+                    </Link>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-gray-100 pt-2">
+                  <dl className="flex items-baseline gap-2">
+                    <dt className="text-xs font-medium text-gray-500">Saldo</dt>
+                    <dd
+                      className={cn(
+                        'text-sm font-semibold tabular-nums',
+                        balance < 0 ? 'text-red-600' : 'text-gray-900',
+                      )}
+                    >
+                      {formatMoney(balance)}
+                    </dd>
+                  </dl>
+                  <div className="min-w-0">
+                    <TripFuelSummary summary={fuelSummary} showEfficiency />
+                  </div>
+                </div>
+
+                <div className="flex justify-end border-t border-gray-100 pt-2">
+                  <button
+                    type="button"
+                    onClick={onDelete}
+                    className="inline-flex min-h-12 items-center justify-center rounded-md border border-red-200 bg-white px-3 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </AccordionTab>
+        </Accordion>
       </article>
     </li>
   )

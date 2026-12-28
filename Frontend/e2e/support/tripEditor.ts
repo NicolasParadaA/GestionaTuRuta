@@ -2,7 +2,10 @@ import { expect, type Page } from '../fixtures'
 import { advanceGroup, expenseGroup, fuelLoadGroup } from './recordRows'
 
 export type AdvanceFields = { concept: string; amount: string }
-export type ExpenseFields = { concept: string; amount: string }
+export type ExpenseFields = {
+  category: 'Peajes' | 'Repuestos' | 'Alimentación' | 'Otros'
+  amount: string
+}
 export type FuelLoadFields = {
   odometer: string
   liters: string
@@ -10,30 +13,34 @@ export type FuelLoadFields = {
   paymentMethod?: 'Efectivo' | 'Shell' | 'Copec'
 }
 
-export type TripEditorTab =
+export type TripEditorStep =
   | 'Datos del flete'
   | 'Combustible y odómetro'
   | 'Gastos del flete'
   | 'Abonos del flete'
 
-/** Selecciona una pestaña del editor de flete y espera a que quede activa. */
-export async function selectTripTab(page: Page, tab: TripEditorTab): Promise<void> {
-  const control = page.getByRole('tab', { name: tab, exact: true })
+/** Selecciona un paso del slider del editor de flete y espera a que quede activo. */
+export async function selectTripStep(page: Page, step: TripEditorStep): Promise<void> {
+  const control = page.getByRole('button', { name: step, exact: true })
   await control.click()
-  await expect(control).toHaveAttribute('aria-selected', 'true')
+  await expect(control).toHaveAttribute('aria-current', 'step')
+  await expect(page.getByRole('region', { name: step, exact: true })).toBeVisible()
 }
 
-const actionTabs: Record<string, TripEditorTab> = {
+/** Alias de compatibilidad para los specs previos que aún llaman «pestaña» al paso. */
+export const selectTripTab = selectTripStep
+
+const actionSteps: Record<string, TripEditorStep> = {
   '+ Carga': 'Combustible y odómetro',
   '+ Gasto': 'Gastos del flete',
   '+ Abono': 'Abonos del flete',
 }
 
-/** Selecciona la pestaña que contiene la sección que antes se expandía desde el acordeón. */
+/** Selecciona el paso que contiene la sección que antes se expandía desde el acordeón. */
 export async function expandSection(page: Page, action: string): Promise<void> {
-  await page.getByRole('tablist', { name: 'Secciones del flete' }).waitFor()
-  const tab = actionTabs[action]
-  if (tab !== undefined) await selectTripTab(page, tab)
+  await page.getByRole('group', { name: 'Secciones del flete' }).waitFor()
+  const step = actionSteps[action]
+  if (step !== undefined) await selectTripStep(page, step)
 }
 
 export async function expandFuel(page: Page): Promise<void> {
@@ -52,7 +59,7 @@ export async function fillAdvance(
   await group.getByLabel('Monto recibido (CLP)', { exact: true }).fill(data.amount)
 }
 
-/** Escribe concepto y monto de un gasto y deja el resto del formulario como está. */
+/** Elige la categoría y escribe el monto de un gasto y deja el resto del formulario como está. */
 export async function fillExpense(
   page: Page,
   position: number,
@@ -60,7 +67,9 @@ export async function fillExpense(
 ): Promise<void> {
   await expandSection(page, '+ Gasto')
   const group = expenseGroup(page, position)
-  await group.getByLabel('Concepto del gasto', { exact: true }).fill(fields.concept)
+  await group
+    .getByLabel('Categoría del gasto', { exact: true })
+    .selectOption({ label: fields.category })
   await group.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(fields.amount)
 }
 

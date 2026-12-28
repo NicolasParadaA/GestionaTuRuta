@@ -298,7 +298,7 @@ test('crear un gasto muestra spinner, deshabilita Guardar gasto, no duplica el g
   await page.goto('/gastos')
   const dialog = await openCreateExpense(page)
   await dialog.getByLabel('Fecha del gasto', { exact: true }).fill('2026-06-14')
-  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje')
+  await dialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Peajes' })
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('4000')
 
   const save = dialog.getByRole('button', { name: 'Guardar gasto' })
@@ -354,8 +354,8 @@ test('editar un gasto muestra spinner, deshabilita Guardar cambios y no duplica 
   })
 
   await page.goto('/gastos')
-  const dialog = await openEditExpense(page, 'Peaje')
-  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje Ruta 5')
+  const dialog = await openEditExpense(page, 'Peajes')
+  await dialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Repuestos' })
 
   const save = dialog.getByRole('button', { name: 'Guardar cambios' })
   await save.click()
@@ -376,7 +376,7 @@ test('editar un gasto muestra spinner, deshabilita Guardar cambios y no duplica 
   saveGate.release()
   await expect(dialog).toBeHidden()
   expect(putCount).toBe(1)
-  await expect(mainRows(page).first().getByText('Peaje Ruta 5', { exact: true })).toBeVisible()
+  await expect(mainRows(page).first().getByText('Repuestos', { exact: true })).toBeVisible()
 })
 
 test('si guardar un gasto falla, el diálogo muestra el aviso, sigue abierto y lo limpia al reintentar', async ({
@@ -409,7 +409,7 @@ test('si guardar un gasto falla, el diálogo muestra el aviso, sigue abierto y l
 
   const dialog = await openCreateExpense(page)
   await dialog.getByLabel('Fecha del gasto', { exact: true }).fill('2026-06-14')
-  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje')
+  await dialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Peajes' })
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('4000')
 
   const save = dialog.getByRole('button', { name: 'Guardar gasto' })
@@ -417,7 +417,7 @@ test('si guardar un gasto falla, el diálogo muestra el aviso, sigue abierto y l
 
   await expect(save).toBeEnabled()
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje')
+  await expect(dialog.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('toll')
   const alert = dialog.getByRole('alert')
   await expect(alert).toBeVisible()
   await expect(alert).toHaveText(
@@ -469,9 +469,9 @@ test('eliminar un gasto muestra spinner, deshabilita Sí, eliminar gasto y cierr
   })
 
   await page.goto('/gastos')
-  const edit = await openEditExpense(page, 'Peaje')
+  const edit = await openEditExpense(page, 'Peajes')
   await edit.getByRole('button', { name: 'Eliminar gasto' }).click()
-  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Peaje»?' })
+  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Peajes»?' })
   await expect(confirmation).toBeVisible()
 
   const confirm = confirmation.getByRole('button', { name: 'Sí, eliminar gasto' })
@@ -536,9 +536,9 @@ test('si eliminar un gasto falla, el diálogo muestra el aviso, sigue abierto y 
   })
 
   await page.goto('/gastos')
-  const edit = await openEditExpense(page, 'Peaje')
+  const edit = await openEditExpense(page, 'Peajes')
   await edit.getByRole('button', { name: 'Eliminar gasto' }).click()
-  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Peaje»?' })
+  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Peajes»?' })
   await expect(confirmation).toBeVisible()
   const confirm = confirmation.getByRole('button', { name: 'Sí, eliminar gasto' })
 

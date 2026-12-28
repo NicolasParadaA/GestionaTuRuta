@@ -235,9 +235,9 @@ test('PUT /expenses rechaza bodies inválidos con 400 sin modificar datos', asyn
     { expenses: [{ ...TRIP_A_1, tripId: null }] },
     { expenses: [{ ...TRIP_A_1, date: '2026-02-31' }] },
     { expenses: [{ ...TRIP_A_1, concept: 'a'.repeat(121) }] },
+    { expenses: [{ ...TRIP_A_1, concept: null }] },
     { expenses: [{ ...TRIP_A_1, amount: -1 }] },
-    { expenses: [{ ...TRIP_A_1, category: 'food' }] },
-    { expenses: [{ ...TRIP_A_1, category: 'fuel' }] },
+    { expenses: [{ ...TRIP_A_1, category: 'maintenance' }] },
     { expenses: [{ ...TRIP_A_1, needsReview: 'si' }] },
     { expenses: [TRIP_A_1], removed: 'gasto-a-1' },
     { expenses: [TRIP_A_1], removed: [123] },
@@ -252,6 +252,95 @@ test('PUT /expenses rechaza bodies inválidos con 400 sin modificar datos', asyn
   const listResponse = await fetch(`${baseUrl}/expenses`)
   assert.equal(listResponse.status, 200)
   assert.deepStrictEqual(await listResponse.json(), [TRIP_A_1])
+})
+
+test('PUT /expenses acepta el catálogo vigente y conserva el concept legado si se omite', async (t) => {
+  const baseUrl = await setupApi(t)
+  await seedTrip(baseUrl, 'flete-a')
+  await seedTrip(baseUrl, 'flete-b')
+  await putJson(baseUrl, '/expenses', { expenses: [TRIP_A_1, GENERAL] })
+
+  const partsWithoutConcept = {
+    id: TRIP_A_1.id,
+    tripId: TRIP_A_1.tripId,
+    date: TRIP_A_1.date,
+    amount: 2100,
+    category: 'parts',
+    needsReview: false,
+  }
+  const newFoodWithoutConcept = {
+    id: 'gasto-comida',
+    tripId: 'flete-b',
+    date: '2026-03-16',
+    amount: 4500,
+    category: 'food',
+    needsReview: false,
+  }
+
+  const putResponse = await putJson(baseUrl, '/expenses', {
+    expenses: [partsWithoutConcept, newFoodWithoutConcept],
+  })
+  assert.equal(putResponse.status, 200)
+  assert.deepStrictEqual(await putResponse.json(), [
+    {
+      ...partsWithoutConcept,
+      concept: TRIP_A_1.concept,
+    },
+    GENERAL,
+    {
+      ...newFoodWithoutConcept,
+      concept: '',
+    },
+  ])
+
+  const tripResponse = await putJson(baseUrl, '/trips/flete-b/expenses', {
+    expenses: [
+      {
+        ...newFoodWithoutConcept,
+        category: 'food',
+      },
+      {
+        ...newFoodWithoutConcept,
+        id: 'gasto-repuesto',
+        category: 'parts',
+      },
+    ],
+  })
+  assert.equal(tripResponse.status, 200)
+  const tripExpenses = (await tripResponse.json()) as Array<{
+    id: string
+    tripId: string
+    concept: string
+    category: string
+  }>
+  assert.deepStrictEqual(
+    tripExpenses
+      .filter((expense) => expense.tripId === 'flete-b')
+      .map((expense) => ({ id: expense.id, concept: expense.concept, category: expense.category })),
+    [
+      { id: newFoodWithoutConcept.id, concept: '', category: 'food' },
+      { id: 'gasto-repuesto', concept: '', category: 'parts' },
+    ],
+  )
+})
+
+test('PUT /expenses acepta fuel legado para reenviar sin cambios una fila existente', async (t) => {
+  const baseUrl = await setupApi(t)
+  await seedTrip(baseUrl, 'flete-a')
+  const legacyFuel = { ...TRIP_A_1, concept: 'Petroleo', category: 'fuel' }
+
+  const firstResponse = await putJson(baseUrl, '/expenses', { expenses: [legacyFuel] })
+  assert.equal(firstResponse.status, 200)
+  assert.deepStrictEqual(await firstResponse.json(), [legacyFuel])
+
+  const listResponse = await fetch(`${baseUrl}/expenses`)
+  assert.equal(listResponse.status, 200)
+  assert.deepStrictEqual(await listResponse.json(), [legacyFuel])
+
+  const updatedFuel = { ...legacyFuel, amount: 600000 }
+  const secondResponse = await putJson(baseUrl, '/expenses', { expenses: [updatedFuel] })
+  assert.equal(secondResponse.status, 200)
+  assert.deepStrictEqual(await secondResponse.json(), [updatedFuel])
 })
 
 test('PUT /expenses rechaza un tripId inexistente con 404 sin modificar datos', async (t) => {

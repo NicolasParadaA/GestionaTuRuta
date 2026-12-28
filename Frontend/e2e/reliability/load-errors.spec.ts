@@ -155,8 +155,11 @@ test('Mis fletes muestra el error sin estado vacío ni contador en cero y recupe
   await expect(page.getByRole('heading', { level: 1, name: 'Mis fletes' })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Filtrar fletes' })).toBeVisible()
   await expect(
-    page.getByRole('main').getByRole('link', { name: 'Nuevo flete', exact: true }),
+    page.getByRole('main').getByRole('link', { name: 'Papelera', exact: true }),
   ).toBeVisible()
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Nuevo flete', exact: true }),
+  ).toHaveCount(0)
 
   const retry = alert.getByRole('button', { name: 'Reintentar', exact: true })
   expect((await boxOf(retry)).height).toBeGreaterThanOrEqual(48)
@@ -388,8 +391,8 @@ test('si un refetch de fondo falla con datos cacheados, la pantalla conserva los
   // Pasado el staleTime, volver a montar la lista dispara un refetch de fondo que falla.
   await page.clock.fastForward(61_000)
   await page
-    .getByRole('navigation', { name: 'Navegación principal' })
-    .getByRole('link', { name: 'Ver mis fletes' })
+    .getByRole('main')
+    .getByRole('link', { name: 'Ver mis fletes', exact: true })
     .click()
   await expect(page).toHaveURL('/fletes')
   await expect.poll(() => tripsGets).toBe(2)
@@ -441,7 +444,7 @@ test('con el navegador sin conexión el reintento muestra la copia offline y rec
   await expect(page.getByRole('heading', { level: 1, name: 'Mis fletes' })).toBeVisible()
   await expect(page.getByRole('main').getByText('No hay fletes registrados')).toHaveCount(0)
   await expect(
-    page.getByRole('main').getByRole('link', { name: 'Nuevo flete', exact: true }),
+    page.getByRole('main').getByRole('link', { name: 'Papelera', exact: true }),
   ).toBeVisible()
 
   await page.context().setOffline(false)

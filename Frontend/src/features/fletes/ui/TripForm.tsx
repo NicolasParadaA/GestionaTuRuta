@@ -24,15 +24,14 @@ import { hasDeliveryDate, missingTripFieldsOf, tripWarningsOf } from '../domain/
 import {
   firstFinishTripBlockerFieldOf,
   firstInvalidTripFieldOf,
-  tripFormTabs,
-  type TripFormTabKey,
-} from '../domain/tripFormTabs'
+  tripFormSteps,
+  type TripFormStepKey,
+} from '../domain/tripFormSteps'
 import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
 import { actionMessages } from '../data/actionErrors'
 import { BackButton } from '../../../shared/ui/BackButton'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
-import { TabList, TabPanel } from '../../../shared/ui/Tabs'
-import { FletesSectionTabs } from './FletesSectionTabs'
+import { StepSlider } from '../../../shared/ui/StepSlider'
 import { TripAdvances } from './TripAdvances'
 import { TripDataFields } from './TripDataFields'
 import { TripExpenses } from './TripExpenses'
@@ -65,11 +64,11 @@ const NEGATIVE_FREIGHT_VALUE_MESSAGE = 'El valor del flete no puede ser negativo
  * El formulario del flete (P1a, P1b, P6a): los mismos nueve campos sirven para anotar un flete
  * nuevo y para volver a abrir uno ya guardado.
  *
- * Shell del rediseño (T15): cabecera fija móvil con volver, badge de estado y pestañas locales;
- * cuatro pestañas «Datos del flete», «Combustible y odómetro», «Gastos del flete» y «Abonos del
- * flete» con un solo panel visible y todos los paneles montados; acciones persistentes de
- * guardado y término en la cabecera de escritorio y en el pie fijo móvil. El estado derivado del
- * flete y el rótulo de avance usan los helpers de dominio de T1.
+ * Shell del rediseño (T15, S1): cabecera fija móvil con volver y badge de estado; slider
+ * horizontal por pasos con «Datos del flete», «Combustible y odómetro», «Gastos del flete» y
+ * «Abonos del flete», un solo panel visible y todos los paneles montados; acciones persistentes
+ * de guardado y término en la cabecera de escritorio y en el pie fijo móvil. El estado derivado
+ * del flete y el rótulo de avance usan los helpers de dominio de T1.
  *
  * `trip` es el flete abierto o `null` en un alta; `expenses` son los gastos guardados de ese
  * flete, ya filtrados por su `tripId`. Al guardar, un alta usa una identidad generada **una sola
@@ -156,7 +155,7 @@ export function TripForm({
     savedExpenses.length > 0 ? [...savedExpenses] : [newExpense(trip?.id ?? '')],
   )
 
-  const [activeTab, setActiveTab] = useState<TripFormTabKey>('data')
+  const [activeStep, setActiveStep] = useState<TripFormStepKey>('data')
   const [focusRequest, setFocusRequest] = useState(0)
   const focusTargetRef = useRef<string | null>(null)
 
@@ -167,7 +166,7 @@ export function TripForm({
     if (targetId === null) return
     const element = document.getElementById(targetId)
     if (element instanceof HTMLElement) element.focus()
-  }, [focusRequest, activeTab])
+  }, [focusRequest, activeStep])
 
   const saved = (field: TextField): string => (trip === null ? '' : trip[field])
 
@@ -297,7 +296,7 @@ export function TripForm({
       const blocked = finishBlockMessage()
       if (blocked !== null) {
         const target = finishBlockerTarget()
-        if (target !== null) setActiveTab(target.tab)
+        if (target !== null) setActiveStep(target.step)
         setErrorMessage(blocked)
         return
       }
@@ -433,7 +432,7 @@ export function TripForm({
               .map((load) => load.id),
           })
           if (invalidTarget !== null) {
-            setActiveTab(invalidTarget.tab)
+            setActiveStep(invalidTarget.step)
             focusTargetRef.current = invalidTarget.elementId
             setFocusRequest((previous) => previous + 1)
             if (invalidTarget.elementId === 'freightValue') {
@@ -468,7 +467,7 @@ export function TripForm({
             <BackButton
               label="Volver atrás"
               fallback="/fletes"
-              className="min-h-12 min-w-12 shrink-0 border border-gray-200 bg-white text-gray-900 hover:bg-gray-50 lg:hidden"
+              className="min-h-12 min-w-12 shrink-0 border border-gray-200 bg-white text-gray-900 hover:bg-gray-50"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-2 lg:flex-none lg:gap-1">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -486,10 +485,6 @@ export function TripForm({
                 {trip !== null && <TripFinishedIndicator finished={trip.finished} />}
               </div>
             </div>
-          </div>
-
-          <div className="lg:hidden">
-            <FletesSectionTabs />
           </div>
 
           <div className="hidden items-center gap-2 lg:flex">
@@ -526,71 +521,49 @@ export function TripForm({
         )}
 
         <div className="px-4 pb-28 pt-4 lg:px-0 lg:pb-0 lg:py-0">
-          <div className="grid min-w-0 gap-4">
-            <TabList
-              items={tripFormTabs}
-              activeId={activeTab}
-              onChange={setActiveTab}
-              ariaLabel="Secciones del flete"
-              idPrefix="trip-editor"
-            />
-
-            <TabPanel idPrefix="trip-editor" id="data" active={activeTab === 'data'}>
-              <TripFormSection
-                title="Datos del flete"
-                meta={
-                  <span
-                    className={cn(
-                      'text-xs font-medium',
-                      stepLabel === 'Completado' ? 'text-blue-700' : 'text-gray-500',
-                    )}
+          <StepSlider
+            items={tripFormSteps}
+            activeId={activeStep}
+            onChange={setActiveStep}
+            ariaLabel="Secciones del flete"
+            idPrefix="trip-editor"
+            renderPanel={(step) => {
+              const stepId = step.id
+              if (stepId === 'data') {
+                return (
+                  <TripFormSection
+                    title="Datos del flete"
+                    meta={
+                      stepLabel === 'Completado' ? (
+                        <span className="text-xs font-medium text-blue-700">{stepLabel}</span>
+                      ) : undefined
+                    }
                   >
-                    {stepLabel}
-                  </span>
-                }
-              >
-                <TripDataFields
-                  date={date}
-                  onDateChange={setDate}
-                  deliveryDate={deliveryDate}
-                  onDeliveryDateChange={setDeliveryDate}
-                  freightValue={freightValueText}
-                  onFreightValueChange={changeFreightValue}
-                  freightError={freightError}
-                  saved={saved}
-                  weight={weightText}
-                  onWeightChange={changeWeight}
-                  weightError={weightError}
-                  readOnly={readOnly}
-                />
-                <TripProfitBreakdown
-                  freightValue={currentFreightValue}
-                  realExpenses={realExpensesOf(trip?.id ?? '', fuelLoads, expenses)}
-                  className="mt-3"
-                />
-              </TripFormSection>
-            </TabPanel>
-
-            <TabPanel idPrefix="trip-editor" id="fuel" active={activeTab === 'fuel'}>
-              {renderSection('fuel')}
-            </TabPanel>
-
-            <TabPanel
-              idPrefix="trip-editor"
-              id="expenses"
-              active={activeTab === 'expenses'}
-            >
-              {renderSection('expenses')}
-            </TabPanel>
-
-            <TabPanel
-              idPrefix="trip-editor"
-              id="advances"
-              active={activeTab === 'advances'}
-            >
-              {renderSection('advances')}
-            </TabPanel>
-          </div>
+                    <TripDataFields
+                      date={date}
+                      onDateChange={setDate}
+                      deliveryDate={deliveryDate}
+                      onDeliveryDateChange={setDeliveryDate}
+                      freightValue={freightValueText}
+                      onFreightValueChange={changeFreightValue}
+                      freightError={freightError}
+                      saved={saved}
+                      weight={weightText}
+                      onWeightChange={changeWeight}
+                      weightError={weightError}
+                      readOnly={readOnly}
+                    />
+                    <TripProfitBreakdown
+                      freightValue={currentFreightValue}
+                      realExpenses={realExpensesOf(trip?.id ?? '', fuelLoads, expenses)}
+                      className="mt-3"
+                    />
+                  </TripFormSection>
+                )
+              }
+              return renderSection(stepId)
+            }}
+          />
         </div>
 
         <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">

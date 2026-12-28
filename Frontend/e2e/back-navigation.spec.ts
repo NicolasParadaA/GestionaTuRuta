@@ -28,7 +28,7 @@ test('desde Inicio, «Nuevo flete» vuelve atrás a Inicio y no pasa por Mis fle
   await expect(page).toHaveURL('/')
 })
 
-test('alternar pestañas no apila historial: la flecha vuelve directo al menú', async ({ page }) => {
+test('desde Inicio, «Ver mis fletes» vuelve atrás a Inicio', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await seedEmpty(page)
   await page.goto('/')
@@ -36,20 +36,18 @@ test('alternar pestañas no apila historial: la flecha vuelve directo al menú',
   await main(page).getByRole('link', { name: 'Ver mis fletes', exact: true }).click()
   await expect(page).toHaveURL('/fletes')
 
-  const tabs = page.getByRole('navigation', { name: 'Navegación principal' })
-  for (const destination of [
-    ['Nuevo flete', '/fletes/nuevo'],
-    ['Ver mis fletes', '/fletes'],
-    ['Nuevo flete', '/fletes/nuevo'],
-    ['Ver mis fletes', '/fletes'],
-    ['Nuevo flete', '/fletes/nuevo'],
-  ] as const) {
-    await tabs.getByRole('link', { name: destination[0], exact: true }).click()
-    await expect(page).toHaveURL(destination[1])
-  }
-
   await backButton(page).click()
   await expect(page).toHaveURL('/')
+})
+
+test('en escritorio el editor conserva el volver y regresa a Mis fletes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await seedEmpty(page)
+  await page.goto('/fletes/nuevo')
+
+  await expect(backButton(page)).toBeVisible()
+  await backButton(page).click()
+  await expect(page).toHaveURL('/fletes')
 })
 
 test('desde Inicio, «Ver mis gastos» vuelve atrás a Inicio', async ({ page }) => {

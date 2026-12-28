@@ -10,8 +10,8 @@ test('balanceOf resta los gastos del flete a sus abonos', () => {
     advances: [sampleAdvance({ amount: 300000 })],
   })
   const expenses = [
-    sampleExpense({ id: 'gasto-1', tripId: 'flete-1', concept: 'Peaje', amount: 4000 }),
-    sampleExpense({ id: 'gasto-2', tripId: 'flete-1', concept: 'Almuerzo', amount: 94000 }),
+    sampleExpense({ id: 'gasto-1', tripId: 'flete-1', concept: 'Peaje', amount: 4000, category: 'toll' }),
+    sampleExpense({ id: 'gasto-2', tripId: 'flete-1', concept: 'Almuerzo', amount: 94000, category: 'food' }),
   ]
   strictEqual(balanceOf(trip, expenses), 202000)
 })

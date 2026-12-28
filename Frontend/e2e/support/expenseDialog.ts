@@ -3,10 +3,9 @@ import { mainRows } from './recordRows'
 
 export type ExpenseDialogFields = {
   date?: string
-  concept: string
+  category: string
   amount: string
   tripOption?: string
-  category?: string
   needsReview?: boolean
 }
 
@@ -37,15 +36,12 @@ export async function createExpense(page: Page, fields: ExpenseDialogFields): Pr
   if (fields.date !== undefined) {
     await dialog.getByLabel('Fecha del gasto', { exact: true }).fill(fields.date)
   }
-  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill(fields.concept)
+  await dialog
+    .getByLabel('Categoría del gasto', { exact: true })
+    .selectOption({ label: fields.category })
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(fields.amount)
   if (fields.tripOption !== undefined) {
     await dialog.getByLabel('Flete', { exact: true }).selectOption({ label: fields.tripOption })
-  }
-  if (fields.category !== undefined) {
-    await dialog
-      .getByLabel('Categoría del gasto', { exact: true })
-      .selectOption({ label: fields.category })
   }
   if (fields.needsReview !== undefined) {
     const review = dialog.getByLabel('Por revisar', { exact: true })

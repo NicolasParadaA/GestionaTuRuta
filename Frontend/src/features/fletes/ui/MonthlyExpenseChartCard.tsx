@@ -7,8 +7,8 @@ type Props = {
 
 /**
  * Gráfica de gastos del mes en Inicio (S12): barras horizontales por método de combustible
- * (`Efectivo`, `Shell`, `Copec` y `Falta especificar` si alguna carga no tiene método), `Peajes`,
- * `Otros` y el total del mes. Con el mes sin gastos muestra el mensaje explícito de vacío;
+ * (`Efectivo`, `Shell`, `Copec` y `Falta especificar` si alguna carga no tiene método) y por
+ * categoría (`Peajes`, `Repuestos`, `Alimentación`, `Otros`), más el total del mes. Con el mes sin gastos muestra el mensaje explícito de vacío;
  * las barras son CSS simple, sin librerías de gráficas, y se adaptan a móvil y escritorio.
  */
 export function MonthlyExpenseChartCard({ chart }: Props) {
@@ -17,7 +17,7 @@ export function MonthlyExpenseChartCard({ chart }: Props) {
   return (
     <section
       aria-label={expenseChartLabels.title}
-      className="mt-6 flex flex-col gap-3 lg:mt-8 lg:gap-4"
+      className="flex flex-col gap-3 lg:gap-4"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold text-gray-900">{expenseChartLabels.title}</h2>
