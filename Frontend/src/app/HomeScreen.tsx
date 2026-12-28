@@ -3,6 +3,7 @@ import { LogoutButton, useSessionQuery } from '../features/auth'
 import {
   countLabelOf,
   latestDraftOf,
+  monthlyProfitChartOf,
   monthlySummaryOf,
   tripCountsOf,
   useExpensesQuery,
@@ -14,6 +15,7 @@ import { LoadingState } from '../shared/ui/LoadingSpinner'
 import { useLoadErrorState } from '../shared/lib/useLoadErrorState'
 import { formatMonthName, formatSavedTime } from '../shared/lib/date'
 import { formatMoney } from '../shared/lib/number'
+import { cn } from '../shared/lib/utils'
 
 /** Texto con el que se nombra un dato que todavía falta en la ruta o el producto. */
 const pendingText = 'Por completar'
@@ -49,6 +51,11 @@ export function HomeScreen() {
   const counts = tripCountsOf(trips)
   const latestDraft = latestDraftOf(trips)
   const summary = monthlySummaryOf(trips, expenses)
+  const profitChart = monthlyProfitChartOf(trips, expenses)
+  const maxProfitMagnitude = Math.max(
+    ...profitChart.bars.map((bar) => Math.abs(bar.utility)),
+    1,
+  )
 
   const greetingName = session.data?.name.trim()
   const greeting =
@@ -256,6 +263,57 @@ export function HomeScreen() {
             </section>
           )}
         </div>
+
+        {!loading && !loadError.failed && profitChart.bars.length > 0 && (
+          <section
+            aria-label="Ganancia del mes"
+            className="mt-6 flex flex-col gap-3 lg:mt-8 lg:gap-4"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold text-gray-900">Ganancia del mes</h2>
+              <p className="flex items-baseline gap-2 text-sm text-gray-600">
+                <span>Total del mes</span>
+                <span className="font-mono text-base font-semibold tabular-nums text-gray-900">
+                  {formatMoney(profitChart.total)}
+                </span>
+              </p>
+            </div>
+            <ul className="flex flex-col gap-3 rounded-md border border-gray-200 bg-white p-4">
+              {profitChart.bars.map((bar) => {
+                const width = `${Math.round((Math.abs(bar.utility) / maxProfitMagnitude) * 100)}%`
+                return (
+                  <li key={bar.tripId} className="flex flex-col gap-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-sm font-medium text-gray-900 wrap-break-word">
+                        {bar.label}
+                      </span>
+                      <span
+                        className={cn(
+                          'font-mono text-sm font-semibold tabular-nums',
+                          bar.utility < 0 ? 'text-red-600' : 'text-gray-900',
+                        )}
+                      >
+                        {formatMoney(bar.utility)}
+                      </span>
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="h-2 w-full overflow-hidden rounded-full bg-gray-100"
+                    >
+                      <div
+                        className={cn(
+                          'h-full rounded-full',
+                          bar.utility < 0 ? 'bg-red-500' : 'bg-blue-600',
+                        )}
+                        style={{ width }}
+                      />
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
   )

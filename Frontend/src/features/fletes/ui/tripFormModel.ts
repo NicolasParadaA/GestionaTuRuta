@@ -2,6 +2,7 @@ import { formatDecimal, parseDecimal } from '../../../shared/lib/number'
 import { isContentfulAdvance, type Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
 import { isContentfulFuelLoad, type FuelLoad } from '../domain/fuelLoad'
+import { freightValueOfInput } from '../domain/freightProfit'
 import type { Trip } from '../domain/trip'
 import { savedWeightKilograms, type SavedWeight } from '../domain/tripWeight'
 
@@ -53,6 +54,7 @@ export function readTrip(
     updatedAt: new Date().toISOString(),
     date: text('date'),
     deliveryDate: deliveryDate === '' ? null : deliveryDate,
+    freightValue: freightValueOfInput(text('freightValue')),
     guide: text('guide'),
     origin: text('origin'),
     destination: text('destination'),

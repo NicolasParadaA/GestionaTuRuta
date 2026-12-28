@@ -1,4 +1,5 @@
 export { useExpensesQuery, useTripsQuery } from './data/queries'
+export { monthlyProfitChartOf } from './domain/freightProfit'
 export { monthlySummaryOf } from './domain/monthlySummary'
 export { latestDraftOf, tripCountsOf } from './domain/tripStatus'
 export { countLabelOf } from './ui/display'

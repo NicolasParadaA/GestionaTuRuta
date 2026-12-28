@@ -1,11 +1,17 @@
 import { useState } from 'react'
 import { Spinner } from '../../../shared/ui/LoadingSpinner'
-import { formatMoney, formatWeightInput } from '../../../shared/lib/number'
+import { formatDecimal, formatMoney, formatWeightInput } from '../../../shared/lib/number'
 import { cn } from '../../../shared/lib/utils'
 import { useTripEditorCommands } from '../data/useTripEditorCommands'
 import type { Advance } from '../domain/advance'
 import type { Expense } from '../domain/expense'
 import { isTripLocked } from '../domain/finishedLock'
+import {
+  freightValueOfInput,
+  hasFreightValue,
+  readFreightValueInput,
+  realExpensesOf,
+} from '../domain/freightProfit'
 import {
   hasFuelPaymentMethod,
   isContentfulFuelLoad,
@@ -27,6 +33,7 @@ import { TripFuel } from './TripFuel'
 import { TripFinishedIndicator } from './TripFinishedIndicator'
 import { TripFormSection } from './TripFormSection'
 import { TripMissingFieldsAlert } from './TripMissingFieldsAlert'
+import { TripProfitBreakdown } from './TripProfitBreakdown'
 import { tripStatusBadgeClass } from './display'
 import { newAdvance, newExpense, newFuelLoad } from './formDrafts'
 import { readTrip, type TextField } from './tripFormModel'
@@ -45,6 +52,9 @@ const primaryButtonClass =
 const INVALID_WEIGHT_MESSAGE =
   'Escribe el peso como un número, por ejemplo 25,25.'
 const NEGATIVE_WEIGHT_MESSAGE = 'El peso no puede ser negativo.'
+const INVALID_FREIGHT_VALUE_MESSAGE =
+  'Escribe el valor del flete como un número, por ejemplo 1.000.000.'
+const NEGATIVE_FREIGHT_VALUE_MESSAGE = 'El valor del flete no puede ser negativo.'
 
 /**
  * El formulario del flete (P1a, P1b, P6a): los mismos nueve campos sirven para anotar un flete
@@ -98,6 +108,12 @@ export function TripForm({
   const [weightText, setWeightText] = useState(savedWeightText)
   const [weightError, setWeightError] = useState<string | null>(null)
 
+  /** Valor del flete en CLP; se valida antes de guardar y se bloquea Terminar si no está guardado. */
+  const savedFreightText =
+    trip === null || trip.freightValue === null ? '' : formatDecimal(trip.freightValue)
+  const [freightValueText, setFreightValueText] = useState(savedFreightText)
+  const [freightError, setFreightError] = useState<string | null>(null)
+
   const { saving, finishing, saveTrip, finishTrip, reopenTrip } = useTripEditorCommands()
   const [statusConfirm, setStatusConfirm] = useState<'finish' | 'reopen' | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -148,12 +164,31 @@ export function TripForm({
     setWeightError(reading.status === 'negative' ? NEGATIVE_WEIGHT_MESSAGE : INVALID_WEIGHT_MESSAGE)
   }
 
+  const changeFreightValue = (raw: string) => {
+    setFreightValueText(raw)
+    const reading = readFreightValueInput(raw)
+    if (reading.status === 'empty' || reading.status === 'valid') {
+      setFreightError(null)
+      return
+    }
+    setFreightError(
+      reading.status === 'negative'
+        ? NEGATIVE_FREIGHT_VALUE_MESSAGE
+        : INVALID_FREIGHT_VALUE_MESSAGE,
+    )
+  }
+
+  const currentFreightValue = freightValueOfInput(freightValueText)
+
   const sectionContent = tripFormSectionContentOf({ fuelLoads, expenses, advances })
   const hasRecords = hasAnyTripRecord(sectionContent)
   const stepLabel = tripFormStepLabelOf(sectionContent)
   const status: TripStatus = trip === null ? 'draft' : tripStatusOf(trip)
   const title = editing ? 'Editar flete' : 'Nuevo flete'
-  const missingFields = trip === null ? [] : missingTripFieldsOf({ deliveryDate, fuelLoads })
+  const missingFields =
+    trip === null
+      ? []
+      : missingTripFieldsOf({ deliveryDate, freightValue: currentFreightValue, fuelLoads })
   const warnings = trip === null ? [] : tripWarningsOf({ fuelLoads })
 
   /** Bloquea Terminar si la fecha de entrega falta o todavía no está guardada en el flete. */
@@ -163,6 +198,21 @@ export function TripForm({
     }
     if (trip === null || !hasDeliveryDate(trip) || trip.deliveryDate !== deliveryDate) {
       return 'Guarda el avance con la fecha de entrega antes de terminar el flete.'
+    }
+    return null
+  }
+
+  /** Bloquea Terminar si falta valor del flete o el cambio todavía no está guardado. */
+  const freightValueBlockMessage = (): string | null => {
+    if (!hasFreightValue(currentFreightValue)) {
+      return actionMessages.finishTripMissingFreightValue
+    }
+    if (
+      trip === null ||
+      !hasFreightValue(trip.freightValue) ||
+      trip.freightValue !== currentFreightValue
+    ) {
+      return actionMessages.finishTripUnsavedFreightValue
     }
     return null
   }
@@ -189,7 +239,9 @@ export function TripForm({
   }
 
   const finishBlockMessage = (): string | null =>
-    deliveryDateBlockMessage() ?? fuelLoadsBlockMessage()
+    deliveryDateBlockMessage() ??
+    freightValueBlockMessage() ??
+    fuelLoadsBlockMessage()
 
   const expandSection = (key: TripFormSectionKey) => {
     if (readOnly) return
@@ -218,6 +270,8 @@ export function TripForm({
     const updated = result.value
     if (nextFinished) {
       setDate(updated.date)
+      setFreightValueText(updated.freightValue === null ? '' : formatDecimal(updated.freightValue))
+      setFreightError(null)
       setAdvances(updated.advances.length === 0 ? [newAdvance()] : [...updated.advances])
       setFuelLoads(updated.fuelLoads.length === 0 ? [newFuelLoad()] : [...updated.fuelLoads])
       setExpenses(savedExpenses.length > 0 ? [...savedExpenses] : [newExpense(trip.id)])
@@ -342,6 +396,10 @@ export function TripForm({
             setErrorMessage('Revisa el peso: debe ser un número no negativo.')
             return
           }
+          if (freightError !== null) {
+            setErrorMessage('Revisa el valor del flete: debe ser un número no negativo.')
+            return
+          }
           if (Object.keys(fuelLitersErrors).length > 0) {
             setErrorMessage('Revisa los litros de las cargas: deben ser números no negativos.')
             return
@@ -447,11 +505,19 @@ export function TripForm({
                 onDateChange={setDate}
                 deliveryDate={deliveryDate}
                 onDeliveryDateChange={setDeliveryDate}
+                freightValue={freightValueText}
+                onFreightValueChange={changeFreightValue}
+                freightError={freightError}
                 saved={saved}
                 weight={weightText}
                 onWeightChange={changeWeight}
                 weightError={weightError}
                 readOnly={readOnly}
+              />
+              <TripProfitBreakdown
+                freightValue={currentFreightValue}
+                realExpenses={realExpensesOf(trip?.id ?? '', fuelLoads, expenses)}
+                className="mt-3"
               />
             </TripFormSection>
 
