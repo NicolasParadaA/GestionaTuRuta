@@ -9,10 +9,10 @@ import {
  * S8 — los gastos generales y la categoría Combustible se retiraron.
  *
  * Todo gasto pertenece a un flete y se clasifica con el catálogo estático `toll`, `parts`, `food`
- * u `other`; la API rechaza un gasto sin flete o de categoría `fuel`, y el modal ya no ofrece
- * «Sin flete» ni «Combustible».
+ * u `other`; la API rechaza un gasto sin flete o con una categoría fuera del catálogo, y el modal
+ * ya no ofrece «Sin flete» ni «Combustible».
  */
-test('el modal exige un flete y ya no ofrece Combustible, y la API rechaza gastos generales o de combustible', async ({
+test('el modal exige un flete y ya no ofrece Combustible, y la API rechaza gastos generales o categorías inválidas', async ({
   page,
   request,
 }) => {
@@ -53,21 +53,21 @@ test('el modal exige un flete y ya no ofrece Combustible, y la API rechaza gasto
   })
   expect(rejectedGeneral.status()).toBe(400)
 
-  const rejectedFuel = await request.put('/expenses', {
+  const rejectedCategory = await request.put('/expenses', {
     data: {
       expenses: [
         {
-          id: 'gasto-combustible-rechazado',
+          id: 'gasto-categoria-invalida',
           tripId: 'flete-a',
           date: '2026-12-10',
-          concept: 'Combustible',
+          concept: 'Categoría inválida',
           amount: 1000,
-          category: 'fuel',
+          category: 'maintenance',
           needsReview: false,
         },
       ],
       removed: [],
     },
   })
-  expect(rejectedFuel.status()).toBe(400)
+  expect(rejectedCategory.status()).toBe(400)
 })
