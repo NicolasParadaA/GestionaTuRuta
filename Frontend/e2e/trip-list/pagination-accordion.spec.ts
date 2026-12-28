@@ -1,0 +1,287 @@
+import { expect, test, type Page } from '../fixtures'
+import {
+  boxOf,
+  expectMinTouchTarget,
+  mainRows,
+  seedApiTripsWithExpenses,
+  seedTrip,
+} from '../support'
+
+/**
+ * T3 / S3 — «Mis fletes»: paginación de 4 cards por página, accordion y divisores de PrimeReact.
+ *
+ * Cubre que «Sin terminar» y «Terminados» muestran como máximo 4 `article` por página con un
+ * paginador propio, que cambiar de página en una sección no mueve a la otra, que el filtro
+ * reinicia la página y que al reducirse la cantidad se ajusta a una página válida, además de
+ * contraer/desplegar cada card con PrimeReact Accordion y el Divider visible en cada sección.
+ */
+
+const seedPagedTrips = async (
+  page: Page,
+  request: Parameters<typeof seedApiTripsWithExpenses>[1],
+) => {
+  const unfinished = Array.from({ length: 6 }, (_, index) =>
+    seedTrip({
+      id: `sin-terminar-${index + 1}`,
+      date: `2026-12-0${6 - index}`,
+      origin: `SinUno${index + 1}`,
+      destination: 'Norte',
+      product: 'Asfalto',
+    }),
+  )
+  const finished = Array.from({ length: 5 }, (_, index) =>
+    seedTrip({
+      id: `terminado-${index + 1}`,
+      date: `2026-11-0${5 - index}`,
+      deliveryDate: '2026-11-06',
+      freightValue: 1000000,
+      origin: `FinUno${index + 1}`,
+      destination: 'Sur',
+      product: 'Asfalto',
+      arrival: '12:00',
+      finished: true,
+    }),
+  )
+  await seedApiTripsWithExpenses(page, request, [...unfinished, ...finished])
+}
+
+const unfinishedSection = (page: Page) =>
+  page.locator('section[aria-labelledby="trip-list-unfinished-title"]')
+
+const finishedSection = (page: Page) =>
+  page.locator('section[aria-labelledby="trip-list-finished-title"]')
+
+const routeHeadings = ['SinUno1 → Norte', 'SinUno2 → Norte', 'SinUno3 → Norte', 'SinUno4 → Norte']
+const finishedHeadings = ['FinUno1 → Sur', 'FinUno2 → Sur', 'FinUno3 → Sur', 'FinUno4 → Sur']
+
+test('cada sección muestra como máximo 4 cards por página y pagina de forma independiente', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await seedPagedTrips(page, request)
+  await page.goto('/fletes')
+
+  const unfinished = unfinishedSection(page)
+  const finished = finishedSection(page)
+
+  await expect(
+    unfinished.getByRole('heading', { level: 2, name: 'Sin terminar', exact: true }),
+  ).toBeVisible()
+  await expect(
+    finished.getByRole('heading', { level: 2, name: 'Terminados', exact: true }),
+  ).toBeVisible()
+
+  await expect(unfinished.getByRole('listitem')).toHaveCount(4)
+  await expect(unfinished.locator('article')).toHaveCount(4)
+  await expect(finished.getByRole('listitem')).toHaveCount(4)
+  await expect(finished.locator('article')).toHaveCount(4)
+
+  await expect(unfinished.locator('article h2')).toHaveText(routeHeadings)
+  await expect(finished.locator('article h2')).toHaveText(finishedHeadings)
+
+  const unfinishedPager = unfinished.getByRole('group', {
+    name: 'Paginación de Sin terminar',
+  })
+  const finishedPager = finished.getByRole('group', {
+    name: 'Paginación de Terminados',
+  })
+  await expect(unfinishedPager).toBeVisible()
+  await expect(unfinishedPager).toHaveClass(/p-paginator/)
+  await expect(finishedPager).toBeVisible()
+  await expect(finishedPager).toHaveClass(/p-paginator/)
+
+  await unfinishedPager.getByRole('button', { name: 'Página siguiente' }).click()
+  await expect(unfinished.getByRole('listitem')).toHaveCount(2)
+  await expect(unfinished.locator('article h2')).toHaveText([
+    'SinUno5 → Norte',
+    'SinUno6 → Norte',
+  ])
+  await expect(unfinishedPager.getByRole('button', { name: 'Página 2' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+  // La página de Terminados no cambia al paginar Sin terminar.
+  await expect(finished.locator('article h2')).toHaveText(finishedHeadings)
+
+  await finishedPager.getByRole('button', { name: 'Página siguiente' }).click()
+  await expect(finished.getByRole('listitem')).toHaveCount(1)
+  await expect(finished.locator('article h2')).toHaveText(['FinUno5 → Sur'])
+
+  await unfinishedPager.getByRole('button', { name: 'Página anterior' }).click()
+  await expect(unfinished.getByRole('listitem')).toHaveCount(4)
+  await expect(unfinished.locator('article h2')).toHaveText(routeHeadings)
+  await expect(unfinishedPager.getByRole('button', { name: 'Página 1' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+})
+
+test('el filtro reinicia la página de cada sección y al reducir la cantidad se ajusta a una página válida', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedPagedTrips(page, request)
+  await page.goto('/fletes')
+
+  const unfinished = unfinishedSection(page)
+  const unfinishedPager = unfinished.getByRole('group', {
+    name: 'Paginación de Sin terminar',
+  })
+  await expectMinTouchTarget(
+    unfinishedPager.getByRole('button', { name: 'Página siguiente' }),
+  )
+  await expectMinTouchTarget(unfinishedPager.getByRole('button', { name: 'Página 1' }))
+  await unfinishedPager.getByRole('button', { name: 'Página siguiente' }).click()
+  await expect(unfinished.locator('article h2')).toHaveText([
+    'SinUno5 → Norte',
+    'SinUno6 → Norte',
+  ])
+
+  // Todos los sin terminar están «En ruta»: el filtro conserva los 6 y vuelve a la página 1.
+  const filters = page.getByRole('group', { name: 'Filtrar fletes' })
+  await filters.getByRole('button', { name: 'En ruta', exact: true }).click()
+  await expect(unfinished.getByRole('listitem')).toHaveCount(4)
+  await expect(unfinished.locator('article h2')).toHaveText(routeHeadings)
+  await expect(unfinishedPager.getByRole('button', { name: 'Página 1' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+
+  // En la página 2, borrar un flete mantiene la página mientras sigue siendo válida.
+  await unfinishedPager.getByRole('button', { name: 'Página siguiente' }).click()
+  const rowToDelete = mainRows(page).filter({ hasText: 'SinUno5 → Norte' })
+  await rowToDelete.getByRole('button', { name: 'Eliminar', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '¿Eliminar este flete?' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Sí, eliminar flete', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(unfinished.locator('article h2')).toHaveText(['SinUno6 → Norte'])
+
+  // Al quedar 4 fletes, la página 2 deja de existir y el paginador desaparece.
+  const lastRow = mainRows(page).filter({ hasText: 'SinUno6 → Norte' })
+  await lastRow.getByRole('button', { name: 'Eliminar', exact: true }).click()
+  const lastDialog = page.getByRole('dialog', { name: '¿Eliminar este flete?' })
+  await expect(lastDialog).toBeVisible()
+  await lastDialog.getByRole('button', { name: 'Sí, eliminar flete', exact: true }).click()
+  await expect(lastDialog).toBeHidden()
+  await expect(unfinished.locator('article h2')).toHaveText(routeHeadings)
+  await expect(
+    unfinished.getByRole('group', { name: 'Paginación de Sin terminar' }),
+  ).toHaveCount(0)
+})
+
+test('las cards se contraen y despliegan con PrimeReact Accordion por defecto desplegadas', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: 'acordeon-abierto',
+      date: '2026-12-14',
+      origin: 'AbiertoAcordeon',
+      destination: 'Norte',
+      product: 'Asfalto',
+    }),
+    seedTrip({
+      id: 'acordeon-terminado',
+      date: '2026-12-13',
+      deliveryDate: '2026-12-14',
+      freightValue: 1000000,
+      origin: 'TerminadoAcordeon',
+      destination: 'Sur',
+      product: 'Asfalto',
+      arrival: '12:00',
+      finished: true,
+    }),
+  ])
+  await page.goto('/fletes')
+
+  const openRow = mainRows(page).filter({ hasText: 'AbiertoAcordeon → Norte' })
+  const finishedRow = mainRows(page).filter({ hasText: 'TerminadoAcordeon → Sur' })
+
+  const openToggle = openRow.getByRole('button', { name: 'Detalles del flete', exact: true })
+  const finishedToggle = finishedRow.getByRole('button', {
+    name: 'Detalles del flete',
+    exact: true,
+  })
+  await expect(openRow.locator('.p-accordion')).toHaveCount(1)
+  await expect(finishedRow.locator('.p-accordion')).toHaveCount(1)
+  await expect(openToggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(finishedToggle).toHaveAttribute('aria-expanded', 'true')
+  await expectMinTouchTarget(openToggle)
+  await expectMinTouchTarget(finishedToggle)
+
+  // Por defecto las cards están desplegadas: el contenido y las acciones siguen visibles.
+  await expect(
+    openRow.getByRole('link', { name: 'Seguir editando', exact: true }),
+  ).toBeVisible()
+  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible()
+
+  await openToggle.click()
+  await expect(openToggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(
+    openRow.getByRole('link', { name: 'Seguir editando', exact: true }),
+  ).toHaveCount(0)
+  // El encabezado con el enlace para abrir el flete sigue disponible al contraer.
+  await expect(openRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
+  // La otra card conserva su estado desplegado.
+  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible()
+
+  await openToggle.click()
+  await expect(openToggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(
+    openRow.getByRole('link', { name: 'Seguir editando', exact: true }),
+  ).toBeVisible()
+
+  await finishedToggle.click()
+  await expect(finishedToggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0)
+  await expect(finishedRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
+  await finishedToggle.click()
+  await expect(finishedToggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible()
+})
+
+test('ambas secciones muestran un Divider de PrimeReact como separador visible', async ({
+  page,
+  request,
+}) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: 'divisor-abierto',
+      date: '2026-12-14',
+      origin: 'AbiertoDivisor',
+      destination: 'Norte',
+      product: 'Asfalto',
+    }),
+    seedTrip({
+      id: 'divisor-terminado',
+      date: '2026-12-13',
+      deliveryDate: '2026-12-14',
+      freightValue: 1000000,
+      origin: 'TerminadoDivisor',
+      destination: 'Sur',
+      product: 'Asfalto',
+      arrival: '12:00',
+      finished: true,
+    }),
+  ])
+  await page.goto('/fletes')
+
+  const unfinished = unfinishedSection(page)
+  const finished = finishedSection(page)
+  const openDivider = unfinished.getByRole('separator')
+  const finishedDivider = finished.getByRole('separator')
+
+  await expect(openDivider).toBeVisible()
+  await expect(openDivider).toHaveClass(/p-divider/)
+  await expect(openDivider).toHaveAttribute('aria-orientation', 'horizontal')
+  await expect(finishedDivider).toBeVisible()
+  await expect(finishedDivider).toHaveClass(/p-divider/)
+  const box = await boxOf(openDivider)
+  expect(box.width).toBeGreaterThan(0)
+  expect(box.height).toBeGreaterThan(0)
+})
