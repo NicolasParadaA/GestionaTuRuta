@@ -104,7 +104,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 - Grupo `role="group"` con `aria-label` (`Filtrar fletes` o `Filtrar gastos`), chips `rounded-full px-3 text-xs font-medium` con `aria-pressed`.
 - Chip activo: `bg-blue-600 text-white`. Chip inactivo: `border border-gray-300 bg-white text-gray-600 hover:bg-gray-50`. En móvil miden `min-h-12`.
-- Mis fletes filtra por estado (`Todos`, `En borrador`, `En ruta`, `Completados`); Mis gastos filtra la lista unificada por categoría estática (`Todos`, `Peajes`, `Repuestos`, `Alimentación`, `Otros`).
+- Mis fletes filtra por estado (`Todos`, `En borrador`, `En ruta`, `Completados`); «Completados» muestra solo fletes terminados y oculta «Sin terminar». Mis gastos filtra la lista unificada por categoría estática (`Todos`, `Peajes`, `Repuestos`, `Alimentación`, `Otros`).
 
 ### Tarjetas y secciones
 

@@ -54,6 +54,28 @@ const finishedSection = (page: Page) =>
 const routeHeadings = ['SinUno1 → Norte', 'SinUno2 → Norte', 'SinUno3 → Norte', 'SinUno4 → Norte']
 const finishedHeadings = ['FinUno1 → Sur', 'FinUno2 → Sur', 'FinUno3 → Sur', 'FinUno4 → Sur']
 
+test('al elegir otra página desde el paginador la pantalla vuelve al inicio', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 600 })
+  await seedPagedTrips(page, request)
+  await page.goto('/fletes')
+  await expect(unfinishedSection(page).getByRole('listitem')).toHaveCount(4)
+
+  const unfinishedPager = unfinishedSection(page).getByRole('group', {
+    name: 'Paginación de Sin terminar',
+  })
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+
+  await unfinishedPager.getByRole('button', { name: 'Página 2', exact: true }).click()
+  await expect(
+    unfinishedSection(page).getByRole('button', { name: 'Página 2', exact: true }),
+  ).toHaveAttribute('aria-current', 'true')
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+})
+
 test('cada sección muestra como máximo 4 cards por página y pagina de forma independiente', async ({
   page,
   request,

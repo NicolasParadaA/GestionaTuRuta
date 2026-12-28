@@ -35,19 +35,19 @@ test('matchesTripFilter deja pasar cualquier flete con el filtro all', () => {
   for (const trip of trips) strictEqual(matchesTripFilter(trip, 'all'), true)
 })
 
-test('matchesTripFilter acepta solo los fletes del estado del chip', () => {
+test('matchesTripFilter clasifica abiertos por estado y deja Completado abierto fuera de Completados', () => {
   const draft = sampleTrip({ origin: '' })
   const inRoute = sampleTrip({ arrival: '' })
-  const completed = sampleTrip({ arrival: '12:30' })
+  const completedButOpen = sampleTrip({ arrival: '12:30' })
   const cases: readonly [TripFilter, boolean, boolean, boolean][] = [
     ['draft', true, false, false],
     ['in_route', false, true, false],
-    ['completed', false, false, true],
+    ['completed', false, false, false],
   ]
   for (const [filter, draftExpected, inRouteExpected, completedExpected] of cases) {
     strictEqual(matchesTripFilter(draft, filter), draftExpected)
     strictEqual(matchesTripFilter(inRoute, filter), inRouteExpected)
-    strictEqual(matchesTripFilter(completed, filter), completedExpected)
+    strictEqual(matchesTripFilter(completedButOpen, filter), completedExpected)
   }
 })
 
