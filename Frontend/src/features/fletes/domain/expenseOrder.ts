@@ -3,25 +3,27 @@ import type { Expense } from './expense'
 import type { Trip } from './trip'
 
 /**
- * La fecha del flete al que el gasto apunta, normalizada a `YYYY-MM-DD`, o `''` cuando no apunta a
- * ninguno —o cuando ese flete ya no está—. Es la fecha que el gasto sigue mientras no tenga una
- * propia, igual que en el editor del flete.
+ * La fecha de entrega del flete al que el gasto apunta, normalizada a `YYYY-MM-DD`, o `''` cuando
+ * no apunta a ninguno, cuando ese flete ya no está o cuando todavía no tiene fecha de entrega.
+ *
+ * Es la fecha que el gasto sigue mientras no tenga una propia (S10): la fecha de inicio del viaje
+ * ya no presta ese papel, porque un gasto puede ocurrir después de iniciar el flete.
  */
-export const tripDateOf = (expense: Expense, trips: readonly Trip[]): string => {
+export const tripDeliveryDateOf = (expense: Expense, trips: readonly Trip[]): string => {
   const trip = trips.find((candidate) => candidate.id === expense.tripId)
-  return trip === undefined ? '' : normalizeDate(trip.date)
+  return trip === undefined ? '' : normalizeDate(trip.deliveryDate ?? '')
 }
 
 /**
- * La fecha con la que el gasto se lee: la suya, o la de su flete si no la completó. `''` es «no
- * tiene fecha de ninguna de las dos formas», y es lo único que lo manda a «Fecha por completar».
+ * La fecha con la que el gasto se lee: la suya, o la fecha de entrega de su flete si no la
+ * completó. `''` es «no tiene fecha de ninguna de las dos formas».
  *
  * Acepta fechas guardadas en `YYYY-MM-DD` o en la forma legada `DD-MM-YYYY` y devuelve siempre
  * `YYYY-MM-DD`. Lo resuelto no se guarda: se guarda `''`, para que el gasto siga mostrando la
  * fecha correcta si mañana cambia la del viaje.
  */
 export const expenseEffectiveDateOf = (expense: Expense, trips: readonly Trip[]): string =>
-  effectiveDateOf(expense.date, tripDateOf(expense, trips))
+  effectiveDateOf(expense.date, tripDeliveryDateOf(expense, trips))
 
 /**
  * De la fecha efectiva más reciente a la más antigua, y al final los gastos sin fecha, que conservan

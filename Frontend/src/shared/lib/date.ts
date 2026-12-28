@@ -159,6 +159,28 @@ export function localMonthKeyOf(date: Date = new Date()): string {
   return `${padYear(date.getFullYear())}-${pad2(date.getMonth() + 1)}`
 }
 
+/** Clave `YYYY-MM-DD` de una fecha local, sin pasar por UTC. */
+export function dateKeyOf(date: Date): string {
+  if (Number.isNaN(date.getTime())) return ''
+  return `${padYear(date.getFullYear())}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+}
+
+/**
+ * Primer y último día del mes calendario local de `referenceDate` (hoy por defecto), en
+ * `YYYY-MM-DD`. El último día se calcula con el calendario local, así febrero bisiesto termina el
+ * 29 y ningún huso horario corre el día.
+ */
+export function localMonthRangeOf(referenceDate: Date = new Date()): { from: string; to: string } {
+  if (Number.isNaN(referenceDate.getTime())) return { from: '', to: '' }
+  const monthKey = localMonthKeyOf(referenceDate)
+  const lastDay = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth() + 1,
+    0,
+  ).getDate()
+  return { from: `${monthKey}-01`, to: `${monthKey}-${pad2(lastDay)}` }
+}
+
 /** Clave `YYYY-MM` de una fecha guardada (`YYYY-MM-DD` o legada `DD-MM-YYYY`), o `''` si no es válida. */
 export function monthKeyOf(value: string): string {
   const normalized = normalizeDate(value)
