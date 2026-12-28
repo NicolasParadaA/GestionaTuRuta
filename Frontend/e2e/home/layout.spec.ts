@@ -162,7 +162,7 @@ test('el inicio de escritorio con fletes de la API muestra contadores, el borrad
   await expect(page.locator('body')).not.toContainText('PPU-KL84')
 })
 
-test('en escritorio las cards mensuales quedan centradas y al mismo ancho que la sección de acciones', async ({
+test('en escritorio la sección principal y las cards mensuales ocupan todo el ancho alineado con la cabecera', async ({
   page,
   request,
 }) => {
@@ -183,6 +183,7 @@ test('en escritorio las cards mensuales quedan centradas y al mismo ancho que la
   await page.goto('/')
 
   const main = page.getByRole('main')
+  const homeHeader = main.locator('header').first()
   const actions = main.getByRole('region', { name: 'Gestión de fletes' })
   const monthlyCards = [
     main.getByRole('region', { name: 'Saldo del mes' }),
@@ -190,12 +191,13 @@ test('en escritorio las cards mensuales quedan centradas y al mismo ancho que la
     main.getByRole('region', { name: 'Ganancia del mes' }),
   ]
 
+  const headerBox = await boxOf(homeHeader)
   const actionsBox = await boxOf(actions)
-  const mainBox = await boxOf(main)
-  for (const card of monthlyCards) {
-    await expect(card).toBeVisible()
-    const box = await boxOf(card)
-    expect(Math.abs(box.width - actionsBox.width)).toBeLessThanOrEqual(2)
-    expect(Math.abs(box.x + box.width / 2 - (mainBox.x + mainBox.width / 2))).toBeLessThanOrEqual(2)
+  for (const region of [actions, ...monthlyCards]) {
+    await expect(region).toBeVisible()
+    const box = await boxOf(region)
+    expect(Math.abs(box.x - headerBox.x)).toBeLessThanOrEqual(2)
+    expect(Math.abs(box.width - headerBox.width)).toBeLessThanOrEqual(2)
   }
+  expect(Math.abs(actionsBox.width - headerBox.width)).toBeLessThanOrEqual(2)
 })

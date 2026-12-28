@@ -149,10 +149,10 @@ test('en escritorio los cuatro pasos van en una fila, hay un solo panel visible 
     .getByRole('banner')
     .getByRole('navigation', { name: 'Navegación principal' })
   await expect(topBarNav.getByRole('link', { name: 'Menú inicio', exact: true })).toBeVisible()
+  await expect(topBarNav.getByRole('link', { name: 'Ver mis fletes', exact: true })).toBeVisible()
   await expect(topBarNav.getByRole('link', { name: 'Ver mis gastos', exact: true })).toBeVisible()
   await expect(topBarNav.getByRole('link', { name: 'Utilidad', exact: true })).toBeVisible()
   await expect(topBarNav.getByRole('link', { name: 'Nuevo flete', exact: true })).toHaveCount(0)
-  await expect(topBarNav.getByRole('link', { name: 'Ver mis fletes', exact: true })).toHaveCount(0)
   // En escritorio la navegación vive solo en la barra superior, sin pestañas duplicadas en el main.
   await expect(main(page).getByRole('navigation')).toHaveCount(0)
 

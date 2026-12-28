@@ -1,9 +1,9 @@
 /**
  * Destinos de la navegación principal de la aplicación.
  *
- * S1 quita «Nuevo flete» y «Ver mis fletes» de la navegación: esas rutas se abren desde las
- * tarjetas de acción de Inicio. Quedan «Menú inicio», «Ver mis gastos» y «Utilidad» (más
- * «Usuarios» solo para administradores).
+ * S1 quita «Nuevo flete» de la navegación (se abre desde la tarjeta de acción de Inicio);
+ * «Ver mis fletes» se conserva en la barra superior de escritorio. Quedan «Menú inicio»,
+ * «Ver mis fletes», «Ver mis gastos» y «Utilidad» (más «Usuarios» solo para administradores).
  *
  * La barra superior de escritorio (`TopBar`) consume esta lista.
  */
@@ -18,6 +18,7 @@ export type Destination = {
 
 export const destinations: readonly Destination[] = [
   { to: '/', label: 'Menú inicio' },
+  { to: '/fletes', label: 'Ver mis fletes' },
   { to: '/gastos', label: 'Ver mis gastos' },
   { to: '/utilidad', label: 'Utilidad' },
 ]

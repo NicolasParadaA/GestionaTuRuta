@@ -59,3 +59,13 @@
     }
   }
 }
+
+/* La pista del slider de pasos se desplaza horizontalmente sin mostrar una barra de scroll. */
+.step-slider-track {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.step-slider-track::-webkit-scrollbar {
+  display: none;
+}

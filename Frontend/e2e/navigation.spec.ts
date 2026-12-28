@@ -1,22 +1,22 @@
 import { expect, test } from './fixtures'
 
 /**
- * Shell: la barra superior de escritorio conserva sus destinos y ya no ofrece «Nuevo flete» ni
- * «Ver mis fletes», que se abren desde las tarjetas de acción de Inicio (S1).
+ * Shell: la barra superior de escritorio conserva sus destinos, mantiene «Ver mis fletes» y ya no
+ * ofrece «Nuevo flete», que se abre desde la tarjeta de acción de Inicio (S1 + corrección).
  *
  * El nombre accesible de la barra se exige en la búsqueda (`name: 'Navegación principal'`): si el
  * `<nav>` pierde su rótulo, la prueba falla en vez de encontrar los enlaces por casualidad.
  */
-test('la barra de navegación conserva sus destinos y ya no ofrece los accesos a fletes', async ({
+test('la barra de navegación conserva sus destinos, incluye Ver mis fletes y ya no ofrece Nuevo flete', async ({
   page,
 }) => {
   await page.goto('/fletes')
 
   const nav = page.getByRole('navigation', { name: 'Navegación principal' })
   await expect(nav).toBeVisible()
-  await expect(nav.getByRole('link')).toHaveCount(3)
+  await expect(nav.getByRole('link')).toHaveCount(4)
   await expect(nav.getByRole('link', { name: 'Nuevo flete', exact: true })).toHaveCount(0)
-  await expect(nav.getByRole('link', { name: 'Ver mis fletes', exact: true })).toHaveCount(0)
+  await expect(nav.getByRole('link', { name: 'Ver mis fletes', exact: true })).toBeVisible()
 
   await nav.getByRole('link', { name: 'Menú inicio' }).click()
   await expect(page).toHaveURL('/')
@@ -26,6 +26,13 @@ test('la barra de navegación conserva sus destinos y ya no ofrece los accesos a
   )
   await expect(nav.getByRole('link', { name: 'Menú inicio' })).toHaveClass(/bg-blue-50/)
   await expect(nav.getByRole('link', { name: 'Menú inicio' })).toHaveClass(/text-blue-700/)
+
+  await nav.getByRole('link', { name: 'Ver mis fletes' }).click()
+  await expect(page).toHaveURL('/fletes')
+  await expect(nav.getByRole('link', { name: 'Ver mis fletes' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
 
   await nav.getByRole('link', { name: 'Ver mis gastos' }).click()
   await expect(page).toHaveURL('/gastos')

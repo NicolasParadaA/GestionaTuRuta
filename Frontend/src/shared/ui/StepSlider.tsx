@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '../lib/utils'
 import { stepIdAfterKey, stepIndicatorLabelOf, stepPositionOf } from '../lib/steps'
 
@@ -50,9 +50,35 @@ export function StepSlider<T extends string>({
   className,
 }: StepSliderProps<T>) {
   const stepRefs = useRef(new Map<T, HTMLButtonElement>())
+  const trackRef = useRef<HTMLDivElement | null>(null)
   const stepIds = items.map((item) => item.id)
   const position = stepPositionOf(stepIds, activeId)
   const activeIndex = Math.max(position.index, 0)
+
+  // Mantiene visible el paso activo en la pista horizontal, tanto al avanzar como al volver.
+  useEffect(() => {
+    const track = trackRef.current
+    const button = stepRefs.current.get(activeId)
+    if (track === null || button === undefined) return
+    const trackRect = track.getBoundingClientRect()
+    const buttonRect = button.getBoundingClientRect()
+    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth)
+    const target = Math.min(
+      maxScroll,
+      Math.max(
+        0,
+        track.scrollLeft +
+          buttonRect.left -
+          trackRect.left +
+          buttonRect.width / 2 -
+          track.clientWidth / 2,
+      ),
+    )
+    const reducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    track.scrollTo({ left: target, behavior: reducedMotion ? 'auto' : 'smooth' })
+  }, [activeId, items])
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentId: T) => {
     const nextId = stepIdAfterKey(stepIds, currentId, event.key)
@@ -106,9 +132,10 @@ export function StepSlider<T extends string>({
       </div>
 
       <div
+        ref={trackRef}
         role="group"
         aria-label={ariaLabel}
-        className="min-w-0 overflow-x-auto pb-1"
+        className="step-slider-track min-w-0 overflow-x-auto overflow-y-hidden"
       >
         <ol className="flex min-w-0 gap-2">
           {items.map((item, index) => {

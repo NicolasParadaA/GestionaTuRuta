@@ -209,6 +209,7 @@ test('formatCreatedAt muestra una fecha es-CL legible o vacío si es inválida',
 test('destinationsForUser agrega Usuarios solo a la navegación del administrador', () => {
   deepStrictEqual(destinations, [
     { to: '/', label: 'Menú inicio' },
+    { to: '/fletes', label: 'Ver mis fletes' },
     { to: '/gastos', label: 'Ver mis gastos' },
     { to: '/utilidad', label: 'Utilidad' },
   ])

@@ -3,12 +3,13 @@ import { boxOf } from './support'
 
 /**
  * Layout responsive del rediseño (S1): en escritorio la navegación vive en la barra superior con
- * los destinos generales (sin «Nuevo flete» ni «Ver mis fletes»), y el editor del flete usa un
- * slider horizontal por pasos con un solo panel visible. En móvil no hay barra global fija ni
- * navegación local de fletes: cada pantalla usa su encabezado y el editor conserva una columna.
+ * los destinos generales (sin «Nuevo flete», conservando «Ver mis fletes»), y el editor del
+ * flete usa un slider horizontal por pasos con un solo panel visible. En móvil no hay barra
+ * global fija ni navegación local de fletes: cada pantalla usa su encabezado y el editor conserva
+ * una columna.
  */
 
-const destinations = ['Menú inicio', 'Ver mis gastos', 'Utilidad'] as const
+const destinations = ['Menú inicio', 'Ver mis fletes', 'Ver mis gastos', 'Utilidad'] as const
 
 test('en escritorio la navegación vive en la barra superior y el editor muestra pasos', async ({
   page,
@@ -43,7 +44,7 @@ test('en escritorio la navegación vive en la barra superior y el editor muestra
     await expect(nav.getByRole('link', { name: label })).toBeVisible()
   }
   await expect(nav.getByRole('link', { name: 'Nuevo flete', exact: true })).toHaveCount(0)
-  await expect(nav.getByRole('link', { name: 'Ver mis fletes', exact: true })).toHaveCount(0)
+  await expect(nav.getByRole('link', { name: 'Ver mis fletes', exact: true })).toBeVisible()
 
   const navBox = await boxOf(nav)
   expect(navBox.y).toBeGreaterThanOrEqual(0)

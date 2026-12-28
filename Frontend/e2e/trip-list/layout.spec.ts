@@ -40,7 +40,7 @@ test('el encabezado de escritorio muestra el período dinámico y conserva la Pa
   await expect(page.getByRole('main').getByRole('navigation')).toHaveCount(0)
   const nav = page.getByRole('navigation', { name: 'Navegación principal' })
   await expect(nav.getByRole('link', { name: 'Nuevo flete', exact: true })).toHaveCount(0)
-  await expect(nav.getByRole('link', { name: 'Ver mis fletes', exact: true })).toHaveCount(0)
+  await expect(nav.getByRole('link', { name: 'Ver mis fletes', exact: true })).toBeVisible()
 
   const trash = page.getByRole('main').getByRole('link', { name: 'Papelera', exact: true })
   await expect(trash).toBeVisible()
