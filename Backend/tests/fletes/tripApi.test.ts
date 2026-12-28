@@ -542,6 +542,7 @@ test('la API actualiza un flete existente y rechaza inválidos o inexistentes si
     ...updatedFields,
     id: FIXTURE.id,
     finished: false,
+    freightValue: null,
     fuelLoads: [],
     advances: [],
   }
