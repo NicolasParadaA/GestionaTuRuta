@@ -3,9 +3,9 @@ import { boxOf } from './support'
 
 /**
  * Layout responsive del rediseño: en escritorio la navegación vive en la barra superior de 64 px
- * con los cinco destinos, y el editor del flete usa la grilla de 12 columnas con Datos a la
- * izquierda y el acordeón a la derecha. En móvil no hay barra global fija: cada pantalla usa su
- * encabezado y el editor conserva una sola columna.
+ * con los cinco destinos, y el editor del flete usa cuatro pestañas con un solo panel visible.
+ * En móvil no hay barra global fija: cada pantalla usa su encabezado y el editor conserva una
+ * sola columna.
  */
 
 const destinations = [
@@ -17,7 +17,7 @@ const destinations = [
 ] as const
 
 
-test('en escritorio la navegación vive en la barra superior y el editor se ve en dos columnas', async ({
+test('en escritorio la navegación vive en la barra superior y el editor muestra pestañas', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -65,12 +65,11 @@ test('en escritorio la navegación vive en la barra superior y el editor se ve e
   await nav.getByRole('link', { name: 'Nuevo flete' }).click()
   await expect(page).toHaveURL('/fletes/nuevo')
 
-  const data = await boxOf(page.getByRole('heading', { level: 2, name: 'Datos del flete' }))
-  const side = await boxOf(
-    page.getByRole('heading', { level: 2, name: 'Por completar cuando puedas' }),
-  )
-  expect(side.x).toBeGreaterThan(data.x)
-  expect(Math.abs(side.y - data.y)).toBeLessThan(40)
+  const tablist = page.getByRole('tablist', { name: 'Secciones del flete' })
+  await expect(tablist).toBeVisible()
+  await expect(tablist.getByRole('tab')).toHaveCount(4)
+  await expect(page.getByRole('heading', { level: 2, name: 'Datos del flete' })).toBeVisible()
+  await expect(page.locator('[role="tabpanel"]:visible')).toHaveCount(1)
 })
 
 test('en móvil no hay navegación global fija y el editor conserva una columna', async ({ page }) => {
@@ -85,8 +84,7 @@ test('en móvil no hay navegación global fija y el editor conserva una columna'
   await expect(tabs.getByRole('link')).toHaveCount(2)
 
   const data = await boxOf(page.getByRole('heading', { level: 2, name: 'Datos del flete' }))
-  const side = await boxOf(
-    page.getByRole('heading', { level: 2, name: 'Por completar cuando puedas' }),
-  )
-  expect(side.y).toBeGreaterThan(data.y)
+  const tabsBox = await boxOf(page.getByRole('tablist', { name: 'Secciones del flete' }))
+  expect(data.y).toBeGreaterThan(tabsBox.y)
+  await expect(page.locator('[role="tabpanel"]:visible')).toHaveCount(1)
 })

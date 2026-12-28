@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **218 tests across 58 spec files**. Pure domain rules live separately
+The E2E suite currently has **223 tests across 59 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -146,10 +146,12 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   delivery date across months, `Sin fecha`, month switching, empty month, mobile/desktop layout
   and admin ownership isolation);
   `form/behavior.spec.ts` (step transition, labels/placeholders,
-  derived badge, odometers/focus) and `form/layout.spec.ts` (mobile/desktop shell, 48 px, accordion
-  and desktop layout); `records/behavior.spec.ts` (totals, readonly dates, edit/delete condensed
-  rows) and `records/layout.spec.ts` (mobile cards, desktop rows, `matchMedia` fallback). Expense
-  fixtures in these specs are seeded through the API.
+  derived badge, odometers/focus), `form/layout.spec.ts` (mobile/desktop shell, 48 px, four-tab
+  layout and persistent actions) and `form/tabs.spec.ts` (S14: exact tab labels, 2x2 mobile and
+  desktop rows, ARIA/keyboard navigation, value preservation across tabs, create/edit flows and
+  validation error routing to the responsible tab); `records/behavior.spec.ts` (totals, readonly
+  dates, edit/delete condensed rows) and `records/layout.spec.ts` (mobile cards, desktop rows,
+  `matchMedia` fallback). Expense fixtures in these specs are seeded through the API.
 - **Support (`support/`)**: shared clock/date/format helpers, seed factories, API trip/expense
   seeds and trip editor section/row fillers, expense dialog drivers, and layout box/touch-target
   helpers. See `support/index.ts`.

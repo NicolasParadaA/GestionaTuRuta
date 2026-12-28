@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from './fixtures'
 import { seedExpensesViaApi } from './apiExpenses'
 import { seedTripsViaApi } from './apiTrips'
-import { seedExpense } from './support'
+import { seedExpense, selectTripTab } from './support'
 
 /**
  * Historia 4 — Saldo del flete (`plan.md`, «Historia 4»).
@@ -192,6 +192,7 @@ test('corregir un monto en el editor cambia el saldo al volver a la lista', asyn
   // El editor del flete lee su núcleo, sus abonos y sus gastos de la API; se corrige un gasto, que
   // es lo que la lista resta.
   await page.goto(`/fletes/${trip.id}/editar`)
+  await selectTripTab(page, 'Gastos del flete')
   const secondExpense = page.getByRole('group', { name: 'Gasto 2', exact: true })
   await expect(secondExpense.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Almuerzo')
   await secondExpense.getByLabel('Monto del gasto', { exact: true }).fill('44000')

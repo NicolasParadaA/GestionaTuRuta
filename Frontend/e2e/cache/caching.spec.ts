@@ -9,6 +9,7 @@ import {
   seedApiTripsWithExpenses,
   seedExpense,
   seedTrip,
+  selectTripTab,
 } from '../support'
 
 /**
@@ -302,6 +303,7 @@ test('reemplazar los gastos de un flete actualiza la caché de Mis gastos e Inic
   await expect(page).toHaveURL('/fletes')
   await page.getByRole('link', { name: /^Abrir flete/ }).click()
   await expect(page).toHaveURL(`/fletes/${tripId}/editar`)
+  await selectTripTab(page, 'Gastos del flete')
   const expense = page.getByRole('group', { name: 'Gasto 1', exact: true })
   await expense.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje Ruta 5')
   await expense.getByLabel(/Monto del gasto/).fill('5500')

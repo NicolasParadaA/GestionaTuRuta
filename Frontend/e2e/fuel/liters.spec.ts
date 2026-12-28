@@ -4,6 +4,7 @@ import {
   fuelLoadGroup,
   seedApiTripsWithExpenses,
   seedTrip,
+  selectTripTab,
 } from '../support'
 
 type StoredFuelLoad = {
@@ -46,6 +47,7 @@ test('mostrar los litros de cada carga y el total del flete con dos decimales es
   await page.goto(`/fletes/${trip.id}/editar`)
   const editor = page.getByRole('region', { name: 'Editar flete' })
   await expect(editor).toBeVisible()
+  await selectTripTab(page, 'Combustible y odómetro')
 
   await expect(
     fuelLoadGroup(page, 1).getByLabel('Litros', { exact: true }),
@@ -88,6 +90,7 @@ test('crear un flete con litros con coma, guardar el valor crudo y conservarlo a
   ])
 
   await page.goto(`/fletes/${tripId}/editar`)
+  await selectTripTab(page, 'Combustible y odómetro')
   await expect(
     fuelLoadGroup(page, 1).getByLabel('Litros', { exact: true }),
   ).toHaveValue('325,25')
@@ -113,6 +116,7 @@ test('preservar el valor crudo guardado aunque la pantalla muestre dos decimales
   await page.goto(`/fletes/${trip.id}/editar`)
   const editor = page.getByRole('region', { name: 'Editar flete' })
   await expect(editor).toBeVisible()
+  await selectTripTab(page, 'Combustible y odómetro')
   await expect(
     fuelLoadGroup(page, 1).getByLabel('Litros', { exact: true }),
   ).toHaveValue('325,13')
@@ -143,6 +147,7 @@ test('rechazar litros inválidos o negativos sin convertirlos en vacío ni guard
 
   await page.goto(`/fletes/${trip.id}/editar`)
   const editor = page.getByRole('region', { name: 'Editar flete' })
+  await selectTripTab(page, 'Combustible y odómetro')
   const input = fuelLoadGroup(page, 1).getByLabel('Litros', { exact: true })
   await expect(input).toHaveValue('80,00')
 

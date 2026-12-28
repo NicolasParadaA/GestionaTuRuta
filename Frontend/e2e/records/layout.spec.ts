@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '../fixtures'
-import { card, group, seedApiTripsWithExpenses, seedExpense, seedTrip } from '../support'
+import {
+  card,
+  group,
+  seedApiTripsWithExpenses,
+  seedExpense,
+  seedTrip,
+  selectTripTab,
+} from '../support'
 
 /**
  * T6 — Editor de flete con registros: layout y responsive (S2, S6, S7, S9, S10).
@@ -75,18 +82,10 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
 
   await page.goto('/fletes/con-registros/editar')
 
-  await expect(main(page).getByRole('heading', { name: 'Registros del flete' })).toBeVisible()
-  for (const heading of ['Combustible y odómetro', 'Gastos del flete', 'Abonos']) {
-    await expect(main(page).getByRole('heading', { level: 2, name: heading })).toBeVisible()
-  }
-
-  // Los montos nulos suman cero: 102.600 + 0, 18.400 + 0 y 150.000 + 0.
+  await selectTripTab(page, 'Combustible y odómetro')
+  // Los montos nulos suman cero: 102.600 + 0.
   const fuelCard = card(page, 'Combustible y odómetro')
   await expect(fuelCard.getByText('$102.600', { exact: true })).toBeVisible()
-  const expensesCard = card(page, 'Gastos del flete')
-  await expect(expensesCard.getByText('$18.400', { exact: true })).toBeVisible()
-  const advancesCard = card(page, 'Abonos')
-  await expect(advancesCard.getByText('$150.000', { exact: true })).toBeVisible()
 
   const load = group(page, 'Carga 1')
   await expect(load.getByLabel('Odómetro carga (km)', { exact: true })).toHaveValue('148.410')
@@ -99,6 +98,9 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
     fuelCard.getByRole('button', { name: 'Agregar otra carga', exact: true }),
   ).toBeVisible()
 
+  await selectTripTab(page, 'Gastos del flete')
+  const expensesCard = card(page, 'Gastos del flete')
+  await expect(expensesCard.getByText('$18.400', { exact: true })).toBeVisible()
   const expense = group(page, 'Gasto 1')
   const expenseDate = expense.getByLabel('Fecha del gasto', { exact: true })
   await expect(expenseDate).toHaveValue('15-12-2026')
@@ -112,7 +114,13 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
   await expect(
     group(page, 'Gasto 2').getByLabel('Monto del gasto (CLP)', { exact: true }),
   ).toHaveValue('')
+  await expect(
+    expensesCard.getByRole('button', { name: 'Agregar otro gasto', exact: true }),
+  ).toBeVisible()
 
+  await selectTripTab(page, 'Abonos del flete')
+  const advancesCard = card(page, 'Abonos')
+  await expect(advancesCard.getByText('$150.000', { exact: true })).toBeVisible()
   const advance = group(page, 'Abono 1')
   const advanceDate = advance.getByLabel('Fecha del abono', { exact: true })
   await expect(advanceDate).toHaveValue('15-12-2026')
@@ -125,9 +133,6 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
   await expect(advance.getByRole('button', { name: 'Eliminar abono 1', exact: true })).toBeVisible()
   await expect(
     advancesCard.getByRole('button', { name: 'Agregar otro abono', exact: true }),
-  ).toBeVisible()
-  await expect(
-    expensesCard.getByRole('button', { name: 'Agregar otro gasto', exact: true }),
   ).toBeVisible()
 
   // En móvil no se muestran los textos de escritorio.
@@ -179,10 +184,13 @@ test('en escritorio las filas de Gasto y Abono son condensadas con título, aria
 
   await page.goto('/fletes/con-registros/editar')
 
-  await expect(card(page, 'Combustible y odómetro').getByText('$102.600', { exact: true })).toBeVisible()
-  await expect(card(page, 'Gastos del flete').getByText('$30.400', { exact: true })).toBeVisible()
-  await expect(card(page, 'Abonos').getByText('$190.000', { exact: true })).toBeVisible()
+  await selectTripTab(page, 'Combustible y odómetro')
+  await expect(
+    card(page, 'Combustible y odómetro').getByText('$102.600', { exact: true }),
+  ).toBeVisible()
 
+  await selectTripTab(page, 'Gastos del flete')
+  await expect(card(page, 'Gastos del flete').getByText('$30.400', { exact: true })).toBeVisible()
   const firstExpense = group(page, 'Gasto 1')
   await expect(firstExpense.getByText('Gasto 1 · 15-12-2026', { exact: true })).toBeVisible()
   const deleteExpense = firstExpense.getByRole('button', { name: 'Eliminar gasto 1', exact: true })
@@ -198,7 +206,11 @@ test('en escritorio las filas de Gasto y Abono son condensadas con título, aria
   const secondExpense = group(page, 'Gasto 2')
   await expect(secondExpense.getByText('Gasto 2 · 10-12-2026', { exact: true })).toBeVisible()
   await expect(secondExpense.getByLabel('Monto del gasto', { exact: true })).toHaveValue('12.000')
+  await expect(main(page).getByRole('button', { name: 'Agregar gasto', exact: true })).toBeVisible()
+  await expect(main(page).getByRole('button', { name: 'Agregar otro gasto', exact: true })).toHaveCount(0)
 
+  await selectTripTab(page, 'Abonos del flete')
+  await expect(card(page, 'Abonos').getByText('$190.000', { exact: true })).toBeVisible()
   const firstAdvance = group(page, 'Abono 1')
   await expect(firstAdvance.getByText('Abono 1 · 15-12-2026', { exact: true })).toBeVisible()
   const deleteAdvance = firstAdvance.getByRole('button', { name: 'Eliminar abono 1', exact: true })
@@ -214,22 +226,20 @@ test('en escritorio las filas de Gasto y Abono son condensadas con título, aria
   const secondAdvance = group(page, 'Abono 2')
   await expect(secondAdvance.getByText('Abono 2 · 13-12-2026', { exact: true })).toBeVisible()
   await expect(secondAdvance.getByLabel('Monto recibido', { exact: true })).toHaveValue('40.000')
-
-  // Los botones de escritorio usan los textos condensados del mockup.
-  await expect(main(page).getByRole('button', { name: 'Agregar gasto', exact: true })).toBeVisible()
   await expect(main(page).getByRole('button', { name: 'Agregar abono', exact: true })).toBeVisible()
-  await expect(main(page).getByRole('button', { name: 'Agregar otro gasto', exact: true })).toHaveCount(0)
   await expect(main(page).getByRole('button', { name: 'Agregar otro abono', exact: true })).toHaveCount(0)
 
   // La fecha de entrega actualiza el título de los gastos sin fecha propia; la de inicio hace lo
   // mismo con los abonos sin fecha propia (S10). Las fechas guardadas no se tocan.
+  await selectTripTab(page, 'Datos del flete')
   await page.getByLabel('Fecha', { exact: true }).fill('2026-12-20')
-  await expect(firstExpense.getByText('Gasto 1 · 15-12-2026', { exact: true })).toBeVisible()
-  await expect(secondExpense.getByText('Gasto 2 · 10-12-2026', { exact: true })).toBeVisible()
+  await selectTripTab(page, 'Abonos del flete')
   await expect(secondAdvance.getByText('Abono 2 · 13-12-2026', { exact: true })).toBeVisible()
   await expect(main(page).getByText('Abono 1 · 20-12-2026', { exact: true })).toBeVisible()
 
+  await selectTripTab(page, 'Datos del flete')
   await page.getByLabel('Fecha de entrega', { exact: true }).fill('2026-12-20')
+  await selectTripTab(page, 'Gastos del flete')
   await expect(main(page).getByText('Gasto 1 · 20-12-2026', { exact: true })).toBeVisible()
   await expect(secondExpense.getByText('Gasto 2 · 10-12-2026', { exact: true })).toBeVisible()
 })
@@ -261,7 +271,7 @@ test('sin window.matchMedia el formulario del flete cae al layout móvil sin rom
   await page.goto('/fletes/con-registros/editar')
 
   // El snapshot seguro devuelve `false`: los gastos se dibujan con las etiquetas visibles de móvil.
-  await expect(main(page).getByRole('heading', { name: 'Registros del flete' })).toBeVisible()
+  await selectTripTab(page, 'Gastos del flete')
   const expense = group(page, 'Gasto 1')
   await expect(expense.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('15-12-2026')
   await expect(expense.getByText('Concepto', { exact: true })).toBeVisible()

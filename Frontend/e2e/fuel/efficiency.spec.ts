@@ -1,5 +1,10 @@
 import { expect, test } from '../fixtures'
-import { fuelLoadGroup, seedApiTripsWithExpenses, seedTrip } from '../support'
+import {
+  fuelLoadGroup,
+  seedApiTripsWithExpenses,
+  seedTrip,
+  selectTripTab,
+} from '../support'
 
 /** Un flete con sus dos odómetros y dos cargas completas: 600 km entre 300 L dan 2,00 km/L. */
 const tripWithEfficiency = seedTrip({
@@ -28,6 +33,7 @@ test('calcular km/L con la distancia y los litros de las cargas completas', asyn
 
   await page.goto(`/fletes/${tripWithEfficiency.id}/editar`)
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+  await selectTripTab(page, 'Combustible y odómetro')
 
   const editor = page.getByRole('region', { name: 'Editar flete' })
   await expect(editor).toBeVisible()
@@ -63,6 +69,7 @@ test('calcular km/L aunque haya una carga incompleta y avisarla', async ({ page,
 
   await page.goto(`/fletes/${tripWithIncompleteFuel.id}/editar`)
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+  await selectTripTab(page, 'Combustible y odómetro')
 
   const editor = page.getByRole('region', { name: 'Editar flete' })
   await expect(editor).toBeVisible()
@@ -99,6 +106,7 @@ test('avisar carga incompleta sin km/L cuando falta el odómetro inicial o el fi
   // Cada editor de la API se abre por su ruta.
   await page.goto('/fletes/flete-sin-inicial/editar')
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+  await selectTripTab(page, 'Combustible y odómetro')
   const editor = page.getByRole('region', { name: 'Editar flete' })
   await expect(editor).toBeVisible()
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)
@@ -106,6 +114,7 @@ test('avisar carga incompleta sin km/L cuando falta el odómetro inicial o el fi
 
   await page.goto('/fletes/flete-sin-final/editar')
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+  await selectTripTab(page, 'Combustible y odómetro')
   await expect(editor).toBeVisible()
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)
   await expect(editor.getByText('carga incompleta', { exact: true })).toBeVisible()
@@ -154,7 +163,7 @@ test('avisar no hay registro de cargas o carga incompleta sin km/L cuando no hay
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
   const editor = page.getByRole('region', { name: 'Editar flete' })
   await expect(editor).toBeVisible()
-  await editor.getByRole('button', { name: '+ Carga', exact: true }).click()
+  await selectTripTab(page, 'Combustible y odómetro')
   await expect(editor.getByRole('group', { name: 'Carga 1', exact: true })).toBeVisible()
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)
   await expect(
@@ -165,6 +174,7 @@ test('avisar no hay registro de cargas o carga incompleta sin km/L cuando no hay
 
   await page.goto('/fletes/flete-solo-incompleta/editar')
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+  await selectTripTab(page, 'Combustible y odómetro')
   await expect(editor).toBeVisible()
   await expect(editor.getByRole('group', { name: 'Carga 1', exact: true })).toBeVisible()
   await expect(editor.getByLabel('Rendimiento', { exact: true })).toHaveCount(0)

@@ -5,6 +5,7 @@ import {
   seedApiTripsWithExpenses,
   seedExpense,
   seedTrip,
+  selectTripTab,
 } from '../support'
 
 /**
@@ -105,16 +106,19 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
     await expect(page.getByLabel(label, { exact: true }), `${label} bloqueado`).toBeDisabled()
   }
 
+  await selectTripTab(page, 'Combustible y odómetro')
   const fuel = group(page, 'Carga 1')
   await expect(fuel.getByLabel('Odómetro carga', { exact: true })).toBeDisabled()
   await expect(fuel.getByRole('button', { name: 'Eliminar carga 1', exact: true })).toBeDisabled()
   await expect(main(page).getByRole('button', { name: 'Agregar otra carga', exact: true })).toBeDisabled()
 
+  await selectTripTab(page, 'Gastos del flete')
   const expense = group(page, 'Gasto 1')
   await expect(expense.getByLabel('Concepto del gasto', { exact: true })).toBeDisabled()
   await expect(expense.getByRole('button', { name: 'Eliminar gasto 1', exact: true })).toBeDisabled()
   await expect(main(page).getByRole('button', { name: 'Agregar gasto', exact: true })).toBeDisabled()
 
+  await selectTripTab(page, 'Abonos del flete')
   const advance = group(page, 'Abono 1')
   await expect(advance.getByLabel('Concepto del abono', { exact: true })).toBeDisabled()
   await expect(advance.getByRole('button', { name: 'Eliminar abono 1', exact: true })).toBeDisabled()
@@ -177,8 +181,10 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
   await expect(main(page).getByRole('button', { name: 'Reabrir flete', exact: true })).toHaveCount(0)
   await expect(main(page).getByRole('button', { name: 'Guardar avance', exact: true })).toBeVisible()
   await expect(page.getByLabel('Destino', { exact: true })).toBeEnabled()
+  await selectTripTab(page, 'Gastos del flete')
   await expect(group(page, 'Gasto 1').getByLabel('Concepto del gasto', { exact: true })).toBeEnabled()
 
+  await selectTripTab(page, 'Datos del flete')
   await page.getByLabel('Destino', { exact: true }).fill('San Bernardo')
   await main(page).getByRole('button', { name: 'Guardar avance', exact: true }).click()
   await expect(page).toHaveURL('/fletes')

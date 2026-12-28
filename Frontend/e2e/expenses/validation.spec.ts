@@ -6,6 +6,7 @@ import {
   openCreateExpense,
   openEditExpense,
   openTripEditor,
+  selectTripTab,
   seedApiTripsWithExpenses,
   seedTrip,
 } from '../support'
@@ -143,6 +144,7 @@ test('un gasto hereda la fecha del viaje, sigue la del nuevo flete y conserva su
   // El gasto quedó asociado al flete y se ve en su editor.
   await openTripEditor(page, legacyTripId)
   await expect(page.getByRole('heading', { name: 'Datos del flete' })).toBeVisible()
+  await selectTripTab(page, 'Gastos del flete')
   const tripGroup = expenseGroup(page, 1)
   await expect(tripGroup.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje')
   await expect(tripGroup.getByText('Gasto 1 · 14-06-2026', { exact: true })).toBeVisible()

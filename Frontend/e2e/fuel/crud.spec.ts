@@ -5,6 +5,7 @@ import {
   fuelLoadGroup,
   seedApiTripsWithExpenses,
   seedTrip,
+  selectTripTab,
 } from '../support'
 
 type StoredFuelLoad = {
@@ -88,6 +89,7 @@ test('agregar dos cargas de combustible y conservar ambas al reabrir el flete', 
 
   await page.goto(`/fletes/${trip.id}/editar`)
   await expect(page).toHaveURL(`/fletes/${trip.id}/editar`)
+  await selectTripTab(page, 'Combustible y odómetro')
 
   await expect(page.getByRole('group', { name: /^Carga \d+$/ })).toHaveCount(2)
 
@@ -131,6 +133,7 @@ test('guardar una carga incompleta y verla al reabrir el flete', async ({ page, 
 
   await page.goto(`/fletes/${trip.id}/editar`)
   await expect(page).toHaveURL(`/fletes/${trip.id}/editar`)
+  await selectTripTab(page, 'Combustible y odómetro')
 
   await expect(page.getByRole('group', { name: /^Carga \d+$/ })).toHaveCount(1)
 
@@ -160,6 +163,7 @@ test('mostrar en el editor las cargas persistidas en la API y en su orden', asyn
 
   await page.goto(`/fletes/${tripWithFuel.id}/editar`)
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
+  await selectTripTab(page, 'Combustible y odómetro')
   await expect(page.getByRole('heading', { name: 'Combustible' })).toBeVisible()
 
   const first = fuelLoadGroup(page, 1)
@@ -187,6 +191,7 @@ test('mostrar en el editor las cargas de combustible de la API y su rendimiento'
   await expect(page).toHaveURL(`/fletes/${trip.id}/editar`)
   const editor = page.getByRole('region', { name: 'Editar flete' })
   await expect(editor).toBeVisible()
+  await selectTripTab(page, 'Combustible y odómetro')
   await expect(page.getByRole('group', { name: /^Carga \d+$/ })).toHaveCount(1)
 
   const only = fuelLoadGroup(page, 1)
@@ -222,6 +227,7 @@ test('eliminar una carga de combustible con confirmación', async ({ page, reque
 
   const editor = page.getByRole('region', { name: 'Editar flete' })
   await expect(editor).toBeVisible()
+  await selectTripTab(page, 'Combustible y odómetro')
   const loads = page.getByRole('group', { name: /^Carga \d+$/ })
   await expect(loads).toHaveCount(2)
   const confirmation = page.getByRole('dialog')
@@ -280,6 +286,7 @@ test('eliminar una carga de combustible con confirmación', async ({ page, reque
   await page.goto(`/fletes/${tripToDeleteFuel.id}/editar`)
   await expect(page).toHaveURL(/\/fletes\/.+\/editar$/)
   await expect(editor).toBeVisible()
+  await selectTripTab(page, 'Combustible y odómetro')
   await expect(loads).toHaveCount(1)
   const reopened = fuelLoadGroup(page, 1)
   await expect(reopened.getByLabel('Odómetro carga', { exact: true })).toHaveValue(
@@ -296,7 +303,6 @@ test('eliminar una carga de combustible con confirmación', async ({ page, reque
   await confirmation.getByRole('button', { name: 'Sí, eliminar carga' }).click()
   await expect(confirmation).toBeHidden()
   await expect(loads).toHaveCount(0)
-  await editor.getByRole('button', { name: '+ Carga', exact: true }).click()
   await expect(
     editor.getByText('Rendimiento: no hay registro de cargas', { exact: true }),
   ).toBeVisible()

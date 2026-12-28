@@ -6,6 +6,7 @@ import {
   saveTripAndReturnToList,
   seedApiTripsWithExpenses,
   seedTrip,
+  selectTripTab,
 } from '../support'
 
 /**
@@ -38,6 +39,7 @@ test('el selector usa las etiquetas exactas y Terminar se bloquea si una carga n
 
   await openTripEditor(page, tripId)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
+  await selectTripTab(page, 'Combustible y odómetro')
 
   const load = fuelLoadGroup(page, 1)
   const method = load.getByLabel('Método de pago', { exact: true })
@@ -121,6 +123,7 @@ test('cambiar el método sin guardar bloquea Terminar y al guardar Shell permite
 
   await openTripEditor(page, tripId)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
+  await selectTripTab(page, 'Combustible y odómetro')
   await fuelLoadGroup(page, 1)
     .getByLabel('Método de pago', { exact: true })
     .selectOption({ label: 'Shell' })
@@ -186,6 +189,7 @@ test('una carga histórica sin método muestra Falta especificar y el aviso de D
 
   await openTripEditor(page, tripId)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
+  await selectTripTab(page, 'Combustible y odómetro')
   const method = fuelLoadGroup(page, 1).getByLabel('Método de pago', { exact: true })
   await expect(method.locator('option:checked')).toHaveText('Falta especificar')
   await expect(fuelLoadGroup(page, 1).getByText('Datos faltantes', { exact: true })).toBeVisible()
