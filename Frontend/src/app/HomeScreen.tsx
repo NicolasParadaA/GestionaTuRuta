@@ -50,7 +50,11 @@ export function HomeScreen() {
 
   const counts = tripCountsOf(trips)
   const latestDraft = latestDraftOf(trips)
-  const summary = monthlySummaryOf(trips, expenses)
+  const summaryWithBalance = monthlySummaryOf(trips, expenses, undefined, {
+    includeBalance: true,
+  })
+  const summary = summaryWithBalance
+  const balance = summaryWithBalance.balance
   const profitChart = monthlyProfitChartOf(trips, expenses)
   const maxProfitMagnitude = Math.max(
     ...profitChart.bars.map((bar) => Math.abs(bar.utility)),
@@ -62,6 +66,12 @@ export function HomeScreen() {
     greetingName === undefined || greetingName === '' ? 'Hola' : `Hola, ${greetingName}`
   const monthName = formatMonthName()
   const totalSpent = formatMoney(summary.totalSpent)
+  const balanceItems = [
+    { label: 'Saldo inicial', value: balance.openingBalance },
+    { label: 'Abonos', value: balance.advances },
+    { label: 'Gastos', value: balance.expenses },
+    { label: 'Saldo final', value: balance.closingBalance },
+  ] as const
 
   const fleetMobileSubtitle = `${countLabelOf(
     counts.total,
@@ -263,6 +273,30 @@ export function HomeScreen() {
             </section>
           )}
         </div>
+
+        {!loading && !loadError.failed && (
+          <section
+            aria-label="Saldo del mes"
+            className="mt-6 flex flex-col gap-3 lg:mt-8 lg:gap-4"
+          >
+            <h2 className="text-base font-semibold text-gray-900">Saldo del mes</h2>
+            <dl className="grid grid-cols-2 gap-4 rounded-md border border-gray-200 bg-white p-4 sm:grid-cols-4 lg:p-6">
+              {balanceItems.map((item) => (
+                <div key={item.label} className="flex flex-col gap-1">
+                  <dt className="text-xs font-medium text-gray-500">{item.label}</dt>
+                  <dd
+                    className={cn(
+                      'font-mono text-base font-semibold tabular-nums',
+                      item.value < 0 ? 'text-red-600' : 'text-gray-900',
+                    )}
+                  >
+                    {formatMoney(item.value)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
 
         {!loading && !loadError.failed && profitChart.bars.length > 0 && (
           <section
