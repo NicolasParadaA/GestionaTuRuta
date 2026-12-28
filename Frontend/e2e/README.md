@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **211 tests across 56 spec files**. Pure domain rules live separately
+The E2E suite currently has **214 tests across 57 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -136,9 +136,12 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   (create/edit/delete and reassigning trips), `general.spec.ts` (S8: no general expenses or
   Combustible category for new data; API rejects them), `validation.spec.ts` (completeness,
   limits, effective dates) and `layout.spec.ts` (mobile/desktop headers, filters and 48 px).
-- **Home, form and records**: `home/summary.spec.ts` (counters, latest draft) and
+- **Home, form and records**: `home/summary.spec.ts` (counters, latest draft),
   `home/layout.spec.ts` (dynamic session greeting, no truck/plate placeholders, mobile/desktop
-  layout and current-month balance); `form/behavior.spec.ts` (step transition, labels/placeholders,
+  layout and current-month balance) and `expense-chart.spec.ts` (S12: Home current-month expense
+  chart with fuel by method including `Falta especificar`, `Peajes`, `Otros` and month total;
+  previous-month and undated exclusions, explicit empty state, and mobile/desktop visibility);
+  `form/behavior.spec.ts` (step transition, labels/placeholders,
   derived badge, odometers/focus) and `form/layout.spec.ts` (mobile/desktop shell, 48 px, accordion
   and desktop layout); `records/behavior.spec.ts` (totals, readonly dates, edit/delete condensed
   rows) and `records/layout.spec.ts` (mobile cards, desktop rows, `matchMedia` fallback). Expense
@@ -161,8 +164,8 @@ npm run test:unit
 ```
 
 These tests live in `Frontend/tests/unit/` and cover derived trip status, balance, fuel efficiency,
-monthly summary, ordering/effective dates, expense categories, unified movements, expense filters
-and filtered summary, and number/date helpers. Backend schema and API rules run against temporary PostgreSQL schemas:
+monthly summary, monthly expense chart, ordering/effective dates, expense categories, unified
+movements, expense filters and filtered summary, and number/date helpers. Backend schema and API rules run against temporary PostgreSQL schemas:
 
 ```bash
 cd Backend

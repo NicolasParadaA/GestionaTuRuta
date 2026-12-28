@@ -1,7 +1,8 @@
 import { effectiveDateOf, localMonthRangeOf, normalizeDate } from '../../../shared/lib/date'
 import type { Advance } from './advance'
-import type { Expense } from './expense'
+import type { Expense, ExpenseCategory } from './expense'
 import { expenseEffectiveDateOf } from './expenseOrder'
+import type { FuelPaymentMethod } from './fuelLoad'
 import { tripDeliveryDateKeyOf } from './movements'
 import type { Trip } from './trip'
 
@@ -41,40 +42,46 @@ export const monthlyBalanceLabels = {
 export const advanceEffectiveDateOf = (advance: Advance, trip: Trip): string =>
   effectiveDateOf(advance.date, normalizeDate(trip.deliveryDate ?? ''))
 
-type BalanceMovement = {
-  kind: 'advance' | 'expense'
-  /** Fecha efectiva `YYYY-MM-DD`, o `''` cuando el movimiento queda en `Sin fecha`. */
-  date: string
-  amount: number
-}
+/**
+ * Gasto real fechado de un flete activo: una carga de combustible (fecha de entrega del flete y
+ * método de pago) o un gasto `toll`/`other` (fecha efectiva y categoría). `date` queda en `''`
+ * cuando el movimiento no tiene fecha (`Sin fecha`).
+ */
+export type MonthlyExpenseMovement =
+  | {
+      kind: 'fuel'
+      date: string
+      amount: number
+      paymentMethod: FuelPaymentMethod | null
+    }
+  | {
+      kind: 'expense'
+      date: string
+      amount: number
+      category: ExpenseCategory
+    }
 
 /**
- * Movimientos fechados que participan del saldo: abonos de los fletes activos y gastos reales de
- * esos mismos fletes. Ignora gastos legados de categoría `fuel` (la carga ya los representa),
- * gastos sin flete activo o generales, y fletes en papelera (que no llegan en `trips`).
+ * Gastos reales de los fletes activos con su fecha: cargas de combustible atribuidas a la fecha de
+ * entrega de su flete y gastos `toll`/`other` con su fecha efectiva (propia o de entrega). Ignora
+ * gastos legados de categoría `fuel` (la carga ya los representa), gastos generales o huérfanos y
+ * fletes fuera de `trips` (por ejemplo, en papelera). Los movimientos sin fecha se conservan con
+ * `date: ''` para que cada consumidor los trate igual.
  */
-function balanceMovementsOf(
+export function monthlyExpenseMovementsOf(
   trips: readonly Trip[],
   expenses: readonly Expense[],
-): BalanceMovement[] {
-  const movements: BalanceMovement[] = []
+): MonthlyExpenseMovement[] {
+  const movements: MonthlyExpenseMovement[] = []
 
   for (const trip of trips) {
     const deliveryDate = tripDeliveryDateKeyOf(trip)
-
     for (const load of trip.fuelLoads) {
       movements.push({
-        kind: 'expense',
+        kind: 'fuel',
         date: deliveryDate,
         amount: load.amount ?? 0,
-      })
-    }
-
-    for (const advance of trip.advances) {
-      movements.push({
-        kind: 'advance',
-        date: advanceEffectiveDateOf(advance, trip),
-        amount: advance.amount ?? 0,
+        paymentMethod: load.paymentMethod,
       })
     }
   }
@@ -89,6 +96,45 @@ function balanceMovementsOf(
       kind: 'expense',
       date: expenseEffectiveDateOf(expense, trips),
       amount: expense.amount ?? 0,
+      category: expense.category,
+    })
+  }
+
+  return movements
+}
+
+type BalanceMovement = {
+  kind: 'advance' | 'expense'
+  /** Fecha efectiva `YYYY-MM-DD`, o `''` cuando el movimiento queda en `Sin fecha`. */
+  date: string
+  amount: number
+}
+
+/**
+ * Movimientos fechados que participan del saldo: abonos de los fletes activos y gastos reales de
+ * esos mismos fletes, con las mismas reglas de fecha y elegibilidad que la gráfica de gastos.
+ */
+function balanceMovementsOf(
+  trips: readonly Trip[],
+  expenses: readonly Expense[],
+): BalanceMovement[] {
+  const movements: BalanceMovement[] = []
+
+  for (const trip of trips) {
+    for (const advance of trip.advances) {
+      movements.push({
+        kind: 'advance',
+        date: advanceEffectiveDateOf(advance, trip),
+        amount: advance.amount ?? 0,
+      })
+    }
+  }
+
+  for (const expenseMovement of monthlyExpenseMovementsOf(trips, expenses)) {
+    movements.push({
+      kind: 'expense',
+      date: expenseMovement.date,
+      amount: expenseMovement.amount,
     })
   }
 
