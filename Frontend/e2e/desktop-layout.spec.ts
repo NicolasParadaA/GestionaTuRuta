@@ -3,12 +3,18 @@ import { boxOf } from './support'
 
 /**
  * Layout responsive del rediseño: en escritorio la navegación vive en la barra superior de 64 px
- * con los cuatro destinos, y el editor del flete usa la grilla de 12 columnas con Datos a la
+ * con los cinco destinos, y el editor del flete usa la grilla de 12 columnas con Datos a la
  * izquierda y el acordeón a la derecha. En móvil no hay barra global fija: cada pantalla usa su
  * encabezado y el editor conserva una sola columna.
  */
 
-const destinations = ['Menú inicio', 'Nuevo flete', 'Ver mis fletes', 'Ver mis gastos'] as const
+const destinations = [
+  'Menú inicio',
+  'Nuevo flete',
+  'Ver mis fletes',
+  'Ver mis gastos',
+  'Utilidad',
+] as const
 
 
 test('en escritorio la navegación vive en la barra superior y el editor se ve en dos columnas', async ({

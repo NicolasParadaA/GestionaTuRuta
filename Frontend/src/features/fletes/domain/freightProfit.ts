@@ -97,7 +97,7 @@ export type MonthlyProfitChart = {
   missingFreightTrips: number
 }
 
-const routeLabelOf = (trip: Pick<Trip, 'origin' | 'destination'>): string => {
+export const tripRouteLabelOf = (trip: Pick<Trip, 'origin' | 'destination'>): string => {
   if (trip.origin !== '' && trip.destination !== '') return `${trip.origin} → ${trip.destination}`
   if (trip.origin !== '') return trip.origin
   if (trip.destination !== '') return trip.destination
@@ -124,7 +124,7 @@ export function monthlyProfitChartOf(
       missingFreightTrips += 1
       continue
     }
-    bars.push({ tripId: trip.id, label: routeLabelOf(trip), utility })
+    bars.push({ tripId: trip.id, label: tripRouteLabelOf(trip), utility })
   }
 
   const total = bars.reduce((sum, bar) => sum + bar.utility, 0)

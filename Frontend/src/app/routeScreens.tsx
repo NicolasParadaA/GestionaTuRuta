@@ -5,6 +5,7 @@ import {
   loadNewTripScreen,
   loadTrashScreen,
   loadTripListScreen,
+  loadUtilityScreen,
 } from '../features/fletes'
 import { loadAdminUsersScreen, RequireAdmin } from '../features/users'
 import { LoadErrorState } from '../shared/ui/LoadErrorState'
@@ -43,6 +44,11 @@ const LazyTrashScreen = lazy(async () => {
 const LazyAdminUsersScreen = lazy(async () => {
   const { AdminUsersScreen } = await loadAdminUsersScreen()
   return { default: AdminUsersScreen }
+})
+
+const LazyUtilityScreen = lazy(async () => {
+  const { UtilityScreen } = await loadUtilityScreen()
+  return { default: UtilityScreen }
 })
 
 /** Respaldo accesible de una ruta perezosa, con el mismo margen que el contenido de las pantallas. */
@@ -133,6 +139,14 @@ export function TrashRoute() {
   return (
     <RouteFrame label="Cargando papelera">
       <LazyTrashScreen />
+    </RouteFrame>
+  )
+}
+
+export function UtilityRoute() {
+  return (
+    <RouteFrame label="Cargando utilidad">
+      <LazyUtilityScreen />
     </RouteFrame>
   )
 }
