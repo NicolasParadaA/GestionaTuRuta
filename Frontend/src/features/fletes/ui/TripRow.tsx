@@ -27,12 +27,13 @@ const INTERACTIVE_CARD_TARGET =
  * acción principal de la tarjeta (métricas o borrador) sobre el saldo y el resumen de combustible
  * en un área secundaria compacta, para conservar la funcionalidad previa sin alterar el diseño.
  *
- * La fila conserva el rol `listitem` y el título del recorrido es el enlace «Abrir flete ...» que
- * lleva al editor. El resumen de combustible es el mismo del editor (`TripFuelSummary`).
+ * La fila conserva el rol `listitem`; el título es la fecha y la guía, y el recorrido es el
+ * enlace «Abrir flete ...» que lleva al editor. El resumen de combustible es el mismo del editor
+ * (`TripFuelSummary`).
  *
  * El cuerpo de la card se contrae y despliega con `Accordion` controlado de PrimeReact: parte
- * contraído y el estado expandido lo posee la pantalla. El encabezado con el recorrido y el
- * estado queda siempre visible. Toda la tarjeta (fondo, encabezado y zonas no interactivas)
+ * contraído y el estado expandido lo posee la pantalla. El encabezado con la fecha, la guía, el
+ * recorrido y el estado queda siempre visible. Toda la tarjeta (fondo, encabezado y zonas no interactivas)
  * alterna el detalle con clic o toque; los enlaces, botones, campos y el encabezado nativo del
  * Accordion se ignoran para no duplicar el toggle ni interferir con su acción.
  */
@@ -98,16 +99,18 @@ export function TripRow({
       >
         <header className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-xs font-medium text-gray-500 tabular-nums">{meta}</span>
-            <h2 className="text-base font-semibold leading-snug text-gray-900">
+            <h2 className="text-base font-semibold leading-snug text-gray-900 tabular-nums wrap-break-word">
+              {meta}
+            </h2>
+            <h3 className="text-sm font-medium text-gray-600">
               <Link
                 to={editPath}
                 aria-label={`Abrir flete ${route}`}
-                className="inline-flex min-h-12 items-center rounded-md wrap-break-word transition-colors hover:text-blue-700"
+                className="inline-flex min-h-12 max-w-full items-center rounded-md wrap-anywhere transition-colors hover:text-blue-700"
               >
                 {route}
               </Link>
-            </h2>
+            </h3>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span

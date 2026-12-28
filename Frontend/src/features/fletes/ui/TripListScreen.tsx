@@ -29,8 +29,9 @@ import { countLabelOf } from './display'
  * separada en dos secciones: «Sin terminar» arriba y «Terminados» al final. Dentro de cada grupo
  * los fletes van de la fecha más reciente a la más antigua, con los sin fecha agrupados al final
  * bajo «Fecha por completar». Cada sección pagina de a 4 cards con su propio estado de página.
- * Todas las tarjetas parten contraídas; el estado expandido es local de la pantalla y los botones
- * superiores despliegan o contraen los fletes del filtro actual en ambas secciones y páginas.
+ * Todas las tarjetas parten contraídas; el estado expandido es local de la pantalla y un único
+ * botón superior de dos fases despliega o contrae los fletes del filtro actual en ambas secciones
+ * y páginas.
  *
  * En móvil muestra cabecera fija con volver, cantidad y chips de filtro, tarjetas apiladas y
  * acceso a la Papelera, sin pie fijo al pie. En escritorio el encabezado se alinea con la página
@@ -109,6 +110,12 @@ export function TripListScreen() {
       return next
     })
   }
+
+  // El botón de dos fases muestra «Contraer todo» solo cuando todos los fletes filtrados ya están
+  // desplegados; si alguno está contraído, ofrece «Desplegar todo».
+  const allFilteredTripsExpanded =
+    filteredTrips.length > 0 &&
+    filteredTrips.every((trip) => expandedTripIds.has(trip.id))
 
   /** Gastos agrupados por flete para no recorrer la lista completa en cada fila. */
   const expensesByTrip = useMemo(() => {
@@ -258,17 +265,20 @@ export function TripListScreen() {
             >
               <button
                 type="button"
-                onClick={expandFilteredTrips}
-                className="inline-flex min-h-12 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 transition-colors hover:bg-gray-50"
+                aria-expanded={allFilteredTripsExpanded}
+                onClick={
+                  allFilteredTripsExpanded ? collapseFilteredTrips : expandFilteredTrips
+                }
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border-0 bg-transparent px-2 py-2 text-xs font-medium text-gray-600 transition-colors hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2"
               >
-                Desplegar todo
-              </button>
-              <button
-                type="button"
-                onClick={collapseFilteredTrips}
-                className="inline-flex min-h-12 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-900 transition-colors hover:bg-gray-50"
-              >
-                Contraer todo
+                <i
+                  aria-hidden="true"
+                  className={cn(
+                    'pi',
+                    allFilteredTripsExpanded ? 'pi-chevron-down' : 'pi-chevron-right',
+                  )}
+                />
+                <span>{allFilteredTripsExpanded ? 'Contraer todo' : 'Desplegar todo'}</span>
               </button>
             </div>
             <div className="flex flex-col gap-6 lg:gap-8">

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '../fixtures'
+import { expect, test, type Locator, type Page } from '../fixtures'
 import {
   boxOf,
   expectMinTouchTarget,
@@ -55,6 +55,9 @@ const finishedSection = (page: Page) =>
 const routeHeadings = ['SinUno1 → Norte', 'SinUno2 → Norte', 'SinUno3 → Norte', 'SinUno4 → Norte']
 const finishedHeadings = ['FinUno1 → Sur', 'FinUno2 → Sur', 'FinUno3 → Sur', 'FinUno4 → Sur']
 
+const routeLinks = (articles: Locator) =>
+  articles.getByRole('link', { name: /^Abrir flete / })
+
 test('al cerrar un flete solo sube el siguiente de su columna y en móvil se conserva el orden', async ({
   page,
   request,
@@ -92,7 +95,7 @@ test('al cerrar un flete solo sube el siguiente de su columna y en móvil se con
   await expect.poll(positions).toEqual([first, second, third, fourth])
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(cards.locator('h2')).toHaveText(routeHeadings)
+  await expect(routeLinks(cards)).toHaveText(routeHeadings)
   const mobile = await positions()
   let previous = mobile[0]
   for (const card of mobile.slice(1)) {
@@ -147,8 +150,8 @@ test('cada sección muestra como máximo 4 cards por página y pagina de forma i
   await expect(finished.getByRole('listitem')).toHaveCount(4)
   await expect(finished.locator('article')).toHaveCount(4)
 
-  await expect(unfinished.locator('article h2')).toHaveText(routeHeadings)
-  await expect(finished.locator('article h2')).toHaveText(finishedHeadings)
+  await expect(routeLinks(unfinished.locator('article'))).toHaveText(routeHeadings)
+  await expect(routeLinks(finished.locator('article'))).toHaveText(finishedHeadings)
 
   const unfinishedPager = unfinished.getByRole('group', {
     name: 'Paginación de Sin terminar',
@@ -163,7 +166,7 @@ test('cada sección muestra como máximo 4 cards por página y pagina de forma i
 
   await unfinishedPager.getByRole('button', { name: 'Página siguiente' }).click()
   await expect(unfinished.getByRole('listitem')).toHaveCount(2)
-  await expect(unfinished.locator('article h2')).toHaveText([
+  await expect(routeLinks(unfinished.locator('article'))).toHaveText([
     'SinUno5 → Norte',
     'SinUno6 → Norte',
   ])
@@ -172,15 +175,15 @@ test('cada sección muestra como máximo 4 cards por página y pagina de forma i
     'true',
   )
   // La página de Terminados no cambia al paginar Sin terminar.
-  await expect(finished.locator('article h2')).toHaveText(finishedHeadings)
+  await expect(routeLinks(finished.locator('article'))).toHaveText(finishedHeadings)
 
   await finishedPager.getByRole('button', { name: 'Página siguiente' }).click()
   await expect(finished.getByRole('listitem')).toHaveCount(1)
-  await expect(finished.locator('article h2')).toHaveText(['FinUno5 → Sur'])
+  await expect(routeLinks(finished.locator('article'))).toHaveText(['FinUno5 → Sur'])
 
   await unfinishedPager.getByRole('button', { name: 'Página anterior' }).click()
   await expect(unfinished.getByRole('listitem')).toHaveCount(4)
-  await expect(unfinished.locator('article h2')).toHaveText(routeHeadings)
+  await expect(routeLinks(unfinished.locator('article'))).toHaveText(routeHeadings)
   await expect(unfinishedPager.getByRole('button', { name: 'Página 1' })).toHaveAttribute(
     'aria-current',
     'true',
@@ -204,7 +207,7 @@ test('el filtro reinicia la página de cada sección y al reducir la cantidad se
   )
   await expectMinTouchTarget(unfinishedPager.getByRole('button', { name: 'Página 1' }))
   await unfinishedPager.getByRole('button', { name: 'Página siguiente' }).click()
-  await expect(unfinished.locator('article h2')).toHaveText([
+  await expect(routeLinks(unfinished.locator('article'))).toHaveText([
     'SinUno5 → Norte',
     'SinUno6 → Norte',
   ])
@@ -213,7 +216,7 @@ test('el filtro reinicia la página de cada sección y al reducir la cantidad se
   const filters = page.getByRole('group', { name: 'Filtrar fletes' })
   await filters.getByRole('button', { name: 'En ruta', exact: true }).click()
   await expect(unfinished.getByRole('listitem')).toHaveCount(4)
-  await expect(unfinished.locator('article h2')).toHaveText(routeHeadings)
+  await expect(routeLinks(unfinished.locator('article'))).toHaveText(routeHeadings)
   await expect(unfinishedPager.getByRole('button', { name: 'Página 1' })).toHaveAttribute(
     'aria-current',
     'true',
@@ -228,7 +231,7 @@ test('el filtro reinicia la página de cada sección y al reducir la cantidad se
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Sí, eliminar flete', exact: true }).click()
   await expect(dialog).toBeHidden()
-  await expect(unfinished.locator('article h2')).toHaveText(['SinUno6 → Norte'])
+  await expect(routeLinks(unfinished.locator('article'))).toHaveText(['SinUno6 → Norte'])
 
   // Al quedar 4 fletes, la página 2 deja de existir y el paginador desaparece.
   const lastRow = mainRows(page).filter({ hasText: 'SinUno6 → Norte' })
@@ -238,7 +241,7 @@ test('el filtro reinicia la página de cada sección y al reducir la cantidad se
   await expect(lastDialog).toBeVisible()
   await lastDialog.getByRole('button', { name: 'Sí, eliminar flete', exact: true }).click()
   await expect(lastDialog).toBeHidden()
-  await expect(unfinished.locator('article h2')).toHaveText(routeHeadings)
+  await expect(routeLinks(unfinished.locator('article'))).toHaveText(routeHeadings)
   await expect(
     unfinished.getByRole('group', { name: 'Paginación de Sin terminar' }),
   ).toHaveCount(0)

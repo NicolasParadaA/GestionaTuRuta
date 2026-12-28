@@ -35,7 +35,7 @@ test('los fletes sin fecha van al final, bajo «Fecha por completar», sin fecha
   // presencia de los dos.
   await expect(trips).toContainText(['Mayo', 'Sin fecha'])
 
-  const heading = page.getByRole('heading', { name: 'Fecha por completar' })
+  const heading = page.getByRole('heading', { level: 3, name: 'Fecha por completar', exact: true })
   await expect(heading).toBeVisible()
 
   // El tramo final es la lista que el encabezado rotula, y contiene solo al flete sin fecha.
@@ -70,5 +70,5 @@ test('sin fletes sin fecha no aparece el encabezado', async ({ page, request }) 
   await page.goto('/fletes')
 
   await expect(page.getByRole('listitem')).toHaveCount(1)
-  await expect(page.getByRole('heading', { name: 'Fecha por completar' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 3, name: 'Fecha por completar', exact: true })).toHaveCount(0)
 })

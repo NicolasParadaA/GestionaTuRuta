@@ -128,11 +128,12 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   pagination returning to the top of the screen, filter reset/count clamp, default-collapsed
   controlled Accordion with explicit open to inspect details, independent desktop columns with
   linear mobile order, 48 px targets, and PrimeReact Divider visible in each section), and
-  `collapse-controls.spec.ts` (S11: all cards start collapsed with no persisted state, card
-  click/tap opens and closes details on desktop and mobile, top «Desplegar todo» / «Contraer todo»
-  apply to the filtered trips across both sections and pages without overriding per-card state,
-  native Accordion Enter/Space with visible focus and `article` semantics, independent links and
-  delete without double toggles, and no bulk controls in empty, filtered-empty, loading or error
+  `collapse-controls.spec.ts` (S11/S12: all cards start collapsed with no persisted state, card
+  click/tap opens and closes details on desktop and mobile, one two-phase button shows right
+  chevron + «Desplegar todo» or down chevron + «Contraer todo» with `aria-expanded` derived from
+  the filtered trips across both sections and pages, preserves out-of-filter per-card state,
+  native button/Accordion Enter/Space with visible focus and 48 px target, independent links and
+  delete without double toggles, and no bulk control in empty, filtered-empty, loading or error
   states).
 - **Fuel, advances and trip expenses**: `fuel/` splits CRUD, payment method draft/terminate
   rules with historical missing-data warnings, efficiency UI, liters precision and validation

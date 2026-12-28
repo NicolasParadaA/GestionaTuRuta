@@ -142,7 +142,7 @@ La API expone `PUT /trips/:id/finished` con `{ "finished": boolean }` y, mientra
 
 ### Lista «Mis fletes»
 
-«Mis fletes» separa «Sin terminar» y «Terminados» en dos columnas independientes en escritorio (orden lineal en móvil), con 4 cards por página, paginador propio por sección y un `Divider` de PrimeReact. Todas las tarjetas parten contraídas; el detalle se abre o cierra con clic o toque en la tarjeta o con el encabezado nativo del `Accordion` (Enter/Espacio), y los botones superiores «Desplegar todo» / «Contraer todo» actúan sobre los fletes del filtro actual en ambas secciones y páginas. El estado expandido vive solo en la pantalla y no se persiste; los enlaces, botones y campos internos conservan su acción sin duplicar el toggle.
+«Mis fletes» separa «Sin terminar» y «Terminados» en dos columnas independientes en escritorio (orden lineal en móvil), con 4 cards por página, paginador propio por sección y un `Divider` de PrimeReact. Todas las tarjetas parten contraídas; el detalle se abre o cierra con clic o toque en la tarjeta o con el encabezado nativo del `Accordion` (Enter/Espacio), y un único botón superior de dos fases actúa sobre los fletes del filtro actual en ambas secciones y páginas: muestra chevron a la derecha y «Desplegar todo» con `aria-expanded="false"` si alguno está contraído, o chevron hacia abajo y «Contraer todo» con `aria-expanded="true"` cuando todos están desplegados. El estado expandido vive solo en la pantalla y no se persiste; los enlaces, botones y campos internos conservan su acción sin duplicar el toggle.
 
 ### Papelera y retención de 30 días
 

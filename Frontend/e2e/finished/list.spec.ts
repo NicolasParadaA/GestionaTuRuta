@@ -134,14 +134,12 @@ test('Mis fletes separa Sin terminar arriba y Terminados al final con orden por 
     finished.getByRole('heading', { level: 2, name: 'Terminados', exact: true }),
   ).toBeVisible()
 
-  await expect(unfinished.locator('article h2')).toHaveText([
-    'SinTerminarReciente → Norte',
-    'SinTerminarAntiguo → Norte',
-  ])
-  await expect(finished.locator('article h2')).toHaveText([
-    'TerminadoReciente → Sur',
-    'TerminadoAntiguo → Sur',
-  ])
+  await expect(
+    unfinished.locator('article').getByRole('link', { name: /^Abrir flete / }),
+  ).toHaveText(['SinTerminarReciente → Norte', 'SinTerminarAntiguo → Norte'])
+  await expect(
+    finished.locator('article').getByRole('link', { name: /^Abrir flete / }),
+  ).toHaveText(['TerminadoReciente → Sur', 'TerminadoAntiguo → Sur'])
 
   const [unfinishedBox, finishedBox] = await Promise.all([
     unfinished.boundingBox(),
