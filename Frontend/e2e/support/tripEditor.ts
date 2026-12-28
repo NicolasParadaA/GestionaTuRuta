@@ -10,30 +10,34 @@ export type FuelLoadFields = {
   paymentMethod?: 'Efectivo' | 'Shell' | 'Copec'
 }
 
-export type TripEditorTab =
+export type TripEditorStep =
   | 'Datos del flete'
   | 'Combustible y odómetro'
   | 'Gastos del flete'
   | 'Abonos del flete'
 
-/** Selecciona una pestaña del editor de flete y espera a que quede activa. */
-export async function selectTripTab(page: Page, tab: TripEditorTab): Promise<void> {
-  const control = page.getByRole('tab', { name: tab, exact: true })
+/** Selecciona un paso del slider del editor de flete y espera a que quede activo. */
+export async function selectTripStep(page: Page, step: TripEditorStep): Promise<void> {
+  const control = page.getByRole('button', { name: step, exact: true })
   await control.click()
-  await expect(control).toHaveAttribute('aria-selected', 'true')
+  await expect(control).toHaveAttribute('aria-current', 'step')
+  await expect(page.getByRole('region', { name: step, exact: true })).toBeVisible()
 }
 
-const actionTabs: Record<string, TripEditorTab> = {
+/** Alias de compatibilidad para los specs previos que aún llaman «pestaña» al paso. */
+export const selectTripTab = selectTripStep
+
+const actionSteps: Record<string, TripEditorStep> = {
   '+ Carga': 'Combustible y odómetro',
   '+ Gasto': 'Gastos del flete',
   '+ Abono': 'Abonos del flete',
 }
 
-/** Selecciona la pestaña que contiene la sección que antes se expandía desde el acordeón. */
+/** Selecciona el paso que contiene la sección que antes se expandía desde el acordeón. */
 export async function expandSection(page: Page, action: string): Promise<void> {
-  await page.getByRole('tablist', { name: 'Secciones del flete' }).waitFor()
-  const tab = actionTabs[action]
-  if (tab !== undefined) await selectTripTab(page, tab)
+  await page.getByRole('group', { name: 'Secciones del flete' }).waitFor()
+  const step = actionSteps[action]
+  if (step !== undefined) await selectTripStep(page, step)
 }
 
 export async function expandFuel(page: Page): Promise<void> {

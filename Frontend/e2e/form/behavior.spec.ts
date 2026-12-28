@@ -3,46 +3,47 @@ import {
   installClock,
   seedApiTripsWithExpenses,
   seedTrip,
-  selectTripTab,
+  selectTripStep,
 } from '../support'
 
 /**
- * T6 — shell del formulario Nuevo/Editar flete: comportamiento (S5, S6, S9, S10).
+ * T6 — shell del formulario Nuevo/Editar flete: comportamiento (S5, S6, S9, S10; S1).
  *
- * Cubre la transición «Paso 1 de 4» → «Completado» al escribir contenido en las tres secciones,
+ * Cubre la transición a «Completado» al escribir contenido en las tres secciones de registros,
  * las etiquetas y placeholders exactos de Datos del flete conservando el guardado, el badge
- * derivado y las pestañas activas al editar, y la conservación de los odómetros y el foco de la
- * fila activa al pasar a registros.
+ * derivado sin enlaces de fletes en la navegación al editar, y la conservación de los odómetros
+ * y el foco de la fila activa al pasar a registros.
  *
  * El reloj se fija en diciembre de 2026 para que cualquier fecha o estado derivado sea estable.
  */
 
 const main = (page: Page) => page.getByRole('main')
 
-test('al escribir contenido en las tres pestañas de registros pasa de «Paso 1 de 4» a «Completado»', async ({
+test('al escribir contenido en las tres secciones de registros Datos del flete pasa a «Completado»', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await installClock(page)
   await page.goto('/fletes/nuevo')
 
-  await selectTripTab(page, 'Combustible y odómetro')
+  await selectTripStep(page, 'Combustible y odómetro')
   await main(page)
     .getByRole('group', { name: 'Carga 1', exact: true })
     .getByLabel('Litros', { exact: true })
     .fill('80')
 
-  await selectTripTab(page, 'Gastos del flete')
+  await selectTripStep(page, 'Gastos del flete')
   const gasto = main(page).getByRole('group', { name: 'Gasto 1', exact: true })
   await gasto.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje')
 
-  await selectTripTab(page, 'Abonos del flete')
+  await selectTripStep(page, 'Abonos del flete')
   const abono = main(page).getByRole('group', { name: 'Abono 1', exact: true })
   await abono.getByLabel('Concepto del abono', { exact: true }).fill('Abono')
 
-  await selectTripTab(page, 'Datos del flete')
+  await selectTripStep(page, 'Datos del flete')
   await expect(main(page).getByText('Completado', { exact: true })).toBeVisible()
-  await expect(main(page).getByText('Paso 1 de 4', { exact: true })).toHaveCount(0)
+  // El indicador del slider sigue mostrando el paso actual; «Completado» vive en Datos.
+  await expect(main(page).getByText('Paso 1 de 4', { exact: true })).toHaveCount(1)
 })
 
 test('Datos del flete muestra las etiquetas y placeholders exactos y conserva el guardado', async ({
@@ -82,7 +83,7 @@ test('Datos del flete muestra las etiquetas y placeholders exactos y conserva el
   await expect(trip).toContainText('15-12-2026')
 })
 
-test('al editar el badge se deriva del flete y «Ver mis fletes» queda activa', async ({
+test('al editar el badge se deriva del flete, no hay enlaces de fletes en la navegación y queda el volver', async ({
   page,
   request,
 }) => {
@@ -114,12 +115,10 @@ test('al editar el badge se deriva del flete y «Ver mis fletes» queda activa',
     }),
   ).toHaveCount(0)
 
-  const tabs = main(page).getByRole('navigation', { name: 'Navegación principal' })
-  const newTab = tabs.getByRole('link', { name: 'Nuevo flete', exact: true })
-  const listTab = tabs.getByRole('link', { name: 'Ver mis fletes', exact: true })
-  await expect(listTab).toHaveAttribute('aria-current', 'page')
-  await expect(listTab).toHaveClass(/bg-blue-600/)
-  expect(await newTab.getAttribute('aria-current')).toBeNull()
+  await expect(page.getByRole('link', { name: 'Nuevo flete', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Ver mis fletes', exact: true })).toHaveCount(0)
+  await expect(main(page).getByRole('navigation')).toHaveCount(0)
+  await expect(main(page).getByRole('button', { name: 'Volver atrás' })).toBeVisible()
 
   await page.goto('/fletes/completado/editar')
   await expect(main(page).getByText('Completado', { exact: true })).toBeVisible()
@@ -133,7 +132,7 @@ test('al pasar a Combustible se conservan los odómetros escritos y el foco de l
   await installClock(page)
   await page.goto('/fletes/nuevo')
 
-  await selectTripTab(page, 'Combustible y odómetro')
+  await selectTripStep(page, 'Combustible y odómetro')
 
   const startOdometer = page.getByLabel('Odómetro inicial (km)', { exact: true })
   const endOdometer = page.getByLabel('Odómetro final (km)', { exact: true })

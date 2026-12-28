@@ -15,7 +15,6 @@ import {
  */
 
 const main = (page: Page) => page.getByRole('main')
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navegación principal' })
 
 const tripId = 'flete-por-terminar'
 
@@ -150,7 +149,7 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
   expect(await rejectedExpenses.json()).toEqual({ error: { message: 'Trip is finished' } })
 
   // La lista lee la caché actualizada y muestra el flete en verde, sin «Seguir editando».
-  await nav(page).getByRole('link', { name: 'Ver mis fletes' }).click()
+  await main(page).getByRole('button', { name: 'Volver atrás' }).click()
   await expect(page).toHaveURL('/fletes')
   const finishedRow = page.getByRole('listitem').filter({ hasText: 'Maipú → Rancagua' })
   await expect(finishedRow.getByText('Terminado', { exact: true })).toBeVisible()

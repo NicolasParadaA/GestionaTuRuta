@@ -168,7 +168,11 @@ test('restaurar un flete desde la papelera lo devuelve a Mis fletes y a Mis gast
   await expect(page.getByText('La papelera está vacía', { exact: true })).toBeVisible()
 
   const nav = page.getByRole('navigation', { name: 'Navegación principal' })
-  await nav.getByRole('link', { name: 'Ver mis fletes' }).click()
+  await nav.getByRole('link', { name: 'Menú inicio' }).click()
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Ver mis fletes', exact: true })
+    .click()
   await expect(page).toHaveURL('/fletes')
   await expect(mainRows(page).filter({ hasText: 'Maipú → Rancagua' })).toHaveCount(1)
 
