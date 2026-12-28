@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **214 tests across 57 spec files**. Pure domain rules live separately
+The E2E suite currently has **218 tests across 58 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -141,6 +141,10 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   layout and current-month balance) and `expense-chart.spec.ts` (S12: Home current-month expense
   chart with fuel by method including `Falta especificar`, `Peajes`, `Otros` and month total;
   previous-month and undated exclusions, explicit empty state, and mobile/desktop visibility);
+  `utility.spec.ts` (S13: Home/nav access to `/utilidad`, default current month, monthly summary
+  and per-trip detail, pending trips excluded from totals with the red alert, expense grouping by
+  delivery date across months, `Sin fecha`, month switching, empty month, mobile/desktop layout
+  and admin ownership isolation);
   `form/behavior.spec.ts` (step transition, labels/placeholders,
   derived badge, odometers/focus) and `form/layout.spec.ts` (mobile/desktop shell, 48 px, accordion
   and desktop layout); `records/behavior.spec.ts` (totals, readonly dates, edit/delete condensed
