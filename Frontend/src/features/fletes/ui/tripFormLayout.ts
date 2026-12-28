@@ -66,9 +66,6 @@ export function tripFormSectionContentOf({
   }
 }
 
-/** Si alguna de las tres secciones tiene contenido. */
-export const hasAnyTripRecord = (content: TripFormSectionContent): boolean =>
-  tripFormSectionKeys.some((key) => content[key])
 
 /** Si las tres secciones tienen contenido. */
 export const allTripSectionsComplete = (content: TripFormSectionContent): boolean =>
@@ -84,31 +81,3 @@ export const tripFormSectionMeta: Record<TripFormSectionKey, { title: string; ic
   expenses: { title: 'Gastos del flete', icon: 'pi-receipt' },
   advances: { title: 'Abonos', icon: 'pi-wallet' },
 }
-
-/** Las filas del acordeón colapsado «Por completar cuando puedas». */
-export const tripFormCollapsedRows = [
-  {
-    key: 'fuel',
-    ...tripFormSectionMeta.fuel,
-    subtitle: 'Sin cargas anotadas',
-    action: '+ Carga',
-  },
-  {
-    key: 'expenses',
-    ...tripFormSectionMeta.expenses,
-    subtitle: 'Peajes y otros',
-    action: '+ Gasto',
-  },
-  {
-    key: 'advances',
-    ...tripFormSectionMeta.advances,
-    subtitle: 'Plata recibida de la empresa',
-    action: '+ Abono',
-  },
-] as const satisfies readonly {
-  key: TripFormSectionKey
-  title: string
-  subtitle: string
-  action: string
-  icon: string
-}[]

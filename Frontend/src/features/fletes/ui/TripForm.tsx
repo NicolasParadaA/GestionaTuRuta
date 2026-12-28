@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Spinner } from '../../../shared/ui/LoadingSpinner'
 import { formatDecimal, formatMoney, formatWeightInput } from '../../../shared/lib/number'
 import { cn } from '../../../shared/lib/utils'
@@ -21,10 +21,17 @@ import type { Trip } from '../domain/trip'
 import { advanceTotalOf, expenseTotalOf, fuelTotalOf } from '../domain/tripMetrics'
 import { readWeightInput } from '../domain/tripWeight'
 import { hasDeliveryDate, missingTripFieldsOf, tripWarningsOf } from '../domain/tripAlerts'
+import {
+  firstFinishTripBlockerFieldOf,
+  firstInvalidTripFieldOf,
+  tripFormTabs,
+  type TripFormTabKey,
+} from '../domain/tripFormTabs'
 import { tripStatusLabels, tripStatusOf, type TripStatus } from '../domain/tripStatus'
 import { actionMessages } from '../data/actionErrors'
 import { BackButton } from '../../../shared/ui/BackButton'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
+import { TabList, TabPanel } from '../../../shared/ui/Tabs'
 import { FletesSectionTabs } from './FletesSectionTabs'
 import { TripAdvances } from './TripAdvances'
 import { TripDataFields } from './TripDataFields'
@@ -38,8 +45,6 @@ import { tripStatusBadgeClass } from './display'
 import { newAdvance, newExpense, newFuelLoad } from './formDrafts'
 import { readTrip, type TextField } from './tripFormModel'
 import {
-  hasAnyTripRecord,
-  tripFormCollapsedRows,
   tripFormSectionContentOf,
   tripFormSectionMeta,
   tripFormStepLabelOf,
@@ -60,10 +65,11 @@ const NEGATIVE_FREIGHT_VALUE_MESSAGE = 'El valor del flete no puede ser negativo
  * El formulario del flete (P1a, P1b, P6a): los mismos nueve campos sirven para anotar un flete
  * nuevo y para volver a abrir uno ya guardado.
  *
- * Shell del rediseño (T5): cabecera fija móvil con volver, badge de estado, subtítulo y pestañas
- * locales; acción fija «Guardar avance» en móvil; en escritorio grilla de 12 columnas con Datos
- * a la izquierda y, según haya registros o no, el acordeón colapsado o las tarjetas de secciones.
- * El estado derivado del flete y el rótulo de avance usan los helpers de dominio de T1.
+ * Shell del rediseño (T15): cabecera fija móvil con volver, badge de estado y pestañas locales;
+ * cuatro pestañas «Datos del flete», «Combustible y odómetro», «Gastos del flete» y «Abonos del
+ * flete» con un solo panel visible y todos los paneles montados; acciones persistentes de
+ * guardado y término en la cabecera de escritorio y en el pie fijo móvil. El estado derivado del
+ * flete y el rótulo de avance usan los helpers de dominio de T1.
  *
  * `trip` es el flete abierto o `null` en un alta; `expenses` son los gastos guardados de ese
  * flete, ya filtrados por su `tripId`. Al guardar, un alta usa una identidad generada **una sola
@@ -150,7 +156,18 @@ export function TripForm({
     savedExpenses.length > 0 ? [...savedExpenses] : [newExpense(trip?.id ?? '')],
   )
 
-  const [expandedSections, setExpandedSections] = useState<TripFormSectionKey[]>([])
+  const [activeTab, setActiveTab] = useState<TripFormTabKey>('data')
+  const [focusRequest, setFocusRequest] = useState(0)
+  const focusTargetRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (focusRequest === 0) return
+    const targetId = focusTargetRef.current
+    focusTargetRef.current = null
+    if (targetId === null) return
+    const element = document.getElementById(targetId)
+    if (element instanceof HTMLElement) element.focus()
+  }, [focusRequest, activeTab])
 
   const saved = (field: TextField): string => (trip === null ? '' : trip[field])
 
@@ -181,7 +198,6 @@ export function TripForm({
   const currentFreightValue = freightValueOfInput(freightValueText)
 
   const sectionContent = tripFormSectionContentOf({ fuelLoads, expenses, advances })
-  const hasRecords = hasAnyTripRecord(sectionContent)
   const stepLabel = tripFormStepLabelOf(sectionContent)
   const status: TripStatus = trip === null ? 'draft' : tripStatusOf(trip)
   const title = editing ? 'Editar flete' : 'Nuevo flete'
@@ -243,11 +259,33 @@ export function TripForm({
     freightValueBlockMessage() ??
     fuelLoadsBlockMessage()
 
-  const expandSection = (key: TripFormSectionKey) => {
-    if (readOnly) return
-    setExpandedSections((previous) =>
-      previous.includes(key) ? previous : [...previous, key],
-    )
+  const finishBlockerTarget = () => {
+    const currentLoads = fuelLoads.filter(isContentfulFuelLoad)
+    const missingMethodIds = currentLoads
+      .filter((load) => !hasFuelPaymentMethod(load))
+      .map((load) => load.id)
+    const savedLoads = trip === null ? [] : trip.fuelLoads.filter(isContentfulFuelLoad)
+    const unsavedMethodIds =
+      trip === null
+        ? []
+        : currentLoads
+            .filter((load) => {
+              const savedLoad = savedLoads.find((candidate) => candidate.id === load.id)
+              return (
+                savedLoad === undefined ||
+                !hasFuelPaymentMethod(savedLoad) ||
+                savedLoad.paymentMethod !== load.paymentMethod
+              )
+            })
+            .map((load) => load.id)
+    return firstFinishTripBlockerFieldOf({
+      deliveryDateBlocked: deliveryDateBlockMessage() !== null,
+      freightValueBlocked: freightValueBlockMessage() !== null,
+      paymentMethodLoadIds: [
+        ...missingMethodIds,
+        ...unsavedMethodIds.filter((id) => !missingMethodIds.includes(id)),
+      ],
+    })
   }
 
   /** Confirma terminar o reabrir: solo cierra el diálogo cuando la API responde bien. */
@@ -258,6 +296,8 @@ export function TripForm({
     if (nextFinished) {
       const blocked = finishBlockMessage()
       if (blocked !== null) {
+        const target = finishBlockerTarget()
+        if (target !== null) setActiveTab(target.tab)
         setErrorMessage(blocked)
         return
       }
@@ -376,13 +416,6 @@ export function TripForm({
     )
   }
 
-  const unexpandedRows = tripFormCollapsedRows.filter(
-    (row) => !expandedSections.includes(row.key),
-  )
-
-  const sectionVisible = (key: TripFormSectionKey) =>
-    hasRecords || expandedSections.includes(key)
-
   return (
     <section aria-label={title}>
       <form
@@ -392,16 +425,24 @@ export function TripForm({
           event.preventDefault()
           if (readOnly) return
           setErrorMessage(null)
-          if (weightError !== null) {
-            setErrorMessage('Revisa el peso: debe ser un número no negativo.')
-            return
-          }
-          if (freightError !== null) {
-            setErrorMessage('Revisa el valor del flete: debe ser un número no negativo.')
-            return
-          }
-          if (Object.keys(fuelLitersErrors).length > 0) {
-            setErrorMessage('Revisa los litros de las cargas: deben ser números no negativos.')
+          const invalidTarget = firstInvalidTripFieldOf({
+            freightInvalid: freightError !== null,
+            weightInvalid: weightError !== null,
+            fuelLitersInvalidIds: fuelLoads
+              .filter((load) => fuelLitersErrors[load.id] !== undefined)
+              .map((load) => load.id),
+          })
+          if (invalidTarget !== null) {
+            setActiveTab(invalidTarget.tab)
+            focusTargetRef.current = invalidTarget.elementId
+            setFocusRequest((previous) => previous + 1)
+            if (invalidTarget.elementId === 'freightValue') {
+              setErrorMessage('Revisa el valor del flete: debe ser un número no negativo.')
+            } else if (invalidTarget.elementId === 'weight') {
+              setErrorMessage('Revisa el peso: debe ser un número no negativo.')
+            } else {
+              setErrorMessage('Revisa los litros de las cargas: deben ser números no negativos.')
+            }
             return
           }
           const form = event.currentTarget
@@ -452,7 +493,7 @@ export function TripForm({
           </div>
 
           <div className="hidden items-center gap-2 lg:flex">
-            {hasRecords && !readOnly && (
+            {!readOnly && (
               <button
                 type="submit"
                 className={primaryButtonClass}
@@ -485,117 +526,70 @@ export function TripForm({
         )}
 
         <div className="px-4 pb-28 pt-4 lg:px-0 lg:pb-0 lg:py-0">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
-            <TripFormSection
-              title="Datos del flete"
-              meta={
-                <span
-                  className={cn(
-                    'text-xs font-medium',
-                    stepLabel === 'Completado' ? 'text-blue-700' : 'text-gray-500',
-                  )}
-                >
-                  {stepLabel}
-                </span>
-              }
-              className={hasRecords ? 'lg:col-span-6' : 'lg:col-span-7'}
-            >
-              <TripDataFields
-                date={date}
-                onDateChange={setDate}
-                deliveryDate={deliveryDate}
-                onDeliveryDateChange={setDeliveryDate}
-                freightValue={freightValueText}
-                onFreightValueChange={changeFreightValue}
-                freightError={freightError}
-                saved={saved}
-                weight={weightText}
-                onWeightChange={changeWeight}
-                weightError={weightError}
-                readOnly={readOnly}
-              />
-              <TripProfitBreakdown
-                freightValue={currentFreightValue}
-                realExpenses={realExpensesOf(trip?.id ?? '', fuelLoads, expenses)}
-                className="mt-3"
-              />
-            </TripFormSection>
+          <div className="grid min-w-0 gap-4">
+            <TabList
+              items={tripFormTabs}
+              activeId={activeTab}
+              onChange={setActiveTab}
+              ariaLabel="Secciones del flete"
+              idPrefix="trip-editor"
+            />
 
-            <aside
-              className={cn(
-                'flex min-w-0 flex-col gap-4',
-                hasRecords ? 'lg:col-span-6' : 'lg:col-span-5',
-              )}
-              aria-label={hasRecords ? 'Registros del flete' : 'Otras secciones por completar'}
-            >
-              <h2
-                className={cn(
-                  'text-base font-semibold text-gray-900',
-                  hasRecords && 'lg:hidden',
-                )}
+            <TabPanel idPrefix="trip-editor" id="data" active={activeTab === 'data'}>
+              <TripFormSection
+                title="Datos del flete"
+                meta={
+                  <span
+                    className={cn(
+                      'text-xs font-medium',
+                      stepLabel === 'Completado' ? 'text-blue-700' : 'text-gray-500',
+                    )}
+                  >
+                    {stepLabel}
+                  </span>
+                }
               >
-                {hasRecords ? 'Registros del flete' : 'Por completar cuando puedas'}
-              </h2>
+                <TripDataFields
+                  date={date}
+                  onDateChange={setDate}
+                  deliveryDate={deliveryDate}
+                  onDeliveryDateChange={setDeliveryDate}
+                  freightValue={freightValueText}
+                  onFreightValueChange={changeFreightValue}
+                  freightError={freightError}
+                  saved={saved}
+                  weight={weightText}
+                  onWeightChange={changeWeight}
+                  weightError={weightError}
+                  readOnly={readOnly}
+                />
+                <TripProfitBreakdown
+                  freightValue={currentFreightValue}
+                  realExpenses={realExpensesOf(trip?.id ?? '', fuelLoads, expenses)}
+                  className="mt-3"
+                />
+              </TripFormSection>
+            </TabPanel>
 
-              <div
-                className={cn(
-                  'grid grid-cols-1 gap-4',
-                  hasRecords && 'lg:grid-cols-2 lg:items-stretch lg:gap-6',
-                )}
-              >
-                <div className={cn('min-w-0', hasRecords && 'lg:col-span-2')}>
-                  {sectionVisible('fuel') && renderSection('fuel')}
-                </div>
-                <div className="min-w-0">{sectionVisible('expenses') && renderSection('expenses')}</div>
-                <div className="min-w-0">{sectionVisible('advances') && renderSection('advances')}</div>
-              </div>
+            <TabPanel idPrefix="trip-editor" id="fuel" active={activeTab === 'fuel'}>
+              {renderSection('fuel')}
+            </TabPanel>
 
-              {!hasRecords && unexpandedRows.length > 0 && (
-                <div className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
-                  {unexpandedRows.map((row) => (
-                    <div
-                      key={row.key}
-                      className="flex min-h-16 items-center justify-between gap-3 px-4 py-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <i
-                          aria-hidden="true"
-                          className={cn('pi shrink-0 text-blue-700', row.icon)}
-                        />
-                        <div className="flex min-w-0 flex-col">
-                          <span className="text-sm font-semibold text-gray-900">
-                            {row.title}
-                          </span>
-                          <span className="text-xs font-medium text-gray-600">
-                            {row.subtitle}
-                          </span>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={readOnly}
-                        onClick={() => expandSection(row.key)}
-                        className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-md border border-gray-300 px-3 text-xs font-medium text-blue-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-10"
-                      >
-                        {row.action}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <TabPanel
+              idPrefix="trip-editor"
+              id="expenses"
+              active={activeTab === 'expenses'}
+            >
+              {renderSection('expenses')}
+            </TabPanel>
 
-              {!hasRecords && !readOnly && (
-                <button
-                  type="submit"
-                  className={cn(primaryButtonClass, 'hidden w-full lg:inline-flex')}
-                  disabled={saving}
-                  aria-busy={saving || undefined}
-                >
-                  {saving && <Spinner className="text-base" />}
-                  Guardar avance
-                </button>
-              )}
-            </aside>
+            <TabPanel
+              idPrefix="trip-editor"
+              id="advances"
+              active={activeTab === 'advances'}
+            >
+              {renderSection('advances')}
+            </TabPanel>
           </div>
         </div>
 
