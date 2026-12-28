@@ -26,6 +26,13 @@ export type Trip = {
   date: string
   /** Fecha de entrega real `YYYY-MM-DD`, o `null` mientras falte; no tiene relación con `date`. */
   deliveryDate: string | null
+  /**
+   * Valor del flete en CLP, o `null` mientras falte (también en fletes históricos).
+   *
+   * Se guarda como número o `null`, igual que el peso; para terminar un flete debe ser mayor a
+   * cero, pero un borrador puede guardarlo vacío o en cero.
+   */
+  freightValue: number | null
   guide: string
   origin: string
   destination: string

@@ -1,0 +1,175 @@
+import { deepStrictEqual, strictEqual } from 'node:assert'
+import { test } from 'node:test'
+import { normalizeExpenseCategory } from '../../src/features/fletes/domain/expense'
+import {
+  freightProfitLabels,
+  freightProfitOf,
+  freightValuePrompt,
+  hasFreightValue,
+  monthlyProfitChartOf,
+  readFreightValueInput,
+  tripRealExpensesOf,
+  tripUtilityOf,
+} from '../../src/features/fletes/domain/freightProfit'
+import { canFinishTrip, missingTripFieldsOf } from '../../src/features/fletes/domain/tripAlerts'
+import {
+  sampleAdvance,
+  sampleExpense,
+  sampleFuelLoad,
+  sampleTrip,
+} from './fixtures'
+
+const december = new Date(2026, 11, 15, 12, 0, 0)
+
+test('los rótulos y el prompt de S9 son los textos exactos aprobados', () => {
+  deepStrictEqual(freightProfitLabels, {
+    freightValue: 'Valor del flete',
+    ramplaRent: 'Arriendo de rampla (13%)',
+    commission: 'Comisión (10%)',
+    result: 'Resultado',
+    utility: 'Utilidad',
+  })
+  strictEqual(freightValuePrompt, 'Ingrese valor del flete')
+})
+
+test('freightProfitOf aplica el 13% de rampla y luego el 10% de comisión con redondeo CLP', () => {
+  deepStrictEqual(freightProfitOf(1000000), {
+    freightValue: 1000000,
+    ramplaRent: 130000,
+    commission: 87000,
+    result: 783000,
+  })
+  deepStrictEqual(freightProfitOf(999), {
+    freightValue: 999,
+    ramplaRent: 130,
+    commission: 87,
+    result: 782,
+  })
+})
+
+test('un valor del flete ausente, cero o negativo no participa del desglose', () => {
+  strictEqual(hasFreightValue(null), false)
+  strictEqual(hasFreightValue(undefined), false)
+  strictEqual(hasFreightValue(0), false)
+  strictEqual(hasFreightValue(-1), false)
+  strictEqual(hasFreightValue(Number.NaN), false)
+  strictEqual(hasFreightValue(1), true)
+  strictEqual(freightProfitOf(null), null)
+  strictEqual(freightProfitOf(0), null)
+  strictEqual(freightProfitOf(-100), null)
+})
+
+test('tripUtilityOf resta cargas y gastos no combustibles del flete, pero no resta abonos', () => {
+  const trip = sampleTrip({
+    id: 'flete-utilidad',
+    freightValue: 1000000,
+    fuelLoads: [sampleFuelLoad({ id: 'carga-1', amount: 80000, paymentMethod: 'cash' })],
+    advances: [sampleAdvance({ id: 'abono-1', amount: 100000 })],
+  })
+  const expenses = [
+    sampleExpense({ id: 'peaje', tripId: 'flete-utilidad', amount: 15000, category: 'toll' }),
+    sampleExpense({ id: 'otro', tripId: 'flete-utilidad', amount: 5000, category: 'other' }),
+    sampleExpense({
+      id: 'legado-combustible',
+      tripId: 'flete-utilidad',
+      amount: 99999,
+      category: normalizeExpenseCategory('fuel'),
+    }),
+    sampleExpense({ id: 'ajeno', tripId: 'otro-flete', amount: 77777, category: 'other' }),
+  ]
+
+  strictEqual(tripRealExpensesOf(trip, expenses), 100000)
+  strictEqual(tripUtilityOf(trip, expenses), 683000)
+
+  const example = sampleTrip({
+    id: 'flete-ejemplo',
+    freightValue: 1000000,
+    fuelLoads: [sampleFuelLoad({ id: 'carga-1', amount: 80000 })],
+    advances: [sampleAdvance({ id: 'abono-1', amount: 100000 })],
+  })
+  strictEqual(tripUtilityOf(example, []), 703000)
+  strictEqual(tripUtilityOf(sampleTrip({ id: 'sin-valor', freightValue: null }), []), null)
+})
+
+test('la alerta de valor del flete usa Falta especificar y bloquea terminar sin valor positivo', () => {
+  for (const freightValue of [null, 0, -5]) {
+    const missing = missingTripFieldsOf({
+      deliveryDate: '2026-12-16',
+      freightValue,
+    })
+    deepStrictEqual(missing, [
+      { key: 'freightValue', label: 'Valor del flete', value: 'Falta especificar' },
+    ])
+    strictEqual(canFinishTrip({ deliveryDate: '2026-12-16', freightValue }), false)
+  }
+
+  const complete = sampleTrip({
+    deliveryDate: '2026-12-16',
+    freightValue: 1000000,
+  })
+  deepStrictEqual(missingTripFieldsOf(complete), [])
+  strictEqual(canFinishTrip(complete), true)
+})
+
+test('readFreightValueInput clasifica vacío, válido, inválido y negativo en es-CL', () => {
+  deepStrictEqual(readFreightValueInput(''), { status: 'empty' })
+  deepStrictEqual(readFreightValueInput('1.000.000'), { status: 'valid', value: 1000000 })
+  deepStrictEqual(readFreightValueInput('0'), { status: 'valid', value: 0 })
+  deepStrictEqual(readFreightValueInput('-100'), { status: 'negative' })
+  deepStrictEqual(readFreightValueInput('abc'), { status: 'invalid' })
+})
+
+test('monthlyProfitChartOf agrupa por fecha de entrega del mes y excluye valores faltantes', () => {
+  const trips = [
+    sampleTrip({
+      id: 'diciembre-a',
+      deliveryDate: '2026-12-10',
+      origin: 'Maipú',
+      destination: 'Rancagua',
+      freightValue: 1000000,
+      fuelLoads: [sampleFuelLoad({ id: 'carga-a', amount: 80000 })],
+    }),
+    sampleTrip({
+      id: 'diciembre-b',
+      deliveryDate: '2026-12-12',
+      origin: 'Santiago',
+      destination: 'Temuco',
+      freightValue: 2000000,
+      fuelLoads: [sampleFuelLoad({ id: 'carga-b', amount: 60000 })],
+    }),
+    sampleTrip({
+      id: 'diciembre-sin-valor',
+      deliveryDate: '2026-12-13',
+      origin: 'SinValor',
+      destination: 'Norte',
+      freightValue: null,
+    }),
+    sampleTrip({
+      id: 'sin-entrega',
+      deliveryDate: null,
+      origin: 'SinEntrega',
+      destination: 'Sur',
+      freightValue: 500000,
+    }),
+    sampleTrip({
+      id: 'noviembre',
+      deliveryDate: '2026-11-30',
+      origin: 'MesAnterior',
+      destination: 'Sur',
+      freightValue: 500000,
+    }),
+  ]
+  const expenses = [
+    sampleExpense({ id: 'gasto-b', tripId: 'diciembre-b', amount: 40000, category: 'toll' }),
+    sampleExpense({ id: 'gasto-a', tripId: 'diciembre-a', amount: 10000, category: 'other' }),
+  ]
+
+  deepStrictEqual(monthlyProfitChartOf(trips, expenses, december), {
+    bars: [
+      { tripId: 'diciembre-a', label: 'Maipú → Rancagua', utility: 693000 },
+      { tripId: 'diciembre-b', label: 'Santiago → Temuco', utility: 1466000 },
+    ],
+    total: 2159000,
+    missingFreightTrips: 1,
+  })
+})

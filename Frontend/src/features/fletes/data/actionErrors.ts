@@ -13,6 +13,10 @@ export const actionMessages = {
   finishTrip: 'No pudimos terminar el flete. Inténtalo de nuevo.',
   finishTripMissingDeliveryDate:
     'Falta especificar la fecha de entrega para terminar el flete.',
+  finishTripMissingFreightValue:
+    'Falta especificar el valor del flete para terminar el flete.',
+  finishTripUnsavedFreightValue:
+    'Guarda el avance con el valor del flete antes de terminar el flete.',
   finishTripMissingPaymentMethod:
     'Falta especificar el método de pago de las cargas para terminar el flete.',
   finishTripUnsavedPaymentMethod:
