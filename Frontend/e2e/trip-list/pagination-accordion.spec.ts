@@ -54,6 +54,49 @@ const finishedSection = (page: Page) =>
 const routeHeadings = ['SinUno1 → Norte', 'SinUno2 → Norte', 'SinUno3 → Norte', 'SinUno4 → Norte']
 const finishedHeadings = ['FinUno1 → Sur', 'FinUno2 → Sur', 'FinUno3 → Sur', 'FinUno4 → Sur']
 
+test('al cerrar un flete solo sube el siguiente de su columna y en móvil se conserva el orden', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await seedPagedTrips(page, request)
+  await page.goto('/fletes')
+  const cards = unfinishedSection(page).locator('article')
+  await expect(cards).toHaveCount(4)
+  const positions = () =>
+    cards.evaluateAll((items) => {
+      const [a, b, c, d] = items.map((item) => {
+        const { left, top, bottom } = item.getBoundingClientRect()
+        return { x: left, y: top + window.scrollY, bottom: bottom + window.scrollY }
+      })
+      if (!a || !b || !c || !d) throw new Error('Se esperaban cuatro fletes visibles')
+      return [a, b, c, d] as const
+    })
+  const [first, second, third, fourth] = await positions()
+  expect(second.x).toBe(first.x)
+  expect(third.x).toBeGreaterThan(first.x)
+  expect(fourth.x).toBe(third.x)
+  const toggle = cards.first().getByRole('button', { name: 'Detalles del flete' })
+  await toggle.click()
+  await expect(cards.first().getByRole('link', { name: 'Seguir editando' })).toBeHidden()
+  const [closed, next, ...right] = await positions()
+  expect(next.y).toBeLessThan(second.y)
+  expect(next.y - closed.bottom).toBe(second.y - first.bottom)
+  expect(right).toEqual([third, fourth])
+  await toggle.click()
+  await expect.poll(positions).toEqual([first, second, third, fourth])
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(cards.locator('h2')).toHaveText(routeHeadings)
+  const mobile = await positions()
+  let previous = mobile[0]
+  for (const card of mobile.slice(1)) {
+    expect(card.x).toBe(previous.x)
+    expect(card.y).toBeGreaterThan(previous.bottom)
+    previous = card
+  }
+})
+
 test('al elegir otra página desde el paginador la pantalla vuelve al inicio', async ({
   page,
   request,

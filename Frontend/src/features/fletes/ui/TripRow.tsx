@@ -74,8 +74,8 @@ export function TripRow({
   ] as const
 
   return (
-    <li>
-      <article className="flex h-full flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4">
+    <div role="listitem">
+      <article className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4">
         <header className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-1">
             <span className="text-xs font-medium text-gray-500 tabular-nums">{meta}</span>
@@ -217,6 +217,6 @@ export function TripRow({
           </AccordionTab>
         </Accordion>
       </article>
-    </li>
+    </div>
   )
 }

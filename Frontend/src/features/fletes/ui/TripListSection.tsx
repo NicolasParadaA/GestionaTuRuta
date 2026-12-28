@@ -58,6 +58,28 @@ export function TripListSection({
     [dated, undated, safePage],
   )
 
+  // El corte depende de la cantidad, no de la altura: abrir un acordeón no cambia
+  // de columna los demás fletes. En móvil las dos pilas se leen una debajo de otra.
+  const renderList = (trips: readonly Trip[], labelledBy?: string) => {
+    const split = Math.ceil(trips.length / 2)
+    return (
+      <div
+        role="list"
+        aria-labelledby={labelledBy}
+        className="mt-2 grid items-start gap-3 lg:mt-3 lg:grid-cols-2 lg:gap-4"
+      >
+        <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
+          {trips.slice(0, split).map(renderRow)}
+        </div>
+        {split < trips.length && (
+          <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
+            {trips.slice(split).map(renderRow)}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   const titleId = `trip-list-${sectionKey}-title`
   const undatedTitleId = `trip-list-${sectionKey}-undated-title`
 
@@ -68,23 +90,14 @@ export function TripListSection({
       </h2>
       <Divider className="my-1 px-0 py-2" />
 
-      {page.dated.length > 0 && (
-        <ul className="mt-2 grid gap-3 lg:mt-3 lg:grid-cols-2 lg:gap-4">
-          {page.dated.map(renderRow)}
-        </ul>
-      )}
+      {page.dated.length > 0 && renderList(page.dated)}
 
       {page.undated.length > 0 && (
         <div className={page.dated.length > 0 ? 'mt-4 lg:mt-6' : 'mt-2 lg:mt-3'}>
           <h3 id={undatedTitleId} className="text-base font-semibold text-gray-900">
             Fecha por completar
           </h3>
-          <ul
-            aria-labelledby={undatedTitleId}
-            className="mt-2 grid gap-3 lg:mt-3 lg:grid-cols-2 lg:gap-4"
-          >
-            {page.undated.map(renderRow)}
-          </ul>
+          {renderList(page.undated, undatedTitleId)}
         </div>
       )}
 
