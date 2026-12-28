@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **230 tests across 61 spec files**. Pure domain rules live separately
+The E2E suite currently has **232 tests across 61 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -120,12 +120,13 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   `trip-open.spec.ts` also covers the distinct load-error state with retry versus the 404
   missing-trip message.
 - **Trip list (`trip-list/`)**: `status-filters.spec.ts` (derived states, chips and `aria-pressed`,
-  filter empty state), `drafts-metrics.spec.ts` (draft hints/saved time, metrics and monthly
+  filter empty state, and Completados hiding Sin terminar with only finished trips),
+  `drafts-metrics.spec.ts` (draft hints/saved time, metrics and monthly
   desktop subtitle), `layout.spec.ts` (desktop header with Papelera and no Nuevo flete CTA, and
   48 px mobile header/Papelera without local fletes tabs), `pagination-accordion.spec.ts` (S3:
   at most 4 `article` cards per page in both sections with independent PrimeReact Paginator state,
-  filter reset/count clamp, default-expanded Accordion collapse/expand and 48 px targets, and
-  PrimeReact Divider visible in each section).
+  pagination returning to the top of the screen, filter reset/count clamp, default-expanded
+  Accordion collapse/expand and 48 px targets, and PrimeReact Divider visible in each section).
 - **Fuel, advances and trip expenses**: `fuel/` splits CRUD, payment method draft/terminate
   rules with historical missing-data warnings, efficiency UI, liters precision and validation
   and seeds fuel loads through the API; `advances/` splits CRUD and validation/edge cases and

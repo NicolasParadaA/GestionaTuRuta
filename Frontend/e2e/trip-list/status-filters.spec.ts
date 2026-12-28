@@ -80,6 +80,9 @@ test('los cuatro chips filtran los fletes y marcan aria-pressed', async ({ page,
       destination: 'Santiago',
       product: 'Áridos',
       arrival: '12:00',
+      deliveryDate: '2026-06-12',
+      freightValue: 1000000,
+      finished: true,
     }),
   ])
   await page.setViewportSize({ width: 390, height: 844 })
@@ -178,6 +181,46 @@ test('un flete marcado Terminado aparece en Completados aunque le falten datos',
   await expect(rows.first()).toContainText('AbiertoEnRuta')
   await filters.getByRole('button', { name: 'En borrador', exact: true }).click()
   await expect(rows).toHaveCount(0)
+})
+
+test('Completados oculta Sin terminar y muestra solo fletes Terminados', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({
+      id: 'completado-abierto',
+      date: '2026-12-10',
+      origin: 'AbiertoCompletado',
+      destination: 'Norte',
+      product: 'Asfalto',
+      arrival: '12:00',
+    }),
+    seedTrip({
+      id: 'terminado-real',
+      date: '2026-12-09',
+      deliveryDate: '2026-12-10',
+      freightValue: 1000000,
+      origin: 'TerminadoReal',
+      destination: 'Sur',
+      product: 'Asfalto',
+      arrival: '12:00',
+      finished: true,
+    }),
+  ])
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/fletes')
+
+  await page
+    .getByRole('group', { name: 'Filtrar fletes' })
+    .getByRole('button', { name: 'Completados', exact: true })
+    .click()
+
+  await expect(
+    page.getByRole('heading', { name: 'Sin terminar', exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('heading', { name: 'Terminados', exact: true }),
+  ).toBeVisible()
+  await expect(mainRows(page)).toHaveCount(1)
+  await expect(mainRows(page).first()).toContainText('TerminadoReal')
 })
 
 test('Completados sin coincidencias muestra el mensaje exacto y ningún encabezado de grupo', async ({

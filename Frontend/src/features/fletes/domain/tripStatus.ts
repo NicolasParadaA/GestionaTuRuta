@@ -38,13 +38,15 @@ export function tripStatusOf(trip: TripStatusInput): TripStatus {
 }
 
 /**
- * Si el flete pertenece al filtro elegido; `all` deja pasar a todos. Un flete marcado como
- * «Terminado» (`finished`) cuenta como Completado aunque su contenido no tenga todos los campos,
- * y no se duplica en los filtros En borrador ni En ruta.
+ * Si el flete pertenece al filtro elegido; `all` deja pasar a todos. «Completados» muestra solo
+ * los fletes marcados como Terminado (`finished`), aunque les falten datos; un flete abierto con
+ * hora de llegada conserva el estado derivado Completado pero sigue en «Sin terminar» y no se
+ * mezcla en ese filtro.
  */
 export function matchesTripFilter(trip: TripFilterInput, filter: TripFilter): boolean {
   if (filter === 'all') return true
-  if (trip.finished) return filter === 'completed'
+  if (filter === 'completed') return trip.finished
+  if (trip.finished) return false
   return tripStatusOf(trip) === filter
 }
 
