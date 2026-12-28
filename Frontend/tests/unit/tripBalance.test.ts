@@ -1,5 +1,6 @@
 import { strictEqual } from 'node:assert'
 import { test } from 'node:test'
+import { normalizeExpenseCategory } from '../../src/features/fletes/domain/expense'
 import { balanceOf } from '../../src/features/fletes/domain/tripBalance'
 import { sampleAdvance, sampleExpense, sampleTrip } from './fixtures'
 
@@ -15,17 +16,35 @@ test('balanceOf resta los gastos del flete a sus abonos', () => {
   strictEqual(balanceOf(trip, expenses), 202000)
 })
 
-test('balanceOf ignora gastos generales y de otros fletes', () => {
+test('balanceOf ignora gastos de otros fletes y gastos legados de combustible', () => {
   const trip = sampleTrip({
     id: 'flete-1',
     advances: [sampleAdvance({ amount: 100000 })],
   })
   const expenses = [
     sampleExpense({ id: 'propio', tripId: 'flete-1', amount: 10000 }),
-    sampleExpense({ id: 'general', tripId: null, amount: 50000 }),
+    sampleExpense({
+      id: 'legado-combustible',
+      tripId: 'flete-1',
+      amount: 50000,
+      category: normalizeExpenseCategory('fuel'),
+    }),
     sampleExpense({ id: 'otro', tripId: 'flete-2', amount: 25000 }),
   ]
   strictEqual(balanceOf(trip, expenses), 90000)
+})
+
+test('balanceOf resta las cargas de combustible del flete', () => {
+  const trip = sampleTrip({
+    id: 'flete-1',
+    advances: [sampleAdvance({ amount: 300000 })],
+    fuelLoads: [
+      { id: 'carga-1', odometer: 1, liters: 10, amount: 100000, paymentMethod: 'cash' },
+      { id: 'carga-2', odometer: 2, liters: null, amount: null, paymentMethod: null },
+    ],
+  })
+  const expenses = [sampleExpense({ id: 'propio', tripId: 'flete-1', amount: 50000 })]
+  strictEqual(balanceOf(trip, expenses), 150000)
 })
 
 test('balanceOf cuenta como cero los abonos y gastos con monto null', () => {

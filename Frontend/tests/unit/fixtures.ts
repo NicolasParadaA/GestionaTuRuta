@@ -8,6 +8,7 @@ export const sampleFuelLoad = (overrides: Partial<FuelLoad> = {}): FuelLoad => (
   odometer: null,
   liters: null,
   amount: null,
+  paymentMethod: null,
   ...overrides,
 })
 
@@ -21,7 +22,7 @@ export const sampleAdvance = (overrides: Partial<Advance> = {}): Advance => ({
 
 export const sampleExpense = (overrides: Partial<Expense> = {}): Expense => ({
   id: 'gasto-1',
-  tripId: null,
+  tripId: 'flete-1',
   date: '',
   concept: '',
   amount: null,

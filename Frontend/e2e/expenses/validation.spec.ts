@@ -2,7 +2,6 @@ import { expect, test } from '../fixtures'
 import {
   createExpense,
   expenseGroup,
-  installClock,
   mainRows,
   openCreateExpense,
   openEditExpense,
@@ -16,22 +15,26 @@ import {
  *
  * Cubre guardar sin monto (queda «Por completar», nunca en cero), los límites del modal (concepto
  * de 120 caracteres y monto inválido que conserva lo tecleado sin crear un número) y la fecha
- * efectiva de un gasto con flete: la hereda, deja de seguirla al quitar el flete y conserva su
- * fecha propia al reasignarlo.
+ * efectiva de un gasto con flete: la hereda, sigue la del nuevo flete al reasignarlo y conserva su
+ * fecha propia cuando la escribe.
  */
 
 /** El flete heredado de la prueba de fecha efectiva: se reconoce por su fecha. */
 const tripDate = '2026-06-14'
 const legacyTripId = 'flete-local'
 
-/** Cómo se nombra ese flete en el selector del gasto: por su fecha, no por su identidad. */
+/** Cómo se nombran los fletes en el selector del gasto: por su fecha, no por su identidad. */
 const tripOption = 'Flete del 14 de junio de 2026'
+const otherTripId = 'flete-local-2'
+const otherTripOption = 'Flete del 20 de junio de 2026'
 
 /** Una fecha propia del gasto, distinta de la del flete, para ver que deja de seguirla. */
 const ownDate = '2026-06-18'
 
-test('guardar un gasto sin monto lo deja por completar, no como cero', async ({ page }) => {
-  await installClock(page)
+test('guardar un gasto sin monto lo deja por completar, no como cero', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: legacyTripId, date: tripDate }),
+  ])
   await page.goto('/gastos')
   await createExpense(page, { date: '2026-06-14', concept: 'Peaje', amount: '' })
 
@@ -58,9 +61,12 @@ test('guardar un gasto sin monto lo deja por completar, no como cero', async ({ 
 
 test('los límites y validaciones conservan el texto tecleado y no crean montos inválidos', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await installClock(page)
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: legacyTripId, date: '2026-12-14' }),
+  ])
   await page.goto('/gastos')
 
   const dialog = await openCreateExpense(page)
@@ -97,12 +103,13 @@ test('los límites y validaciones conservan el texto tecleado y no crean montos 
   )
 })
 
-test('un gasto con flete hereda la fecha del viaje, la conserva y deja de seguirla con fecha propia', async ({
+test('un gasto hereda la fecha del viaje, sigue la del nuevo flete y conserva su fecha propia', async ({
   page,
   request,
 }) => {
   await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: legacyTripId, date: tripDate, destination: 'Rancagua' }),
+    seedTrip({ id: otherTripId, date: '2026-06-20', destination: 'Talca' }),
   ])
 
   await page.goto('/gastos')
@@ -127,32 +134,27 @@ test('un gasto con flete hereda la fecha del viaje, la conserva y deja de seguir
   await expect(tripGroup.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje')
   await expect(tripGroup.getByText('Gasto 1 · 14-06-2026', { exact: true })).toBeVisible()
 
-  // Quitarle el flete deja la fecha vacía: vuelve a no tener fecha efectiva ni ruta.
+  // Reasignarlo a otro flete sin fecha propia hace que siga la fecha del nuevo viaje.
   await page.goto('/gastos')
   let edit = await openEditExpense(page, 'Peaje')
   await expect(edit.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(tripDate)
-  await edit.getByLabel('Flete', { exact: true }).selectOption({ label: 'Sin flete' })
-  await expect(edit.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('')
+  await edit.getByLabel('Flete', { exact: true }).selectOption({ label: otherTripOption })
+  await expect(edit.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('2026-06-20')
   await edit.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(edit).toBeHidden()
-  await expect(
-    mainRows(page).getByText('14-06-2026 · Rancagua', { exact: true }),
-  ).toHaveCount(0)
+  await expect(rows.first().getByText('20-06-2026 · Talca', { exact: true })).toBeVisible()
 
-  // Escribir una fecha propia y volver a asignar el flete la conserva por sobre la del viaje.
+  // Escribir una fecha propia la conserva por sobre la del viaje actual y de otro flete.
   edit = await openEditExpense(page, 'Peaje')
   await edit.getByLabel('Fecha del gasto', { exact: true }).fill(ownDate)
-  await expect(edit.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(ownDate)
   await edit.getByLabel('Flete', { exact: true }).selectOption({ label: tripOption })
   await edit.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(edit).toBeHidden()
 
-  await expect(
-    mainRows(page).getByText('18-06-2026 · Rancagua', { exact: true }),
-  ).toBeVisible()
+  await expect(rows.first().getByText('18-06-2026 · Rancagua', { exact: true })).toBeVisible()
   await page.reload()
   await expect(
-    mainRows(page).getByText('18-06-2026 · Rancagua', { exact: true }),
+    rows.first().getByText('18-06-2026 · Rancagua', { exact: true }),
     'la fecha propia sobrevive al guardado',
   ).toBeVisible()
 })

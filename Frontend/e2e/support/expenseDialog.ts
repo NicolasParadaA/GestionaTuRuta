@@ -15,6 +15,10 @@ export async function openCreateExpense(page: Page) {
   await page.getByRole('button', { name: 'Anotar gasto en flete' }).click()
   const dialog = page.getByRole('dialog', { name: 'Anotar gasto en flete' })
   await expect(dialog).toBeVisible()
+  // S8 exige un flete: espera a que la lista sembrada por la prueba esté cargada en el selector.
+  await expect(dialog.getByLabel('Flete', { exact: true }).locator('option').first()).not.toHaveText(
+    'No hay fletes disponibles',
+  )
   return dialog
 }
 

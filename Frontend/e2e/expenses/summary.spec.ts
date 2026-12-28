@@ -23,8 +23,8 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
     origin: 'Santiago',
     destination: 'Temuco',
     fuelLoads: [
-      { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000 },
-      { id: 'carga-2', odometer: 120400, liters: 40, amount: 43000 },
+      { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: 'cash' },
+      { id: 'carga-2', odometer: 120400, liters: 40, amount: 43000, paymentMethod: 'shell' },
     ],
     advances: [
       { id: 'abono-1', date: '2026-12-10', concept: 'Abono', amount: 300000 },
@@ -36,7 +36,9 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
     date: '2026-12-01',
     origin: 'Valparaíso',
     destination: 'Santiago',
-    fuelLoads: [{ id: 'carga-3', odometer: 120500, liters: 15, amount: 7600 }],
+    fuelLoads: [
+      { id: 'carga-3', odometer: 120500, liters: 15, amount: 7600, paymentMethod: 'cash' },
+    ],
     advances: [{ id: 'abono-3', date: '2026-12-01', concept: 'Abono', amount: 50000 }],
   })
   const novTrip = seedTrip({
@@ -44,7 +46,9 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
     date: '2026-11-30',
     origin: 'Rancagua',
     destination: 'Talca',
-    fuelLoads: [{ id: 'carga-4', odometer: 120000, liters: 100, amount: 100000 }],
+    fuelLoads: [
+      { id: 'carga-4', odometer: 120000, liters: 100, amount: 100000, paymentMethod: 'cash' },
+    ],
     advances: [{ id: 'abono-4', date: '2026-11-30', concept: 'Abono', amount: 999999 }],
   })
   const janTrip = seedTrip({
@@ -52,7 +56,9 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
     date: '2027-01-01',
     origin: 'Talca',
     destination: 'Concepción',
-    fuelLoads: [{ id: 'carga-5', odometer: 120000, liters: 50, amount: 50000 }],
+    fuelLoads: [
+      { id: 'carga-5', odometer: 120000, liters: 50, amount: 50000, paymentMethod: 'cash' },
+    ],
     advances: [{ id: 'abono-5', date: '2027-01-01', concept: 'Abono', amount: 888888 }],
   })
 
@@ -61,24 +67,6 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
     request,
     [decTrip, decStartTrip, novTrip, janTrip],
     [
-      // Gasto de combustible con fecha vacía: hereda la fecha del flete (10-12) y entra al mes.
-      seedExpense({
-        id: 'gasto-combustible-flete',
-        tripId: 'diciembre',
-        date: '',
-        concept: 'Bencina bidón',
-        amount: 8000,
-        category: 'fuel',
-      }),
-      // Gasto de combustible general dentro del mes.
-      seedExpense({
-        id: 'gasto-combustible-general',
-        tripId: null,
-        date: '2026-12-05',
-        concept: 'Combustible generador',
-        amount: 1000,
-        category: 'fuel',
-      }),
       // Peaje con fecha vacía: hereda la del flete y suma a Peajes y otros.
       seedExpense({
         id: 'gasto-peaje',
@@ -92,7 +80,7 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
       // Gasto de otros dentro del mes.
       seedExpense({
         id: 'gasto-otros',
-        tripId: null,
+        tripId: 'diciembre',
         date: '2026-12-15',
         concept: 'Colación',
         amount: 9500,
@@ -107,10 +95,10 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
         amount: 7000,
         category: 'toll',
       }),
-      // Gasto general de enero: queda fuera.
+      // Gasto de enero: queda fuera.
       seedExpense({
         id: 'gasto-enero',
-        tripId: null,
+        tripId: 'enero',
         date: '2027-01-01',
         concept: 'Permiso',
         amount: 20000,
@@ -125,15 +113,14 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
   await expect(summary).toBeVisible()
 
   // Cargas de diciembre: 138.000 + 7.600 = 145.600; litros 80 + 40 + 15 = 135 L.
-  // Gastos combustible del mes: 8.000 (hereda 10-12) + 1.000 = 9.000.
   // Peajes y otros del mes: 18.400 (hereda 10-12) + 9.500 = 27.900.
-  // Total gastado: 145.600 + 9.000 + 27.900 = 182.500.
+  // Total gastado: 145.600 + 27.900 = 173.500 (las cargas no se duplican como gasto).
   // Abonos de fletes de diciembre: 300.000 + 130.000 + 50.000 = 480.000.
   await expect(summary.getByText('Total gastado este mes', { exact: true })).toBeVisible()
-  await expect(summary.getByText('$182.500', { exact: true })).toBeVisible()
+  await expect(summary.getByText('$173.500', { exact: true })).toBeVisible()
   await expect(summary.getByText('Abonos recibidos: $480.000', { exact: true })).toBeVisible()
   await expect(summary.getByText('Combustible (135 L)', { exact: true })).toBeVisible()
-  await expect(summary.getByText('$154.600', { exact: true })).toBeVisible()
+  await expect(summary.getByText('$145.600', { exact: true })).toBeVisible()
   await expect(summary.getByText('Peajes y otros', { exact: true })).toBeVisible()
   await expect(summary.getByText('$27.900', { exact: true })).toBeVisible()
 
@@ -163,8 +150,8 @@ test('el agregado de litros de Mis gastos usa el mes actual y redondea una sola 
     origin: 'Santiago',
     destination: 'Temuco',
     fuelLoads: [
-      { id: 'carga-1', odometer: 120100, liters: 325000.4, amount: 95000 },
-      { id: 'carga-2', odometer: 120400, liters: 250.4, amount: 43000 },
+      { id: 'carga-1', odometer: 120100, liters: 325000.4, amount: 95000, paymentMethod: 'cash' },
+      { id: 'carga-2', odometer: 120400, liters: 250.4, amount: 43000, paymentMethod: 'shell' },
     ],
   })
   const novTrip = seedTrip({
@@ -172,7 +159,9 @@ test('el agregado de litros de Mis gastos usa el mes actual y redondea una sola 
     date: '2026-11-30',
     origin: 'Rancagua',
     destination: 'Talca',
-    fuelLoads: [{ id: 'carga-3', odometer: 120000, liters: 999999, amount: 100000 }],
+    fuelLoads: [
+      { id: 'carga-3', odometer: 120000, liters: 999999, amount: 100000, paymentMethod: 'copec' },
+    ],
   })
 
   await seedApiTripsWithExpenses(page, request, [decTrip, novTrip])

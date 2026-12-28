@@ -277,7 +277,11 @@ test('si guardar un flete falla, el formulario conserva los valores y permite re
 
 test('crear un gasto muestra spinner, deshabilita Guardar gasto, no duplica el guardado y cierra al terminar', async ({
   page,
+  request,
 }) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: 'flete-gasto', date: '2026-06-14' }),
+  ])
   const saveGate = deferredGate()
   let putCount = 0
   await page.route('**/expenses', async (route) => {
@@ -323,11 +327,11 @@ test('editar un gasto muestra spinner, deshabilita Guardar cambios y no duplica 
   await seedApiTripsWithExpenses(
     page,
     request,
-    [],
+    [seedTrip({ id: 'flete-gasto', date: '2026-06-14' })],
     [
       seedExpense({
         id: 'gasto-editar-busy',
-        tripId: null,
+        tripId: 'flete-gasto',
         date: '2026-06-14',
         concept: 'Peaje',
         amount: 4000,
@@ -373,8 +377,11 @@ test('editar un gasto muestra spinner, deshabilita Guardar cambios y no duplica 
 
 test('si guardar un gasto falla, el diálogo muestra el aviso, sigue abierto y lo limpia al reintentar', async ({
   page,
+  request,
 }) => {
-  await installClock(page)
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: 'flete-gasto', date: '2026-06-14' }),
+  ])
   await page.goto('/gastos')
   let putCount = 0
   let failNextPut = true
@@ -434,11 +441,11 @@ test('eliminar un gasto muestra spinner, deshabilita Sí, eliminar gasto y cierr
   await seedApiTripsWithExpenses(
     page,
     request,
-    [],
+    [seedTrip({ id: 'flete-gasto', date: '2026-06-14' })],
     [
       seedExpense({
         id: 'gasto-borrar-busy',
-        tripId: null,
+        tripId: 'flete-gasto',
         date: '2026-06-14',
         concept: 'Peaje',
         amount: 4000,
@@ -490,11 +497,11 @@ test('si eliminar un gasto falla, el diálogo muestra el aviso, sigue abierto y 
   await seedApiTripsWithExpenses(
     page,
     request,
-    [],
+    [seedTrip({ id: 'flete-gasto', date: '2026-06-14' })],
     [
       seedExpense({
         id: 'gasto-borrar-error',
-        tripId: null,
+        tripId: 'flete-gasto',
         date: '2026-06-14',
         concept: 'Peaje',
         amount: 4000,

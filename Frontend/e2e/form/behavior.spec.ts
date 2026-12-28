@@ -164,12 +164,13 @@ test('al pasar a registros se conservan los odómetros escritos y el foco de la 
       odometer: number | null
       liters: number | null
       amount: number | null
+      paymentMethod: string | null
     }[]
   }>
   expect(stored).toHaveLength(1)
   expect(stored[0]?.startOdometer).toBe(120000)
   expect(stored[0]?.endOdometer).toBe(120500)
   expect(stored[0]?.fuelLoads).toEqual([
-    { id: expect.any(String), odometer: 120100, liters: null, amount: null },
+    { id: expect.any(String), odometer: 120100, liters: null, amount: null, paymentMethod: null },
   ])
 })

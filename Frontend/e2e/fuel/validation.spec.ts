@@ -29,7 +29,7 @@ test('mostrar «carga incompleta» cuando las cargas completas suman cero litros
     fuelLoads: readonly { id: string; liters: number | null }[]
   }
   expect(stored.fuelLoads).toEqual([
-    { id: 'carga-cero-litros', odometer: 120100, liters: 0, amount: 95000 },
+    { id: 'carga-cero-litros', odometer: 120100, liters: 0, amount: 95000, paymentMethod: null },
   ])
 
   await page.goto(`/fletes/${tripWithZeroLiters.id}/editar`)

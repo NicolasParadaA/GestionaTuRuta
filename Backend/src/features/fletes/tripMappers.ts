@@ -1,4 +1,5 @@
 import type { advances, fuelLoads, trips } from './tripSchema.js'
+import type { FuelPaymentMethod } from './validation.js'
 
 /** Una carga de combustible tal como la expone la API, sin `tripId` ni `position`. */
 export type FuelLoadRecord = {
@@ -6,6 +7,7 @@ export type FuelLoadRecord = {
   odometer: number | null
   liters: number | null
   amount: number | null
+  paymentMethod: FuelPaymentMethod | null
 }
 
 /** Un abono tal como lo expone la API, sin `tripId` ni `position`. */
@@ -27,13 +29,14 @@ type AdvanceRow = typeof advances.$inferSelect
 export type TripRow = typeof trips.$inferSelect
 
 export function toFuelLoad(
-  row: Pick<FuelLoadRow, 'id' | 'odometer' | 'liters' | 'amount'>,
+  row: Pick<FuelLoadRow, 'id' | 'odometer' | 'liters' | 'amount' | 'paymentMethod'>,
 ): FuelLoadRecord {
   return {
     id: row.id,
     odometer: row.odometer,
     liters: row.liters,
     amount: row.amount,
+    paymentMethod: row.paymentMethod,
   }
 }
 

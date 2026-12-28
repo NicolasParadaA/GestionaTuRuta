@@ -49,7 +49,7 @@ function isTripFinishedError(error: unknown): boolean {
 
 const GENERAL: ExpenseRecord = {
   id: 'gasto-general-1',
-  tripId: null,
+  tripId: 'flete-b',
   date: '2026-03-14',
   concept: 'Almuerzo',
   amount: 1200,
@@ -73,7 +73,7 @@ const TRIP_A_2: ExpenseRecord = {
   date: '',
   concept: '',
   amount: null,
-  category: 'fuel',
+  category: 'other',
   needsReview: true,
 }
 
@@ -124,7 +124,7 @@ test('replaceAll conserva el orden, reemplaza por id, agrega al final y quita re
   }
   const newGeneral: ExpenseRecord = {
     id: 'gasto-general-2',
-    tripId: null,
+    tripId: 'flete-b',
     date: '2026-03-16',
     concept: 'Lavado',
     amount: null,
@@ -163,11 +163,11 @@ test('replaceForTrip solo reemplaza los gastos del flete indicado y conserva el 
   }
   const newTripA: ExpenseRecord = {
     id: 'gasto-a-3',
-    tripId: null,
+    tripId: 'flete-a',
     date: '2026-03-17',
-    concept: 'Combustible',
+    concept: 'Lavado',
     amount: 50000,
-    category: 'fuel',
+    category: 'other',
     needsReview: false,
   }
 

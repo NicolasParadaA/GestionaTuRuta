@@ -2,7 +2,6 @@ import { expect, test } from '../fixtures'
 import {
   createExpense,
   expenseGroup,
-  installClock,
   mainRows,
   openCreateExpense,
   openEditExpense,
@@ -14,10 +13,11 @@ import {
 /**
  * «Mis gastos» — alta, edición, eliminación y asignación a un flete.
  *
- * Cubre anotar un gasto general y verlo al reabrir, los defaults del modal de alta y las salidas
- * que no guardan (vacío, Escape, Cancelar y fondo), asignar y quitar un flete con su reflejo en
- * el editor del flete, corregir un gasto guardado conservando categoría/revisión, y eliminar con
- * ConfirmDialog (Cancelar, Escape, fondo y confirmación) incluso en la misma sesión.
+ * Cubre anotar un gasto en un flete y verlo al reabrir, los defaults del modal de alta y las
+ * salidas que no guardan (vacío, Escape, Cancelar y fondo), el flete obligatorio y su reflejo en
+ * el editor del flete, reasignar entre fletes, corregir un gasto guardado conservando
+ * categoría/revisión, y eliminar con ConfirmDialog (Cancelar, Escape, fondo y confirmación) incluso
+ * en la misma sesión.
  */
 
 /** El flete sembrado de las pruebas que asignan un gasto: se reconoce por su fecha. */
@@ -27,11 +27,11 @@ const legacyTripId = 'flete-local'
 /** Cómo se nombra ese flete en el selector del gasto: por su fecha, no por su identidad. */
 const tripOption = 'Flete del 14 de junio de 2026'
 
-/** El gasto general que se repite: un peaje, con su monto en pesos. */
+/** El gasto que se repite: un peaje, con su monto en pesos. */
 const expense = { date: '2026-06-14', concept: 'Peaje', amount: '4000' } as const
 
 /**
- * El segundo gasto general: otra fecha y otro concepto, para tener dos filas que distinguir.
+ * El segundo gasto del mismo flete: otra fecha y otro concepto, para tener dos filas que distinguir.
  *
  * Su fecha es anterior a la del peaje a propósito: la lista ordena de la más reciente a la más
  * antigua, así que el peaje sigue siendo el primero y el que se elimina es el segundo.
@@ -45,25 +45,23 @@ const correctedExpense = {
   amount: '13500',
 } as const
 
-test('anotar un gasto sin flete y verlo al reabrir Mis gastos', async ({ page }) => {
-  await installClock(page)
+test('anotar un gasto en un flete y verlo al reabrir Mis gastos', async ({ page, request }) => {
+  const tripId = 'flete-base'
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: tripId, date: tripDate, destination: 'Rancagua' }),
+  ])
   await page.goto('/gastos')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mis gastos')
 
   await expect(mainRows(page), 'todavía no hay gastos guardados').toHaveCount(0)
   await expect(page.getByRole('main').getByText(/Todavía no hay gastos guardados/)).toBeVisible()
 
-  await createExpense(page, expense)
+  await createExpense(page, { ...expense, tripOption })
 
-  // Sin lista de fletes, el selector solo ofrece «Sin flete».
+  // El selector ya no ofrece «Sin flete»: el gasto pertenece a un flete.
   const dialog = await openEditExpense(page, expense.concept)
-  await expect(dialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
-    'Sin flete',
-  ])
-  await expect(
-    dialog.getByLabel('Flete', { exact: true }),
-    'el gasto no es de ningún flete',
-  ).toHaveValue('')
+  await expect(dialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([tripOption])
+  await expect(dialog.getByLabel('Flete', { exact: true })).toHaveValue(tripId)
   await expect(dialog.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(expense.date)
   await expect(dialog.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
     expense.concept,
@@ -80,11 +78,11 @@ test('anotar un gasto sin flete y verlo al reabrir Mis gastos', async ({ page })
   ).toHaveCount(0)
   const row = mainRows(page).first()
   await expect(row.getByText(expense.concept, { exact: true })).toBeVisible()
-  await expect(row.getByText('14-06-2026', { exact: true })).toBeVisible()
+  await expect(row.getByText('14-06-2026 · Rancagua', { exact: true })).toBeVisible()
   await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
 })
 
-test('crear un gasto con Sin flete conserva los defaults y no guarda filas vacías', async ({
+test('crear un gasto con flete por defecto conserva los defaults y no guarda filas vacías', async ({
   page,
   request,
 }) => {
@@ -100,13 +98,12 @@ test('crear un gasto con Sin flete conserva los defaults y no guarda filas vací
   // Guardar un alta vacía no crea ninguna fila.
   let dialog = await openCreateExpense(page)
   await expect(dialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
-    'Sin flete',
     'Flete del 10 de diciembre de 2026',
   ])
-  await expect(dialog.getByLabel('Flete', { exact: true })).toHaveValue('')
+  await expect(dialog.getByLabel('Flete', { exact: true })).toHaveValue('flete-a')
   await expect(
     dialog.getByLabel('Categoría del gasto', { exact: true }).locator('option'),
-  ).toHaveText(['Combustible', 'Peajes', 'Otros'])
+  ).toHaveText(['Peajes', 'Otros'])
   await expect(dialog.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
   await expect(dialog.getByLabel('Por revisar', { exact: true })).not.toBeChecked()
 
@@ -135,7 +132,7 @@ test('crear un gasto con Sin flete conserva los defaults y no guarda filas vací
   await expect(dialog).toBeHidden()
   await expect(mainRows(page)).toHaveCount(0)
 
-  // Alta válida sin flete: defaults `other` y `needsReview=false`.
+  // Alta válida con el flete por defecto: defaults `other` y `needsReview=false`.
   await createExpense(page, { date: '2026-12-14', concept: 'Peaje', amount: '4000' })
 
   const rows = mainRows(page)
@@ -146,11 +143,11 @@ test('crear un gasto con Sin flete conserva los defaults y no guarda filas vací
   await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
   await expect(row.locator('i.pi-receipt')).toBeVisible()
 
-  // Al reabrir persiste con categoría `other` y sin revisión, y sin flete.
+  // Al reabrir persiste con categoría `other`, sin revisión y con el flete elegido.
   await page.reload()
   await expect(mainRows(page)).toHaveCount(1)
   const edit = await openEditExpense(page, 'Peaje')
-  await expect(edit.getByLabel('Flete', { exact: true })).toHaveValue('')
+  await expect(edit.getByLabel('Flete', { exact: true })).toHaveValue('flete-a')
   await expect(edit.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
   await expect(edit.getByLabel('Por revisar', { exact: true })).not.toBeChecked()
   await expect(edit.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('2026-12-14')
@@ -169,12 +166,9 @@ test('asignarle un flete y verlo también en el editor de ese flete', async ({ p
   await dialog.getByLabel('Concepto del gasto', { exact: true }).fill(expense.concept)
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(expense.amount)
 
-  // El selector arranca en «Sin flete» y nombra el flete sembrado por su fecha.
-  await expect(dialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
-    'Sin flete',
-    tripOption,
-  ])
-  await dialog.getByLabel('Flete', { exact: true }).selectOption({ label: tripOption })
+  // El selector solo nombra el flete sembrado por su fecha y lo deja elegido por defecto.
+  await expect(dialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([tripOption])
+  await expect(dialog.getByLabel('Flete', { exact: true })).toHaveValue(legacyTripId)
   await dialog.getByRole('button', { name: 'Guardar gasto' }).click()
   await expect(dialog).toBeHidden()
 
@@ -205,15 +199,22 @@ test('asignarle un flete y verlo también en el editor de ese flete', async ({ p
   await expect(group.getByLabel('Monto del gasto', { exact: true })).toHaveValue('4.000')
 })
 
-test('quitarle el flete lo saca del editor y lo deja en la lista de gastos', async ({ page, request }) => {
+test('reasignar un gasto a otro flete lo mueve del editor anterior al nuevo', async ({ page, request }) => {
+  const otherTripId = 'flete-otro'
+  const otherTripOption = 'Flete del 15 de junio de 2026'
   await seedApiTripsWithExpenses(page, request, [
     seedTrip({ id: legacyTripId, date: tripDate, destination: 'Rancagua' }),
+    seedTrip({ id: otherTripId, date: '2026-06-15', destination: 'Talca' }),
   ])
 
   await page.goto('/gastos')
   await createExpense(page, { ...expense, tripOption })
   const edit = await openEditExpense(page, expense.concept)
-  await edit.getByLabel('Flete', { exact: true }).selectOption({ label: 'Sin flete' })
+  await expect(edit.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
+    tripOption,
+    otherTripOption,
+  ])
+  await edit.getByLabel('Flete', { exact: true }).selectOption({ label: otherTripOption })
   await edit.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(edit).toBeHidden()
 
@@ -221,25 +222,30 @@ test('quitarle el flete lo saca del editor y lo deja en la lista de gastos', asy
   await expect(mainRows(page), 'el gasto no se borró').toHaveCount(1)
   const row = mainRows(page).first()
   await expect(row.getByText(expense.concept, { exact: true })).toBeVisible()
-  await expect(row.getByText('14-06-2026', { exact: true })).toBeVisible()
+  await expect(row.getByText('15-06-2026 · Talca', { exact: true })).toBeVisible()
   await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
-  await expect(row.getByText(/Rancagua/), 'ya no muestra la ruta del flete').toHaveCount(0)
 
-  // El editor del flete vuelve a ofrecer solo la fila vacía de siempre, tras expandir + Gasto.
+  // El editor del flete anterior ya no lo muestra; el nuevo flete sí lo tiene.
   await openTripEditor(page, legacyTripId)
   await expect(page.getByRole('heading', { name: 'Datos del flete' })).toBeVisible()
   await page.getByRole('button', { name: '+ Gasto', exact: true }).click()
-  const tripExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
-  await expect(tripExpenses, 'el gasto salió del flete').toHaveCount(1)
-  await expect(tripExpenses.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('')
-  await expect(tripExpenses.getByLabel('Monto del gasto', { exact: true })).toHaveValue('')
-  await expect(tripExpenses.getByText('Gasto 1 · 14-06-2026', { exact: true })).toBeVisible()
+  const previousExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
+  await expect(previousExpenses).toHaveCount(1)
+  await expect(previousExpenses.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('')
+  await openTripEditor(page, otherTripId)
+  const newExpenseGroup = expenseGroup(page, 1)
+  await expect(newExpenseGroup.getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
+    expense.concept,
+  )
 })
 
 test('corregir un gasto guardado conserva sus datos nuevos y su categoría/revisión', async ({
   page,
+  request,
 }) => {
-  await installClock(page)
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: 'flete-base', date: tripDate }),
+  ])
   await page.goto('/gastos')
   await createExpense(page, expense)
 
@@ -284,8 +290,10 @@ test('corregir un gasto guardado conserva sus datos nuevos y su categoría/revis
   await expect(reopened.getByLabel('Por revisar', { exact: true })).toBeChecked()
 })
 
-test('eliminar un gasto pregunta antes y solo confirma lo que corresponde', async ({ page }) => {
-  await installClock(page)
+test('eliminar un gasto pregunta antes y solo confirma lo que corresponde', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: 'flete-base', date: tripDate }),
+  ])
   await page.goto('/gastos')
   await createExpense(page, expense)
   await createExpense(page, secondExpense)
@@ -341,8 +349,10 @@ test('eliminar un gasto pregunta antes y solo confirma lo que corresponde', asyn
   await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
 })
 
-test('borrar un gasto recién guardado en la misma sesión lo borra de verdad', async ({ page }) => {
-  await installClock(page)
+test('borrar un gasto recién guardado en la misma sesión lo borra de verdad', async ({ page, request }) => {
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: 'flete-base', date: tripDate }),
+  ])
   await page.goto('/gastos')
   await createExpense(page, expense)
 

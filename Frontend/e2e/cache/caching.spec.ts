@@ -59,7 +59,7 @@ test('navegar Inicio → Mis fletes → Mis gastos → Inicio reutiliza la cach�
     [
       seedExpense({
         id: 'gasto-cache',
-        tripId: null,
+        tripId: 'flete-cache',
         date: currentMonthDate,
         concept: 'Peaje',
         amount: 4000,
@@ -205,9 +205,12 @@ test('crear y editar un flete actualiza la caché de Inicio, Mis fletes y el edi
 
 test('crear, editar y eliminar un gasto actualiza la caché de Mis gastos e Inicio', async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  await installClock(page)
+  await seedApiTripsWithExpenses(page, request, [
+    seedTrip({ id: 'flete-gastos', date: currentMonthDate }),
+  ])
   await page.goto('/')
   await expect(
     page.getByRole('main').getByText(`${currentMonthName} · $0`, { exact: true }),

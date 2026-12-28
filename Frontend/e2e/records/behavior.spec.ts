@@ -155,7 +155,9 @@ test('en escritorio editar y eliminar un gasto condensado guarda y borra de verd
     [
       seedTrip({
         ...tripBase,
-        fuelLoads: [{ id: 'carga-1', odometer: 148410, liters: 95, amount: 102600 }],
+        fuelLoads: [
+          { id: 'carga-1', odometer: 148410, liters: 95, amount: 102600, paymentMethod: 'cash' },
+        ],
       }),
     ],
     [

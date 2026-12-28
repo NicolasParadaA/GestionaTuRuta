@@ -6,20 +6,17 @@ export type ExpenseCategoryFilter = 'all' | ExpenseCategory
 /** Los filtros en el orden en que se muestran los chips. */
 export const expenseCategoryFilters: readonly ExpenseCategoryFilter[] = [
   'all',
-  'fuel',
   'toll',
   'other',
 ]
 
 export const expenseCategoryLabels: Record<ExpenseCategory, string> = {
-  fuel: 'Combustible',
   toll: 'Peajes',
   other: 'Otros',
 }
 
 export const expenseCategoryFilterLabels: Record<ExpenseCategoryFilter, string> = {
   all: 'Todos',
-  fuel: 'Combustible',
   toll: 'Peajes',
   other: 'Otros',
 }

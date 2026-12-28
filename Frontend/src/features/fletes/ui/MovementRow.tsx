@@ -2,13 +2,14 @@ import { Link } from 'react-router'
 import { formatDayMonth, formatShortDate } from '../../../shared/lib/date'
 import { formatDecimal, formatMoney } from '../../../shared/lib/number'
 import { cn } from '../../../shared/lib/utils'
-import type { ExpenseCategory } from '../domain/expense'
+import type { ExpenseCategoryValue } from '../domain/expense'
 import { isExpenseLockedByFinishedTrip } from '../domain/finishedLock'
+import { fuelPaymentMethodLabels, missingFuelPaymentMethodLabel } from '../domain/fuelLoad'
 import type { Movement } from '../domain/movements'
 import type { Trip } from '../domain/trip'
 
-/** Icono PrimeIcons por categoría: combustible, peajes y otros. */
-const categoryIconClass: Record<ExpenseCategory, string> = {
+/** Icono PrimeIcons por categoría de gasto y para las cargas de combustible. */
+const categoryIconClass: Record<ExpenseCategoryValue, string> = {
   fuel: 'pi pi-bolt',
   toll: 'pi pi-ticket',
   other: 'pi pi-receipt',
@@ -38,17 +39,25 @@ function MovementContent({
       ? `${formatDecimal(movement.liters)} L`
       : ''
 
+  const paymentMethod =
+    movement.kind === 'fuel'
+      ? movement.paymentMethod === null
+        ? missingFuelPaymentMethodLabel
+        : fuelPaymentMethodLabels[movement.paymentMethod]
+      : ''
+
   const metaParts = [
     dateText,
     movement.route,
     liters,
+    paymentMethod,
     movement.needsReview ? 'Por revisar' : '',
     locked ? 'Flete terminado: solo lectura' : '',
   ].filter((part) => part !== '')
   const meta = metaParts.join(' · ')
 
   const iconClass = cn(
-    categoryIconClass[movement.category],
+    movement.kind === 'fuel' ? 'pi pi-bolt' : categoryIconClass[movement.category],
     'shrink-0 text-base',
     movement.needsReview ? 'text-amber-700' : 'text-blue-600',
   )
@@ -100,8 +109,8 @@ type Props = {
  *
  * La fila es un único control activo —enlace para la carga, botón para el gasto— sin controles
  * interactivos anidados. El icono depende de la categoría y el metadato incluye fecha, ruta,
- * litros cuando corresponde y «Por revisar» si el gasto está marcado. Un gasto de un flete
- * terminado usa la regla de dominio para mostrarse como solo lectura.
+ * litros y método de pago cuando corresponde, y «Por revisar» si el gasto está marcado. Un gasto
+ * de un flete terminado usa la regla de dominio para mostrarse como solo lectura.
  */
 export function MovementRow({ movement, onOpenExpense, trips, isDesktop }: Props) {
   if (movement.kind === 'fuel') {

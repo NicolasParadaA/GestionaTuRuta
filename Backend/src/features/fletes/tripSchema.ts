@@ -1,5 +1,6 @@
 import { boolean, doublePrecision, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
 import { authUsers } from '../auth/index.js'
+import type { FuelPaymentMethod } from './validation.js'
 
 /**
  * Fletes guardados por el conductor.
@@ -40,7 +41,8 @@ export const trips = pgTable(
  * Cada fila pertenece a un único flete (se borra en cascada con él) y su `id`
  * es el identificador del cliente, único dentro del viaje: por eso la clave
  * primaria es la pareja (`trip_id`, `id`). Los tres valores admiten `null`
- * mientras la carga esté incompleta.
+ * mientras la carga esté incompleta. `payment_method` es nullable para cargas
+ * históricas y usa los ids canónicos de `FuelPaymentMethod`.
  */
 export const fuelLoads = pgTable(
   'fuel_loads',
@@ -53,6 +55,7 @@ export const fuelLoads = pgTable(
     odometer: doublePrecision('odometer'),
     liters: doublePrecision('liters'),
     amount: doublePrecision('amount'),
+    paymentMethod: text('payment_method').$type<FuelPaymentMethod>(),
   },
   (table) => [
     primaryKey({ columns: [table.tripId, table.id] }),

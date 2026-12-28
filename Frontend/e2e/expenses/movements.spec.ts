@@ -4,13 +4,13 @@ import { boxOf, mainRows, seedApiTripsWithExpenses, seedExpense, seedTrip } from
 /**
  * «Mis gastos» — lista unificada de movimientos.
  *
- * Cubre los chips de filtro por categoría (con `aria-pressed` y objetivo táctil de 48 px), el
- * estado vacío accesible de un filtro sin coincidencias, el orden por fecha con sus metadatos,
- * iconos y «Por revisar», el formato de fecha móvil/escritorio y la apertura por teclado de un
- * flete desde una carga de combustible.
+ * Cubre los chips de filtro por categoría o método de pago (con `aria-pressed` y objetivo táctil
+ * de 48 px), el estado vacío accesible de un filtro sin coincidencias, el orden por fecha con sus
+ * metadatos, iconos y «Por revisar», el formato de fecha móvil/escritorio y la apertura por teclado
+ * de un flete desde una carga de combustible.
  */
 
-test('los chips filtran los movimientos por categoría y marcan aria-pressed', async ({
+test('los chips filtran los movimientos por categoría o método y marcan aria-pressed', async ({
   page,
   request,
 }) => {
@@ -24,17 +24,12 @@ test('los chips filtran los movimientos por categoría y marcan aria-pressed', a
         date: '2026-12-10',
         origin: 'Santiago',
         destination: 'Temuco',
-        fuelLoads: [{ id: 'carga-a', odometer: 120100, liters: 95, amount: 102600 }],
+        fuelLoads: [
+          { id: 'carga-a', odometer: 120100, liters: 95, amount: 102600, paymentMethod: 'cash' },
+        ],
       }),
     ],
     [
-      seedExpense({
-        id: 'gasto-combustible',
-        date: '2026-12-11',
-        concept: 'Bencina bidón',
-        amount: 8000,
-        category: 'fuel',
-      }),
       seedExpense({
         id: 'gasto-peaje',
         tripId: 'flete-a',
@@ -45,6 +40,7 @@ test('los chips filtran los movimientos por categoría y marcan aria-pressed', a
       }),
       seedExpense({
         id: 'gasto-otros',
+        tripId: 'flete-a',
         date: '2026-12-12',
         concept: 'Colación',
         amount: 9500,
@@ -55,12 +51,23 @@ test('los chips filtran los movimientos por categoría y marcan aria-pressed', a
 
   await page.goto('/gastos')
   const rows = mainRows(page)
-  await expect(rows).toHaveCount(4)
+  await expect(rows).toHaveCount(3)
 
   const filters = page.getByRole('group', { name: 'Filtrar gastos' })
-  const labels = ['Todos', 'Combustible', 'Peajes', 'Otros'] as const
+  const labels = [
+    'Todos',
+    'Peajes',
+    'Otros',
+    'Efectivo',
+    'Shell',
+    'Copec',
+    'Falta especificar',
+  ] as const
   const chips = labels.map((label) => filters.getByRole('button', { name: label, exact: true }))
-  const [allChip, fuelChip, tollChip, otherChip] = chips as [
+  const [allChip, tollChip, otherChip, cashChip, shellChip, copecChip, missingChip] = chips as [
+    Locator,
+    Locator,
+    Locator,
     Locator,
     Locator,
     Locator,
@@ -76,18 +83,9 @@ test('los chips filtran los movimientos por categoría y marcan aria-pressed', a
   }
 
   await expect(allChip).toHaveAttribute('aria-pressed', 'true')
-  for (const chip of [fuelChip, tollChip, otherChip]) {
+  for (const chip of [tollChip, otherChip, cashChip, shellChip, copecChip, missingChip]) {
     await expect(chip).toHaveAttribute('aria-pressed', 'false')
   }
-
-  await fuelChip.click()
-  await expect(fuelChip).toHaveAttribute('aria-pressed', 'true')
-  await expect(allChip).toHaveAttribute('aria-pressed', 'false')
-  await expect(rows).toHaveCount(2)
-  await expect(rows.filter({ hasText: 'Diésel' })).toHaveCount(1)
-  await expect(rows.filter({ hasText: 'Bencina bidón' })).toHaveCount(1)
-  await expect(rows.filter({ hasText: 'Peaje Angostura' })).toHaveCount(0)
-  await expect(rows.filter({ hasText: 'Colación' })).toHaveCount(0)
 
   await tollChip.click()
   await expect(tollChip).toHaveAttribute('aria-pressed', 'true')
@@ -99,8 +97,22 @@ test('los chips filtran los movimientos por categoría y marcan aria-pressed', a
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('Colación')
 
+  await cashChip.click()
+  await expect(cashChip).toHaveAttribute('aria-pressed', 'true')
+  await expect(allChip).toHaveAttribute('aria-pressed', 'false')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Diésel')
+  await expect(rows.first()).toContainText('Efectivo')
+
+  await copecChip.click()
+  await expect(copecChip).toHaveAttribute('aria-pressed', 'true')
+  await expect(rows).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveText(
+    'No hay movimientos que coincidan con este filtro.',
+  )
+
   await allChip.click()
-  await expect(rows).toHaveCount(4)
+  await expect(rows).toHaveCount(3)
 })
 
 test('un filtro sin coincidencias muestra un estado vacío accesible', async ({
@@ -114,7 +126,9 @@ test('un filtro sin coincidencias muestra un estado vacío accesible', async ({
       date: '2026-12-10',
       origin: 'Santiago',
       destination: 'Temuco',
-      fuelLoads: [{ id: 'carga-a', odometer: 120100, liters: 95, amount: 102600 }],
+      fuelLoads: [
+        { id: 'carga-a', odometer: 120100, liters: 95, amount: 102600, paymentMethod: 'cash' },
+      ],
     }),
   ])
   await page.goto('/gastos')
@@ -145,14 +159,22 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
         date: '2026-12-10',
         origin: 'Santiago',
         destination: 'Temuco',
-        fuelLoads: [{ id: 'carga-a', odometer: 120100, liters: 95, amount: 102600 }],
+        fuelLoads: [
+          { id: 'carga-a', odometer: 120100, liters: 95, amount: 102600, paymentMethod: 'cash' },
+        ],
       }),
       seedTrip({
         id: 'flete-b',
         date: '2026-12-05',
         origin: 'Valparaíso',
         destination: 'Santiago',
-        fuelLoads: [{ id: 'carga-b', odometer: 120200, liters: 40, amount: 43000 }],
+        fuelLoads: [
+          { id: 'carga-b', odometer: 120200, liters: 40, amount: 43000, paymentMethod: 'copec' },
+        ],
+      }),
+      seedTrip({
+        id: 'flete-sin-ruta',
+        date: '2026-12-01',
       }),
     ],
     [
@@ -167,7 +189,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
       }),
       seedExpense({
         id: 'gasto-colacion',
-        tripId: null,
+        tripId: 'flete-sin-ruta',
         date: '2026-12-12',
         concept: 'Colación San Fernando',
         amount: 9500,
@@ -180,7 +202,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
   const rows = mainRows(page)
   await expect(rows).toHaveCount(4)
 
-  // 1: gasto sin flete del 12-12, sin ruta ni Por revisar; icono de otros gastos.
+  // 1: gasto del 12-12 en un flete sin ruta, sin Por revisar; icono de otros gastos.
   const colacion = rows.nth(0)
   await expect(colacion.getByRole('button')).toBeVisible()
   await expect(colacion.getByText('Colación San Fernando', { exact: true })).toBeVisible()
@@ -194,7 +216,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
   await expect(fuelA.getByRole('link')).toBeVisible()
   await expect(fuelA.getByText('Diésel', { exact: true })).toBeVisible()
   await expect(
-    fuelA.getByText('10-12-2026 · Santiago → Temuco · 95 L', { exact: true }),
+    fuelA.getByText('10-12-2026 · Santiago → Temuco · 95 L · Efectivo', { exact: true }),
   ).toBeVisible()
   await expect(fuelA.getByText('$102.600', { exact: true })).toBeVisible()
   await expect(fuelA.locator('i.pi-bolt')).toBeVisible()
@@ -215,7 +237,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
   const fuelB = rows.nth(3)
   await expect(fuelB.getByText('Diésel', { exact: true })).toBeVisible()
   await expect(
-    fuelB.getByText('05-12-2026 · Valparaíso → Santiago · 40 L', { exact: true }),
+    fuelB.getByText('05-12-2026 · Valparaíso → Santiago · 40 L · Copec', { exact: true }),
   ).toBeVisible()
   await expect(fuelB.getByText('$43.000', { exact: true })).toBeVisible()
 
@@ -223,13 +245,13 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(rows.nth(0).getByText('12-12', { exact: true })).toBeVisible()
   await expect(
-    rows.nth(1).getByText('10-12 · Santiago → Temuco · 95 L', { exact: true }),
+    rows.nth(1).getByText('10-12 · Santiago → Temuco · 95 L · Efectivo', { exact: true }),
   ).toBeVisible()
   await expect(
     rows.nth(2).getByText('10-12 · Santiago → Temuco · Por revisar', { exact: true }),
   ).toBeVisible()
   await expect(
-    rows.nth(3).getByText('05-12 · Valparaíso → Santiago · 40 L', { exact: true }),
+    rows.nth(3).getByText('05-12 · Valparaíso → Santiago · 40 L · Copec', { exact: true }),
   ).toBeVisible()
 })
 
@@ -240,7 +262,9 @@ test('una fila de combustible abre el flete asociado con teclado', async ({ page
       date: '2026-12-10',
       origin: 'Santiago',
       destination: 'Temuco',
-      fuelLoads: [{ id: 'carga-a', odometer: 120100, liters: 95, amount: 102600 }],
+      fuelLoads: [
+        { id: 'carga-a', odometer: 120100, liters: 95, amount: 102600, paymentMethod: 'shell' },
+      ],
     }),
   ])
   await page.goto('/gastos')

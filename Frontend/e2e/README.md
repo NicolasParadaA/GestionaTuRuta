@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **196 tests across 52 spec files**. Pure domain rules live separately
+The E2E suite currently has **200 tests across 53 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -120,17 +120,17 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
 - **Trip list (`trip-list/`)**: `status-filters.spec.ts` (derived states, chips and `aria-pressed`,
   filter empty state), `drafts-metrics.spec.ts` (draft hints/saved time, metrics and monthly
   desktop subtitle), `layout.spec.ts` (desktop header and 48 px mobile header/tabs/CTA).
-- **Fuel, advances and trip expenses**: `fuel/` splits CRUD, efficiency UI, liters precision
-  and validation and seeds fuel loads through the API; `advances/` splits CRUD and validation/edge cases and
+- **Fuel, advances and trip expenses**: `fuel/` splits CRUD, payment method draft/terminate
+  rules with historical missing-data warnings, efficiency UI, liters precision and validation
+  and seeds fuel loads through the API; `advances/` splits CRUD and validation/edge cases and
   seeds advances through the API; `trip-expenses/` splits CRUD and validation, seeds the trip
   through the API and verifies expenses persisted by `PUT /trips/:id/expenses`.
 - **Expenses (`expenses/`)**: `summary.spec.ts` (monthly summary, calendar boundaries and
   aggregate liters as es-CL integer thousands rounded once),
-  `movements.spec.ts` (chips, ordering, metadata, keyboard), `crud.spec.ts` (create/edit/delete
-  and assigning trips), `general.spec.ts` (Historia 8 S1: a general expense created through the UI
-  persists via the API, counts in the monthly summary and movements, and does not affect any trip
-  balance), `validation.spec.ts` (completeness, limits, effective dates) and `layout.spec.ts`
-  (mobile/desktop headers and 48 px).
+  `movements.spec.ts` (category/method chips, ordering, metadata, keyboard), `crud.spec.ts`
+  (create/edit/delete and reassigning trips), `general.spec.ts` (S8: no general expenses or
+  Combustible category for new data; API rejects them), `validation.spec.ts` (completeness,
+  limits, effective dates) and `layout.spec.ts` (mobile/desktop headers and 48 px).
 - **Home, form and records**: `home/summary.spec.ts` (counters, latest draft) and
   `home/layout.spec.ts` (dynamic session greeting, no truck/plate placeholders, mobile/desktop
   layout); `form/behavior.spec.ts` (step transition, labels/placeholders,

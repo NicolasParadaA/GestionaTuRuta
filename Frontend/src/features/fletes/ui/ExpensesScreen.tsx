@@ -7,15 +7,16 @@ import { useExpenseCommands } from '../data/useExpenseCommands'
 import { useExpensesQuery, useTripsQuery } from '../data/queries'
 import { useLoadErrorState } from '../../../shared/lib/useLoadErrorState'
 import type { Expense } from '../domain/expense'
-import {
-  expenseCategoryFilterLabels,
-  expenseCategoryFilters,
-  type ExpenseCategoryFilter,
-} from '../domain/expenseCategories'
 import { expenseEffectiveDateOf } from '../domain/expenseOrder'
 import { isExpenseLockedByFinishedTrip } from '../domain/finishedLock'
 import type { Trip } from '../domain/trip'
-import { filterMovementsByCategory, movementsOf } from '../domain/movements'
+import {
+  filterMovements,
+  movementFilterLabels,
+  movementFilters,
+  movementsOf,
+  type MovementFilter,
+} from '../domain/movements'
 import { monthlySummaryOf } from '../domain/monthlySummary'
 import { BackButton } from '../../../shared/ui/BackButton'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
@@ -53,15 +54,15 @@ const deleteTitleOf = (expense: Expense | undefined, trips: readonly Trip[]): st
 type DialogTarget = { mode: 'create' } | { mode: 'edit'; expenseId: string }
 
 /**
- * Pantalla «Mis gastos» (S5, S8): cabecera con período y acción principal, chips de categoría,
+ * Pantalla «Mis gastos» (S5, S8): cabecera con período y acción principal, chips de filtro,
  * resumen mensual del mes calendario actual y lista unificada «Movimientos registrados» con
  * cargas de combustible y gastos.
  *
  * En móvil la cabecera es fija con volver, la acción principal vive al pie y el listado toma el
  * formato de dos líneas; en escritorio el resumen va a la izquierda y la lista a la derecha. El
  * modal «Anotar gasto en flete» crea y edita gastos, y eliminarlos pregunta con `ConfirmDialog`.
- * Los gastos y los fletes del selector se leen de la API, preservando las categorías, los filtros,
- * la fecha efectiva de los gastos y los gastos generales con `tripId: null`.
+ * Los gastos y los fletes del selector se leen de la API, preservando las categorías, los filtros
+ * por categoría o método de pago y la fecha efectiva de los gastos.
  */
 export function ExpensesScreen() {
   const tripsQuery = useTripsQuery()
@@ -75,7 +76,7 @@ export function ExpensesScreen() {
   // reutiliza al volver. Un fallo requerido sin datos en caché muestra el aviso con reintento
   // en vez del resumen en cero o el estado vacío; la cabecera y las acciones siguen usables.
   const loading = !loadError.failed && (tripsQuery.isPending || expensesQuery.isPending)
-  const [filter, setFilter] = useState<ExpenseCategoryFilter>('all')
+  const [filter, setFilter] = useState<MovementFilter>('all')
   const [dialogTarget, setDialogTarget] = useState<DialogTarget | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [dialogError, setDialogError] = useState<string | null>(null)
@@ -83,7 +84,7 @@ export function ExpensesScreen() {
 
   const movements = useMemo(() => movementsOf(trips, expenses), [trips, expenses])
   const visibleMovements = useMemo(
-    () => filterMovementsByCategory(movements, filter),
+    () => filterMovements(movements, filter),
     [movements, filter],
   )
   const summary = useMemo(() => monthlySummaryOf(trips, expenses), [trips, expenses])
@@ -190,7 +191,7 @@ export function ExpensesScreen() {
           aria-label="Filtrar gastos"
           className="flex items-center gap-2 overflow-x-auto"
         >
-          {expenseCategoryFilters.map((value) => {
+          {movementFilters.map((value) => {
             const selected = filter === value
             return (
               <button
@@ -205,7 +206,7 @@ export function ExpensesScreen() {
                     : 'border border-gray-300 bg-white text-gray-600 hover:bg-gray-50',
                 )}
               >
-                {expenseCategoryFilterLabels[value]}
+                {movementFilterLabels[value]}
               </button>
             )
           })}

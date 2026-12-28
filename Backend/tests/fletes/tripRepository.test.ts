@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { sql } from 'drizzle-orm'
 import { TripAlreadyExistsError, TripFinishedError } from '../../src/features/fletes/domainErrors.js'
 import {
   createTrip,
@@ -134,9 +135,9 @@ test('el repositorio guarda, lista y reemplaza cargas de combustible en orden', 
   })
 
   const fuelLoads = [
-    { id: 'carga-c', odometer: 104300.5, liters: 35.5, amount: 48000 },
-    { id: 'carga-a', odometer: null, liters: 10, amount: null },
-    { id: 'carga-b', odometer: 104400, liters: null, amount: 25000 },
+    { id: 'carga-c', odometer: 104300.5, liters: 35.5, amount: 48000, paymentMethod: null },
+    { id: 'carga-a', odometer: null, liters: 10, amount: null, paymentMethod: null },
+    { id: 'carga-b', odometer: 104400, liters: null, amount: 25000, paymentMethod: null },
   ]
   const expectedSaved: TripRecord = { ...FIXTURE, fuelLoads }
 
@@ -146,8 +147,8 @@ test('el repositorio guarda, lista y reemplaza cargas de combustible en orden', 
   assert.deepStrictEqual(await listTrips(testDatabase.database, OWNER), [expectedSaved])
 
   const replacement = [
-    { id: 'carga-b', odometer: 104450, liters: 20, amount: 30000 },
-    { id: 'carga-d', odometer: null, liters: null, amount: null },
+    { id: 'carga-b', odometer: 104450, liters: 20, amount: 30000, paymentMethod: null },
+    { id: 'carga-d', odometer: null, liters: null, amount: null, paymentMethod: null },
   ]
   const updatedFields = {
     updatedAt: '2026-03-15T12:00:00.000Z',
@@ -303,7 +304,7 @@ test('updateTrip permite reemplazar solo cargas o abonos sin campos del núcleo'
   const before = await getTripById(testDatabase.database, OWNER, FIXTURE.id)
   assert.ok(before !== null)
 
-  const loads = [{ id: 'carga-solo', odometer: 100, liters: 10, amount: 1000 }]
+  const loads = [{ id: 'carga-solo', odometer: 100, liters: 10, amount: 1000, paymentMethod: null }]
   const childOnly = { fuelLoads: loads } as unknown as Parameters<typeof updateTrip>[3]
   const updated = await updateTrip(testDatabase.database, OWNER, FIXTURE.id, childOnly)
   assert.deepStrictEqual(updated, { ...before, fuelLoads: loads })
@@ -427,6 +428,68 @@ test('el repositorio persiste deliveryDate, permite borrador null y rechaza term
   assert.equal(finished?.finished, true)
 })
 
+test('el repositorio persiste paymentMethod y rechaza terminar con una carga sin método', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const fuelLoads = [
+    { id: 'carga-sin-metodo', odometer: 104300, liters: 35, amount: 48000, paymentMethod: null },
+  ]
+  const saved = await saveTrip(testDatabase.database, OWNER, {
+    ...FIXTURE_CORE,
+    id: 'flete-metodo',
+    fuelLoads,
+  })
+  assert.deepStrictEqual(saved.fuelLoads, fuelLoads)
+
+  await assert.rejects(
+    setTripFinished(testDatabase.database, OWNER, 'flete-metodo', true),
+    (error: unknown) =>
+      error instanceof Error && error.message === 'Fuel load payment method is required',
+  )
+  assert.equal((await getTripById(testDatabase.database, OWNER, 'flete-metodo'))?.finished, false)
+
+  const withMethod = [
+    { id: 'carga-sin-metodo', odometer: 104300, liters: 35, amount: 48000, paymentMethod: 'shell' },
+  ]
+  const { id: _id, ...core } = FIXTURE_CORE
+  await updateTrip(testDatabase.database, OWNER, 'flete-metodo', {
+    ...core,
+    fuelLoads: withMethod,
+  })
+  const finished = await setTripFinished(testDatabase.database, OWNER, 'flete-metodo', true)
+  assert.equal(finished?.finished, true)
+  assert.deepStrictEqual(finished?.fuelLoads, withMethod)
+})
+
+test('terminar de nuevo un flete histórico ya terminado no exige método ni fecha', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const loads = [
+    { id: 'carga-historica', odometer: null, liters: null, amount: 587103, paymentMethod: null },
+  ]
+  await createTrip(testDatabase.database, OWNER, {
+    ...FIXTURE_CORE,
+    id: 'flete-historico',
+    deliveryDate: null,
+    fuelLoads: loads,
+  })
+  await testDatabase.database.execute(
+    sql`UPDATE trips SET finished = true WHERE id = 'flete-historico'`,
+  )
+
+  const retried = await setTripFinished(testDatabase.database, OWNER, 'flete-historico', true)
+  assert.equal(retried?.finished, true)
+  assert.deepStrictEqual(retried?.fuelLoads, loads)
+})
+
 test('createTrip es idempotente con el mismo contenido y rechaza distinto sin escribir', async (t) => {
   const testDatabase = await createTestDatabase('test_fletes')
 
@@ -435,8 +498,8 @@ test('createTrip es idempotente con el mismo contenido y rechaza distinto sin es
   })
 
   const fuelLoads = [
-    { id: 'carga-1', odometer: 104300, liters: 35, amount: 48000 },
-    { id: 'carga-2', odometer: null, liters: 10, amount: null },
+    { id: 'carga-1', odometer: 104300, liters: 35, amount: 48000, paymentMethod: 'cash' },
+    { id: 'carga-2', odometer: null, liters: 10, amount: null, paymentMethod: 'shell' },
   ]
   const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }]
   const input = { ...FIXTURE_CORE, fuelLoads, advances }
@@ -455,6 +518,7 @@ test('createTrip es idempotente con el mismo contenido y rechaza distinto sin es
     { ...input, deliveryDate: '2026-03-20' },
     { ...input, notes: 'Contenido distinto' },
     { ...input, fuelLoads: [...fuelLoads].reverse() },
+    { ...input, fuelLoads: [{ ...fuelLoads[0], paymentMethod: 'copec' }, fuelLoads[1]] },
     { ...input, fuelLoads: [{ ...fuelLoads[0], odometer: 104301 }, fuelLoads[1]] },
     { ...input, advances: [{ ...advances[0], amount: 46000 }] },
   ]
@@ -482,7 +546,7 @@ test('createTrip concurrente con el mismo id no duplica el flete ni sus hijos', 
     await testDatabase.drop()
   })
 
-  const fuelLoads = [{ id: 'carga-1', odometer: 104300, liters: 35, amount: 48000 }]
+  const fuelLoads = [{ id: 'carga-1', odometer: 104300, liters: 35, amount: 48000, paymentMethod: null }]
   const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }]
   const input = { ...FIXTURE_CORE, fuelLoads, advances }
   const expected: TripRecord = { ...FIXTURE, fuelLoads, advances }

@@ -11,6 +11,7 @@ type StoredFuelLoad = {
   odometer: number | null
   liters: number | null
   amount: number | null
+  paymentMethod: 'cash' | 'shell' | 'copec' | null
 }
 
 type StoredTrip = {
@@ -83,7 +84,7 @@ test('crear un flete con litros con coma, guardar el valor crudo y conservarlo a
   const tripId = trips[0]?.id ?? ''
   const stored = await storedTrip(request, tripId)
   expect(stored.fuelLoads).toEqual([
-    { id: expect.any(String), odometer: null, liters: 325.25, amount: null },
+    { id: expect.any(String), odometer: null, liters: 325.25, amount: null, paymentMethod: null },
   ])
 
   await page.goto(`/fletes/${tripId}/editar`)
@@ -122,7 +123,7 @@ test('preservar el valor crudo guardado aunque la pantalla muestre dos decimales
 
   const stored = await storedTrip(request, trip.id)
   expect(stored.fuelLoads).toEqual([
-    { id: 'carga-cruda', odometer: 120100, liters: 325.125, amount: 280000 },
+    { id: 'carga-cruda', odometer: 120100, liters: 325.125, amount: 280000, paymentMethod: null },
   ])
 })
 

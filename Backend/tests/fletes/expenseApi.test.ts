@@ -10,7 +10,7 @@ installTestAuthEnv()
 
 const GENERAL: ExpenseRecord = {
   id: 'gasto-general-1',
-  tripId: null,
+  tripId: 'flete-b',
   date: '2026-03-14',
   concept: 'Almuerzo',
   amount: 1200,
@@ -34,7 +34,7 @@ const TRIP_A_2: ExpenseRecord = {
   date: '',
   concept: '',
   amount: null,
-  category: 'fuel',
+  category: 'other',
   needsReview: true,
 }
 
@@ -114,7 +114,7 @@ test('PUT /expenses aplica merge por id y removed sin perder filas no tocadas', 
   }
   const newGeneral: ExpenseRecord = {
     id: 'gasto-general-2',
-    tripId: null,
+    tripId: 'flete-b',
     date: '2026-03-16',
     concept: 'Lavado',
     amount: null,
@@ -151,11 +151,11 @@ test('PUT /trips/:tripId/expenses reemplaza solo los gastos del flete y fuerza e
   }
   const newTripA: ExpenseRecord = {
     id: 'gasto-a-3',
-    tripId: null,
+    tripId: 'flete-a',
     date: '2026-03-17',
-    concept: 'Combustible',
+    concept: 'Lavado',
     amount: 50000,
-    category: 'fuel',
+    category: 'other',
     needsReview: false,
   }
 
@@ -232,10 +232,12 @@ test('PUT /expenses rechaza bodies inválidos con 400 sin modificar datos', asyn
     { expenses: 'no-es-lista' },
     { expenses: [{ ...TRIP_A_1, id: '' }] },
     { expenses: [{ ...TRIP_A_1, tripId: '' }] },
+    { expenses: [{ ...TRIP_A_1, tripId: null }] },
     { expenses: [{ ...TRIP_A_1, date: '2026-02-31' }] },
     { expenses: [{ ...TRIP_A_1, concept: 'a'.repeat(121) }] },
     { expenses: [{ ...TRIP_A_1, amount: -1 }] },
     { expenses: [{ ...TRIP_A_1, category: 'food' }] },
+    { expenses: [{ ...TRIP_A_1, category: 'fuel' }] },
     { expenses: [{ ...TRIP_A_1, needsReview: 'si' }] },
     { expenses: [TRIP_A_1], removed: 'gasto-a-1' },
     { expenses: [TRIP_A_1], removed: [123] },
@@ -255,6 +257,7 @@ test('PUT /expenses rechaza bodies inválidos con 400 sin modificar datos', asyn
 test('PUT /expenses rechaza un tripId inexistente con 404 sin modificar datos', async (t) => {
   const baseUrl = await setupApi(t)
   await seedTrip(baseUrl, 'flete-a')
+  await seedTrip(baseUrl, 'flete-b')
   await putJson(baseUrl, '/expenses', { expenses: [GENERAL, TRIP_A_1] })
 
   const response = await putJson(baseUrl, '/expenses', {
@@ -297,6 +300,7 @@ test('PUT /trips/:tripId/expenses responde 404 Trip not found sin escribir cuand
 test('PUT /trips/:tripId/expenses rechaza bodies inválidos con 400 sin modificar datos', async (t) => {
   const baseUrl = await setupApi(t)
   await seedTrip(baseUrl, 'flete-a')
+  await seedTrip(baseUrl, 'flete-b')
   await putJson(baseUrl, '/expenses', { expenses: [GENERAL, TRIP_A_1] })
 
   const invalidBodies: unknown[] = [

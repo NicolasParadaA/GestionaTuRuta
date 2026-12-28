@@ -3,7 +3,12 @@ import { advanceGroup, expenseGroup, fuelLoadGroup } from './recordRows'
 
 export type AdvanceFields = { concept: string; amount: string }
 export type ExpenseFields = { concept: string; amount: string }
-export type FuelLoadFields = { odometer: string; liters: string; amount: string }
+export type FuelLoadFields = {
+  odometer: string
+  liters: string
+  amount: string
+  paymentMethod?: 'Efectivo' | 'Shell' | 'Copec'
+}
 
 /** Expande la sección colapsada del acordeón antes de editar una fila nueva. */
 export async function expandSection(page: Page, action: string): Promise<void> {
@@ -51,6 +56,11 @@ export async function fillFuelLoad(
   await group.getByLabel('Odómetro carga', { exact: true }).fill(load.odometer)
   await group.getByLabel('Litros', { exact: true }).fill(load.liters)
   await group.getByLabel('Monto (CLP)', { exact: true }).fill(load.amount)
+  if (load.paymentMethod !== undefined) {
+    await group
+      .getByLabel('Método de pago', { exact: true })
+      .selectOption({ label: load.paymentMethod })
+  }
 }
 
 /** Abre el editor directo de un flete sembrado, sin pasar por «Mis fletes». */

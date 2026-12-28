@@ -2,6 +2,7 @@ import type { MissingTripField } from '../domain/tripAlerts'
 
 type Props = {
   fields: readonly MissingTripField[]
+  warnings?: readonly MissingTripField[]
   className?: string
 }
 
@@ -10,8 +11,8 @@ type Props = {
  * `Falta especificar`. Se usa en tarjetas y en el detalle del editor; no usa `role="alert"`
  * porque es un estado persistente del registro y no un error transitorio de una acción.
  */
-export function TripMissingFieldsAlert({ fields, className }: Props) {
-  if (fields.length === 0) return null
+export function TripMissingFieldsAlert({ fields, warnings = [], className }: Props) {
+  if (fields.length === 0 && warnings.length === 0) return null
   return (
     <div
       aria-label="Datos obligatorios faltantes"
@@ -24,6 +25,15 @@ export function TripMissingFieldsAlert({ fields, className }: Props) {
         >
           <dt className="font-medium">{field.label}</dt>
           <dd className="font-semibold text-red-700">{field.value}</dd>
+        </dl>
+      ))}
+      {warnings.map((warning) => (
+        <dl
+          key={warning.key}
+          className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
+        >
+          <dt className="font-medium">{warning.label}</dt>
+          <dd className="font-semibold text-amber-700">{warning.value}</dd>
         </dl>
       ))}
     </div>

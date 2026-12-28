@@ -5,7 +5,12 @@ import {
   type ExpenseCategoryFilter,
 } from './expenseCategories'
 import { expenseEffectiveDateOf } from './expenseOrder'
-import { isContentfulFuelLoad } from './fuelLoad'
+import {
+  fuelPaymentMethodLabels,
+  isContentfulFuelLoad,
+  missingFuelPaymentMethodLabel,
+  type FuelPaymentMethod,
+} from './fuelLoad'
 import type { Trip } from './trip'
 
 /** El título exacto de una carga de combustible en «Movimientos registrados». */
@@ -24,13 +29,14 @@ export type FuelMovement = {
   route: string
   amount: number | null
   liters: number | null
+  paymentMethod: FuelPaymentMethod | null
   needsReview: false
   tripId: string
   loadId: string
   expenseId: null
 }
 
-/** Un gasto guardado —de un flete o general— visto como movimiento de la lista unificada. */
+/** Un gasto guardado de un flete visto como movimiento de la lista unificada. */
 export type ExpenseMovement = {
   /** Identidad única dentro de la lista, con prefijo para no chocar con una carga. */
   id: string
@@ -44,13 +50,37 @@ export type ExpenseMovement = {
   route: string
   amount: number | null
   liters: null
+  paymentMethod: null
   needsReview: boolean
-  tripId: string | null
+  tripId: string
   loadId: null
   expenseId: string
 }
 
 export type Movement = FuelMovement | ExpenseMovement
+
+/** Filtros de la lista unificada: todos, categoría de gasto o método de combustible. */
+export type MovementFilter = 'all' | ExpenseCategory | FuelPaymentMethod | 'missing'
+
+export const movementFilters: readonly MovementFilter[] = [
+  'all',
+  'toll',
+  'other',
+  'cash',
+  'shell',
+  'copec',
+  'missing',
+]
+
+export const movementFilterLabels: Record<MovementFilter, string> = {
+  all: 'Todos',
+  toll: 'Peajes',
+  other: 'Otros',
+  cash: fuelPaymentMethodLabels.cash,
+  shell: fuelPaymentMethodLabels.shell,
+  copec: fuelPaymentMethodLabels.copec,
+  missing: missingFuelPaymentMethodLabel,
+}
 
 /** «origen → destino» con el mismo criterio que la tarjeta del flete: sin flecha si falta un extremo. */
 const routeTextOf = (trip: Trip | undefined): string => {
@@ -61,8 +91,7 @@ const routeTextOf = (trip: Trip | undefined): string => {
 }
 
 /**
- * Lista unificada «Movimientos registrados»: cargas de combustible de todos los fletes y todos los
- * gastos guardados, incluidos los generales sin flete.
+ * Lista unificada «Movimientos registrados»: cargas de combustible y gastos de todos los fletes.
  *
  * Orden: fecha (efectiva para gastos, la del flete para cargas) de más reciente a más antigua;
  * los movimientos sin fecha van al final. Los empates mantienen el orden de origen —primero las
@@ -96,6 +125,7 @@ export function movementsOf(
         route,
         amount: load.amount,
         liters: load.liters,
+        paymentMethod: load.paymentMethod,
         needsReview: false,
         tripId: trip.id,
         loadId: load.id,
@@ -105,6 +135,7 @@ export function movementsOf(
   }
 
   for (const expense of expenses) {
+    if (expense.category === 'fuel') continue
     const trip =
       expense.tripId === null
         ? undefined
@@ -119,6 +150,7 @@ export function movementsOf(
       route: routeTextOf(trip),
       amount: expense.amount,
       liters: null,
+      paymentMethod: null,
       needsReview: expense.needsReview,
       tripId: expense.tripId,
       loadId: null,
@@ -134,13 +166,35 @@ export function movementsOf(
   return [...dated, ...undated]
 }
 
+/** Si un movimiento pasa el filtro de categoría o método elegido. */
+export function matchesMovementFilter(movement: Movement, filter: MovementFilter): boolean {
+  if (filter === 'all') return true
+  if (filter === 'toll' || filter === 'other') {
+    return movement.kind === 'expense' && movement.category === filter
+  }
+  if (movement.kind !== 'fuel') return false
+  if (filter === 'missing') return movement.paymentMethod === null
+  return movement.paymentMethod === filter
+}
+
+/** Filtra los movimientos por el filtro elegido (`all` devuelve una copia). */
+export function filterMovements(
+  movements: readonly Movement[],
+  filter: MovementFilter,
+): Movement[] {
+  if (filter === 'all') return [...movements]
+  return movements.filter((movement) => matchesMovementFilter(movement, filter))
+}
+
 /** Filtra los movimientos por el chip de categoría elegido (`all` devuelve una copia). */
 export function filterMovementsByCategory(
   movements: readonly Movement[],
   filter: ExpenseCategoryFilter,
 ): Movement[] {
   if (filter === 'all') return [...movements]
-  return movements.filter((movement) =>
-    matchesExpenseCategoryFilter(movement.category, filter),
+  return movements.filter(
+    (movement) =>
+      movement.kind === 'expense' &&
+      matchesExpenseCategoryFilter(movement.category, filter),
   )
 }

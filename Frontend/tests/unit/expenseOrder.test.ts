@@ -16,7 +16,6 @@ const trips = [
 test('tripDateOf devuelve la fecha normalizada del flete o vacío si no existe', () => {
   strictEqual(tripDateOf(sampleExpense({ tripId: 'legado' }), trips), '2026-06-02')
   strictEqual(tripDateOf(sampleExpense({ tripId: 'inexistente' }), trips), '')
-  strictEqual(tripDateOf(sampleExpense({ tripId: null }), trips), '')
 })
 
 test('expenseEffectiveDateOf usa la fecha propia normalizada sobre la del flete', () => {
@@ -40,7 +39,7 @@ test('expenseEffectiveDateOf hereda la fecha normalizada del flete si no tiene p
 })
 
 test('expenseEffectiveDateOf devuelve vacío sin fecha propia ni de flete', () => {
-  strictEqual(expenseEffectiveDateOf(sampleExpense({ tripId: null, date: '' }), trips), '')
+  strictEqual(expenseEffectiveDateOf(sampleExpense({ tripId: 'inexistente', date: '' }), trips), '')
   strictEqual(
     expenseEffectiveDateOf(sampleExpense({ tripId: 'inexistente', date: 'invalida' }), trips),
     '',
@@ -49,10 +48,10 @@ test('expenseEffectiveDateOf devuelve vacío sin fecha propia ni de flete', () =
 
 test('sortExpensesNewestFirst ordena por fecha efectiva de más reciente a más antigua', () => {
   const expenses = [
-    sampleExpense({ id: 'mayo-propia', date: '2026-05-14', tripId: null }),
+    sampleExpense({ id: 'mayo-propia', date: '2026-05-14', tripId: 'mayo' }),
     sampleExpense({ id: 'heredada-mayo', date: '', tripId: 'mayo' }),
     sampleExpense({ id: 'legado-junio', date: '', tripId: 'legado' }),
-    sampleExpense({ id: 'propia-junio', date: '2026-06-10', tripId: null }),
+    sampleExpense({ id: 'propia-junio', date: '2026-06-10', tripId: 'mayo' }),
   ]
   deepStrictEqual(
     sortExpensesNewestFirst(expenses, trips).map((expense) => expense.id),
@@ -62,9 +61,9 @@ test('sortExpensesNewestFirst ordena por fecha efectiva de más reciente a más 
 
 test('sortExpensesNewestFirst deja los gastos sin fecha al final con orden estable', () => {
   const expenses = [
-    sampleExpense({ id: 'sin-fecha-1', tripId: null, date: '' }),
-    sampleExpense({ id: 'fechado', tripId: null, date: '2026-05-14' }),
-    sampleExpense({ id: 'sin-fecha-2', tripId: null, date: '' }),
+    sampleExpense({ id: 'sin-fecha-1', tripId: 'inexistente', date: '' }),
+    sampleExpense({ id: 'fechado', tripId: 'mayo', date: '2026-05-14' }),
+    sampleExpense({ id: 'sin-fecha-2', tripId: 'inexistente', date: '' }),
   ]
   deepStrictEqual(
     sortExpensesNewestFirst(expenses, trips).map((expense) => expense.id),
@@ -74,8 +73,8 @@ test('sortExpensesNewestFirst deja los gastos sin fecha al final con orden estab
 
 test('sortExpensesNewestFirst no muta la lista recibida', () => {
   const expenses = [
-    sampleExpense({ id: 'antiguo', date: '2026-05-01', tripId: null }),
-    sampleExpense({ id: 'nuevo', date: '2026-06-01', tripId: null }),
+    sampleExpense({ id: 'antiguo', date: '2026-05-01', tripId: 'mayo' }),
+    sampleExpense({ id: 'nuevo', date: '2026-06-01', tripId: 'mayo' }),
   ]
   const sorted = sortExpensesNewestFirst(expenses, trips)
   deepStrictEqual(
@@ -86,8 +85,8 @@ test('sortExpensesNewestFirst no muta la lista recibida', () => {
 })
 
 test('undatedStartOf devuelve la posición del primer gasto sin fecha efectiva', () => {
-  const dated = sampleExpense({ id: 'fechado', date: '2026-05-14', tripId: null })
-  const undated = sampleExpense({ id: 'sin-fecha', date: '', tripId: null })
+  const dated = sampleExpense({ id: 'fechado', date: '2026-05-14', tripId: 'mayo' })
+  const undated = sampleExpense({ id: 'sin-fecha', date: '', tripId: 'inexistente' })
   strictEqual(undatedStartOf([dated, dated, undated], trips), 2)
   strictEqual(undatedStartOf([undated, dated], trips), 0)
   strictEqual(undatedStartOf([dated], trips), 1)

@@ -41,8 +41,8 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
       seedTrip({
         ...tripBase,
         fuelLoads: [
-          { id: 'carga-1', odometer: 148410, liters: 95, amount: 102600 },
-          { id: 'carga-2', odometer: null, liters: null, amount: null },
+          { id: 'carga-1', odometer: 148410, liters: 95, amount: 102600, paymentMethod: 'cash' },
+          { id: 'carga-2', odometer: null, liters: null, amount: null, paymentMethod: null },
         ],
         advances: [
           { id: 'abono-1', date: '', concept: 'Peaje y petróleo', amount: 150000 },
@@ -145,7 +145,9 @@ test('en escritorio las filas de Gasto y Abono son condensadas con título, aria
     [
       seedTrip({
         ...tripBase,
-        fuelLoads: [{ id: 'carga-1', odometer: 148410, liters: 95, amount: 102600 }],
+        fuelLoads: [
+          { id: 'carga-1', odometer: 148410, liters: 95, amount: 102600, paymentMethod: 'cash' },
+        ],
         advances: [
           { id: 'abono-1', date: '', concept: 'Peaje y petróleo', amount: 150000 },
           { id: 'abono-2', date: '2026-12-13', concept: 'Alimentación', amount: 40000 },

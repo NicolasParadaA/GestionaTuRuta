@@ -140,10 +140,10 @@ test('un flete en curso muestra Diésel, Gastos, Abonos, km y saldo con los gast
       needsReview: false,
     },
     {
-      id: 'gasto-general',
-      tripId: null,
+      id: 'gasto-otro-flete-2',
+      tripId: 'otro-flete',
       date: '2026-06-14',
-      concept: 'General',
+      concept: 'Otro flete 2',
       amount: 88888,
       category: 'other',
       needsReview: false,

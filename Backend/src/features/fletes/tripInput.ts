@@ -6,6 +6,7 @@ import {
   TEXT_LIMIT,
   UPDATED_AT_LIMIT,
   dateInputSchema,
+  fuelPaymentMethodSchema,
   idInputSchema,
   nullableAmountSchema,
   nullableDateInputSchema,
@@ -16,12 +17,13 @@ import {
 /** Tope de guía alineado con `Frontend/src/features/fletes/ui/fieldLimits.ts`. */
 const GUIDE_LIMIT = 40
 
-/** Una carga de combustible del flete; sus tres números admiten `null`. */
+/** Una carga de combustible del flete; sus tres números y el método admiten `null`. */
 const fuelLoadInputSchema = z.object({
   id: idInputSchema,
   odometer: nullableAmountSchema,
   liters: nullableAmountSchema,
   amount: nullableAmountSchema,
+  paymentMethod: fuelPaymentMethodSchema.nullable().default(null),
 })
 
 /** Un abono del flete; fecha, concepto y monto toleran el vacío. */

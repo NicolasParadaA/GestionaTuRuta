@@ -4,6 +4,7 @@ import {
   TripAlreadyExistsError,
   TripDeliveryDateRequiredError,
   TripFinishedError,
+  TripFuelPaymentMethodRequiredError,
   TripNotFoundError,
 } from './domainErrors.js'
 
@@ -12,6 +13,9 @@ const TRIP_NOT_FOUND_BODY = { error: { message: 'Trip not found' } }
 const TRIP_ALREADY_EXISTS_BODY = { error: { message: 'Trip already exists' } }
 const TRIP_DELIVERY_DATE_REQUIRED_BODY = {
   error: { message: 'Trip delivery date is required' },
+}
+const TRIP_FUEL_PAYMENT_METHOD_REQUIRED_BODY = {
+  error: { message: 'Fuel load payment method is required' },
 }
 const EXPENSE_TRIP_CONFLICT_BODY = {
   error: { message: 'Expense id belongs to another trip' },
@@ -27,6 +31,9 @@ export function mapFletesHttpError(error: unknown): MappedHttpError | null {
   }
   if (error instanceof TripDeliveryDateRequiredError) {
     return { status: 400, body: TRIP_DELIVERY_DATE_REQUIRED_BODY }
+  }
+  if (error instanceof TripFuelPaymentMethodRequiredError) {
+    return { status: 400, body: TRIP_FUEL_PAYMENT_METHOD_REQUIRED_BODY }
   }
   if (error instanceof TripNotFoundError) {
     return { status: 404, body: TRIP_NOT_FOUND_BODY }
