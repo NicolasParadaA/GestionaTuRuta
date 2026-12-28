@@ -34,7 +34,8 @@ test('al escribir contenido en las tres secciones de registros Datos del flete p
 
   await selectTripStep(page, 'Gastos del flete')
   const gasto = main(page).getByRole('group', { name: 'Gasto 1', exact: true })
-  await gasto.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje')
+  await gasto.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Peajes' })
+  await gasto.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('4000')
 
   await selectTripStep(page, 'Abonos del flete')
   const abono = main(page).getByRole('group', { name: 'Abono 1', exact: true })

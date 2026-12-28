@@ -1,5 +1,5 @@
 import { isInMonth, normalizeDate } from '../../../shared/lib/date'
-import type { Expense } from './expense'
+import { isExpenseCategory, type Expense } from './expense'
 import { expenseEffectiveDateOf } from './expenseOrder'
 import { aggregateFuelLitersOf } from './fuelLitersAggregate'
 import {
@@ -20,7 +20,7 @@ export { advanceEffectiveDateOf } from './monthlyBalance'
  * el único registro de combustible: los gastos legados de categoría `fuel` no se vuelven a sumar.
  */
 export type MonthlySummary = {
-  /** Cargas de combustible de fletes del mes + gastos `toll`/`other` con fecha efectiva del mes. */
+  /** Cargas de combustible de fletes del mes + gastos del catálogo vigente con fecha efectiva del mes. */
   totalSpent: number
   /** Suma de abonos con fecha efectiva del mes. */
   advancesReceived: number
@@ -28,7 +28,7 @@ export type MonthlySummary = {
   fuelLiters: number
   /** Monto de las cargas de combustible atribuidas al mes. */
   fuelAmount: number
-  /** Monto de gastos de categorías `toll` y `other` del mes. */
+  /** Monto de gastos del catálogo vigente (`toll`, `parts`, `food`, `other`) del mes. */
   tollAndOtherAmount: number
 }
 
@@ -37,7 +37,7 @@ export const monthlySummaryLabels = {
   totalSpent: 'Total gastado este mes',
   advancesReceived: 'Abonos recibidos',
   fuel: 'Combustible',
-  tollAndOther: 'Peajes y otros',
+  tollAndOther: 'Gastos por categoría',
 } as const
 
 /** Resumen mensual con el desglose de saldo cuando el llamador lo solicita. */
@@ -52,7 +52,7 @@ export type MonthlySummaryOptions = {
 
 /**
  * Calcula el resumen del mes calendario local de `referenceDate` (hoy por defecto): total gastado,
- * abonos recibidos, litros y monto de combustible, y monto de peajes y otros gastos.
+ * abonos recibidos, litros y monto de combustible, y monto de gastos por categoría.
  */
 export function monthlySummaryOf(
   trips: readonly Trip[],
@@ -94,7 +94,7 @@ export function monthlySummaryOf(
   const activeTripIds = new Set(trips.map((trip) => trip.id))
 
   for (const expense of expenses) {
-    if (expense.category !== 'toll' && expense.category !== 'other') continue
+    if (!isExpenseCategory(expense.category)) continue
     const tripId: string | null = expense.tripId
     if (tripId === null || !activeTripIds.has(tripId)) continue
     if (!isInMonth(expenseEffectiveDateOf(expense, trips), referenceDate)) continue

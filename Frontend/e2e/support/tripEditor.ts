@@ -2,7 +2,10 @@ import { expect, type Page } from '../fixtures'
 import { advanceGroup, expenseGroup, fuelLoadGroup } from './recordRows'
 
 export type AdvanceFields = { concept: string; amount: string }
-export type ExpenseFields = { concept: string; amount: string }
+export type ExpenseFields = {
+  category: 'Peajes' | 'Repuestos' | 'Alimentación' | 'Otros'
+  amount: string
+}
 export type FuelLoadFields = {
   odometer: string
   liters: string
@@ -56,7 +59,7 @@ export async function fillAdvance(
   await group.getByLabel('Monto recibido (CLP)', { exact: true }).fill(data.amount)
 }
 
-/** Escribe concepto y monto de un gasto y deja el resto del formulario como está. */
+/** Elige la categoría y escribe el monto de un gasto y deja el resto del formulario como está. */
 export async function fillExpense(
   page: Page,
   position: number,
@@ -64,7 +67,9 @@ export async function fillExpense(
 ): Promise<void> {
   await expandSection(page, '+ Gasto')
   const group = expenseGroup(page, position)
-  await group.getByLabel('Concepto del gasto', { exact: true }).fill(fields.concept)
+  await group
+    .getByLabel('Categoría del gasto', { exact: true })
+    .selectOption({ label: fields.category })
   await group.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(fields.amount)
 }
 

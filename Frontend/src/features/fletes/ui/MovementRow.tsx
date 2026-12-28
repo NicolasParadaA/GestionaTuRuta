@@ -12,6 +12,8 @@ import type { Trip } from '../domain/trip'
 const categoryIconClass: Record<ExpenseCategoryValue, string> = {
   fuel: 'pi pi-bolt',
   toll: 'pi pi-ticket',
+  parts: 'pi pi-wrench',
+  food: 'pi pi-shopping-bag',
   other: 'pi pi-receipt',
 }
 

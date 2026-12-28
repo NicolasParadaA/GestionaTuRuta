@@ -224,7 +224,7 @@ test('crear, editar y eliminar un gasto actualiza la caché de Mis gastos e Inic
 
   let dialog = await openCreateExpense(page)
   await dialog.getByLabel('Fecha del gasto', { exact: true }).fill(currentMonthDate)
-  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje')
+  await dialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Peajes' })
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('4000')
   await dialog.getByRole('button', { name: 'Guardar gasto' }).click()
   await expect(dialog).toBeHidden()
@@ -238,12 +238,12 @@ test('crear, editar y eliminar un gasto actualiza la caché de Mis gastos e Inic
 
   await nav(page).getByRole('link', { name: 'Ver mis gastos' }).click()
   await expect(page).toHaveURL('/gastos')
-  dialog = await openEditExpense(page, 'Peaje')
-  await dialog.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje Ruta 5')
+  dialog = await openEditExpense(page, 'Peajes')
+  await dialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Otros' })
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('5000')
   await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(dialog).toBeHidden()
-  await expect(mainRows(page).filter({ hasText: 'Peaje Ruta 5' })).toHaveCount(1)
+  await expect(mainRows(page).filter({ hasText: 'Otros' })).toHaveCount(1)
 
   await nav(page).getByRole('link', { name: 'Menú inicio' }).click()
   await expect(page).toHaveURL('/')
@@ -253,9 +253,9 @@ test('crear, editar y eliminar un gasto actualiza la caché de Mis gastos e Inic
 
   await nav(page).getByRole('link', { name: 'Ver mis gastos' }).click()
   await expect(page).toHaveURL('/gastos')
-  dialog = await openEditExpense(page, 'Peaje Ruta 5')
+  dialog = await openEditExpense(page, 'Otros')
   await dialog.getByRole('button', { name: 'Eliminar gasto' }).click()
-  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Peaje Ruta 5»?' })
+  const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Otros»?' })
   await confirmation.getByRole('button', { name: 'Sí, eliminar gasto' }).click()
   await expect(confirmation).toBeHidden()
   await expect(mainRows(page)).toHaveCount(0)
@@ -307,14 +307,14 @@ test('reemplazar los gastos de un flete actualiza la caché de Mis gastos e Inic
   await expect(page).toHaveURL(`/fletes/${tripId}/editar`)
   await selectTripStep(page, 'Gastos del flete')
   const expense = page.getByRole('group', { name: 'Gasto 1', exact: true })
-  await expense.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje Ruta 5')
+  await expense.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Repuestos' })
   await expense.getByLabel(/Monto del gasto/).fill('5500')
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')
 
   await nav(page).getByRole('link', { name: 'Ver mis gastos' }).click()
   await expect(page).toHaveURL('/gastos')
-  const row = mainRows(page).filter({ hasText: 'Peaje Ruta 5' })
+  const row = mainRows(page).filter({ hasText: 'Repuestos' })
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('$5.500')
 

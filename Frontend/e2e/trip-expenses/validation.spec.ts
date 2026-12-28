@@ -33,14 +33,14 @@ test.use({ viewport: { width: 390, height: 844 } })
 const trip = { date: '2026-06-14', destination: 'Rancagua' } as const
 
 /** El gasto que se repite en casi todas las pruebas: un peaje. */
-const expense = { concept: 'Peaje', amount: '4000' } as const
+const expense = { category: 'Peajes', amount: '4000' } as const
 
 /** Una fecha distinta de la del flete para probar que la fecha del gasto la sigue. */
 const movedTripDate = '2026-06-15'
 
-/** Concepto y monto corregidos del segundo gasto. */
+/** Categoría y monto corregidos del segundo gasto. */
 const correctedExpense = {
-  concept: 'Lavado y estacionamiento',
+  category: 'Repuestos',
   amount: '13500',
 } as const
 
@@ -89,14 +89,14 @@ async function saveAndReopen(page: Page): Promise<void> {
  */
 test('guardar un gasto sin monto y mostrarlo por completar, no como cero', async ({ page, request }) => {
   await openSavedTrip(page, request)
-  await fillExpense(page, 1, { concept: expense.concept, amount: '' })
+  await fillExpense(page, 1, { category: expense.category, amount: '' })
 
   await saveAndReopen(page)
 
   // El gasto se guarda igual: lo que le falta es el monto, no el gasto.
   await expect(page.getByRole('group', { name: /^Gasto \d+$/ })).toHaveCount(1)
-  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    expense.concept,
+  await expect(expenseGroup(page, 1).getByLabel('Categoría del gasto', { exact: true })).toHaveValue(
+    'toll',
   )
 
   const amount = expenseGroup(page, 1).getByLabel('Monto del gasto (CLP)', { exact: true })
@@ -140,10 +140,10 @@ test('el gasto nuevo sigue a la fecha del flete y su fecha es de solo lectura', 
   await expect(secondDate).toHaveValue('15-06-2026')
 
   await fillExpense(page, 2, {
-    concept: correctedExpense.concept,
+    category: correctedExpense.category,
     amount: correctedExpense.amount,
   })
-  await fillExpense(page, 1, { concept: expense.concept, amount: expense.amount })
+  await fillExpense(page, 1, { category: expense.category, amount: expense.amount })
   await selectTripTab(page, 'Datos del flete')
   await deliveryDate.fill('2026-06-20')
   await selectTripTab(page, 'Gastos del flete')
@@ -228,8 +228,8 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
 
   await expect(expensesShown).toHaveCount(1)
   await expect(
-    expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true }),
-  ).toHaveValue('')
+    expenseGroup(page, 1).getByLabel('Categoría del gasto', { exact: true }),
+  ).toHaveValue('other')
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
 
   const storedResponse = await request.get(`/trips/${legacy.id}`)
@@ -260,15 +260,15 @@ test('descartar la eliminación desde el fondo conserva el gasto guardado', asyn
   await page.mouse.click(5, 5)
   await expect(confirmation).toBeHidden()
   await expect(expenseRows).toHaveCount(1)
-  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    expense.concept,
+  await expect(expenseGroup(page, 1).getByLabel('Categoría del gasto', { exact: true })).toHaveValue(
+    'toll',
   )
 
   await saveTripAndReturnToList(page)
   await openSeededEditor(page)
   await selectTripTab(page, 'Gastos del flete')
   await expect(expenseRows).toHaveCount(1)
-  await expect(expenseGroup(page, 1).getByLabel('Concepto del gasto', { exact: true })).toHaveValue(
-    expense.concept,
+  await expect(expenseGroup(page, 1).getByLabel('Categoría del gasto', { exact: true })).toHaveValue(
+    'toll',
   )
 })

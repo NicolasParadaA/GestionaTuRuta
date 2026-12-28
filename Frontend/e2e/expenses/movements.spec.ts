@@ -4,8 +4,8 @@ import { mainRows, seedApiTripsWithExpenses, seedExpense, seedTrip } from '../su
 /**
  * «Mis gastos» — lista unificada de movimientos.
  *
- * Cubre los filtros combinables de la pantalla (rango de fechas, categoría o concepto, método de
- * pago y «Limpiar filtros»), el estado vacío accesible de un filtro sin coincidencias, el orden por
+ * Cubre los filtros combinables de la pantalla (rango de fechas, categoría, método de pago y
+ * «Limpiar filtros»), el estado vacío accesible de un filtro sin coincidencias, el orden por
  * fecha con sus metadatos, iconos y «Por revisar», el formato de fecha móvil/escritorio y la
  * apertura por teclado de un flete desde una carga de combustible.
  */
@@ -45,7 +45,7 @@ test('los filtros combinables recortan la lista, se combinan y Limpiar filtros v
         date: '2026-12-12',
         concept: 'Colación',
         amount: 9500,
-        category: 'other',
+        category: 'food',
       }),
     ],
   )
@@ -55,7 +55,7 @@ test('los filtros combinables recortan la lista, se combinan y Limpiar filtros v
   const filters = page.getByRole('group', { name: 'Filtrar gastos' })
   const from = filters.getByLabel('Desde', { exact: true })
   const to = filters.getByLabel('Hasta', { exact: true })
-  const query = filters.getByLabel('Categoría o concepto', { exact: true })
+  const query = filters.getByLabel('Categoría', { exact: true })
   const method = filters.getByLabel('Método de pago', { exact: true })
   const clear = filters.getByRole('button', { name: 'Limpiar filtros', exact: true })
 
@@ -68,7 +68,7 @@ test('los filtros combinables recortan la lista, se combinan y Limpiar filtros v
 
   await query.fill('Peaje')
   await expect(rows).toHaveCount(1)
-  await expect(rows.first()).toContainText('Peaje Angostura')
+  await expect(rows.first()).toContainText('Peajes')
 
   await method.selectOption({ label: 'Efectivo' })
   await expect(rows).toHaveCount(0)
@@ -118,7 +118,7 @@ test('un filtro sin coincidencias muestra un estado vacío accesible', async ({
   await expect(mainRows(page)).toHaveCount(1)
   await page
     .getByRole('group', { name: 'Filtrar gastos' })
-    .getByLabel('Categoría o concepto', { exact: true })
+    .getByLabel('Categoría', { exact: true })
     .fill('Inexistente')
 
   await expect(mainRows(page)).toHaveCount(0)
@@ -178,7 +178,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
         date: '2026-12-12',
         concept: 'Colación San Fernando',
         amount: 9500,
-        category: 'other',
+        category: 'food',
       }),
     ],
   )
@@ -187,13 +187,13 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
   const rows = mainRows(page)
   await expect(rows).toHaveCount(4)
 
-  // 1: gasto del 12-12 en un flete sin ruta, sin Por revisar; icono de otros gastos.
+  // 1: gasto del 12-12 en un flete sin ruta, sin Por revisar; icono de alimentación.
   const colacion = rows.nth(0)
   await expect(colacion.getByRole('button')).toBeVisible()
-  await expect(colacion.getByText('Colación San Fernando', { exact: true })).toBeVisible()
+  await expect(colacion.getByText('Alimentación', { exact: true })).toBeVisible()
   await expect(colacion.getByText('12-12-2026', { exact: true })).toBeVisible()
   await expect(colacion.getByText('$9.500', { exact: true })).toBeVisible()
-  await expect(colacion.locator('i.pi-receipt')).toBeVisible()
+  await expect(colacion.locator('i.pi-shopping-bag')).toBeVisible()
   await expect(colacion.getByText('Por revisar', { exact: true })).toHaveCount(0)
 
   // 2: carga de combustible del flete A (empate 10-12 antes que el gasto).
@@ -209,7 +209,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
   // 3: peaje con fecha heredada de la entrega del flete A y marca «Por revisar».
   const peaje = rows.nth(2)
   await expect(peaje.getByRole('button')).toBeVisible()
-  await expect(peaje.getByText('Peaje Angostura', { exact: true })).toBeVisible()
+  await expect(peaje.getByText('Peajes', { exact: true })).toBeVisible()
   const peajeMeta = peaje.getByText('10-12-2026 · Santiago → Temuco · Por revisar', {
     exact: true,
   })

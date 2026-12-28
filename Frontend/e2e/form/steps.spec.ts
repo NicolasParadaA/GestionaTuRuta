@@ -182,7 +182,7 @@ test('los paneles inactivos siguen montados, conservan lo escrito y no son alcan
 
   await selectTripStep(page, 'Gastos del flete')
   const expense = page.getByRole('group', { name: 'Gasto 1', exact: true })
-  await expense.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje')
+  await expense.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Peajes' })
   await expense.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('4000')
 
   await selectTripStep(page, 'Abonos del flete')
@@ -202,7 +202,7 @@ test('los paneles inactivos siguen montados, conservan lo escrito y no son alcan
   await expect(load.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue('95000')
 
   await selectTripStep(page, 'Gastos del flete')
-  await expect(expense.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje')
+  await expect(expense.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('toll')
   await expect(expense.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4000')
 
   await selectTripStep(page, 'Abonos del flete')
@@ -292,8 +292,8 @@ test('en escritorio la edición muestra los cuatro pasos en una fila y cada pane
   await expect(
     page
       .getByRole('group', { name: 'Gasto 1', exact: true })
-      .getByLabel('Concepto del gasto', { exact: true }),
-  ).toHaveValue('Peaje')
+      .getByLabel('Categoría del gasto', { exact: true }),
+  ).toHaveValue('toll')
   await selectTripStep(page, 'Abonos del flete')
   await expect(
     page

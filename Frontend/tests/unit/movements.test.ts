@@ -157,14 +157,14 @@ test('movementsOf arma la carga de combustible con título, ruta, método y dato
   })
 })
 
-test('movementsOf arma el gasto con su categoría, fecha de entrega heredada y ruta del flete', () => {
+test('movementsOf arma el gasto con su categoría como título, fecha de entrega heredada y ruta del flete', () => {
   const movements = movementsOf(trips(), expenses())
   const expense = movements.find((movement) => movement.id === 'expense:e1')
   deepStrictEqual(expense, {
     id: 'expense:e1',
     kind: 'expense',
     category: 'toll',
-    title: 'Peaje',
+    title: 'Peajes',
     date: '2026-05-14',
     route: 'Santiago → Rancagua',
     amount: 4000,
@@ -175,6 +175,29 @@ test('movementsOf arma el gasto con su categoría, fecha de entrega heredada y r
     loadId: null,
     expenseId: 'e1',
   })
+})
+
+test('movementsOf usa la etiqueta de cada categoría vigente y omite el detalle legado y fuel', () => {
+  const trip = sampleTrip({ id: 'flete-categorias', deliveryDate: '2026-06-10' })
+  const categoryExpenses = [
+    sampleExpense({ id: 'repuesto', tripId: trip.id, date: '2026-06-10', concept: 'Filtro', category: 'parts' }),
+    sampleExpense({ id: 'comida', tripId: trip.id, date: '2026-06-10', concept: 'Colación', category: 'food' }),
+    sampleExpense({ id: 'otro', tripId: trip.id, date: '2026-06-10', concept: 'Varios', category: 'other' }),
+    sampleExpense({ id: 'fuel-legado', tripId: trip.id, date: '2026-06-10', amount: 99999, category: 'fuel' }),
+  ]
+
+  deepStrictEqual(
+    movementsOf([trip], categoryExpenses).map((movement) => ({
+      id: movement.id,
+      title: movement.title,
+      category: movement.category,
+    })),
+    [
+      { id: 'expense:repuesto', title: 'Repuestos', category: 'parts' },
+      { id: 'expense:comida', title: 'Alimentación', category: 'food' },
+      { id: 'expense:otro', title: 'Otros', category: 'other' },
+    ],
+  )
 })
 
 test('movementsOf usa la ruta completa, el extremo disponible o vacío', () => {

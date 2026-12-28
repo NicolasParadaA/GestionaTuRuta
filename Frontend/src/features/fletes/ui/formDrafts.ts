@@ -13,7 +13,7 @@ export function newAdvance(): Advance {
  * abrirse.
  *
  * `tripId` queda vacío hasta que el chofer elige un flete (los gastos generales ya no se admiten).
- * La categoría arranca en `other` y `needsReview` en `false`, los mismos defaults de un gasto legado.
+ * La categoría arranca en `other`, el concepto legado en `''` y `needsReview` en `false`.
  */
 export function newExpense(tripId = ''): Expense {
   return {

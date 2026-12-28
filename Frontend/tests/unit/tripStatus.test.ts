@@ -109,6 +109,12 @@ test('draftMissingOf cuenta como contenido un monto null si hay otro dato escrit
   strictEqual(draftMissingOf(trip, [expense]), null)
 })
 
+test('draftMissingOf cuenta una categoría distinta de other como gasto con contenido', () => {
+  const trip = sampleTrip({ id: 'flete-1', fuelLoads: [sampleFuelLoad({ odometer: 120100 })] })
+  const expense = sampleExpense({ tripId: 'flete-1', category: 'food' })
+  strictEqual(draftMissingOf(trip, [expense]), null)
+})
+
 test('draftMissingHintOf devuelve el aviso exacto de lo que falta', () => {
   const withFuel = sampleTrip({ id: 'flete-1', fuelLoads: [sampleFuelLoad({ liters: 10 })] })
   const withExpense = sampleExpense({ tripId: 'flete-1', concept: 'Peaje' })

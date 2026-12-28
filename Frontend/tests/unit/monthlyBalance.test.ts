@@ -279,6 +279,34 @@ test('monthlyBalanceOf excluye gastos sin flete activo, generales y de fletes en
   })
 })
 
+test('monthlyBalanceOf suma todas las categorías vigentes y excluye fuel legado', () => {
+  const trip = sampleTrip({
+    id: 'flete-catalogo',
+    deliveryDate: '2026-12-10',
+    advances: [sampleAdvance({ id: 'abono', date: '2026-12-02', amount: 20000 })],
+  })
+  const expenses = [
+    sampleExpense({ id: 'peaje', tripId: trip.id, date: '2026-12-10', amount: 1000, category: 'toll' }),
+    sampleExpense({ id: 'repuesto', tripId: trip.id, date: '2026-12-10', amount: 2000, category: 'parts' }),
+    sampleExpense({ id: 'comida', tripId: trip.id, date: '2026-12-10', amount: 3000, category: 'food' }),
+    sampleExpense({ id: 'otro', tripId: trip.id, date: '2026-12-10', amount: 4000, category: 'other' }),
+    sampleExpense({
+      id: 'fuel-legado',
+      tripId: trip.id,
+      date: '2026-12-10',
+      amount: 99999,
+      category: normalizeExpenseCategory('fuel'),
+    }),
+  ]
+
+  deepStrictEqual(monthlyBalanceOf([trip], expenses, december), {
+    openingBalance: 0,
+    advances: 20000,
+    expenses: 10000,
+    closingBalance: 10000,
+  })
+})
+
 test('monthlyBalanceInRangeOf arrastra lo anterior al rango, incluye bordes y excluye Sin fecha', () => {
   const octoberTrip = sampleTrip({
     id: 'flete-octubre',

@@ -47,13 +47,13 @@ test('el total de cada sección se actualiza al agregar y quitar filas', async (
   await expect(expensesCard.getByText('$0', { exact: true })).toBeVisible()
 
   const first = group(page, 'Gasto 1')
-  await first.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje')
+  await first.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Peajes' })
   await first.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('4000')
   await expect(expensesCard.getByText('$4.000', { exact: true })).toBeVisible()
 
   await main(page).getByRole('button', { name: 'Agregar otro gasto', exact: true }).click()
   const second = group(page, 'Gasto 2')
-  await second.getByLabel('Concepto del gasto', { exact: true }).fill('Estacionamiento')
+  await second.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Otros' })
   await second.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('12000')
   await expect(expensesCard.getByText('$16.000', { exact: true })).toBeVisible()
 
@@ -203,8 +203,8 @@ test('en escritorio editar y eliminar un gasto condensado guarda y borra de verd
   const firstExpense = group(page, 'Gasto 1')
   await expect(firstExpense.getByText('Gasto 1 · 15-12-2026', { exact: true })).toBeVisible()
 
-  // Escritura desde la fila condensada de escritorio: concepto y monto con sus aria-label.
-  await firstExpense.getByLabel('Concepto del gasto', { exact: true }).fill('Peaje Ruta 5')
+  // Escritura desde la fila condensada de escritorio: categoría y monto.
+  await firstExpense.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Repuestos' })
   await firstExpense.getByLabel('Monto del gasto', { exact: true }).fill('20500')
   await expect(expensesCard.getByText('$20.500', { exact: true })).toBeVisible()
 
@@ -215,7 +215,7 @@ test('en escritorio editar y eliminar un gasto condensado guarda y borra de verd
 
   await selectTripTab(page, 'Gastos del flete')
   const reopened = group(page, 'Gasto 1')
-  await expect(reopened.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('Peaje Ruta 5')
+  await expect(reopened.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('parts')
   await expect(reopened.getByLabel('Monto del gasto', { exact: true })).toHaveValue('20.500')
 
   // Borrado desde la fila condensada: ConfirmDialog, confirmación y total actualizado.
@@ -236,7 +236,7 @@ test('en escritorio editar y eliminar un gasto condensado guarda y borra de verd
   // para anotar uno nuevo.
   await selectTripTab(page, 'Gastos del flete')
   const remaining = group(page, 'Gasto 1')
-  await expect(remaining.getByLabel('Concepto del gasto', { exact: true })).toHaveValue('')
+  await expect(remaining.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
   await expect(remaining.getByLabel('Monto del gasto', { exact: true })).toHaveValue('')
   await expect(card(page, 'Gastos del flete').getByText('$0', { exact: true })).toBeVisible()
 })

@@ -12,8 +12,8 @@ import { useExpenseCommands } from '../data/useExpenseCommands'
 import { useExpensesQuery, useTripsQuery } from '../data/queries'
 import { useLoadErrorState } from '../../../shared/lib/useLoadErrorState'
 import type { Expense } from '../domain/expense'
-import { expenseEffectiveDateOf } from '../domain/expenseOrder'
 import { isExpenseLockedByFinishedTrip } from '../domain/finishedLock'
+import { movementCategoryLabelOf } from '../domain/movements'
 import type { Trip } from '../domain/trip'
 import {
   defaultExpenseFilters,
@@ -42,7 +42,7 @@ const noTrips: readonly Trip[] = []
 const noExpenses: readonly Expense[] = []
 
 /** Texto de período común a los subtítulos de la pantalla. */
-const summarySentence = 'Resumen de combustible, peajes y otros gastos asociados a tus fletes'
+const summarySentence = 'Resumen de combustible y gastos por categoría asociados a tus fletes'
 
 /** Subtítulo de escritorio con el alcance real de los filtros, en es-CL. */
 const desktopSubtitleOf = (filters: ExpenseFilters, defaults: ExpenseFilters): string => {
@@ -75,24 +75,20 @@ const filterScopeTextOf = (filters: ExpenseFilters, defaults: ExpenseFilters): s
 }
 
 /**
- * Título de la confirmación con el nombre visible del movimiento: su concepto o, si no tiene, su
- * fecha efectiva. Nunca un ordinal que la lista unificada y filtrada no muestra.
+ * Título de la confirmación con la etiqueta visible de la categoría del gasto. Nunca un ordinal que
+ * la lista unificada y filtrada no muestra.
  */
-const deleteTitleOf = (expense: Expense | undefined, trips: readonly Trip[]): string => {
-  const concept = expense?.concept.trim() ?? ''
-  if (concept !== '') return `¿Eliminar gasto «${concept}»?`
-
-  const date =
-    expense === undefined ? '' : formatShortDate(expenseEffectiveDateOf(expense, trips))
-  return date === '' ? '¿Eliminar este gasto?' : `¿Eliminar gasto del ${date}?`
-}
+const deleteTitleOf = (expense: Expense | undefined): string =>
+  expense === undefined
+    ? '¿Eliminar este gasto?'
+    : `¿Eliminar gasto «${movementCategoryLabelOf(expense.category)}»?`
 
 type DialogTarget = { mode: 'create' } | { mode: 'edit'; expenseId: string }
 
 /**
  * Pantalla «Mis gastos» (S10): cabecera con período y acción principal, filtros combinables por
- * rango de fechas inclusivo, categoría/concepto y método de pago, resumen de los movimientos
- * filtrados y lista unificada «Movimientos registrados» con cargas de combustible y gastos.
+ * rango de fechas inclusivo, categoría y método de pago, resumen de los movimientos filtrados y
+ * lista unificada «Movimientos registrados» con cargas de combustible y gastos.
  *
  * Los filtros parten en el mes calendario local actual y «Limpiar filtros» vuelve a ese valor por
  * defecto: así la lista, el resumen y el total de litros miran el mismo período y el resumen
@@ -344,7 +340,7 @@ export function ExpensesScreen() {
 
       <ConfirmDialog
         open={deletingId !== null}
-        title={deleteTitleOf(deletingExpense, trips)}
+        title={deleteTitleOf(deletingExpense)}
         description="Se quita de la lista de gastos y deja de aparecer en su flete, si tiene uno. Los demás gastos y los viajes quedan como están."
         confirmLabel="Sí, eliminar gasto"
         errorMessage={deleteError}

@@ -61,6 +61,33 @@ test('monthlyExpenseChartOf agrupa combustible por método y separa Peajes y Otr
   strictEqual(chart.total, monthlySummaryOf([trip], expenses, december).totalSpent)
 })
 
+test('monthlyExpenseChartOf agrupa todas las categorías vigentes en el catálogo estático', () => {
+  const trip = sampleTrip({ id: 'flete-catalogo', deliveryDate: '2026-12-10' })
+  const expenses = [
+    sampleExpense({ id: 'peaje', tripId: trip.id, date: '2026-12-10', amount: 1000, category: 'toll' }),
+    sampleExpense({ id: 'repuesto', tripId: trip.id, date: '2026-12-10', amount: 2000, category: 'parts' }),
+    sampleExpense({ id: 'comida', tripId: trip.id, date: '2026-12-10', amount: 3000, category: 'food' }),
+    sampleExpense({ id: 'otro', tripId: trip.id, date: '2026-12-10', amount: 4000, category: 'other' }),
+    sampleExpense({
+      id: 'fuel-legado',
+      tripId: trip.id,
+      date: '2026-12-10',
+      amount: 99999,
+      category: normalizeExpenseCategory('fuel'),
+    }),
+  ]
+
+  deepStrictEqual(monthlyExpenseChartOf([trip], expenses, december), {
+    buckets: [
+      { id: 'toll', label: 'Peajes', amount: 1000 },
+      { id: 'parts', label: 'Repuestos', amount: 2000 },
+      { id: 'food', label: 'Alimentación', amount: 3000 },
+      { id: 'other', label: 'Otros', amount: 4000 },
+    ],
+    total: 10000,
+  })
+})
+
 test('monthlyExpenseChartOf usa la fecha de entrega para cargas y la fecha propia o de entrega para gastos', () => {
   const trip = sampleTrip({
     id: 'flete-cruce',

@@ -1,7 +1,10 @@
 import { deepStrictEqual } from 'node:assert'
 import { test } from 'node:test'
 import { normalizeExpenseCategory } from '../../src/features/fletes/domain/expense'
-import { monthlySummaryOf } from '../../src/features/fletes/domain/monthlySummary'
+import {
+  monthlySummaryLabels,
+  monthlySummaryOf,
+} from '../../src/features/fletes/domain/monthlySummary'
 import { sampleAdvance, sampleExpense, sampleFuelLoad, sampleTrip } from './fixtures'
 
 const december = new Date(2026, 11, 15, 12, 0, 0)
@@ -118,6 +121,38 @@ test('monthlySummaryOf atribuye cargas y abonos de fletes del mes y gastos por s
       tollAndOtherAmount: 10000,
     },
   )
+})
+
+test('monthlySummaryOf suma todas las categorías vigentes como Gastos por categoría y excluye fuel legado', () => {
+  deepStrictEqual(monthlySummaryLabels, {
+    totalSpent: 'Total gastado este mes',
+    advancesReceived: 'Abonos recibidos',
+    fuel: 'Combustible',
+    tollAndOther: 'Gastos por categoría',
+  })
+
+  const trip = sampleTrip({ id: 'flete-catalogo', deliveryDate: '2026-12-10' })
+  const expenses = [
+    sampleExpense({ id: 'peaje', tripId: trip.id, date: '2026-12-10', amount: 1000, category: 'toll' }),
+    sampleExpense({ id: 'repuesto', tripId: trip.id, date: '2026-12-10', amount: 2000, category: 'parts' }),
+    sampleExpense({ id: 'comida', tripId: trip.id, date: '2026-12-10', amount: 3000, category: 'food' }),
+    sampleExpense({ id: 'otro', tripId: trip.id, date: '2026-12-10', amount: 4000, category: 'other' }),
+    sampleExpense({
+      id: 'fuel-legado',
+      tripId: trip.id,
+      date: '2026-12-10',
+      amount: 99999,
+      category: normalizeExpenseCategory('fuel'),
+    }),
+  ]
+
+  deepStrictEqual(monthlySummaryOf([trip], expenses, december), {
+    totalSpent: 10000,
+    advancesReceived: 0,
+    fuelLiters: 0,
+    fuelAmount: 0,
+    tollAndOtherAmount: 10000,
+  })
 })
 
 test('monthlySummaryOf incluye los bordes del mes calendario local y excluye los vecinos', () => {

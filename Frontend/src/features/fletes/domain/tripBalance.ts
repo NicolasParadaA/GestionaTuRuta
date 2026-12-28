@@ -1,4 +1,4 @@
-import type { Expense } from './expense'
+import { isExpenseCategory, type Expense } from './expense'
 import type { Trip } from './trip'
 
 /**
@@ -15,8 +15,7 @@ export const balanceOf = (trip: Trip, expenses: readonly Expense[]): number => {
 
   const fuel = sum(trip.fuelLoads.map((load) => load.amount))
   const spent = expenses.filter(
-    (expense) =>
-      expense.tripId === trip.id && (expense.category === 'toll' || expense.category === 'other'),
+    (expense) => expense.tripId === trip.id && isExpenseCategory(expense.category),
   )
   const advances = sum(trip.advances.map((advance) => advance.amount))
   return advances - fuel - sum(spent.map((expense) => expense.amount))

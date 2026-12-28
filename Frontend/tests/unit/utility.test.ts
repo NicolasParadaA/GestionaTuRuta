@@ -399,11 +399,18 @@ test('los gastos reales suman cargas de combustible, peajes y otros; ignoran com
       category: 'toll',
     }),
     sampleExpense({
-      id: 'otro',
+      id: 'repuesto',
       tripId: 'flete-gastos',
       date: '2026-12-12',
-      amount: 15000,
-      category: 'other',
+      amount: 10000,
+      category: 'parts',
+    }),
+    sampleExpense({
+      id: 'comida',
+      tripId: 'flete-gastos',
+      date: '2026-12-12',
+      amount: 5000,
+      category: 'food',
     }),
     sampleExpense({
       id: 'legado-combustible',

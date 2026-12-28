@@ -23,8 +23,8 @@ const clearButtonClass =
   'inline-flex min-h-12 items-center justify-center rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50'
 
 /**
- * Panel de filtros combinables de «Mis gastos» (S10): rango de fechas inclusivo, texto de
- * categoría o concepto y método de pago, más «Limpiar filtros» que vuelve al mes actual.
+ * Panel de filtros combinables de «Mis gastos» (S10): rango de fechas inclusivo, búsqueda por
+ * categoría y método de pago, más «Limpiar filtros» que vuelve al mes actual.
  *
  * Todos los controles miden 48 px de alto para el toque móvil y usan las etiquetas visibles
  * es-CL; el rango y su comportamiento se explican en la copia de la pantalla.
@@ -73,7 +73,7 @@ export function ExpenseFilterPanel({
 
         <div className="col-span-2 grid gap-2 lg:col-span-1">
           <label htmlFor="expense-filter-query" className={fieldLabelClass}>
-            Categoría o concepto
+            Categoría
           </label>
           <InputText
             id="expense-filter-query"
@@ -81,7 +81,7 @@ export function ExpenseFilterPanel({
             type="search"
             maxLength={conceptLimit}
             spellCheck={false}
-            placeholder="Combustible, Peajes, Otros…"
+            placeholder="Combustible, Peajes, Repuestos, Alimentación, Otros…"
             value={filters.query}
             onChange={(event) => update({ query: event.currentTarget.value })}
           />
