@@ -31,6 +31,7 @@ export type SeedTrip = {
   updatedAt: string
   date: string
   deliveryDate: string | null
+  freightValue: number | null
   guide: string
   origin: string
   destination: string
@@ -53,6 +54,7 @@ export function seedTrip(overrides: Partial<SeedTrip> = {}): SeedTrip {
     updatedAt: '',
     date: '',
     deliveryDate: null,
+    freightValue: null,
     guide: '',
     origin: '',
     destination: '',

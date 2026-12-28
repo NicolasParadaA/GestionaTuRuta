@@ -35,6 +35,7 @@ test('Nuevo flete permite guardar borrador sin fecha de entrega y luego persiste
   await expect(missingAlert(page)).toHaveCount(0)
 
   await page.getByLabel('Fecha', { exact: true }).fill('2026-12-14')
+  await page.getByLabel('Valor del flete', { exact: true }).fill('1000000')
   await page.getByLabel('Origen', { exact: true }).fill('Maipú')
   await page.getByLabel('Destino', { exact: true }).fill('Rancagua')
   await page.getByLabel('Producto', { exact: true }).fill('Asfalto')
@@ -101,6 +102,7 @@ test('la API rechaza fechas de entrega inválidas y la interfaz bloquea Terminar
       id: tripId,
       date: '2026-12-14',
       deliveryDate: null,
+      freightValue: 1000000,
       origin: 'Maipú',
       destination: 'Rancagua',
       product: 'ca-24 Asfalto',
@@ -179,6 +181,7 @@ test('un flete completado con fecha de entrega histórica null muestra alerta ro
       id: tripId,
       date: '2026-12-10',
       deliveryDate: null,
+      freightValue: 1000000,
       origin: 'Valparaíso',
       destination: 'Santiago',
       product: 'Áridos',

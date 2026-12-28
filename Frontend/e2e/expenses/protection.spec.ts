@@ -28,6 +28,7 @@ test('un gasto de flete terminado queda bloqueado con explicación y no se puede
         id: 'flete-terminado',
         date: '2026-12-01',
         deliveryDate: '2026-12-02',
+        freightValue: 1000000,
         origin: 'Cerrado',
         destination: 'Sur',
         product: 'Asfalto',
