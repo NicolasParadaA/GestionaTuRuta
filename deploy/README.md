@@ -284,7 +284,24 @@ Las migraciones Drizzle están versionadas en `app/Backend/drizzle/` y se regist
 5. Desde `app/Backend` y con `DATABASE_URL` en el entorno, ejecutar `npx tsx src/scripts/assignLegacyFleet.ts --email <correo-del-usuario-designado>` para mover la flota legacy al usuario designado. El script es de un solo uso, informa `moved.trips`/`moved.expenses` y falla de forma segura si no queda placeholder pendiente (`No pending legacy fleet to assign`) o si el correo destino no existe (`Target user not found`), sin modificar filas.
 6. Verificar los conteos movidos, el login del familiar (debe ver su flota) y que el administrador no vea la flota familiar; verificar además `/health`, `/ready`, `/login` (`200`) y que `/trips` y `/admin/users` sin sesión respondan `401`. Después de quedar escuchando, la API purga en segundo plano los fletes eliminados hace 30 días o más sin bloquear el arranque y repite la purga cada hora; si otra transacción retiene el lock de gastos, esa pasada se omite mediante un try-lock no bloqueante, y los fallos se registran de forma segura sin datos sensibles.
 
-El runner es idempotente y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción. No edites migraciones ya aplicadas.
+El runner es idempotente y ejecuta `CREATE INDEX CONCURRENTLY` fuera de transacción. No edites migraciones ya aplicadas ni ejecutes sus archivos SQL directamente.
+
+### Actualización desde `7e39ed0`: migraciones `0010`–`0013`
+
+La versión actual incluye **14 migraciones (`0000`–`0013`)**. Antes de actualizar, confirma cuáles están registradas en la base; no deduzcas su estado del código del servidor.
+
+- `0010` agrega `trips.delivery_date`; `0012` agrega `trips.freight_value`, ambas nullable.
+- `0011` agrega `fuel_loads.payment_method` y convierte gastos antiguos de combustible asociados a fletes en cargas `legacy-expense-*`. Conserva importe y posición; los campos de gasto `date`, `concept` y `needs_review` no existen en la carga resultante. Solo elimina los gastos efectivamente convertidos; preserva colisiones y gastos sin flete válido o eliminados.
+- `0013` normaliza categorías desconocidas a `other` y agrega la restricción del catálogo, conservando `concept` y aceptando `fuel` legado.
+
+Para esta actualización, antes de migrar producción:
+
+1. Planifica una ventana sin escrituras y genera un respaldo nuevo con checksum verificado. Conserva el estado anterior y sus conteos; no imprimas registros personales ni configuración privada.
+2. Restaura ese dump en la base temporal del drill de la sección 6. Primero compara tablas y conteos con **ese dump**; una copia anterior a la actualización puede tener solo 10 migraciones.
+3. Sobre esa copia aislada, ejecuta `npm run db:migrate` **dos veces**, con conexión dirigida exclusivamente a la base desechable. La primera aplica lo pendiente; la segunda debe ser un no-op. Verifica **14 migraciones**, importes y conteos de combustible antes/después, categorías, colisiones y filas preservadas. Revisa el impacto de los campos de gasto que no se trasladan antes de autorizar la conversión real.
+4. Solo con el ensayo correcto, aplica el runner a producción, actualiza los contenedores y verifica salud y acceso según la sección 5. No vuelvas a asignar flotas ni crear usuarios si ya están configurados.
+
+Si falla el ensayo o no hay respaldo verificado, detén el despliegue. La restauración aislada no es permiso para sobrescribir producción.
 
 ### Validar y recargar Caddy
 
@@ -359,7 +376,7 @@ docker exec gr-restore-test psql -U postgres -d restore_test \
 docker rm -f gr-restore-test
 ```
 
-El drill es correcto si `pg_restore` termina sin errores, existen las tablas `public.trips`, `public.expenses`, `public.advances`, `public.fuel_loads`, `public.auth_users`, `public.auth_sessions` y `drizzle.__drizzle_migrations`, y los conteos coinciden con los esperados para ese dump y con las migraciones aplicadas (en la verificación histórica del 2026-12-22 fueron 6 migraciones; con este código deben figurar 10, de `0000` a `0009`). El contenedor `gr-restore-test` se elimina siempre al finalizar; producción no se toca en ningún paso.
+El drill es correcto si `pg_restore` termina sin errores, existen las tablas `public.trips`, `public.expenses`, `public.advances`, `public.fuel_loads`, `public.auth_users`, `public.auth_sessions` y `drizzle.__drizzle_migrations`, y los conteos coinciden con los esperados para ese dump y con las migraciones aplicadas (en la verificación histórica del 2026-12-22 fueron 6 migraciones). Restaurar un dump no aplica las migraciones nuevas: primero espera el número registrado en ese dump; después del ensayo de actualización con el código actual deben figurar **14**, de `0000` a `0013`. El contenedor `gr-restore-test` se elimina siempre al finalizar; producción no se toca en ningún paso.
 
 ## 7. Monitoreo y alertas
 
@@ -408,7 +425,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://gestionaturuta.duckdns.org/adm
 
 ## 9. Rollback e incidentes
 
-- **Aplicación:** el rollback de código solo es seguro entre versiones compatibles con el esquema actual (migraciones `0007`, `0008` y `0009` aplicadas). Vuelve `app/` a un commit compatible con `git archive`, ejecuta `/usr/local/bin/docker-compose -f compose.yml up -d --build`; mantén `config/backend.conf` actualizado a las variables de esa versión. Verifica `/health`, `/ready`, `/login` y `/trips` y `/admin/users` sin sesión (`401`). Si necesitas volver a una versión anterior a Better Auth o a la propiedad por usuario, restaura el último backup previo en una base nueva: las migraciones son forward-only y `trips.user_id`/`expenses.user_id` quedan `NOT NULL`.
+- **Aplicación:** el rollback de código solo es seguro entre versiones compatibles con el esquema y los datos actuales (hasta `0013` en esta versión). Volver al código anterior no revierte el traslado de gastos de combustible de `0011` ni las categorías normalizadas por `0013`; conserva el respaldo previo verificado y ensaya la compatibilidad antes de elegir un commit de rollback. Vuelve `app/` a un commit compatible con `git archive`, ejecuta `/usr/local/bin/docker-compose -f compose.yml up -d --build`; mantén `config/backend.conf` actualizado a las variables de esa versión. Verifica `/health`, `/ready`, `/login` y `/trips` y `/admin/users` sin sesión (`401`). Si necesitas volver a una versión anterior a Better Auth o a la propiedad por usuario, restaura el último backup previo en una base nueva: las migraciones son forward-only y `trips.user_id`/`expenses.user_id` quedan `NOT NULL`.
 - **Caddy interno:** restaura el `docker/Caddyfile` anterior, valida y recarga (o reconstruye/recrea si el archivo está en la imagen). Comprueba `/login` y que `/trips` y `/admin/users` sin sesión sigan devolviendo `401`.
 - **Caddy externo:** si el problema viene del bloque proxy, quita el bloque de `gestionaturuta.duckdns.org` y recarga ese Caddy; confirma que `bimbambuy.duckdns.org` sigue respondiendo y revisa los logs de TLS/proxy.
 - **Emergencia de sesiones:** si necesitas expulsar a todos los usuarios, rota `AUTH_SESSION_SECRET` y recrea la API (sección 4). Para revocar las sesiones de un usuario concreto, desactívalo o restablécele la contraseña desde `/usuarios`. Si un administrador olvidó su contraseña, usa `/recuperar` con SMTP o crea otro administrador con `createAdmin.ts` y restablece la contraseña desde `/usuarios`.
