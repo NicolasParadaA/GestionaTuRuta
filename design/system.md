@@ -141,6 +141,13 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - La fecha propia guardada se conserva; la vacía sigue guardándose como `''` para que la fila siga acompañando al viaje si cambia su fecha.
 - La edición de fecha propia de un gasto queda en el modal general de Mis gastos, donde el campo sí es editable.
 
+### Utilidad · Resumen del mes y gráfico de torta
+
+- `UtilityScreen` prioriza «Resumen del mes» al inicio, con selector de mes integrado, cinco totales y el detalle por flete debajo. Se conservan las fórmulas y los casos pendientes y sin fecha.
+- `UtilityPieChart` reparte el valor de fletes entre rampla, comisión, gastos reales y utilidad; el bruto no es otra porción. Paleta de categorías nativa de Tailwind: azul (`blue-600`), ámbar (`amber-500`), violeta (`violet-600`) y verde (`emerald-600`), con etiquetas y montos legibles sin depender del color.
+- SVG propio, sin dependencias nuevas. Pasar el mouse, enfocar o tocar una porción o su leyenda actualiza el monto y porcentaje; la leyenda ofrece botones de 48 px y acceso con teclado. La distribución completa tiene descripción para lectores de pantalla.
+- Se omiten las porciones cero; una sola porción se dibuja como círculo. Mes vacío y datos inválidos tienen mensajes propios. Si hay pérdida se muestra el valor firmado y la explicación, sin dibujar porciones negativas.
+
 ### Tarjeta de resumen mensual
 
 - `MonthlySummaryCard` es un `<aside aria-label="Resumen mensual">` con `rounded-md border border-gray-200 bg-white p-4 lg:p-6`.
