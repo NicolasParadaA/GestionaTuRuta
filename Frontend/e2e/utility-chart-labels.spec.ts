@@ -9,6 +9,10 @@ import { boxOf, seedApiTripsWithExpenses, seedTrip } from './support'
  * verticalmente por lado y dentro del SVG en 390 y 320. El overlay es aria-hidden y no intercepta
  * el puntero; una sola porción llena muestra 100% centrado y las porciones en cero no agregan
  * etiqueta. Los estados vacío y pérdida no dibujan etiquetas.
+ *
+ * T13 (S17): los porcentajes usan peso normal/medio (400–500), sin halo ni contorno visible, y
+ * mantienen contraste >= 4.5 contra el fondo real de su porción (opacidad 80% inactiva u 100%
+ * activa compuesta sobre el blanco) o contra el blanco cuando la etiqueta va afuera.
  */
 
 type Box = { x: number; y: number; width: number; height: number }
@@ -21,11 +25,16 @@ type LabelSnapshot = {
   fill: Color
   stroke: Color
   strokeWidth: number
+  strokeVisible: boolean
+  textShadow: string
+  filter: string
+  fontWeight: number
   fontSize: number
-  paintOrder: string
   matchingShapeFound: boolean
   insideMatchingSlice: boolean
   distanceRatio: number | null
+  shapeFill: Color | null
+  shapeOpacity: number | null
 }
 
 type GeometrySnapshot = {
@@ -122,18 +131,31 @@ const geometryOf = (page: Page): Promise<GeometrySnapshot> =>
       }
 
       const style = window.getComputedStyle(text)
+      const stroke = colorOf(style.stroke)
+      const strokeWidth = Number.parseFloat(style.strokeWidth)
+      const strokePaint = style.stroke.trim().toLowerCase()
+      const shapeStyle = shape === undefined ? null : window.getComputedStyle(shape)
       return {
         text: content,
         box,
         userCenter,
         fill: colorOf(style.fill),
-        stroke: colorOf(style.stroke),
-        strokeWidth: Number.parseFloat(style.strokeWidth),
+        stroke,
+        strokeWidth,
+        strokeVisible:
+          strokePaint !== 'none' &&
+          strokePaint !== 'transparent' &&
+          strokeWidth > 0 &&
+          stroke.a > 0,
+        textShadow: style.textShadow,
+        filter: style.filter,
+        fontWeight: Number(style.fontWeight),
         fontSize: Number.parseFloat(style.fontSize),
-        paintOrder: style.paintOrder,
         matchingShapeFound: shape !== undefined,
         insideMatchingSlice,
         distanceRatio,
+        shapeFill: shapeStyle === null ? null : colorOf(shapeStyle.fill),
+        shapeOpacity: shapeStyle === null ? null : Number.parseFloat(shapeStyle.opacity),
       }
     })
 
@@ -166,21 +188,47 @@ const geometryOf = (page: Page): Promise<GeometrySnapshot> =>
     }
   })
 
-const contrastWithWhite = (color: Color): number => {
+const WHITE: Color = { r: 255, g: 255, b: 255, a: 255 }
+
+const relativeLuminance = (color: Color): number => {
   const linear = (value: number) => {
     const channel = value / 255
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
   }
-  const luminance = 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
-  return 1.05 / (luminance + 0.05)
+  return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+}
+
+const contrastRatio = (first: Color, second: Color): number => {
+  const firstLuminance = relativeLuminance(first)
+  const secondLuminance = relativeLuminance(second)
+  const lighter = Math.max(firstLuminance, secondLuminance)
+  const darker = Math.min(firstLuminance, secondLuminance)
+  return (lighter + 0.05) / (darker + 0.05)
+}
+
+const compositeOver = (foreground: Color, background: Color, opacity: number): Color => ({
+  r: foreground.r * opacity + background.r * (1 - opacity),
+  g: foreground.g * opacity + background.g * (1 - opacity),
+  b: foreground.b * opacity + background.b * (1 - opacity),
+  a: 255,
+})
+
+const renderedBackdropOf = (label: LabelSnapshot): Color => {
+  if (!label.insideMatchingSlice) return WHITE
+  if (label.shapeFill === null || label.shapeOpacity === null) {
+    throw new Error(`sin fondo renderizado para ${label.text}`)
+  }
+  return compositeOver(label.shapeFill, WHITE, label.shapeOpacity)
 }
 
 const expectReadableLabel = (label: LabelSnapshot) => {
-  expect(label.paintOrder).toContain('stroke')
-  expect(label.strokeWidth).toBeGreaterThanOrEqual(2)
-  expect(label.stroke).toEqual({ r: 255, g: 255, b: 255, a: 255 })
+  expect(label.fontWeight).toBeGreaterThanOrEqual(400)
+  expect(label.fontWeight).toBeLessThanOrEqual(500)
+  expect(label.strokeVisible).toBe(false)
+  expect(label.textShadow).toBe('none')
+  expect(label.filter).toBe('none')
   expect(label.fill.a).toBe(255)
-  expect(contrastWithWhite(label.fill)).toBeGreaterThanOrEqual(4.5)
+  expect(contrastRatio(label.fill, renderedBackdropOf(label))).toBeGreaterThanOrEqual(4.5)
   expect(label.fontSize).toBeGreaterThanOrEqual(10)
   expect(label.fontSize).toBeLessThanOrEqual(11.5)
 }
@@ -285,6 +333,32 @@ test('en escritorio las etiquetas de porcentaje quedan dentro de su porción, le
   }
   expectNoLabelOverlaps(geometry.labels)
 
+  // Cada porción se vuelve activa por turno: su etiqueta y las de las porciones inactivas deben
+  // mantener contraste contra la opacidad realmente renderizada (100% activa, 80% inactiva).
+  const legend = chartRegion(page).getByRole('list', { name: 'Porciones de la distribución' })
+  for (const sliceLabel of ['Arriendo de rampla', 'Comisión', 'Gastos reales', 'Utilidad']) {
+    await legend.getByRole('button', { name: new RegExp(`^${sliceLabel}:`) }).click()
+    await page.waitForFunction((label) => {
+      const shapes = Array.from(
+        document.querySelectorAll('svg path[aria-label], svg circle[aria-label]'),
+      )
+      const target = shapes.find((shape) =>
+        (shape.getAttribute('aria-label') ?? '').startsWith(`${label}:`),
+      )
+      if (target === undefined) return false
+      const targetSettled =
+        Math.abs(Number.parseFloat(window.getComputedStyle(target).opacity) - 1) < 0.001
+      const othersSettled = shapes.every((shape) => {
+        if (shape === target) return true
+        const opacity = Number.parseFloat(window.getComputedStyle(shape).opacity)
+        return Math.abs(opacity - 0.8) < 0.001
+      })
+      return targetSettled && othersSettled
+    }, sliceLabel)
+    const stateGeometry = await geometryOf(page)
+    for (const label of stateGeometry.labels) expectReadableLabel(label)
+  }
+
   const commissionLabel = chartSvg(page).getByText('8,7%', { exact: true })
   const labelBox = await boxOf(commissionLabel)
   const center = {
@@ -345,7 +419,7 @@ test('una porción menor al 8% usa etiqueta externa con línea guía y en 390 y 
     expect(leader.points).toHaveLength(3)
     expect(leader.strokeWidth).toBeGreaterThanOrEqual(1)
     expect(leader.stroke.a).toBe(255)
-    expect(contrastWithWhite(leader.stroke)).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(leader.stroke, WHITE)).toBeGreaterThanOrEqual(4.5)
     for (const point of leader.points) {
       expect(point.x).toBeGreaterThanOrEqual(geometry.viewBox.x)
       expect(point.x).toBeLessThanOrEqual(geometry.viewBox.x + geometry.viewBox.width)

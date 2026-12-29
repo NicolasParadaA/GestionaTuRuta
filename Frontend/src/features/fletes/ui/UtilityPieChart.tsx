@@ -27,6 +27,18 @@ const RADIUS = utilityPieGeometry.radius
 
 const percentTextOf = (percent: number): string => `${formatDecimal(percent)}%`
 
+/**
+ * Relleno del porcentaje según porción y estado (S17): sin halo ni contorno, el texto debe mantener
+ * contraste >= 4.5 contra la porción tal como se renderiza (activa al 100%, inactiva al 80% sobre
+ * blanco) o contra el blanco cuando la etiqueta va afuera.
+ */
+const labelFillClassOf = (sliceId: string, placement: 'inside' | 'external', active: boolean) => {
+  if (placement === 'external') return 'fill-gray-900'
+  if (sliceId === 'ramplaRent') return active ? 'fill-white' : 'fill-gray-900'
+  if (sliceId === 'realExpenses') return active ? 'fill-white' : 'fill-gray-950'
+  return 'fill-gray-900'
+}
+
 const sliceLabelOf = (slice: UtilityChartSlice): string =>
   `${slice.label}: ${formatMoney(slice.amount)} (${percentTextOf(slice.percent)} ${utilityChartLabels.percentSuffix})`
 
@@ -58,9 +70,11 @@ const slicePathOf = (slice: UtilityChartSlice): string => {
  * porcentajes quedan siempre visibles, y la descripción del SVG enumera el reparto completo para
  * lectores de pantalla. Los porcentajes S16 se dibujan en una capa aria-hidden sin eventos de
  * puntero: dentro de su porción cuando son legibles (>= 8%) y afuera con línea guía cuando son
- * angostas. Sin datos muestra el estado vacío; con utilidad negativa muestra una pérdida legible
- * sin torta, conservando el signo exacto y los costos; los demás valores negativos o no finitos
- * quedan como estado inválido.
+ * angostas. S17 los simplifica a peso normal, sin halo ni contorno, con relleno claro u oscuro
+ * según porción y estado para conservar contraste legible sobre el color renderizado. Sin datos
+ * muestra el estado vacío; con utilidad negativa muestra una pérdida legible sin torta,
+ * conservando el signo exacto y los costos; los demás valores negativos o no finitos quedan como
+ * estado inválido.
  */
 export function UtilityPieChart({ chart }: Props) {
   const [activeId, setActiveId] = useState<UtilityChartSliceId | null>(null)
@@ -178,11 +192,12 @@ export function UtilityPieChart({ chart }: Props) {
                     textAnchor={label.textAnchor}
                     dominantBaseline="central"
                     fontSize={utilityPieGeometry.fontSize}
-                    fontWeight={700}
-                    className="fill-gray-900 stroke-white"
-                    strokeWidth={3}
-                    strokeLinejoin="round"
-                    paintOrder="stroke"
+                    fontWeight={400}
+                    className={labelFillClassOf(
+                      label.id,
+                      label.placement,
+                      activeSlice.id === label.id,
+                    )}
                   >
                     {label.text}
                   </text>
