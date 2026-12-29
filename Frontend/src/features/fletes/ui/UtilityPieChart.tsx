@@ -14,11 +14,14 @@ type Props = {
   chart: UtilityChart
 }
 
-const sliceStyles: Record<UtilityChartSliceId, { fill: string; swatch: string }> = {
-  ramplaRent: { fill: 'fill-blue-600', swatch: 'bg-blue-600' },
-  commission: { fill: 'fill-amber-500', swatch: 'bg-amber-500' },
-  realExpenses: { fill: 'fill-violet-600', swatch: 'bg-violet-600' },
-  utility: { fill: 'fill-emerald-600', swatch: 'bg-emerald-600' },
+const sliceStyles: Record<
+  UtilityChartSliceId,
+  { fill: string; activeFill: string; swatch: string }
+> = {
+  ramplaRent: { fill: 'fill-blue-600', activeFill: 'fill-blue-600', swatch: 'bg-blue-600' },
+  commission: { fill: 'fill-amber-500', activeFill: 'fill-amber-700', swatch: 'bg-amber-500' },
+  realExpenses: { fill: 'fill-violet-600', activeFill: 'fill-violet-600', swatch: 'bg-violet-600' },
+  utility: { fill: 'fill-emerald-600', activeFill: 'fill-emerald-700', swatch: 'bg-emerald-600' },
 }
 
 const CENTER_X = utilityPieGeometry.centerX
@@ -28,15 +31,15 @@ const RADIUS = utilityPieGeometry.radius
 const percentTextOf = (percent: number): string => `${formatDecimal(percent)}%`
 
 /**
- * Relleno del porcentaje según porción y estado (S17): sin halo ni contorno, el texto debe mantener
- * contraste >= 4.5 contra la porción tal como se renderiza (activa al 100%, inactiva al 80% sobre
- * blanco) o contra el blanco cuando la etiqueta va afuera.
+ * Relleno del porcentaje según porción y estado (S17/S20): sin halo ni contorno, toda porción
+ * seleccionada usa porcentaje blanco en su tono activo oscurecido cuando corresponde (ámbar y
+ * verde) para mantener contraste >= 4.5. Las porciones inactivas usan texto oscuro contra su
+ * color al 80%, y las etiquetas externas siguen oscuras sobre el fondo blanco.
  */
 const labelFillClassOf = (sliceId: string, placement: 'inside' | 'external', active: boolean) => {
   if (placement === 'external') return 'fill-gray-900'
-  if (sliceId === 'ramplaRent') return active ? 'fill-white' : 'fill-gray-900'
-  if (sliceId === 'realExpenses') return active ? 'fill-white' : 'fill-gray-950'
-  return 'fill-gray-900'
+  if (active) return 'fill-white'
+  return sliceId === 'realExpenses' ? 'fill-gray-950' : 'fill-gray-900'
 }
 
 const sliceLabelOf = (slice: UtilityChartSlice): string =>
@@ -70,9 +73,12 @@ const slicePathOf = (slice: UtilityChartSlice): string => {
  * porcentajes quedan siempre visibles, y la descripción del SVG enumera el reparto completo para
  * lectores de pantalla. Los porcentajes S16 se dibujan en una capa aria-hidden sin eventos de
  * puntero: dentro de su porción cuando son legibles (>= 8%) y afuera con línea guía cuando son
- * angostas. S17 los simplifica a peso normal, sin halo ni contorno, con relleno claro u oscuro
- * según porción y estado para conservar contraste legible sobre el color renderizado. Sin datos
- * muestra el estado vacío; con utilidad negativa muestra una pérdida legible sin torta,
+ * angostas. S17 los simplifica a peso normal, sin halo ni contorno. S20 deja en blanco el
+ * porcentaje de cualquier porción seleccionada; ámbar y verde usan un tono activo más oscuro para
+ * conservar contraste, mientras las inactivas y las etiquetas externas mantienen texto oscuro.
+ * S21 quita el recuadro de foco del SVG: el foco por teclado sigue visible en la porción activa
+ * con su borde oscuro. Sin
+ * datos muestra el estado vacío; con utilidad negativa muestra una pérdida legible sin torta,
  * conservando el signo exacto y los costos; los demás valores negativos o no finitos quedan como
  * estado inválido.
  */
@@ -104,8 +110,8 @@ export function UtilityPieChart({ chart }: Props) {
   const shapeClassOf = (slice: UtilityChartSlice): string => {
     const active = activeSlice?.id === slice.id
     return cn(
-      sliceStyles[slice.id].fill,
-      'cursor-pointer stroke-2 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600',
+      active ? sliceStyles[slice.id].activeFill : sliceStyles[slice.id].fill,
+      'cursor-pointer stroke-2 outline-none transition-opacity',
       active ? 'stroke-gray-900 opacity-100' : 'stroke-white opacity-80 hover:opacity-100',
     )
   }

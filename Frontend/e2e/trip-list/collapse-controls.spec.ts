@@ -8,11 +8,12 @@ import {
 } from '../support'
 
 /**
- * T8 / S11 + T9 / S12 — «Mis fletes»: todas las tarjetas parten contraídas, se abren y cierran
- * con clic o toque en la tarjeta, el Accordion nativo responde a teclado y un único botón de dos
- * fases deriva su estado de los fletes filtrados: chevron a la derecha y «Desplegar todo» si
- * alguno está contraído, chevron hacia abajo y «Contraer todo» cuando todos están desplegados.
- * Actúa sobre ambas secciones y páginas y conserva el estado individual fuera del filtro.
+ * T8 / S11 + T9 / S12 + S23 — «Mis fletes»: todas las tarjetas parten contraídas, se abren y
+ * cierran con clic o toque en la tarjeta, el Accordion nativo responde a teclado y un único botón
+ * de dos fases deriva su estado de las tarjetas visibles: chevron a la derecha y «Desplegar todo»
+ * si alguna está contraída, chevron hacia abajo y «Contraer todo» cuando todas las visibles ya
+ * están desplegadas, incluso tras abrirlas manualmente. La acción masiva actúa sobre ambas
+ * secciones y páginas del filtro actual y conserva el estado individual fuera del filtro.
  */
 
 const unfinishedSection = (page: Page) =>
@@ -264,6 +265,20 @@ test('el botón único Desplegar todo / Contraer todo actúa sobre ambas seccion
     'false',
   )
   await expectExpandAllState(page)
+
+  const visibleRows = await mainRows(page).all()
+  await expect(visibleRows).toHaveLength(8)
+  for (const row of visibleRows.slice(1)) {
+    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'false')
+    await toggleOf(row).click()
+    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'true')
+  }
+  const collapseAllVisible = await expectCollapseAllState(page)
+  await collapseAllVisible.click()
+  await expectExpandAllState(page)
+  for (const row of await mainRows(page).all()) {
+    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'false')
+  }
 })
 
 test('el botón único alterna Desplegar todo y Contraer todo con su chevron y aria-expanded en escritorio y móvil', async ({

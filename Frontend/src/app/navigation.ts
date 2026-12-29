@@ -10,21 +10,26 @@
 
 import { isAdminRole } from '../shared/lib/roles'
 
-/** Un destino de la navegación: ruta y rótulo. */
+/** Un destino de la navegación: ruta, rótulo e icono PrimeIcons de su tarjeta en Inicio. */
 export type Destination = {
   to: string
   label: string
+  icon: string
 }
 
 export const destinations: readonly Destination[] = [
-  { to: '/', label: 'Menú inicio' },
-  { to: '/fletes', label: 'Ver mis fletes' },
-  { to: '/gastos', label: 'Ver mis gastos' },
-  { to: '/utilidad', label: 'Utilidad' },
+  { to: '/', label: 'Menú inicio', icon: 'pi-home' },
+  { to: '/fletes', label: 'Ver mis fletes', icon: 'pi-truck' },
+  { to: '/gastos', label: 'Ver mis gastos', icon: 'pi-receipt' },
+  { to: '/utilidad', label: 'Utilidad', icon: 'pi-chart-line' },
 ]
 
 /** Admin-only destination appended to the desktop navigation for administrator sessions. */
-export const adminDestination: Destination = { to: '/usuarios', label: 'Usuarios' }
+export const adminDestination: Destination = {
+  to: '/usuarios',
+  label: 'Usuarios',
+  icon: 'pi-users',
+}
 
 /**
  * Destinations visible for the current session. «Usuarios» is only offered to the admin role;

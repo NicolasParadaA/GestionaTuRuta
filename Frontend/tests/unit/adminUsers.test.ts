@@ -208,16 +208,17 @@ test('formatCreatedAt muestra una fecha es-CL legible o vacío si es inválida',
 
 test('destinationsForUser agrega Usuarios solo a la navegación del administrador', () => {
   deepStrictEqual(destinations, [
-    { to: '/', label: 'Menú inicio' },
-    { to: '/fletes', label: 'Ver mis fletes' },
-    { to: '/gastos', label: 'Ver mis gastos' },
-    { to: '/utilidad', label: 'Utilidad' },
+    { to: '/', label: 'Menú inicio', icon: 'pi-home' },
+    { to: '/fletes', label: 'Ver mis fletes', icon: 'pi-truck' },
+    { to: '/gastos', label: 'Ver mis gastos', icon: 'pi-receipt' },
+    { to: '/utilidad', label: 'Utilidad', icon: 'pi-chart-line' },
   ])
   const adminDestinations = destinationsForUser({ role: 'admin' })
   strictEqual(adminDestinations.length, destinations.length + 1)
   deepStrictEqual(adminDestinations[adminDestinations.length - 1], {
     to: '/usuarios',
     label: 'Usuarios',
+    icon: 'pi-users',
   })
   deepStrictEqual(destinationsForUser({ role: 'user' }), destinations)
   deepStrictEqual(destinationsForUser(null), destinations)

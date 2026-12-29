@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from './fixtures'
+import { expect, test, type APIRequestContext, type Locator, type Page } from './fixtures'
 import { boxOf, seedApiTripsWithExpenses, seedTrip } from './support'
 
 /**
@@ -13,6 +13,8 @@ import { boxOf, seedApiTripsWithExpenses, seedTrip } from './support'
  * T13 (S17): los porcentajes usan peso normal/medio (400–500), sin halo ni contorno visible, y
  * mantienen contraste >= 4.5 contra el fondo real de su porción (opacidad 80% inactiva u 100%
  * activa compuesta sobre el blanco) o contra el blanco cuando la etiqueta va afuera.
+ * S20: al seleccionar cualquier porción, su porcentaje interior pasa a blanco; ámbar y verde usan
+ * un tono activo más oscuro para conservar el contraste. Las etiquetas externas siguen oscuras.
  */
 
 type Box = { x: number; y: number; width: number; height: number }
@@ -233,6 +235,14 @@ const expectReadableLabel = (label: LabelSnapshot) => {
   expect(label.fontSize).toBeLessThanOrEqual(11.5)
 }
 
+const expectNoFocusOutline = async (shape: Locator) => {
+  const ring = await shape.evaluate((element) => {
+    const style = window.getComputedStyle(element)
+    return { style: style.outlineStyle, width: Number.parseFloat(style.outlineWidth) }
+  })
+  expect(ring.style === 'none' || ring.width === 0).toBe(true)
+}
+
 const expectWithinSvgAndViewport = (geometry: GeometrySnapshot, viewportWidth: number) => {
   for (const label of geometry.labels) {
     expect(label.box.x).toBeGreaterThanOrEqual(geometry.svgBox.x - 0.75)
@@ -336,6 +346,12 @@ test('en escritorio las etiquetas de porcentaje quedan dentro de su porción, le
   // Cada porción se vuelve activa por turno: su etiqueta y las de las porciones inactivas deben
   // mantener contraste contra la opacidad realmente renderizada (100% activa, 80% inactiva).
   const legend = chartRegion(page).getByRole('list', { name: 'Porciones de la distribución' })
+  const selectedPercentBySlice: Record<string, string> = {
+    'Arriendo de rampla': '13%',
+    Comisión: '8,7%',
+    'Gastos reales': '20%',
+    Utilidad: '58,3%',
+  }
   for (const sliceLabel of ['Arriendo de rampla', 'Comisión', 'Gastos reales', 'Utilidad']) {
     await legend.getByRole('button', { name: new RegExp(`^${sliceLabel}:`) }).click()
     await page.waitForFunction((label) => {
@@ -357,6 +373,12 @@ test('en escritorio las etiquetas de porcentaje quedan dentro de su porción, le
     }, sliceLabel)
     const stateGeometry = await geometryOf(page)
     for (const label of stateGeometry.labels) expectReadableLabel(label)
+    const activeLabel = stateGeometry.labels.find(
+      (label) => label.text === selectedPercentBySlice[sliceLabel],
+    )
+    expect(activeLabel, `falta la etiqueta activa de ${sliceLabel}`).toBeDefined()
+    expect(activeLabel?.insideMatchingSlice).toBe(true)
+    expect(activeLabel?.fill).toEqual(WHITE)
   }
 
   const commissionLabel = chartSvg(page).getByText('8,7%', { exact: true })
@@ -376,6 +398,21 @@ test('en escritorio las etiquetas de porcentaje quedan dentro de su porción, le
   await expect(detail).toContainText('Comisión')
   await expect(detail).toContainText('$87.000')
   await expect(detail).toContainText('8,7% del valor de fletes')
+
+  await page.mouse.click(center.x, center.y)
+  const commissionShape = chartSvg(page).locator('path[aria-label^="Comisión:"]')
+  await expect(commissionShape).toHaveAttribute('aria-pressed', 'true')
+  expect(await commissionShape.evaluate((element) => element === document.activeElement)).toBe(
+    true,
+  )
+  await expectNoFocusOutline(commissionShape)
+
+  await page.keyboard.press('Tab')
+  const focusedShape = chartSvg(page).locator('path:focus')
+  await expect(focusedShape).toHaveCount(1)
+  await expect(focusedShape).toHaveAttribute('aria-pressed', 'true')
+  await expect(detail).toContainText('Gastos reales')
+  await expectNoFocusOutline(focusedShape)
 })
 
 test('una porción menor al 8% usa etiqueta externa con línea guía y en 390 y 320 no se solapa ni se recorta', async ({
@@ -559,6 +596,7 @@ test('una sola porción al 100% muestra una única etiqueta centrada', async ({ 
   if (label.distanceRatio === null) throw new Error('sin distancia para 100%')
   expect(label.distanceRatio).toBeLessThan(0.1)
   expectReadableLabel(label)
+  expect(label.fill).toEqual(WHITE)
 })
 
 test('las porciones en cero se omiten y no generan etiqueta de porcentaje', async ({

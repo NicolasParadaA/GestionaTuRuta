@@ -33,6 +33,9 @@ import { MonthlyBalanceCard } from './MonthlyBalanceCard'
 import { MonthlySummaryCard } from './MonthlySummaryCard'
 import { MovementList } from './MovementList'
 import { countLabelOf } from './display'
+import { expenseMovementsPageOf, expenseMovementsPageSizeOf } from '../domain/expenseMovementsPage'
+import { scrollExpenseMovementsToTop } from './expenseMovementsPagination'
+import { useIsDesktop } from './tripFormLayout'
 
 const primaryActionClass =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700'
@@ -113,6 +116,10 @@ export function ExpensesScreen() {
   // en vez del resumen en cero o el estado vacío; la cabecera y las acciones siguen usables.
   const loading = !loadError.failed && (tripsQuery.isPending || expensesQuery.isPending)
   const [filters, setFilters] = useState<ExpenseFilters>(defaultFilters)
+  const [pageState, setPageState] = useState<{ filters: ExpenseFilters; page: number }>({
+    filters,
+    page: 0,
+  })
   const [dialogTarget, setDialogTarget] = useState<DialogTarget | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [dialogError, setDialogError] = useState<string | null>(null)
@@ -131,6 +138,17 @@ export function ExpensesScreen() {
     () => monthlyBalanceInRangeOf(trips, expenses, filters.dateFrom, filters.dateTo),
     [trips, expenses, filters.dateFrom, filters.dateTo],
   )
+  const pageFilterChanged = pageState.filters !== filters
+  const isDesktop = useIsDesktop()
+  const pageSize = expenseMovementsPageSizeOf(isDesktop)
+  const requestedPage = pageFilterChanged ? 0 : pageState.page
+  const movementsPage = useMemo(
+    () => expenseMovementsPageOf(visibleMovements, requestedPage, pageSize),
+    [visibleMovements, requestedPage, pageSize],
+  )
+  if (pageFilterChanged || movementsPage.page !== pageState.page) {
+    setPageState({ filters, page: movementsPage.page })
+  }
   const countLabel = countLabelOf(visibleMovements.length)
   const currentPeriod = formatMonthYear()
   const filtersAreDefault = isDefaultExpenseFilters(filters)
@@ -192,6 +210,11 @@ export function ExpensesScreen() {
   const closeDialog = () => {
     setDialogError(null)
     setDialogTarget(null)
+  }
+
+  const handlePageChange = (page: number) => {
+    setPageState({ filters, page })
+    scrollExpenseMovementsToTop()
   }
 
   const cancelDelete = () => {
@@ -303,9 +326,10 @@ export function ExpensesScreen() {
                 </p>
               ) : (
                 <MovementList
-                  movements={visibleMovements}
+                  page={movementsPage}
                   trips={trips}
                   onOpenExpense={openEdit}
+                  onPageChange={handlePageChange}
                 />
               )}
             </section>

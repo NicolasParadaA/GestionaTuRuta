@@ -35,6 +35,10 @@ async function openAdminUsers(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Navegación principal' })
   const usersLink = nav.getByRole('link', { name: 'Usuarios' })
   await expect(usersLink).toHaveAttribute('href', '/usuarios')
+  const usersIcon = usersLink.locator('i.pi.pi-users')
+  await expect(usersIcon).toHaveCount(1)
+  await expect(usersIcon).toHaveAttribute('aria-hidden', 'true')
+  await expect(usersIcon).toBeVisible()
   await usersLink.click()
   await expect(page).toHaveURL('/usuarios')
   await expect(

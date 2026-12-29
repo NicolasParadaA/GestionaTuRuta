@@ -1,13 +1,8 @@
-import { cloneElement, useMemo, useState, type ReactNode } from 'react'
+import { cloneElement, type ReactNode } from 'react'
 import { Divider } from 'primereact/divider'
 import { Paginator } from 'primereact/paginator'
 import type { Trip } from '../domain/trip'
-import {
-  TRIP_LIST_PAGE_SIZE,
-  tripListPageClamped,
-  tripListPageOf,
-} from '../domain/tripListPagination'
-import type { TripFilter } from '../domain/tripStatus'
+import { TRIP_LIST_PAGE_SIZE, type TripListPage } from '../domain/tripListPagination'
 
 /** Al cambiar de página, la lista vuelve arriba para mostrar el inicio de la nueva página. */
 const scrollPageToTop = () => {
@@ -20,43 +15,26 @@ const scrollPageToTop = () => {
 type Props = {
   sectionKey: 'unfinished' | 'finished'
   title: string
-  dated: readonly Trip[]
-  undated: readonly Trip[]
-  filter: TripFilter
+  page: TripListPage
+  onPageChange: (page: number) => void
   renderRow: (trip: Trip) => ReactNode
 }
 
 /**
  * Una sección de «Mis fletes» («Sin terminar» o «Terminados»): encabezado accesible, `Divider`
- * de PrimeReact, como máximo 4 cards por página y su propio Paginator. El estado de página vive
- * aquí, por sección: el filtro lo reinicia a la primera página y una reducción de la cantidad lo
- * ajusta a la última página válida. Los fletes sin fecha comparten el cupo de la página y siguen
- * agrupados al final bajo «Fecha por completar».
+ * de PrimeReact, como máximo 4 cards por página y su propio Paginator. La página la controla la
+ * pantalla para derivar de ambas secciones visibles el estado del botón masivo; el filtro la
+ * reinicia a la primera página y una reducción de la cantidad la ajusta a la última página
+ * válida. Los fletes sin fecha comparten el cupo de la página y siguen agrupados al final bajo
+ * «Fecha por completar».
  */
 export function TripListSection({
   sectionKey,
   title,
-  dated,
-  undated,
-  filter,
+  page,
+  onPageChange,
   renderRow,
 }: Props) {
-  const total = dated.length + undated.length
-  const [pageState, setPageState] = useState<{ filter: TripFilter; page: number }>({
-    filter,
-    page: 0,
-  })
-  const filterChanged = pageState.filter !== filter
-  const requestedPage = filterChanged ? 0 : pageState.page
-  const safePage = tripListPageClamped(requestedPage, total)
-  if (filterChanged || safePage !== pageState.page) {
-    setPageState({ filter, page: safePage })
-  }
-
-  const page = useMemo(
-    () => tripListPageOf({ dated, undated }, safePage),
-    [dated, undated, safePage],
-  )
 
   // El corte depende de la cantidad, no de la altura: abrir un acordeón no cambia
   // de columna los demás fletes. En móvil las dos pilas se leen una debajo de otra.
@@ -103,11 +81,11 @@ export function TripListSection({
 
       {page.pageCount > 1 && (
         <Paginator
-          totalRecords={total}
+          totalRecords={page.total}
           rows={TRIP_LIST_PAGE_SIZE}
           first={page.page * TRIP_LIST_PAGE_SIZE}
           onPageChange={(event) => {
-            setPageState({ filter, page: event.page })
+            onPageChange(event.page)
             scrollPageToTop()
           }}
           role="group"

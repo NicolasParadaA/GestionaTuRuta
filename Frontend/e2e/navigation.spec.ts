@@ -18,6 +18,20 @@ test('la barra de navegación conserva sus destinos, incluye Ver mis fletes y ya
   await expect(nav.getByRole('link', { name: 'Nuevo flete', exact: true })).toHaveCount(0)
   await expect(nav.getByRole('link', { name: 'Ver mis fletes', exact: true })).toBeVisible()
 
+  for (const [name, icon] of [
+    ['Menú inicio', 'pi-home'],
+    ['Ver mis fletes', 'pi-truck'],
+    ['Ver mis gastos', 'pi-receipt'],
+    ['Utilidad', 'pi-chart-line'],
+  ] as const) {
+    const link = nav.getByRole('link', { name, exact: true })
+    const glyph = link.locator('i.pi')
+    await expect(glyph).toHaveCount(1)
+    await expect(glyph).toHaveClass(new RegExp(`\\b${icon}\\b`))
+    await expect(glyph).toHaveAttribute('aria-hidden', 'true')
+    await expect(glyph).toBeVisible()
+  }
+
   await nav.getByRole('link', { name: 'Menú inicio' }).click()
   await expect(page).toHaveURL('/')
   await expect(nav.getByRole('link', { name: 'Menú inicio' })).toHaveAttribute(

@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **255 tests across 65 spec files**. Pure domain rules live separately
+The E2E suite currently has **258 tests across 66 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -109,7 +109,8 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
 - **Finished trips (`finished/`), delivery date and expense protection**: `delivery-date.spec.ts` covers the `Fecha de entrega` field, draft saves without it, persistence and invalid-date rejection, finish blocked/allowed in UI and API, and the red missing-field alert on cards and editor; `freight-profit.spec.ts` covers `Valor del flete` with its prompt, draft save empty/zero, the `Falta especificar` alert, finish blocked/allowed with a saved value, the CLP profit breakdown on cards/editor and the Home current-month profit chart by delivery date excluding missing values; `finished/list.spec.ts` covers the red «Sin terminar» / green «Terminado» indicators, the «Sin terminar» and «Terminados» sections with date ordering inside each group, «Seguir editando» on every unfinished trip and its absence on finished ones; `finished/editor.spec.ts` covers finish/reopen confirmations, read-only finished editing, cache refresh and API 409 lock; `expenses/protection.spec.ts` covers blocked editing/deleting of expenses assigned to finished trips while general and unfinished-trip expenses stay editable.
 - **Shell, navigation and original trip flows**: `navigation.spec.ts` and `desktop-layout.spec.ts`
   cover the desktop top bar with «Ver mis fletes» and without «Nuevo flete» (Home action cards remain the
-  entry points), skip link, mobile/desktop headers, the step-slider editor columns and 48 px
+  entry points), desktop PrimeIcons next to each navigation label with accessible names unchanged,
+  skip link, mobile/desktop headers, the step-slider editor columns and 48 px
   mobile actions; `back-navigation.spec.ts` covers the PrimeReact «Volver atrás» button and the
   editor's return path on mobile and desktop;
   `new-trip.spec.ts` covers Inicio → Nuevo flete and the nine fields; `trip-persist.spec.ts`
@@ -132,7 +133,8 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   `collapse-controls.spec.ts` (S11/S12: all cards start collapsed with no persisted state, card
   click/tap opens and closes details on desktop and mobile, one two-phase button shows right
   chevron + «Desplegar todo» or down chevron + «Contraer todo» with `aria-expanded` derived from
-  the filtered trips across both sections and pages, preserves out-of-filter per-card state,
+  the visible cards of the current page (including cards opened manually), acts on filtered trips
+  across both sections and pages, preserves out-of-filter per-card state,
   native button/Accordion Enter/Space with visible focus and 48 px target, independent links and
   delete without double toggles, and no bulk control in empty, filtered-empty, loading or error
   states).
@@ -148,7 +150,7 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   state, delivery-date basis, trashed/finished and per-user ownership),
   `monthly-balance.spec.ts` (S11: current-month balance in Home, detailed balance with positive
   carryover and negative carryover in red with `-$...` formatting, active Desde/Hasta range
-  recalculation and exclusion of `Sin fecha` movements), `movements.spec.ts` (combinable filter controls, ordering, metadata, keyboard), `crud.spec.ts`
+  recalculation and exclusion of `Sin fecha` movements), `movements.spec.ts` (combinable filter controls, ordering, metadata, keyboard), `movements-pagination.spec.ts` (S22/S25: 6 rows per page on desktop filling the available column height without extra scroll and 4 on mobile, with PrimeReact Paginator, filtered totals and summary stable across pages, filter reset, deletion clamp, scroll to top, mobile 390/320 and 48 px targets), `crud.spec.ts`
   (create/edit/delete and reassigning trips), `general.spec.ts` (S8: no general expenses or
   Combustible category for new data; API rejects them), `validation.spec.ts` (completeness,
   limits, effective dates) and `layout.spec.ts` (mobile/desktop headers, filters and 48 px).
@@ -163,7 +165,8 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   with readable contrast, external labels and leader lines for slices below 8%, no overlap or
   clipping at 390/320, 100% centered for a single slice, zero slices omitted, no labels in
   empty/loss states, hover on a label still activating its slice, and month change updating the
-  labels),
+  labels; S21: clicking a slice and keyboard focus show no outer focus rectangle while the active
+  slice keeps its dark border and detail update),
   `utility.spec.ts` (S13: Home/nav access to `/utilidad`, default current month, monthly summary
   and per-trip detail, pending trips excluded from totals with the red alert, expense grouping by
   delivery date across months, `Sin fecha`, month switching, empty month, mobile/desktop layout

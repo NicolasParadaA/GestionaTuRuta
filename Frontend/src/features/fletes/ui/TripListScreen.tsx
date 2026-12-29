@@ -12,6 +12,10 @@ import type { Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
 import { sortTripsNewestFirst, tripListSectionsOf } from '../domain/tripOrder'
 import {
+  tripListPageClamped,
+  tripListPageOf,
+} from '../domain/tripListPagination'
+import {
   matchesTripFilter,
   tripFilterEmptyMessageOf,
   tripFilterLabels,
@@ -31,7 +35,8 @@ import { countLabelOf } from './display'
  * bajo «Fecha por completar». Cada sección pagina de a 4 cards con su propio estado de página.
  * Todas las tarjetas parten contraídas; el estado expandido es local de la pantalla y un único
  * botón superior de dos fases despliega o contrae los fletes del filtro actual en ambas secciones
- * y páginas.
+ * y páginas. Su rótulo refleja las tarjetas visibles de la página actual: muestra «Contraer
+ * todo» cuando todas ellas están desplegadas, incluidas las abiertas manualmente.
  *
  * En móvil muestra cabecera fija con volver, cantidad y chips de filtro, tarjetas apiladas y
  * acceso a la Papelera, sin pie fijo al pie. En escritorio el encabezado se alinea con la página
@@ -52,6 +57,10 @@ const tripsInCurrentMonthOf = (trips: readonly Trip[]): number =>
 const noTrips: readonly Trip[] = []
 const noExpenses: readonly Expense[] = []
 
+type SectionKey = 'unfinished' | 'finished'
+type SectionPages = Record<SectionKey, number>
+const firstSectionPages: SectionPages = { unfinished: 0, finished: 0 }
+
 export function TripListScreen() {
   const tripsQuery = useTripsQuery()
   const expensesQuery = useExpensesQuery()
@@ -62,6 +71,12 @@ export function TripListScreen() {
   // El detalle expandido vive solo en esta pantalla: parte contraído, no se persiste y cada
   // tarjeta mantiene su estado aunque cambie el filtro o la página.
   const [expandedTripIds, setExpandedTripIds] = useState<ReadonlySet<string>>(() => new Set())
+  // Cada sección conserva su página, pero viven aquí para saber qué tarjetas están visibles y
+  // derivar de ellas el rótulo del botón masivo. El filtro reinicia ambas a la primera página.
+  const [sectionPageState, setSectionPageState] = useState<{
+    filter: TripFilter
+    pages: SectionPages
+  }>({ filter, pages: firstSectionPages })
   const { trashTrip } = useTrashCommands()
   const [deletingTripId, setDeletingTripId] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -83,6 +98,31 @@ export function TripListScreen() {
       { key: 'finished', title: 'Terminados', ...groups.finished },
     ] as const
   }, [filteredTrips])
+  const paginationFilterChanged = sectionPageState.filter !== filter
+  const requestedPages = paginationFilterChanged
+    ? firstSectionPages
+    : sectionPageState.pages
+  const pages = {
+    unfinished: tripListPageClamped(requestedPages.unfinished, groupSections[0].dated.length + groupSections[0].undated.length),
+    finished: tripListPageClamped(requestedPages.finished, groupSections[1].dated.length + groupSections[1].undated.length),
+  }
+  if (
+    paginationFilterChanged ||
+    pages.unfinished !== sectionPageState.pages.unfinished ||
+    pages.finished !== sectionPageState.pages.finished
+  ) {
+    setSectionPageState({ filter, pages })
+  }
+  const sectionPageViews = groupSections.map((section) => ({
+    ...section,
+    page: tripListPageOf(
+      { dated: section.dated, undated: section.undated },
+      pages[section.key],
+    ),
+  }))
+  const visibleTripIds = sectionPageViews.flatMap((section) =>
+    section.page.items.map((trip) => trip.id),
+  )
   const currentMonthCount = useMemo(() => tripsInCurrentMonthOf(sortedTrips), [sortedTrips])
 
   const toggleTripExpanded = (tripId: string) => {
@@ -111,11 +151,11 @@ export function TripListScreen() {
     })
   }
 
-  // El botón de dos fases muestra «Contraer todo» solo cuando todos los fletes filtrados ya están
-  // desplegados; si alguno está contraído, ofrece «Desplegar todo».
-  const allFilteredTripsExpanded =
-    filteredTrips.length > 0 &&
-    filteredTrips.every((trip) => expandedTripIds.has(trip.id))
+  // El botón de dos fases muestra «Contraer todo» solo cuando todas las tarjetas visibles de la
+  // página actual ya están desplegadas; si alguna está contraída, ofrece «Desplegar todo».
+  const allVisibleTripsExpanded =
+    visibleTripIds.length > 0 &&
+    visibleTripIds.every((tripId) => expandedTripIds.has(tripId))
 
   /** Gastos agrupados por flete para no recorrer la lista completa en cada fila. */
   const expensesByTrip = useMemo(() => {
@@ -265,9 +305,9 @@ export function TripListScreen() {
             >
               <button
                 type="button"
-                aria-expanded={allFilteredTripsExpanded}
+                aria-expanded={allVisibleTripsExpanded}
                 onClick={
-                  allFilteredTripsExpanded ? collapseFilteredTrips : expandFilteredTrips
+                  allVisibleTripsExpanded ? collapseFilteredTrips : expandFilteredTrips
                 }
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border-0 bg-transparent px-2 py-2 text-xs font-medium text-gray-600 transition-colors hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2"
               >
@@ -275,23 +315,30 @@ export function TripListScreen() {
                   aria-hidden="true"
                   className={cn(
                     'pi',
-                    allFilteredTripsExpanded ? 'pi-chevron-down' : 'pi-chevron-right',
+                    allVisibleTripsExpanded ? 'pi-chevron-down' : 'pi-chevron-right',
                   )}
                 />
-                <span>{allFilteredTripsExpanded ? 'Contraer todo' : 'Desplegar todo'}</span>
+                <span>{allVisibleTripsExpanded ? 'Contraer todo' : 'Desplegar todo'}</span>
               </button>
             </div>
             <div className="flex flex-col gap-6 lg:gap-8">
-              {groupSections.map(({ key, title, dated: datedTrips, undated: undatedTrips }) => {
+              {sectionPageViews.map(({ key, title, dated: datedTrips, undated: undatedTrips, page }) => {
                 if (datedTrips.length === 0 && undatedTrips.length === 0) return null
                 return (
                   <TripListSection
                     key={key}
                     sectionKey={key}
                     title={title}
-                    dated={datedTrips}
-                    undated={undatedTrips}
-                    filter={filter}
+                    page={page}
+                    onPageChange={(nextPage) =>
+                      setSectionPageState((previous) => ({
+                        filter,
+                        pages: {
+                          ...(previous.filter === filter ? previous.pages : firstSectionPages),
+                          [key]: nextPage,
+                        },
+                      }))
+                    }
                     renderRow={renderRow}
                   />
                 )
