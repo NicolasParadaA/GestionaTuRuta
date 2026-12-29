@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **241 tests across 62 spec files**. Pure domain rules live separately
+The E2E suite currently has **249 tests across 64 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -119,7 +119,8 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   `trip-field-limits.spec.ts` and `trip-balance.spec.ts` preserve trip/list/edit rules;
   `trip-open.spec.ts` also covers the distinct load-error state with retry versus the 404
   missing-trip message.
-- **Trip list (`trip-list/`)**: `status-filters.spec.ts` (derived states, chips and `aria-pressed`,
+- **Trip list (`trip-list/`)**: `card-header.spec.ts` (date and guide as the card heading,
+  smaller linked route, placeholders and long text without mobile overflow), `status-filters.spec.ts` (derived states, chips and `aria-pressed`,
   filter empty state, and Completados hiding Sin terminar with only finished trips),
   `drafts-metrics.spec.ts` (draft hints/saved time, metrics and monthly
   desktop subtitle), `layout.spec.ts` (desktop header with Papelera and no Nuevo flete CTA, and
@@ -156,6 +157,8 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   layout and current-month balance) and `expense-chart.spec.ts` (S12: Home current-month expense
   chart with fuel by method including `Falta especificar`, `Peajes`, `Otros` and month total;
   previous-month and undated exclusions, explicit empty state, and mobile/desktop visibility);
+  `utility-chart.spec.ts` (monthly summary prominence, freight-value pie partition, hover,
+  keyboard legend and mobile tap, selected-month refresh, empty and signed-loss states),
   `utility.spec.ts` (S13: Home/nav access to `/utilidad`, default current month, monthly summary
   and per-trip detail, pending trips excluded from totals with the red alert, expense grouping by
   delivery date across months, `Sin fecha`, month switching, empty month, mobile/desktop layout

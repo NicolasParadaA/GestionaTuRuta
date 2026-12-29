@@ -8,7 +8,9 @@ import { LoadErrorState } from '../../../shared/ui/LoadErrorState'
 import { LoadingState } from '../../../shared/ui/LoadingSpinner'
 import { useExpensesQuery, useTripsQuery } from '../data/queries'
 import { utilityLabels, utilityReportOf } from '../domain/utility'
+import { utilityChartOf } from '../domain/utilityChart'
 import { countLabelOf } from './display'
+import { UtilityPieChart } from './UtilityPieChart'
 import { UtilityTripCard } from './UtilityTripCard'
 
 const monthLabelOf = (monthKey: string): string => {
@@ -18,12 +20,13 @@ const monthLabelOf = (monthKey: string): string => {
 }
 
 /**
- * Sección «Utilidad» (S13): selector de mes con el mes local actual por defecto, tarjetas de
- * resumen del mes (valor de fletes, arriendo de rampla, comisión, gastos reales y utilidad),
- * detalle por flete y sección `Sin fecha` fuera de los totales. Todos los importes y gastos de un
- * flete se agrupan por su fecha de entrega; los fletes sin valor del flete quedan pendientes con
- * la alerta roja y fuera de los totales. Las lecturas usan las consultas propias de la API, sin
- * mutar datos ni incluir gastos generales.
+ * Sección «Utilidad» (S13-S15): «Resumen del mes» encabeza la pantalla con el selector de mes
+ * integrado y los totales (valor de fletes, arriendo de rampla, comisión, gastos reales y
+ * utilidad), seguido por la distribución del valor de fletes en torta y el detalle por flete como
+ * información secundaria. También conserva la sección `Sin fecha` fuera de los totales. Todos los
+ * importes y gastos de un flete se agrupan por su fecha de entrega; los fletes sin valor del flete
+ * quedan pendientes con la alerta roja y fuera de los totales. Las lecturas usan las consultas
+ * propias de la API, sin mutar datos ni incluir gastos generales.
  */
 export function UtilityScreen() {
   const tripsQuery = useTripsQuery()
@@ -75,24 +78,6 @@ export function UtilityScreen() {
       </header>
 
       <div className="flex flex-col gap-4 px-4 pb-8 pt-4 lg:gap-6 lg:px-0 lg:pb-0 lg:pt-6">
-        <section
-          aria-label="Mes seleccionado"
-          className="rounded-md border border-gray-200 bg-white p-4 lg:p-5"
-        >
-          <div className="flex flex-col gap-2 sm:max-w-xs">
-            <label htmlFor="utility-month" className="text-xs font-medium text-gray-900">
-              {utilityLabels.month}
-            </label>
-            <input
-              id="utility-month"
-              type="month"
-              value={month}
-              onChange={(event) => setMonth(event.currentTarget.value)}
-              className="min-h-12 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-blue-600 focus:outline-none"
-            />
-          </div>
-        </section>
-
         {loading ? (
           <LoadingState label="Cargando utilidad" />
         ) : loadError.failed ? (
@@ -104,15 +89,40 @@ export function UtilityScreen() {
           />
         ) : (
           <div className="flex flex-col gap-6">
-            <section aria-label={utilityLabels.summary} className="flex flex-col gap-3">
-              <h2 className="text-base font-semibold text-gray-900">Resumen del mes</h2>
-              <dl className="grid grid-cols-2 gap-3 rounded-md border border-gray-200 bg-white p-4 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4 lg:p-6">
+            <section
+              aria-label={utilityLabels.summary}
+              className="flex flex-col gap-4 rounded-md border border-gray-200 bg-white p-4 lg:gap-5 lg:p-6"
+            >
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-6">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <h2 className="text-xl font-semibold text-gray-900 lg:text-2xl">
+                    Resumen del mes
+                  </h2>
+                  <p className="text-sm text-gray-600">
+                    Totales por fecha de entrega{monthLabel !== '' ? ` · ${monthLabel}` : ''}.
+                  </p>
+                </div>
+                <div className="flex w-full flex-col gap-2 sm:max-w-xs lg:w-56 lg:shrink-0">
+                  <label htmlFor="utility-month" className="text-xs font-medium text-gray-900">
+                    {utilityLabels.month}
+                  </label>
+                  <input
+                    id="utility-month"
+                    type="month"
+                    value={month}
+                    onChange={(event) => setMonth(event.currentTarget.value)}
+                    className="min-h-12 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <dl className="grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
                 {summaryItems.map((item) => (
                   <div key={item.label} className="flex min-w-0 flex-col gap-1">
-                    <dt className="text-xs font-medium text-gray-500">{item.label}</dt>
+                    <dt className="text-xs font-medium text-gray-600">{item.label}</dt>
                     <dd
                       className={cn(
-                        'font-mono text-base font-semibold tabular-nums',
+                        'font-mono text-lg font-semibold tabular-nums lg:text-xl',
                         item.value < 0 ? 'text-red-600' : 'text-gray-900',
                       )}
                     >
@@ -121,8 +131,10 @@ export function UtilityScreen() {
                   </div>
                 ))}
               </dl>
-              <p className="text-xs text-gray-500">{utilityLabels.pendingNote}</p>
+              <p className="text-xs text-gray-600">{utilityLabels.pendingNote}</p>
             </section>
+
+            <UtilityPieChart chart={utilityChartOf(report.summary)} />
 
             <section aria-label={utilityLabels.detail} className="flex flex-col gap-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
