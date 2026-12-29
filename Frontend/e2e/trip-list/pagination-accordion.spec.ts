@@ -84,6 +84,12 @@ test('al cerrar un flete solo sube el siguiente de su columna y en móvil se con
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  // PrimeReact expande el detalle con una transición de max-height: el enlace puede estar
+  // visible mientras la card todavía mide lo mismo. Se espera el fin de la transición antes
+  // de medir la geometría para no capturar un frame intermedio.
+  await expect(cards.first().locator('.p-toggleable-content')).toHaveClass(
+    /p-toggleable-content-enter-done/,
+  )
   await expect(cards.first().getByRole('link', { name: 'Seguir editando' })).toBeVisible()
   const [openFirst, openSecond, openThird, openFourth] = await positions()
   expect(openFirst.bottom).toBeGreaterThan(first.bottom)
