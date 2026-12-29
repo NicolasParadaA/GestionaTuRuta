@@ -8,6 +8,7 @@ import {
   type UtilityChartSliceId,
 } from '../domain/utilityChart'
 import { utilityLabels } from '../domain/utility'
+import { utilityPieGeometry, utilityPieLabelsOf } from './utilityPieLabels'
 
 type Props = {
   chart: UtilityChart
@@ -20,8 +21,9 @@ const sliceStyles: Record<UtilityChartSliceId, { fill: string; swatch: string }>
   utility: { fill: 'fill-emerald-600', swatch: 'bg-emerald-600' },
 }
 
-const CENTER = 100
-const RADIUS = 88
+const CENTER_X = utilityPieGeometry.centerX
+const CENTER_Y = utilityPieGeometry.centerY
+const RADIUS = utilityPieGeometry.radius
 
 const percentTextOf = (percent: number): string => `${formatDecimal(percent)}%`
 
@@ -36,8 +38,8 @@ const descriptionOf = (total: number, slices: readonly UtilityChartSlice[]): str
 const pointOf = (angle: number) => {
   const radians = ((angle - 90) * Math.PI) / 180
   return {
-    x: CENTER + RADIUS * Math.cos(radians),
-    y: CENTER + RADIUS * Math.sin(radians),
+    x: CENTER_X + RADIUS * Math.cos(radians),
+    y: CENTER_Y + RADIUS * Math.sin(radians),
   }
 }
 
@@ -45,7 +47,7 @@ const slicePathOf = (slice: UtilityChartSlice): string => {
   const start = pointOf(slice.startAngle)
   const end = pointOf(slice.endAngle)
   const largeArcFlag = slice.endAngle - slice.startAngle > 180 ? 1 : 0
-  return `M ${CENTER} ${CENTER} L ${start.x} ${start.y} A ${RADIUS} ${RADIUS} 0 ${largeArcFlag} 1 ${end.x} ${end.y} Z`
+  return `M ${CENTER_X} ${CENTER_Y} L ${start.x} ${start.y} A ${RADIUS} ${RADIUS} 0 ${largeArcFlag} 1 ${end.x} ${end.y} Z`
 }
 
 /**
@@ -54,9 +56,11 @@ const slicePathOf = (slice: UtilityChartSlice): string => {
  * el bruto como porción. Cada porción se puede recorrer con puntero, foco o toque, y la leyenda de
  * botones nativos de 48 px es el equivalente accesible de teclado y táctil. Los rótulos, montos y
  * porcentajes quedan siempre visibles, y la descripción del SVG enumera el reparto completo para
- * lectores de pantalla. Sin datos muestra el estado vacío; con utilidad negativa muestra una
- * pérdida legible sin torta, conservando el signo exacto y los costos; los demás valores negativos
- * o no finitos quedan como estado inválido.
+ * lectores de pantalla. Los porcentajes S16 se dibujan en una capa aria-hidden sin eventos de
+ * puntero: dentro de su porción cuando son legibles (>= 8%) y afuera con línea guía cuando son
+ * angostas. Sin datos muestra el estado vacío; con utilidad negativa muestra una pérdida legible
+ * sin torta, conservando el signo exacto y los costos; los demás valores negativos o no finitos
+ * quedan como estado inválido.
  */
 export function UtilityPieChart({ chart }: Props) {
   const [activeId, setActiveId] = useState<UtilityChartSliceId | null>(null)
@@ -69,6 +73,19 @@ export function UtilityPieChart({ chart }: Props) {
       : null
   const singleSlice =
     chart.status === 'ready' && chart.fullCircle ? (chart.slices[0] ?? null) : null
+  const percentageLabels =
+    chart.status === 'ready'
+      ? utilityPieLabelsOf(
+          chart.slices.map((slice) => ({
+            id: slice.id,
+            text: percentTextOf(slice.percent),
+            percent: slice.percent,
+            startAngle: slice.startAngle,
+            endAngle: slice.endAngle,
+          })),
+          chart.fullCircle,
+        )
+      : []
 
   const shapeClassOf = (slice: UtilityChartSlice): string => {
     const active = activeSlice?.id === slice.id
@@ -104,18 +121,18 @@ export function UtilityPieChart({ chart }: Props) {
       {chart.status === 'ready' && activeSlice !== null ? (
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
           <svg
-            viewBox="0 0 200 200"
+            viewBox={utilityPieGeometry.viewBox}
             role="group"
             aria-label={utilityChartLabels.svgLabel}
             aria-describedby={descriptionId}
-            className="mx-auto h-56 w-56 max-w-full shrink-0 sm:h-64 sm:w-64"
+            className="mx-auto h-auto w-full max-w-xs shrink-0"
           >
             <title>{utilityChartLabels.svgLabel}</title>
             <desc id={descriptionId}>{descriptionOf(chart.total, chart.slices)}</desc>
             {singleSlice !== null ? (
               <circle
-                cx={CENTER}
-                cy={CENTER}
+                cx={CENTER_X}
+                cy={CENTER_Y}
                 r={RADIUS}
                 role="button"
                 tabIndex={0}
@@ -140,6 +157,38 @@ export function UtilityPieChart({ chart }: Props) {
                 />
               ))
             )}
+            <g aria-hidden="true" className="pointer-events-none select-none">
+              {percentageLabels.map((label) => (
+                <g key={label.id}>
+                  {label.leaderPoints !== null && (
+                    <polyline
+                      points={label.leaderPoints
+                        .map((point) => `${point.x},${point.y}`)
+                        .join(' ')}
+                      fill="none"
+                      className="stroke-gray-700"
+                      strokeWidth={1.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                  <text
+                    x={label.x}
+                    y={label.y}
+                    textAnchor={label.textAnchor}
+                    dominantBaseline="central"
+                    fontSize={utilityPieGeometry.fontSize}
+                    fontWeight={700}
+                    className="fill-gray-900 stroke-white"
+                    strokeWidth={3}
+                    strokeLinejoin="round"
+                    paintOrder="stroke"
+                  >
+                    {label.text}
+                  </text>
+                </g>
+              ))}
+            </g>
           </svg>
 
           <div className="flex min-w-0 flex-1 flex-col gap-3">
