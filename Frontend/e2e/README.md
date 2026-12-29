@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **258 tests across 66 spec files**. Pure domain rules live separately
+The E2E suite currently has **267 tests across 68 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -106,7 +106,7 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   immediate removal from «Mis fletes» and «Mis gastos», the «Papelera» screen with retained summary,
   deletion time and 30-day retention notice, restore returning the trip and its expense, permanent
   delete with confirmation, mobile/desktop access and 48 px touch targets.
-- **Finished trips (`finished/`), delivery date and expense protection**: `delivery-date.spec.ts` covers the `Fecha de entrega` field, draft saves without it, persistence and invalid-date rejection, finish blocked/allowed in UI and API, and the red missing-field alert on cards and editor; `freight-profit.spec.ts` covers `Valor del flete` with its prompt, draft save empty/zero, the `Falta especificar` alert, finish blocked/allowed with a saved value, the CLP profit breakdown on cards/editor and the Home current-month profit chart by delivery date excluding missing values; `finished/list.spec.ts` covers the red «Sin terminar» / green «Terminado» indicators, the «Sin terminar» and «Terminados» sections with date ordering inside each group, «Seguir editando» on every unfinished trip and its absence on finished ones; `finished/editor.spec.ts` covers finish/reopen confirmations, read-only finished editing, cache refresh and API 409 lock; `expenses/protection.spec.ts` covers blocked editing/deleting of expenses assigned to finished trips while general and unfinished-trip expenses stay editable.
+- **Finished trips (`finished/`), delivery date and expense protection**: `delivery-date.spec.ts` covers the `Fecha de entrega` field, draft saves without it, persistence and invalid-date rejection, finish blocked/allowed in UI and API, and the red missing-field alert on cards and editor; `freight-profit.spec.ts` covers `Valor del flete` with its prompt, draft save empty/zero, the `Falta especificar` alert, finish blocked/allowed with a saved value, the CLP profit breakdown on cards/editor and the Home current-month profit chart by delivery date excluding missing values; `finished/list.spec.ts` covers the red «Sin terminar» / green «Terminado» indicators, date ordering per screen, separation of pending and finished trips, and «Seguir editando» on unfinished trips but not finished ones; `finished/screens.spec.ts` covers pending-only `/fletes`, the absent `Completados` chip, exact `Ver fletes terminados` navigation, finished-only `/fletes/terminados`, read-only finished editor/reopen/delete, scoped Home/list counts, empty states, and back fallbacks for the finished screen and editor; `finished/reopen-journey.spec.ts` covers the isolated reopen lifecycle (cancel/error/retry, red editable state, editing and saving fields/expenses across reload, finishing with unsaved changes, failed finish preserving edits, edge statuses with arrival or missing fields, legacy open arrival not `Completado`, API `finished`/409 lock, and trash/restore returning only to finished); `finished/editor.spec.ts` covers finish/reopen confirmations, read-only finished editing, cache refresh and API 409 lock; `expenses/protection.spec.ts` covers blocked editing/deleting of expenses assigned to finished trips while general and unfinished-trip expenses stay editable.
 - **Shell, navigation and original trip flows**: `navigation.spec.ts` and `desktop-layout.spec.ts`
   cover the desktop top bar with «Ver mis fletes» and without «Nuevo flete» (Home action cards remain the
   entry points), desktop PrimeIcons next to each navigation label with accessible names unchanged,
@@ -121,20 +121,21 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   `trip-open.spec.ts` also covers the distinct load-error state with retry versus the 404
   missing-trip message.
 - **Trip list (`trip-list/`)**: `card-header.spec.ts` (date and guide as the card heading,
-  smaller linked route, placeholders and long text without mobile overflow), `status-filters.spec.ts` (derived states, chips and `aria-pressed`,
-  filter empty state, and Completados hiding Sin terminar with only finished trips),
+  smaller linked route, placeholders and long text without mobile overflow), `status-filters.spec.ts` (unified states derived from fields and `finished`,
+  pending chips `Todos`/`En borrador`/`En ruta` with `Completados` absent, separation from the
+  finished screen, edge states, scoped empty states and generic filter empty state),
   `drafts-metrics.spec.ts` (draft hints/saved time, metrics and monthly
   desktop subtitle), `layout.spec.ts` (desktop header with Papelera and no Nuevo flete CTA, and
   48 px mobile header/Papelera without local fletes tabs), `pagination-accordion.spec.ts` (S3:
-  at most 4 `article` cards per page in both sections with independent PrimeReact Paginator state,
+  on each separate screen at most 4 `article` cards per page with its own PrimeReact Paginator,
   pagination returning to the top of the screen, filter reset/count clamp, default-collapsed
-  controlled Accordion with explicit open to inspect details, independent desktop columns with
-  linear mobile order, 48 px targets, and PrimeReact Divider visible in each section), and
+  controlled Accordion with explicit open to inspect details, 48 px targets, and PrimeReact Divider
+  visible in each screen's section), and
   `collapse-controls.spec.ts` (S11/S12: all cards start collapsed with no persisted state, card
   click/tap opens and closes details on desktop and mobile, one two-phase button shows right
   chevron + «Desplegar todo» or down chevron + «Contraer todo» with `aria-expanded` derived from
   the visible cards of the current page (including cards opened manually), acts on filtered trips
-  across both sections and pages, preserves out-of-filter per-card state,
+  across the pages of the current screen (including Fletes terminados), preserves out-of-filter per-card state,
   native button/Accordion Enter/Space with visible focus and 48 px target, independent links and
   delete without double toggles, and no bulk control in empty, filtered-empty, loading or error
   states).
