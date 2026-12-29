@@ -9,12 +9,13 @@ import {
 } from '../support'
 
 /**
- * T3 / S3 — «Mis fletes»: paginación de 4 cards por página, accordion y divisores de PrimeReact.
+ * T3 / S3 — «Mis fletes» y «Fletes terminados»: paginación de 4 cards por página, accordion y
+ * divisores de PrimeReact.
  *
- * Cubre que «Sin terminar» y «Terminados» muestran como máximo 4 `article` por página con un
- * paginador propio, que cambiar de página en una sección no mueve a la otra, que el filtro
- * reinicia la página y que al reducirse la cantidad se ajusta a una página válida, además de
- * contraer/desplegar cada card con PrimeReact Accordion y el Divider visible en cada sección.
+ * Cada pantalla tiene una sola sección: «Sin terminar» en `/fletes` y «Terminados» en
+ * `/fletes/terminados`. Ambas muestran como máximo 4 `article` por página con su paginador,
+ * reinician la página al cambiar filtro (solo en la pantalla principal), ajustan a una página
+ * válida al reducirse la cantidad, conservan el Accordion nativo y muestran un `Divider` visible.
  */
 
 const seedPagedTrips = async (
@@ -133,7 +134,7 @@ test('al elegir otra página desde el paginador la pantalla vuelve al inicio', a
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
 
-test('cada sección muestra como máximo 4 cards por página y pagina de forma independiente', async ({
+test('cada pantalla muestra como máximo 4 cards por página con su propio paginador', async ({
   page,
   request,
 }) => {
@@ -142,34 +143,19 @@ test('cada sección muestra como máximo 4 cards por página y pagina de forma i
   await page.goto('/fletes')
 
   const unfinished = unfinishedSection(page)
-  const finished = finishedSection(page)
-
   await expect(
     unfinished.getByRole('heading', { level: 2, name: 'Sin terminar', exact: true }),
   ).toBeVisible()
-  await expect(
-    finished.getByRole('heading', { level: 2, name: 'Terminados', exact: true }),
-  ).toBeVisible()
-
+  await expect(finishedSection(page)).toHaveCount(0)
   await expect(unfinished.getByRole('listitem')).toHaveCount(4)
   await expect(unfinished.locator('article')).toHaveCount(4)
-  await expect(finished.getByRole('listitem')).toHaveCount(4)
-  await expect(finished.locator('article')).toHaveCount(4)
-
   await expect(routeLinks(unfinished.locator('article'))).toHaveText(routeHeadings)
-  await expect(routeLinks(finished.locator('article'))).toHaveText(finishedHeadings)
 
   const unfinishedPager = unfinished.getByRole('group', {
     name: 'Paginación de Sin terminar',
   })
-  const finishedPager = finished.getByRole('group', {
-    name: 'Paginación de Terminados',
-  })
   await expect(unfinishedPager).toBeVisible()
   await expect(unfinishedPager).toHaveClass(/p-paginator/)
-  await expect(finishedPager).toBeVisible()
-  await expect(finishedPager).toHaveClass(/p-paginator/)
-
   await unfinishedPager.getByRole('button', { name: 'Página siguiente' }).click()
   await expect(unfinished.getByRole('listitem')).toHaveCount(2)
   await expect(routeLinks(unfinished.locator('article'))).toHaveText([
@@ -180,23 +166,39 @@ test('cada sección muestra como máximo 4 cards por página y pagina de forma i
     'aria-current',
     'true',
   )
-  // La página de Terminados no cambia al paginar Sin terminar.
+
+  await page.goto('/fletes/terminados')
+  const finished = finishedSection(page)
+  await expect(
+    finished.getByRole('heading', { level: 2, name: 'Terminados', exact: true }),
+  ).toBeVisible()
+  await expect(unfinishedSection(page)).toHaveCount(0)
+  await expect(finished.getByRole('listitem')).toHaveCount(4)
+  await expect(finished.locator('article')).toHaveCount(4)
   await expect(routeLinks(finished.locator('article'))).toHaveText(finishedHeadings)
 
+  const finishedPager = finished.getByRole('group', {
+    name: 'Paginación de Terminados',
+  })
+  await expect(finishedPager).toBeVisible()
+  await expect(finishedPager).toHaveClass(/p-paginator/)
   await finishedPager.getByRole('button', { name: 'Página siguiente' }).click()
   await expect(finished.getByRole('listitem')).toHaveCount(1)
   await expect(routeLinks(finished.locator('article'))).toHaveText(['FinUno5 → Sur'])
-
-  await unfinishedPager.getByRole('button', { name: 'Página anterior' }).click()
-  await expect(unfinished.getByRole('listitem')).toHaveCount(4)
-  await expect(routeLinks(unfinished.locator('article'))).toHaveText(routeHeadings)
-  await expect(unfinishedPager.getByRole('button', { name: 'Página 1' })).toHaveAttribute(
+  await expect(finishedPager.getByRole('button', { name: 'Página 2' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+  await finishedPager.getByRole('button', { name: 'Página anterior' }).click()
+  await expect(finished.getByRole('listitem')).toHaveCount(4)
+  await expect(routeLinks(finished.locator('article'))).toHaveText(finishedHeadings)
+  await expect(finishedPager.getByRole('button', { name: 'Página 1' })).toHaveAttribute(
     'aria-current',
     'true',
   )
 })
 
-test('el filtro reinicia la página de cada sección y al reducir la cantidad se ajusta a una página válida', async ({
+test('el filtro reinicia la página y al reducir la cantidad se ajusta a una página válida', async ({
   page,
   request,
 }) => {
@@ -253,7 +255,7 @@ test('el filtro reinicia la página de cada sección y al reducir la cantidad se
   ).toHaveCount(0)
 })
 
-test('las cards inician contraídas y se despliegan con el Accordion nativo de PrimeReact', async ({
+test('las cards inician contraídas y se despliegan con el Accordion nativo de PrimeReact en ambas pantallas', async ({
   page,
   request,
 }) => {
@@ -281,54 +283,58 @@ test('las cards inician contraídas y se despliegan con el Accordion nativo de P
   await page.goto('/fletes')
 
   const openRow = mainRows(page).filter({ hasText: 'AbiertoAcordeon → Norte' })
-  const finishedRow = mainRows(page).filter({ hasText: 'TerminadoAcordeon → Sur' })
-
   const openToggle = openRow.getByRole('button', { name: 'Detalles del flete', exact: true })
-  const finishedToggle = finishedRow.getByRole('button', {
-    name: 'Detalles del flete',
-    exact: true,
-  })
+  await expect(mainRows(page).filter({ hasText: 'TerminadoAcordeon → Sur' })).toHaveCount(0)
   await expect(openRow.locator('.p-accordion')).toHaveCount(1)
-  await expect(finishedRow.locator('.p-accordion')).toHaveCount(1)
   await expect(openToggle).toHaveAttribute('aria-expanded', 'false')
-  await expect(finishedToggle).toHaveAttribute('aria-expanded', 'false')
   await expectMinTouchTarget(openToggle)
-  await expectMinTouchTarget(finishedToggle)
 
   // Por defecto las cards están contraídas: el detalle no está montado y el encabezado sigue visible.
   await expect(
     openRow.getByRole('link', { name: 'Seguir editando', exact: true }),
   ).toHaveCount(0)
-  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0)
   await expect(openRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
-  await expect(finishedRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
 
   await openToggle.click()
   await expect(openToggle).toHaveAttribute('aria-expanded', 'true')
   await expect(
     openRow.getByRole('link', { name: 'Seguir editando', exact: true }),
   ).toBeVisible()
-  // La otra card conserva su estado contraído.
-  await expect(finishedToggle).toHaveAttribute('aria-expanded', 'false')
-  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0)
-
   await openToggle.click()
   await expect(openToggle).toHaveAttribute('aria-expanded', 'false')
   await expect(
     openRow.getByRole('link', { name: 'Seguir editando', exact: true }),
   ).toHaveCount(0)
-  await expect(openRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
+
+  await page.goto('/fletes/terminados')
+  const finishedRow = mainRows(page).filter({ hasText: 'TerminadoAcordeon → Sur' })
+  const finishedToggle = finishedRow.getByRole('button', {
+    name: 'Detalles del flete',
+    exact: true,
+  })
+  await expect(mainRows(page).filter({ hasText: 'AbiertoAcordeon → Norte' })).toHaveCount(0)
+  await expect(finishedRow.locator('.p-accordion')).toHaveCount(1)
+  await expect(finishedToggle).toHaveAttribute('aria-expanded', 'false')
+  await expectMinTouchTarget(finishedToggle)
+  await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0)
+  await expect(finishedRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
+  await expect(
+    finishedRow.getByRole('link', { name: 'Seguir editando', exact: true }),
+  ).toHaveCount(0)
 
   await finishedToggle.click()
   await expect(finishedToggle).toHaveAttribute('aria-expanded', 'true')
   await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible()
   await expect(finishedRow.getByRole('link', { name: /^Abrir flete/ })).toBeVisible()
+  await expect(
+    finishedRow.getByRole('link', { name: 'Seguir editando', exact: true }),
+  ).toHaveCount(0)
   await finishedToggle.click()
   await expect(finishedToggle).toHaveAttribute('aria-expanded', 'false')
   await expect(finishedRow.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0)
 })
 
-test('ambas secciones muestran un Divider de PrimeReact como separador visible', async ({
+test('ambas pantallas muestran un Divider de PrimeReact como separador visible', async ({
   page,
   request,
 }) => {
@@ -354,17 +360,20 @@ test('ambas secciones muestran un Divider de PrimeReact como separador visible',
   ])
   await page.goto('/fletes')
 
-  const unfinished = unfinishedSection(page)
-  const finished = finishedSection(page)
-  const openDivider = unfinished.getByRole('separator')
-  const finishedDivider = finished.getByRole('separator')
-
+  const openDivider = unfinishedSection(page).getByRole('separator')
   await expect(openDivider).toBeVisible()
   await expect(openDivider).toHaveClass(/p-divider/)
   await expect(openDivider).toHaveAttribute('aria-orientation', 'horizontal')
+  const openBox = await boxOf(openDivider)
+  expect(openBox.width).toBeGreaterThan(0)
+  expect(openBox.height).toBeGreaterThan(0)
+
+  await page.goto('/fletes/terminados')
+  const finishedDivider = finishedSection(page).getByRole('separator')
   await expect(finishedDivider).toBeVisible()
   await expect(finishedDivider).toHaveClass(/p-divider/)
-  const box = await boxOf(openDivider)
-  expect(box.width).toBeGreaterThan(0)
-  expect(box.height).toBeGreaterThan(0)
+  await expect(finishedDivider).toHaveAttribute('aria-orientation', 'horizontal')
+  const finishedBox = await boxOf(finishedDivider)
+  expect(finishedBox.width).toBeGreaterThan(0)
+  expect(finishedBox.height).toBeGreaterThan(0)
 })

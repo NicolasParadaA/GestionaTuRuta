@@ -4,7 +4,7 @@ import { formatDecimal, formatMoney, formatWeightInput } from '../../../shared/l
 import { cn } from '../../../shared/lib/utils'
 import { useTripEditorCommands } from '../data/useTripEditorCommands'
 import type { Advance } from '../domain/advance'
-import type { Expense } from '../domain/expense'
+import { isContentfulExpense, type Expense } from '../domain/expense'
 import { isTripLocked } from '../domain/finishedLock'
 import {
   freightValueOfInput,
@@ -158,6 +158,7 @@ export function TripForm({
   const [activeStep, setActiveStep] = useState<TripFormStepKey>('data')
   const [focusRequest, setFocusRequest] = useState(0)
   const focusTargetRef = useRef<string | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
 
   useEffect(() => {
     if (focusRequest === 0) return
@@ -287,6 +288,45 @@ export function TripForm({
     })
   }
 
+  /** Validación de los campos numéricos del formulario, compartida por guardar y terminar. */
+  const invalidFormFeedback = () => {
+    const target = firstInvalidTripFieldOf({
+      freightInvalid: freightError !== null,
+      weightInvalid: weightError !== null,
+      fuelLitersInvalidIds: fuelLoads
+        .filter((load) => fuelLitersErrors[load.id] !== undefined)
+        .map((load) => load.id),
+    })
+    if (target === null) return null
+    const message =
+      target.elementId === 'freightValue'
+        ? 'Revisa el valor del flete: debe ser un número no negativo.'
+        : target.elementId === 'weight'
+          ? 'Revisa el peso: debe ser un número no negativo.'
+          : 'Revisa los litros de las cargas: deben ser números no negativos.'
+    return { target, message }
+  }
+
+  const focusInvalidField = (feedback: NonNullable<ReturnType<typeof invalidFormFeedback>>) => {
+    setActiveStep(feedback.target.step)
+    focusTargetRef.current = feedback.target.elementId
+    setFocusRequest((previous) => previous + 1)
+    setErrorMessage(feedback.message)
+  }
+
+  const syncFormFromTrip = (updated: Trip) => {
+    setDate(updated.date)
+    setDeliveryDate(updated.deliveryDate ?? '')
+    setWeightText(updated.weight === null ? '' : formatWeightInput(updated.weight))
+    setWeightError(null)
+    setFreightValueText(updated.freightValue === null ? '' : formatDecimal(updated.freightValue))
+    setFreightError(null)
+    setAdvances(updated.advances.length === 0 ? [newAdvance()] : [...updated.advances])
+    setFuelLoads(updated.fuelLoads.length === 0 ? [newFuelLoad()] : [...updated.fuelLoads])
+    const persistedExpenses = expenses.filter(isContentfulExpense)
+    setExpenses(persistedExpenses.length > 0 ? persistedExpenses : [newExpense(updated.id)])
+  }
+
   /** Confirma terminar o reabrir: solo cierra el diálogo cuando la API responde bien. */
   const handleConfirmStatus = async () => {
     if (trip === null || statusConfirm === null) return
@@ -300,21 +340,34 @@ export function TripForm({
         setErrorMessage(blocked)
         return
       }
+      const invalid = invalidFormFeedback()
+      if (invalid !== null) {
+        focusInvalidField(invalid)
+        return
+      }
+      const form = formRef.current
+      if (form === null) return
+      const savedResult = await saveTrip({
+        trip,
+        expenses,
+        navigateAfterSave: false,
+        buildTrip: (id, finished) =>
+          readTrip(form, id, advances, trip.expenses, fuelLoads, finished, {
+            text: savedWeightText,
+            kilograms: trip.weight,
+          }),
+      })
+      if (!savedResult.ok) {
+        setErrorMessage(savedResult.error.message)
+        return
+      }
     }
     const result = nextFinished ? await finishTrip(trip.id) : await reopenTrip(trip.id)
     if (!result.ok) {
       setErrorMessage(result.error.message)
       return
     }
-    const updated = result.value
-    if (nextFinished) {
-      setDate(updated.date)
-      setFreightValueText(updated.freightValue === null ? '' : formatDecimal(updated.freightValue))
-      setFreightError(null)
-      setAdvances(updated.advances.length === 0 ? [newAdvance()] : [...updated.advances])
-      setFuelLoads(updated.fuelLoads.length === 0 ? [newFuelLoad()] : [...updated.fuelLoads])
-      setExpenses(savedExpenses.length > 0 ? [...savedExpenses] : [newExpense(trip.id)])
-    }
+    syncFormFromTrip(result.value)
     setStatusConfirm(null)
   }
 
@@ -418,30 +471,16 @@ export function TripForm({
   return (
     <section aria-label={title}>
       <form
+        ref={formRef}
         className="flex flex-col gap-4 lg:gap-6"
         aria-busy={saving || undefined}
         onSubmit={async (event) => {
           event.preventDefault()
           if (readOnly) return
           setErrorMessage(null)
-          const invalidTarget = firstInvalidTripFieldOf({
-            freightInvalid: freightError !== null,
-            weightInvalid: weightError !== null,
-            fuelLitersInvalidIds: fuelLoads
-              .filter((load) => fuelLitersErrors[load.id] !== undefined)
-              .map((load) => load.id),
-          })
-          if (invalidTarget !== null) {
-            setActiveStep(invalidTarget.step)
-            focusTargetRef.current = invalidTarget.elementId
-            setFocusRequest((previous) => previous + 1)
-            if (invalidTarget.elementId === 'freightValue') {
-              setErrorMessage('Revisa el valor del flete: debe ser un número no negativo.')
-            } else if (invalidTarget.elementId === 'weight') {
-              setErrorMessage('Revisa el peso: debe ser un número no negativo.')
-            } else {
-              setErrorMessage('Revisa los litros de las cargas: deben ser números no negativos.')
-            }
+          const invalid = invalidFormFeedback()
+          if (invalid !== null) {
+            focusInvalidField(invalid)
             return
           }
           const form = event.currentTarget
@@ -466,7 +505,7 @@ export function TripForm({
           <div className="flex min-w-0 items-center gap-2 lg:flex-1 lg:flex-col lg:items-start lg:gap-1">
             <BackButton
               label="Volver atrás"
-              fallback="/fletes"
+              fallback={trip !== null && trip.finished ? '/fletes/terminados' : '/fletes'}
               className="min-h-12 min-w-12 shrink-0 border border-gray-200 bg-white text-gray-900 hover:bg-gray-50"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-2 lg:flex-none lg:gap-1">

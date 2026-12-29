@@ -102,10 +102,13 @@ test('al editar el badge se deriva del flete, no hay enlaces de fletes en la nav
     seedTrip({
       id: 'completado',
       date: '2026-12-14',
+      deliveryDate: '2026-12-15',
+      freightValue: 1000000,
       origin: 'Santiago',
       destination: 'Temuco',
       product: 'Áridos',
       arrival: '12:00',
+      finished: true,
     }),
   ])
 
@@ -125,6 +128,7 @@ test('al editar el badge se deriva del flete, no hay enlaces de fletes en la nav
 
   await page.goto('/fletes/completado/editar')
   await expect(main(page).getByText('Completado', { exact: true })).toBeVisible()
+  await expect(main(page).getByText('Terminado', { exact: true })).toBeVisible()
 })
 
 test('al pasar a Combustible se conservan los odómetros escritos y el foco de la fila activa', async ({

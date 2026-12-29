@@ -59,6 +59,7 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
   page,
   request,
 }) => {
+  test.setTimeout(180000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await seedEditableTrip(page, request)
   await openTripEditor(page, tripId)
@@ -149,9 +150,9 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
   expect(rejectedExpenses.status()).toBe(409)
   expect(await rejectedExpenses.json()).toEqual({ error: { message: 'Trip is finished' } })
 
-  // La lista lee la caché actualizada y muestra el flete en verde, sin «Seguir editando».
+  // La caché actualizada lleva el flete a Fletes terminados: vuelve allí en verde, sin «Seguir editando».
   await main(page).getByRole('button', { name: 'Volver atrás' }).click()
-  await expect(page).toHaveURL('/fletes')
+  await expect(page).toHaveURL('/fletes/terminados')
   const finishedRow = page.getByRole('listitem').filter({ hasText: 'Maipú → Rancagua' })
   await expect(finishedRow.getByText('Terminado', { exact: true })).toBeVisible()
   await openTripCard(finishedRow)

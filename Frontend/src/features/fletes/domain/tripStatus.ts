@@ -3,11 +3,11 @@ import { isContentfulExpense, type Expense } from './expense'
 import { isContentfulFuelLoad } from './fuelLoad'
 import type { Trip } from './trip'
 
-/** Estado derivado del contenido del flete, no de un campo guardado. */
+/** Estado del flete: los campos faltantes lo dejan en borrador y `finished` decide si está completado. */
 export type TripStatus = 'draft' | 'in_route' | 'completed'
 
-/** Los chips de «Mis fletes» y de Inicio: todos o un estado derivado. */
-export type TripFilter = 'all' | TripStatus
+/** Los chips de la pantalla principal de «Mis fletes»: todos, borrador o en ruta. */
+export type TripFilter = 'all' | Exclude<TripStatus, 'completed'>
 
 export const tripStatusLabels: Record<TripStatus, string> = {
   draft: 'En borrador',
@@ -19,45 +19,35 @@ export const tripFilterLabels: Record<TripFilter, string> = {
   all: 'Todos',
   draft: 'En borrador',
   in_route: 'En ruta',
-  completed: 'Completados',
 }
 
-/** Los filtros en el orden en que se muestran los chips. */
-export const tripFilters: readonly TripFilter[] = ['all', 'draft', 'in_route', 'completed']
+/** Los filtros en el orden en que se muestran los chips; Completados vive en su propia pantalla. */
+export const tripFilters: readonly TripFilter[] = ['all', 'draft', 'in_route']
 
-type TripStatusInput = Pick<Trip, 'origin' | 'destination' | 'product' | 'arrival'>
-type TripFilterInput = TripStatusInput & Pick<Trip, 'finished'>
+type TripStatusInput = Pick<Trip, 'origin' | 'destination' | 'product' | 'finished'>
+type TripFilterInput = TripStatusInput
 
 /**
- * Estado del flete según su contenido (S7): falta origen, destino o producto es un borrador; con
- * los tres cargados y hora de llegada es «Completado»; en el resto va «En ruta».
+ * Estado coherente del flete: un flete terminado es «Completado»; si sigue abierto, falta origen,
+ * destino o producto lo deja en borrador y, con los tres datos, va «En ruta». La hora de llegada
+ * se conserva como dato editable, pero por sí sola no vuelve «Completado» a un flete reabierto.
  */
 export function tripStatusOf(trip: TripStatusInput): TripStatus {
+  if (trip.finished) return 'completed'
   if (trip.origin === '' || trip.destination === '' || trip.product === '') return 'draft'
-  return trip.arrival !== '' ? 'completed' : 'in_route'
+  return 'in_route'
 }
 
-/**
- * Si el flete pertenece al filtro elegido; `all` deja pasar a todos. «Completados» muestra solo
- * los fletes marcados como Terminado (`finished`), aunque les falten datos; un flete abierto con
- * hora de llegada conserva el estado derivado Completado pero sigue en «Sin terminar» y no se
- * mezcla en ese filtro.
- */
+/** Si el flete pertenece al filtro de la pantalla principal; los terminados van aparte. */
 export function matchesTripFilter(trip: TripFilterInput, filter: TripFilter): boolean {
   if (filter === 'all') return true
-  if (filter === 'completed') return trip.finished
   if (trip.finished) return false
   return tripStatusOf(trip) === filter
 }
 
-/**
- * Mensaje exacto del estado vacío de «Mis fletes» según el filtro activo (S7): Completados sin
- * coincidencias tiene su propio texto, distinto del vacío general y del resto de los filtros.
- */
-export function tripFilterEmptyMessageOf(filter: TripFilter): string {
-  return filter === 'completed'
-    ? 'No hay fletes completados'
-    : 'No hay fletes que coincidan con este filtro.'
+/** Mensaje del estado vacío de «Mis fletes» cuando el filtro activo no tiene coincidencias. */
+export function tripFilterEmptyMessageOf(_filter: TripFilter): string {
+  return 'No hay fletes que coincidan con este filtro.'
 }
 
 /** Qué le falta a un borrador dentro de las secciones que la tarjeta resume. */
@@ -146,16 +136,19 @@ export function latestDraftOf(trips: readonly Trip[]): Trip | null {
   return latest
 }
 
-/** Contadores que Inicio necesita: todos los fletes guardados y cuántos son borradores. */
+/** Contadores que Inicio necesita: fletes sin terminar y cuántos de ellos son borradores. */
 export type TripCounts = {
   total: number
   drafts: number
 }
 
 export function tripCountsOf(trips: readonly Trip[]): TripCounts {
+  let total = 0
   let drafts = 0
   for (const trip of trips) {
+    if (trip.finished) continue
+    total += 1
     if (tripStatusOf(trip) === 'draft') drafts += 1
   }
-  return { total: trips.length, drafts }
+  return { total, drafts }
 }

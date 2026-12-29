@@ -22,6 +22,8 @@ type SaveTripInput = {
   buildTrip: (id: string, finished: boolean) => Trip
   /** Los gastos del formulario, incluida la fila vacía que se descarta al guardar. */
   expenses: readonly Expense[]
+  /** Si se navega a «Mis fletes» al terminar; el cierre inmediato guarda sin salir del editor. */
+  navigateAfterSave?: boolean
 }
 
 /**
@@ -77,6 +79,7 @@ export function useTripEditorCommands() {
     trip,
     buildTrip,
     expenses,
+    navigateAfterSave = true,
   }: SaveTripInput): Promise<ActionResult> => {
     if (savingRef.current) return actionOk()
     savingRef.current = true
@@ -152,7 +155,7 @@ export function useTripEditorCommands() {
         logActionFailure('Failed to save trip expenses in API', error)
         return { ok: false, error: actionErrorOf(error, actionMessages.saveTripExpenses) }
       }
-      navigate('/fletes', { replace: true })
+      if (navigateAfterSave) navigate('/fletes', { replace: true })
       return actionOk()
     } finally {
       savingRef.current = false

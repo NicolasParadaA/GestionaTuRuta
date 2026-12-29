@@ -29,21 +29,21 @@ import { TripListSection } from './TripListSection'
 import { countLabelOf } from './display'
 
 /**
- * Pantalla «Mis fletes»: una tarjeta por flete guardado, leída por el puerto de guardado y
- * separada en dos secciones: «Sin terminar» arriba y «Terminados» al final. Dentro de cada grupo
- * los fletes van de la fecha más reciente a la más antigua, con los sin fecha agrupados al final
- * bajo «Fecha por completar». Cada sección pagina de a 4 cards con su propio estado de página.
- * Todas las tarjetas parten contraídas; el estado expandido es local de la pantalla y un único
- * botón superior de dos fases despliega o contrae los fletes del filtro actual en ambas secciones
- * y páginas. Su rótulo refleja las tarjetas visibles de la página actual: muestra «Contraer
- * todo» cuando todas ellas están desplegadas, incluidas las abiertas manualmente.
+ * Lista de fletes separada en dos pantallas: «Mis fletes» muestra solo los pendientes «Sin
+ * terminar» y «Fletes terminados» aloja los que tienen `finished`. Ambas conservan las mismas
+ * tarjetas, orden por fecha, paginación de a 4, acordeones y acciones masivas. La pantalla
+ * principal ofrece el acceso «Ver fletes terminados» y sus chips filtran borrador y en ruta;
+ * el filtro Completados ya no existe porque los terminados viven en su propia ruta.
  *
- * En móvil muestra cabecera fija con volver, cantidad y chips de filtro, tarjetas apiladas y
- * acceso a la Papelera, sin pie fijo al pie. En escritorio el encabezado se alinea con la página
- * y conserva el acceso a la Papelera; el alta y la lista se abren desde Inicio. Las tarjetas se
- * reparten en dos columnas. Los chips filtran por estado derivado del contenido sin alterar el
- * orden de lectura.
+ * Dentro de cada pantalla los fletes van de la fecha más reciente a la más antigua, con los sin
+ * fecha agrupados al final bajo «Fecha por completar». Todas las tarjetas parten contraídas; el
+ * estado expandido es local de la pantalla y un único botón superior de dos fases despliega o
+ * contrae los fletes del filtro actual. Su rótulo refleja las tarjetas visibles de la página
+ * actual: muestra «Contraer todo» cuando todas ellas están desplegadas, incluidas las abiertas
+ * manualmente.
  */
+
+type TripListScope = 'unfinished' | 'finished'
 
 /** Subtítulo dinámico de escritorio con el período local en es-CL y los fletes de ese mes. */
 const desktopSubtitleOf = (count: number): string =>
@@ -57,11 +57,7 @@ const tripsInCurrentMonthOf = (trips: readonly Trip[]): number =>
 const noTrips: readonly Trip[] = []
 const noExpenses: readonly Expense[] = []
 
-type SectionKey = 'unfinished' | 'finished'
-type SectionPages = Record<SectionKey, number>
-const firstSectionPages: SectionPages = { unfinished: 0, finished: 0 }
-
-export function TripListScreen() {
+export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope } = {}) {
   const tripsQuery = useTripsQuery()
   const expensesQuery = useExpensesQuery()
   const loadError = useLoadErrorState([tripsQuery, expensesQuery])
@@ -71,12 +67,12 @@ export function TripListScreen() {
   // El detalle expandido vive solo en esta pantalla: parte contraído, no se persiste y cada
   // tarjeta mantiene su estado aunque cambie el filtro o la página.
   const [expandedTripIds, setExpandedTripIds] = useState<ReadonlySet<string>>(() => new Set())
-  // Cada sección conserva su página, pero viven aquí para saber qué tarjetas están visibles y
-  // derivar de ellas el rótulo del botón masivo. El filtro reinicia ambas a la primera página.
-  const [sectionPageState, setSectionPageState] = useState<{
-    filter: TripFilter
-    pages: SectionPages
-  }>({ filter, pages: firstSectionPages })
+  // Cada pantalla tiene una sola sección y una sola página; cambiar el filtro la reinicia.
+  const filterKey: TripFilter = scope === 'finished' ? 'all' : filter
+  const [pageState, setPageState] = useState<{ filter: TripFilter; page: number }>({
+    filter: filterKey,
+    page: 0,
+  })
   const { trashTrip } = useTrashCommands()
   const [deletingTripId, setDeletingTripId] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -87,43 +83,49 @@ export function TripListScreen() {
   const loading = !loadError.failed && (tripsQuery.isPending || expensesQuery.isPending)
 
   const sortedTrips = useMemo(() => sortTripsNewestFirst(trips), [trips])
+  const scopedTrips = useMemo(
+    () => sortedTrips.filter((trip) => (scope === 'finished' ? trip.finished : !trip.finished)),
+    [sortedTrips, scope],
+  )
   const filteredTrips = useMemo(
-    () => sortedTrips.filter((trip) => matchesTripFilter(trip, filter)),
-    [sortedTrips, filter],
+    () =>
+      scope === 'finished'
+        ? scopedTrips
+        : scopedTrips.filter((trip) => matchesTripFilter(trip, filter)),
+    [scopedTrips, filter, scope],
   )
   const groupSections = useMemo(() => {
     const groups = tripListSectionsOf(filteredTrips)
     return [
-      { key: 'unfinished', title: 'Sin terminar', ...groups.unfinished },
-      { key: 'finished', title: 'Terminados', ...groups.finished },
+      scope === 'finished'
+        ? ({ key: 'finished', title: 'Terminados', ...groups.finished } as const)
+        : ({ key: 'unfinished', title: 'Sin terminar', ...groups.unfinished } as const),
     ] as const
-  }, [filteredTrips])
-  const paginationFilterChanged = sectionPageState.filter !== filter
-  const requestedPages = paginationFilterChanged
-    ? firstSectionPages
-    : sectionPageState.pages
-  const pages = {
-    unfinished: tripListPageClamped(requestedPages.unfinished, groupSections[0].dated.length + groupSections[0].undated.length),
-    finished: tripListPageClamped(requestedPages.finished, groupSections[1].dated.length + groupSections[1].undated.length),
-  }
-  if (
-    paginationFilterChanged ||
-    pages.unfinished !== sectionPageState.pages.unfinished ||
-    pages.finished !== sectionPageState.pages.finished
-  ) {
-    setSectionPageState({ filter, pages })
-  }
-  const sectionPageViews = groupSections.map((section) => ({
-    ...section,
-    page: tripListPageOf(
-      { dated: section.dated, undated: section.undated },
-      pages[section.key],
-    ),
-  }))
-  const visibleTripIds = sectionPageViews.flatMap((section) =>
-    section.page.items.map((trip) => trip.id),
+  }, [filteredTrips, scope])
+  const activeSection = groupSections[0]
+  const sectionTotal = activeSection.dated.length + activeSection.undated.length
+  const requestedPage = pageState.filter === filterKey ? pageState.page : 0
+  const page = tripListPageOf(
+    { dated: activeSection.dated, undated: activeSection.undated },
+    tripListPageClamped(requestedPage, sectionTotal),
   )
-  const currentMonthCount = useMemo(() => tripsInCurrentMonthOf(sortedTrips), [sortedTrips])
+  if (pageState.filter !== filterKey || pageState.page !== page.page) {
+    setPageState({ filter: filterKey, page: page.page })
+  }
+  const visibleTripIds = page.items.map((trip) => trip.id)
+  const currentMonthCount = useMemo(
+    () => tripsInCurrentMonthOf(scopedTrips),
+    [scopedTrips],
+  )
+  const heading = scope === 'finished' ? 'Fletes terminados' : 'Mis fletes'
+  const emptyMessage =
+    scope === 'finished'
+      ? 'No hay fletes terminados'
+      : sortedTrips.length === 0
+        ? 'No hay fletes registrados'
+        : scopedTrips.length === 0
+          ? 'No hay fletes sin terminar'
+          : null
 
   const toggleTripExpanded = (tripId: string) => {
     setExpandedTripIds((previous) => {
@@ -134,7 +136,7 @@ export function TripListScreen() {
     })
   }
 
-  // Las acciones masivas actúan sobre los fletes del filtro actual, en ambas secciones y páginas.
+  // Las acciones masivas actúan solo sobre los fletes del ámbito y filtro actuales de la pantalla.
   const expandFilteredTrips = () => {
     setExpandedTripIds((previous) => {
       const next = new Set(previous)
@@ -211,17 +213,17 @@ export function TripListScreen() {
           <div className="flex min-w-0 items-center gap-2">
             <BackButton
               label="Volver atrás"
-              fallback="/"
+              fallback={scope === 'finished' ? '/fletes' : '/'}
               className="min-h-12 min-w-12 shrink-0 border border-gray-200 bg-white text-gray-900 hover:bg-gray-50"
             />
             <h1 id="trip-list-title" className="truncate text-xl font-semibold text-gray-900">
-              Mis fletes
+              {heading}
             </h1>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {!loading && !loadError.failed && (
               <span className="text-xs font-medium text-gray-500 tabular-nums">
-                {countLabelOf(sortedTrips.length)}
+                {countLabelOf(scopedTrips.length)}
               </span>
             )}
             <Link
@@ -236,7 +238,7 @@ export function TripListScreen() {
 
         <div className="hidden items-end justify-between gap-4 lg:flex">
           <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold text-gray-900">Mis fletes</h1>
+            <h1 className="text-2xl font-semibold text-gray-900">{heading}</h1>
             {!loading && !loadError.failed && (
               <p className="text-sm text-gray-600">{desktopSubtitleOf(currentMonthCount)}</p>
             )}
@@ -252,27 +254,41 @@ export function TripListScreen() {
           </div>
         </div>
 
-        <div role="group" aria-label="Filtrar fletes" className="flex items-center gap-2 overflow-x-auto">
-          {tripFilters.map((value) => {
-            const selected = filter === value
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setFilter(value)}
-                className={cn(
-                  'inline-flex min-h-12 shrink-0 items-center justify-center rounded-full px-3 text-xs font-medium transition-colors',
-                  selected
-                    ? 'bg-blue-600 text-white'
-                    : 'border border-gray-300 bg-white text-gray-600 hover:bg-gray-50',
-                )}
-              >
-                {tripFilterLabels[value]}
-              </button>
-            )
-          })}
-        </div>
+        {scope === 'unfinished' && (
+          <div role="group" aria-label="Filtrar fletes" className="flex items-center gap-2 overflow-x-auto">
+            {tripFilters.map((value) => {
+              const selected = filter === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setFilter(value)}
+                  className={cn(
+                    'inline-flex min-h-12 shrink-0 items-center justify-center rounded-full px-3 text-xs font-medium transition-colors',
+                    selected
+                      ? 'bg-blue-600 text-white'
+                      : 'border border-gray-300 bg-white text-gray-600 hover:bg-gray-50',
+                  )}
+                >
+                  {tripFilterLabels[value]}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {scope === 'unfinished' && (
+          <div className="flex justify-end">
+            <Link
+              to="/fletes/terminados"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50"
+            >
+              <i aria-hidden="true" className="pi pi-check-circle" />
+              <span>Ver fletes terminados</span>
+            </Link>
+          </div>
+        )}
       </header>
 
       <div className="px-4 pb-8 pt-4 lg:px-0 lg:pb-0 lg:pt-6">
@@ -285,9 +301,9 @@ export function TripListScreen() {
           />
         ) : loading ? (
           <LoadingState label="Cargando fletes" />
-        ) : sortedTrips.length === 0 ? (
+        ) : scopedTrips.length === 0 ? (
           <p className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600">
-            No hay fletes registrados
+            {emptyMessage}
           </p>
         ) : filteredTrips.length === 0 ? (
           <p
@@ -322,27 +338,15 @@ export function TripListScreen() {
               </button>
             </div>
             <div className="flex flex-col gap-6 lg:gap-8">
-              {sectionPageViews.map(({ key, title, dated: datedTrips, undated: undatedTrips, page }) => {
-                if (datedTrips.length === 0 && undatedTrips.length === 0) return null
-                return (
-                  <TripListSection
-                    key={key}
-                    sectionKey={key}
-                    title={title}
-                    page={page}
-                    onPageChange={(nextPage) =>
-                      setSectionPageState((previous) => ({
-                        filter,
-                        pages: {
-                          ...(previous.filter === filter ? previous.pages : firstSectionPages),
-                          [key]: nextPage,
-                        },
-                      }))
-                    }
-                    renderRow={renderRow}
-                  />
-                )
-              })}
+              {sectionTotal > 0 && (
+                <TripListSection
+                  sectionKey={activeSection.key}
+                  title={activeSection.title}
+                  page={page}
+                  onPageChange={(nextPage) => setPageState({ filter: filterKey, page: nextPage })}
+                  renderRow={renderRow}
+                />
+              )}
             </div>
           </div>
         )}
@@ -359,4 +363,9 @@ export function TripListScreen() {
       />
     </section>
   )
+}
+
+/** Pantalla independiente para los fletes terminados, accesible desde «Ver fletes terminados». */
+export function FinishedTripsScreen() {
+  return <TripListScreen scope="finished" />
 }

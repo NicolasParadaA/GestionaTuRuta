@@ -2,16 +2,19 @@ import { expect, test, type Locator, type Page } from '../fixtures'
 import { boxOf, mainRows, seedApiTripsWithExpenses, seedTrip } from '../support'
 
 /**
- * T3 — «Mis fletes» del rediseño Penpot/Stitch: estado derivado y filtros.
+ * «Mis fletes» pendiente: estado unificado por `finished` y filtros de la pantalla principal.
  *
- * Cubre el estado derivado del contenido (En borrador, En ruta, Completado), los cuatro chips con
- * su `aria-pressed`, el estado vacío de un filtro sin coincidencias y el estado vacío general.
+ * El estado visible es `En borrador` si faltan origen, destino o producto y `En ruta` si el flete
+ * está abierto con esos datos; la hora de llegada no completa un flete abierto. `Completado` es
+ * exclusivo de los fletes terminados, que viven en «Fletes terminados» (`/fletes/terminados`).
+ * Los chips de la pantalla principal son `Todos`, `En borrador` y `En ruta`: el filtro
+ * `Completados` ya no existe.
  */
 
 /** La fila que contiene el texto indicado (recorrido, estado o dato visible). */
 const rowWith = (page: Page, text: string) => mainRows(page).filter({ hasText: text })
 
-test('el estado del flete se deriva del contenido: En borrador, En ruta y Completado', async ({
+test('el estado se deriva de los campos y finished: En borrador, En ruta y Completado solo al terminar', async ({
   page,
   request,
 }) => {
@@ -23,24 +26,36 @@ test('el estado del flete se deriva del contenido: En borrador, En ruta y Comple
     }),
     seedTrip({
       id: 'borrador-con-llegada',
+      date: '2026-06-14',
       origin: 'Maipú',
       destination: 'Rancagua',
       arrival: '10:00',
     }),
     seedTrip({
       id: 'en-ruta',
-      date: '2026-06-14',
+      date: '2026-06-13',
       origin: 'Santiago',
       destination: 'Temuco',
       product: 'ca-24 Asfalto',
     }),
     seedTrip({
-      id: 'completado',
+      id: 'abierto-con-llegada',
       date: '2026-06-12',
       origin: 'Valparaíso',
       destination: 'Santiago',
       product: 'Áridos',
       arrival: '12:00',
+    }),
+    seedTrip({
+      id: 'terminado',
+      date: '2026-06-11',
+      deliveryDate: '2026-06-12',
+      freightValue: 1000000,
+      origin: 'Terminado',
+      destination: 'Sur',
+      product: 'Asfalto',
+      arrival: '12:30',
+      finished: true,
     }),
   ])
   await page.goto('/fletes')
@@ -50,6 +65,7 @@ test('el estado del flete se deriva del contenido: En borrador, En ruta y Comple
   await expect(
     draftWithoutDestination.getByText('En borrador', { exact: true }),
   ).toBeVisible()
+  await expect(draftWithoutDestination.getByText('Sin terminar', { exact: true })).toBeVisible()
 
   // Tener llegada no completa el flete si falta producto: sigue siendo borrador.
   const draftWithArrival = rowWith(page, 'Maipú → Rancagua')
@@ -57,15 +73,31 @@ test('el estado del flete se deriva del contenido: En borrador, En ruta y Comple
 
   const inRoute = rowWith(page, 'Santiago → Temuco')
   await expect(inRoute.getByText('En ruta', { exact: true })).toBeVisible()
+  await expect(inRoute.getByText('Sin terminar', { exact: true })).toBeVisible()
 
-  const completed = rowWith(page, 'Valparaíso → Santiago')
-  await expect(completed).toContainText('12-06-2026 · Guía por completar')
-  await expect(completed.getByText('Completado', { exact: true })).toBeVisible()
+  // Un flete abierto con llegada sigue En ruta, nunca Completado.
+  const openWithArrival = rowWith(page, 'Valparaíso → Santiago')
+  await expect(openWithArrival.getByText('En ruta', { exact: true })).toBeVisible()
+  await expect(openWithArrival.getByText('Sin terminar', { exact: true })).toBeVisible()
+  await expect(openWithArrival.getByText('Completado', { exact: true })).toHaveCount(0)
+
+  // Los terminados no aparecen en la pantalla principal aunque tengan todos los datos.
+  await expect(rowWith(page, 'Terminado → Sur')).toHaveCount(0)
+
+  await page.goto('/fletes/terminados')
+  const finished = rowWith(page, 'Terminado → Sur')
+  await expect(finished).toHaveCount(1)
+  await expect(finished.getByText('Completado', { exact: true })).toBeVisible()
+  await expect(finished.getByText('Terminado', { exact: true })).toBeVisible()
+  await expect(rowWith(page, 'Valparaíso → Santiago')).toHaveCount(0)
 })
 
-test('los cuatro chips filtran los fletes y marcan aria-pressed', async ({ page, request }) => {
+test('los chips filtran los fletes pendientes y ya no existe el chip Completados', async ({
+  page,
+  request,
+}) => {
   await seedApiTripsWithExpenses(page, request, [
-    seedTrip({ id: 'borrador', origin: 'SoloBorrador' }),
+    seedTrip({ id: 'borrador', date: '2026-06-15', origin: 'SoloBorrador' }),
     seedTrip({
       id: 'en-ruta',
       date: '2026-06-14',
@@ -74,14 +106,14 @@ test('los cuatro chips filtran los fletes y marcan aria-pressed', async ({ page,
       product: 'ca-24 Asfalto',
     }),
     seedTrip({
-      id: 'completado',
+      id: 'terminado',
       date: '2026-06-12',
-      origin: 'SoloCompletado',
+      deliveryDate: '2026-06-12',
+      freightValue: 1000000,
+      origin: 'SoloTerminado',
       destination: 'Santiago',
       product: 'Áridos',
       arrival: '12:00',
-      deliveryDate: '2026-06-12',
-      freightValue: 1000000,
       finished: true,
     }),
   ])
@@ -90,19 +122,16 @@ test('los cuatro chips filtran los fletes y marcan aria-pressed', async ({ page,
 
   const rows = mainRows(page)
   const filters = page.getByRole('group', { name: 'Filtrar fletes' })
-  await expect(rows).toHaveCount(3)
+  await expect(rows).toHaveCount(2)
+  await expect(rows.filter({ hasText: 'SoloTerminado' })).toHaveCount(0)
   await expect(filters).toBeVisible()
+  await expect(filters.getByRole('button', { name: 'Completados', exact: true })).toHaveCount(0)
 
-  const labels = ['Todos', 'En borrador', 'En ruta', 'Completados'] as const
+  const labels = ['Todos', 'En borrador', 'En ruta'] as const
   const chips = labels.map((label) =>
     filters.getByRole('button', { name: label, exact: true }),
   )
-  const [allChip, draftChip, inRouteChip, completedChip] = chips as [
-    Locator,
-    Locator,
-    Locator,
-    Locator,
-  ]
+  const [allChip, draftChip, inRouteChip] = chips as [Locator, Locator, Locator]
   for (const [index, label] of labels.entries()) {
     const chip = chips[index]
     if (chip === undefined) throw new Error(`falta el chip ${label}`)
@@ -113,7 +142,7 @@ test('los cuatro chips filtran los fletes y marcan aria-pressed', async ({ page,
 
   await expect(allChip).toHaveAttribute('aria-pressed', 'true')
   await expect(allChip).toHaveClass(/bg-blue-600/)
-  for (const chip of [draftChip, inRouteChip, completedChip]) {
+  for (const chip of [draftChip, inRouteChip]) {
     await expect(chip).toHaveAttribute('aria-pressed', 'false')
   }
 
@@ -127,16 +156,12 @@ test('los cuatro chips filtran los fletes y marcan aria-pressed', async ({ page,
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('SoloEnRuta')
 
-  await completedChip.click()
-  await expect(rows).toHaveCount(1)
-  await expect(rows.first()).toContainText('SoloCompletado')
-
   await allChip.click()
-  await expect(rows).toHaveCount(3)
+  await expect(rows).toHaveCount(2)
   await expect(allChip).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('un flete marcado Terminado aparece en Completados aunque le falten datos', async ({
+test('un flete terminado sin datos aparece en Fletes terminados y no se duplica en los filtros pendientes', async ({
   page,
   request,
 }) => {
@@ -167,63 +192,29 @@ test('un flete marcado Terminado aparece en Completados aunque le falten datos',
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/fletes')
 
-  const filters = page.getByRole('group', { name: 'Filtrar fletes' })
-  await filters.getByRole('button', { name: 'Completados', exact: true }).click()
   const rows = mainRows(page)
-  await expect(rows).toHaveCount(2)
-  await expect(rows.filter({ hasText: 'TerminadoSinDatos' })).toHaveCount(1)
-  await expect(rows.filter({ hasText: 'TerminadoSinLlegada' })).toHaveCount(1)
-  await expect(rows.filter({ hasText: 'AbiertoEnRuta' })).toHaveCount(0)
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('AbiertoEnRuta')
 
-  // Los terminados no se duplican en los filtros de estados abiertos.
+  const filters = page.getByRole('group', { name: 'Filtrar fletes' })
   await filters.getByRole('button', { name: 'En ruta', exact: true }).click()
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('AbiertoEnRuta')
   await filters.getByRole('button', { name: 'En borrador', exact: true }).click()
   await expect(rows).toHaveCount(0)
-})
 
-test('Completados oculta Sin terminar y muestra solo fletes Terminados', async ({ page, request }) => {
-  await seedApiTripsWithExpenses(page, request, [
-    seedTrip({
-      id: 'completado-abierto',
-      date: '2026-12-10',
-      origin: 'AbiertoCompletado',
-      destination: 'Norte',
-      product: 'Asfalto',
-      arrival: '12:00',
-    }),
-    seedTrip({
-      id: 'terminado-real',
-      date: '2026-12-09',
-      deliveryDate: '2026-12-10',
-      freightValue: 1000000,
-      origin: 'TerminadoReal',
-      destination: 'Sur',
-      product: 'Asfalto',
-      arrival: '12:00',
-      finished: true,
-    }),
-  ])
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/fletes')
-
-  await page
-    .getByRole('group', { name: 'Filtrar fletes' })
-    .getByRole('button', { name: 'Completados', exact: true })
-    .click()
-
+  await page.goto('/fletes/terminados')
+  await expect(mainRows(page)).toHaveCount(2)
+  await expect(mainRows(page).filter({ hasText: 'TerminadoSinDatos' })).toHaveCount(1)
+  await expect(mainRows(page).filter({ hasText: 'TerminadoSinLlegada' })).toHaveCount(1)
+  await expect(mainRows(page).filter({ hasText: 'AbiertoEnRuta' })).toHaveCount(0)
   await expect(
-    page.getByRole('heading', { name: 'Sin terminar', exact: true }),
-  ).toHaveCount(0)
-  await expect(
-    page.getByRole('heading', { name: 'Terminados', exact: true }),
+    mainRows(page).filter({ hasText: 'TerminadoSinDatos' }).getByText('Completado', { exact: true }),
   ).toBeVisible()
-  await expect(mainRows(page)).toHaveCount(1)
-  await expect(mainRows(page).first()).toContainText('TerminadoReal')
+  await expect(page.getByRole('group', { name: 'Filtrar fletes' })).toHaveCount(0)
 })
 
-test('Completados sin coincidencias muestra el mensaje exacto y ningún encabezado de grupo', async ({
+test('Fletes terminados sin fletes muestra su mensaje propio y ningún encabezado de sección', async ({
   page,
   request,
 }) => {
@@ -238,22 +229,19 @@ test('Completados sin coincidencias muestra el mensaje exacto y ningún encabeza
     }),
   ])
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/fletes')
-
-  await expect(mainRows(page)).toHaveCount(2)
-  await page
-    .getByRole('group', { name: 'Filtrar fletes' })
-    .getByRole('button', { name: 'Completados', exact: true })
-    .click()
+  await page.goto('/fletes/terminados')
 
   await expect(mainRows(page)).toHaveCount(0)
-  const empty = page.getByRole('status')
-  await expect(empty).toBeVisible()
-  await expect(empty).toHaveText('No hay fletes completados')
-  await expect(page.getByText('No hay fletes registrados', { exact: true })).toHaveCount(0)
+  await expect(
+    page.getByRole('main').getByText('No hay fletes terminados', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('main').getByText('No hay fletes registrados', { exact: true }),
+  ).toHaveCount(0)
   await expect(
     page.getByRole('heading', { name: /^(Sin terminar|Terminados|Fecha por completar)$/ }),
   ).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Filtrar fletes' })).toHaveCount(0)
 })
 
 test('otros filtros sin coincidencias conservan el mensaje genérico', async ({ page, request }) => {

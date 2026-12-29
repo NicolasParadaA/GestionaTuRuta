@@ -174,7 +174,7 @@ test('la API rechaza fechas de entrega inválidas y la interfaz bloquea Terminar
   expect(finished.deliveryDate).toBe('2026-12-16')
 })
 
-test('un flete completado con fecha de entrega histórica null muestra alerta roja en tarjeta y editor', async ({
+test('un flete abierto con llegada y fecha de entrega histórica null sigue En ruta y muestra alerta roja en tarjeta y editor', async ({
   page,
   request,
 }) => {
@@ -194,7 +194,9 @@ test('un flete completado con fecha de entrega histórica null muestra alerta ro
   await page.goto('/fletes')
 
   const row = mainRows(page).filter({ hasText: 'Valparaíso → Santiago' })
-  await expect(row.getByText('Completado', { exact: true })).toBeVisible()
+  await expect(row.getByText('En ruta', { exact: true })).toBeVisible()
+  await expect(row.getByText('Sin terminar', { exact: true })).toBeVisible()
+  await expect(row.getByText('Completado', { exact: true })).toHaveCount(0)
   await openTripCard(row)
   await expect(row.getByLabel('Datos obligatorios faltantes')).toBeVisible()
   await expect(row.getByText('Fecha de entrega', { exact: true })).toBeVisible()

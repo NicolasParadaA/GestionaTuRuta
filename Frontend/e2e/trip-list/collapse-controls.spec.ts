@@ -8,12 +8,13 @@ import {
 } from '../support'
 
 /**
- * T8 / S11 + T9 / S12 + S23 — «Mis fletes»: todas las tarjetas parten contraídas, se abren y
- * cierran con clic o toque en la tarjeta, el Accordion nativo responde a teclado y un único botón
- * de dos fases deriva su estado de las tarjetas visibles: chevron a la derecha y «Desplegar todo»
- * si alguna está contraída, chevron hacia abajo y «Contraer todo» cuando todas las visibles ya
- * están desplegadas, incluso tras abrirlas manualmente. La acción masiva actúa sobre ambas
- * secciones y páginas del filtro actual y conserva el estado individual fuera del filtro.
+ * T8 / S11 + T9 / S12 + S23 — «Mis fletes» y «Fletes terminados»: todas las tarjetas parten
+ * contraídas, se abren y cierran con clic o toque en la tarjeta, el Accordion nativo responde a
+ * teclado y un único botón de dos fases deriva su estado de las tarjetas visibles: chevron a la
+ * derecha y «Desplegar todo» si alguna está contraída, chevron hacia abajo y «Contraer todo»
+ * cuando todas las visibles ya están desplegadas, incluso tras abrirlas manualmente. La acción
+ * masiva actúa sobre los fletes filtrados y todas las páginas de la pantalla actual, y conserva
+ * el estado individual fuera del filtro en cada pantalla.
  */
 
 const unfinishedSection = (page: Page) =>
@@ -77,15 +78,11 @@ const seedTwoTrips = async (
       product: 'Asfalto',
     }),
     seedTrip({
-      id: 'terminado-interaccion',
+      id: 'abierto-tarde-interaccion',
       date: '2026-12-13',
-      deliveryDate: '2026-12-14',
-      freightValue: 1000000,
-      origin: 'Terminado',
+      origin: 'AbiertoTarde',
       destination: 'Sur',
       product: 'Asfalto',
-      arrival: '12:00',
-      finished: true,
     }),
   ])
 }
@@ -139,7 +136,7 @@ test('todas las tarjetas de Mis fletes parten contraídas y la expansión no per
     await expect(row.getByText('Saldo', { exact: true })).toHaveCount(0)
   }
   await expect(rows.first()).toContainText('Abierto → Norte')
-  await expect(rows.last()).toContainText('Terminado → Sur')
+  await expect(rows.last()).toContainText('AbiertoTarde → Sur')
 
   const firstRow = rows.first()
   await toggleOf(firstRow).click()
@@ -183,7 +180,7 @@ test('el clic en la tarjeta abre y contrae el detalle en escritorio y en móvil'
   await expect(editLink).toHaveCount(0)
 })
 
-test('el botón único Desplegar todo / Contraer todo actúa sobre ambas secciones y todas las páginas', async ({
+test('el botón único Desplegar todo / Contraer todo actúa sobre todas las páginas de la pantalla actual y también en Fletes terminados', async ({
   page,
   request,
 }) => {
@@ -192,30 +189,20 @@ test('el botón único Desplegar todo / Contraer todo actúa sobre ambas seccion
   await page.goto('/fletes')
 
   const unfinished = unfinishedSection(page)
-  const finished = finishedSection(page)
   const unfinishedPager = unfinished.getByRole('group', {
     name: 'Paginación de Sin terminar',
-  })
-  const finishedPager = finished.getByRole('group', {
-    name: 'Paginación de Terminados',
   })
 
   const expandAll = await expectExpandAllState(page)
   await expectMinTouchTarget(expandAll)
 
-  for (const row of [
-    ...(await unfinished.getByRole('listitem').all()),
-    ...(await finished.getByRole('listitem').all()),
-  ]) {
+  for (const row of await unfinished.getByRole('listitem').all()) {
     await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'false')
   }
 
   await expandAll.click()
   const collapseAll = await expectCollapseAllState(page)
-  for (const row of [
-    ...(await unfinished.getByRole('listitem').all()),
-    ...(await finished.getByRole('listitem').all()),
-  ]) {
+  for (const row of await unfinished.getByRole('listitem').all()) {
     await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'true')
   }
 
@@ -227,58 +214,49 @@ test('el botón único Desplegar todo / Contraer todo actúa sobre ambas seccion
   }
   await expectCollapseAllState(page)
 
+  await collapseAll.click()
+  await expectExpandAllState(page)
+  for (const row of await unfinishedPage2.all()) {
+    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'false')
+  }
+
+  await unfinishedPager.getByRole('button', { name: 'Página anterior' }).click()
+  for (const row of await unfinished.getByRole('listitem').all()) {
+    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'false')
+  }
+
+  await page.goto('/fletes/terminados')
+  const finished = finishedSection(page)
+  const finishedPager = finished.getByRole('group', {
+    name: 'Paginación de Terminados',
+  })
+
+  const finishExpandAll = await expectExpandAllState(page)
+  for (const row of await finished.getByRole('listitem').all()) {
+    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'false')
+  }
+  await finishExpandAll.click()
+  const finishCollapseAll = await expectCollapseAllState(page)
+  for (const row of await finished.getByRole('listitem').all()) {
+    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'true')
+  }
+
   await finishedPager.getByRole('button', { name: 'Página siguiente' }).click()
   const finishedPage2 = finished.getByRole('listitem')
   await expect(finishedPage2).toHaveCount(1)
   await expect(toggleOf(finishedPage2.first())).toHaveAttribute('aria-expanded', 'true')
   await expectCollapseAllState(page)
 
-  await collapseAll.click()
+  await finishCollapseAll.click()
   await expectExpandAllState(page)
-  for (const row of [
-    ...(await unfinishedPage2.all()),
-    ...(await finishedPage2.all()),
-  ]) {
-    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'false')
-  }
+  await expect(toggleOf(finishedPage2.first())).toHaveAttribute('aria-expanded', 'false')
 
-  await unfinishedPager.getByRole('button', { name: 'Página anterior' }).click()
   await finishedPager.getByRole('button', { name: 'Página anterior' }).click()
-  for (const row of [
-    ...(await unfinished.getByRole('listitem').all()),
-    ...(await finished.getByRole('listitem').all()),
-  ]) {
-    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'false')
-  }
-
-  await toggleOf(unfinished.getByRole('listitem').first()).click()
-  await expect(toggleOf(unfinished.getByRole('listitem').first())).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  )
-  await expect(toggleOf(unfinished.getByRole('listitem').nth(1))).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  )
-  await expect(toggleOf(finished.getByRole('listitem').first())).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  )
-  await expectExpandAllState(page)
-
-  const visibleRows = await mainRows(page).all()
-  await expect(visibleRows).toHaveLength(8)
-  for (const row of visibleRows.slice(1)) {
-    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'false')
-    await toggleOf(row).click()
-    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'true')
-  }
-  const collapseAllVisible = await expectCollapseAllState(page)
-  await collapseAllVisible.click()
-  await expectExpandAllState(page)
-  for (const row of await mainRows(page).all()) {
-    await expect(toggleOf(row)).toHaveAttribute('aria-expanded', 'false')
-  }
+  const finishedAgain = finished.getByRole('listitem')
+  await expect(toggleOf(finishedAgain.first())).toHaveAttribute('aria-expanded', 'false')
+  await (await expectExpandAllState(page)).click()
+  await expectCollapseAllState(page)
+  await expectCollapseAllState(page) // sigue en «Contraer todo» sin cambios espurios
 })
 
 test('el botón único alterna Desplegar todo y Contraer todo con su chevron y aria-expanded en escritorio y móvil', async ({
@@ -380,73 +358,45 @@ test('el botón único solo afecta a los fletes filtrados y conserva el estado i
   const filters = page.getByRole('group', { name: 'Filtrar fletes' })
   const draftRow = mainRows(page).filter({ hasText: 'MasivoBorrador' })
   const routeRow = mainRows(page).filter({ hasText: 'MasivoRuta' })
-  const finishedRow = mainRows(page).filter({ hasText: 'MasivoTerminado' })
+  await expect(mainRows(page).filter({ hasText: 'MasivoTerminado' })).toHaveCount(0)
 
-  await filters.getByRole('button', { name: 'Completados', exact: true }).click()
-  await expect(finishedRow).toHaveCount(1)
-  await expect(toggleOf(finishedRow)).toHaveAttribute('aria-expanded', 'false')
+  await filters.getByRole('button', { name: 'En ruta', exact: true }).click()
+  await expect(routeRow).toHaveCount(1)
+  await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'false')
   await (await expectExpandAllState(page)).click()
-  await expect(toggleOf(finishedRow)).toHaveAttribute('aria-expanded', 'true')
+  await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'true')
   await expectCollapseAllState(page)
 
   await filters.getByRole('button', { name: 'Todos', exact: true }).click()
   await expect(draftRow).toHaveCount(1)
-  await expect(routeRow).toHaveCount(1)
-  await expect(toggleOf(finishedRow)).toHaveAttribute('aria-expanded', 'true')
   await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'false')
-  await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'false')
-  await (await expectExpandAllState(page)).click()
-  await expect(toggleOf(finishedRow)).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'true')
   await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'true')
+  await (await expectExpandAllState(page)).click()
+  await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'true')
   await expectCollapseAllState(page)
 
-  await filters.getByRole('button', { name: 'En ruta', exact: true }).click()
-  await expect(routeRow).toHaveCount(1)
-  await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'true')
+  await filters.getByRole('button', { name: 'En borrador', exact: true }).click()
+  await expect(routeRow).toHaveCount(0)
+  await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'true')
   await (await expectCollapseAllState(page)).click()
-  await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'false')
 
   await filters.getByRole('button', { name: 'Todos', exact: true }).click()
-  await expect(routeRow).toHaveCount(1)
-  await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'false')
-  await expect(toggleOf(finishedRow)).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'true')
-  await expectExpandAllState(page)
-
+  await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'true')
   await (await expectExpandAllState(page)).click()
   await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'true')
   await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggleOf(finishedRow)).toHaveAttribute('aria-expanded', 'true')
-  await expectCollapseAllState(page)
 
   await toggleOf(routeRow).click()
   await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'false')
-  await expectExpandAllState(page)
-
-  await toggleOf(draftRow).click()
-  await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'false')
-  await expect(toggleOf(finishedRow)).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'false')
-  await expectExpandAllState(page)
-
-  await (await expectExpandAllState(page)).click()
   await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggleOf(finishedRow)).toHaveAttribute('aria-expanded', 'true')
+  await (await expectExpandAllState(page)).click()
   await expectCollapseAllState(page)
-
   await (await expectCollapseAllState(page)).click()
+  await expectExpandAllState(page)
   await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'false')
   await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'false')
-  await expect(toggleOf(finishedRow)).toHaveAttribute('aria-expanded', 'false')
-  await expectExpandAllState(page)
-
-  await toggleOf(routeRow).click()
-  await expect(toggleOf(routeRow)).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggleOf(draftRow)).toHaveAttribute('aria-expanded', 'false')
-  await expect(toggleOf(finishedRow)).toHaveAttribute('aria-expanded', 'false')
-  await expectExpandAllState(page)
 })
 
 test('el Accordion nativo responde a Enter y Espacio, conserva article y enfoca con anillo visible', async ({
@@ -544,8 +494,6 @@ test('las acciones masivas no aparecen al cargar, con error o con un filtro sin 
       id: 'masivo-cargando',
       date: '2026-12-14',
       origin: 'MasivoCargando',
-      destination: 'Norte',
-      product: 'Asfalto',
     }),
   ])
   let releaseTrips = () => {}
@@ -570,7 +518,7 @@ test('las acciones masivas no aparecen al cargar, con error o con un filtro sin 
   await expectExpandAllState(page)
 
   const filters = page.getByRole('group', { name: 'Filtrar fletes' })
-  await filters.getByRole('button', { name: 'Completados', exact: true }).click()
+  await filters.getByRole('button', { name: 'En ruta', exact: true }).click()
   await expect(page.getByRole('status')).toBeVisible()
   await expect(bulkButton(page)).toHaveCount(0)
   await expect(expandAllButton(page)).toHaveCount(0)

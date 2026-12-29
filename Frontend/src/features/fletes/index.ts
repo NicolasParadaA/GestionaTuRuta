@@ -9,6 +9,7 @@ export { MonthlyExpenseChartCard } from './ui/MonthlyExpenseChartCard'
 // Lazy screen loaders are the public-index mechanism that preserves per-screen code
 // splitting; keep them as dynamic imports instead of replacing them with direct re-exports.
 export const loadTripListScreen = () => import('./ui/TripListScreen')
+export const loadFinishedTripsScreen = () => import('./ui/TripListScreen')
 export const loadNewTripScreen = () => import('./ui/NewTripScreen')
 export const loadEditTripScreen = () => import('./ui/EditTripScreen')
 export const loadExpensesScreen = () => import('./ui/ExpensesScreen')

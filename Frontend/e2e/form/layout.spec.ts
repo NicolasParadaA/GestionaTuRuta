@@ -242,7 +242,10 @@ test('en escritorio con registros los pasos se recorren en orden y Guardar avanc
 
   const save = main(page).getByRole('button', { name: 'Guardar avance' })
   await expect(save).toBeVisible()
-  await expect(main(page).getByText('Completado', { exact: true })).toHaveCount(2)
+  await expect(main(page).getByText('En ruta', { exact: true })).toBeVisible()
+  await expect(main(page).getByText('Sin terminar', { exact: true })).toBeVisible()
+  // Solo el rótulo de avance de Datos del flete dice Completado: el flete sigue sin terminar.
+  await expect(main(page).getByText('Completado', { exact: true })).toHaveCount(1)
 
   const dataHeading = main(page).getByRole('heading', { level: 2, name: 'Datos del flete' })
   const saveBox = await boxOf(save)

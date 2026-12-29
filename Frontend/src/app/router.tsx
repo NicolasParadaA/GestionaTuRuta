@@ -12,6 +12,7 @@ import {
   AdminUsersRoute,
   EditTripRoute,
   ExpensesRoute,
+  FinishedTripsRoute,
   NewTripRoute,
   TrashRoute,
   TripListRoute,
@@ -47,6 +48,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, Component: HomeScreen },
           { path: 'fletes', Component: TripListRoute },
+          { path: 'fletes/terminados', Component: FinishedTripsRoute },
           { path: 'fletes/nuevo', Component: NewTripRoute },
           { path: 'fletes/papelera', Component: TrashRoute },
           { path: 'fletes/:tripId/editar', Component: EditTripRoute },

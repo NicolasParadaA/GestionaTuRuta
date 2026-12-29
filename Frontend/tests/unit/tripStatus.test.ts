@@ -7,6 +7,7 @@ import {
   matchesTripFilter,
   tripCountsOf,
   tripFilterEmptyMessageOf,
+  tripFilters,
   tripStatusOf,
   type TripFilter,
 } from '../../src/features/fletes/domain/tripStatus'
@@ -18,12 +19,22 @@ test('tripStatusOf marca borrador cuando falta origen, destino o producto', () =
   strictEqual(tripStatusOf(sampleTrip({ product: '' })), 'draft')
 })
 
-test('tripStatusOf marca en ruta con origen, destino y producto pero sin llegada', () => {
+test('tripStatusOf marca en ruta un flete sin terminar aunque tenga llegada', () => {
   strictEqual(tripStatusOf(sampleTrip({ arrival: '' })), 'in_route')
+  strictEqual(tripStatusOf(sampleTrip({ arrival: '12:30', finished: false })), 'in_route')
 })
 
-test('tripStatusOf marca completado cuando tiene origen, destino, producto y llegada', () => {
-  strictEqual(tripStatusOf(sampleTrip({ arrival: '12:30' })), 'completed')
+test('tripStatusOf marca completado solo cuando el flete está terminado', () => {
+  strictEqual(tripStatusOf(sampleTrip({ arrival: '', finished: true })), 'completed')
+  strictEqual(tripStatusOf(sampleTrip({ arrival: '12:30', finished: true })), 'completed')
+})
+
+test('tripStatusOf marca completado un flete terminado aunque le falten datos', () => {
+  strictEqual(tripStatusOf(sampleTrip({ origin: '', finished: true })), 'completed')
+})
+
+test('tripFilters ya no incluye el filtro Completados', () => {
+  deepStrictEqual(tripFilters, ['all', 'draft', 'in_route'])
 })
 
 test('matchesTripFilter deja pasar cualquier flete con el filtro all', () => {
@@ -35,38 +46,32 @@ test('matchesTripFilter deja pasar cualquier flete con el filtro all', () => {
   for (const trip of trips) strictEqual(matchesTripFilter(trip, 'all'), true)
 })
 
-test('matchesTripFilter clasifica abiertos por estado y deja Completado abierto fuera de Completados', () => {
+test('matchesTripFilter clasifica abiertos por estado sin usar la llegada como completado', () => {
   const draft = sampleTrip({ origin: '' })
   const inRoute = sampleTrip({ arrival: '' })
-  const completedButOpen = sampleTrip({ arrival: '12:30' })
-  const cases: readonly [TripFilter, boolean, boolean, boolean][] = [
-    ['draft', true, false, false],
-    ['in_route', false, true, false],
-    ['completed', false, false, false],
+  const inRouteWithArrival = sampleTrip({ arrival: '12:30' })
+  const cases: readonly [TripFilter, boolean, boolean][] = [
+    ['draft', true, false],
+    ['in_route', false, true],
   ]
-  for (const [filter, draftExpected, inRouteExpected, completedExpected] of cases) {
+  for (const [filter, draftExpected, inRouteExpected] of cases) {
     strictEqual(matchesTripFilter(draft, filter), draftExpected)
     strictEqual(matchesTripFilter(inRoute, filter), inRouteExpected)
-    strictEqual(matchesTripFilter(completedButOpen, filter), completedExpected)
+    strictEqual(matchesTripFilter(inRouteWithArrival, filter), inRouteExpected)
   }
 })
 
-test('matchesTripFilter incluye un flete Terminado en Completados y lo excluye de borrador y ruta', () => {
+test('matchesTripFilter excluye un flete Terminado de borrador y ruta', () => {
   const finishedWithoutFields = sampleTrip({ origin: '', finished: true })
   const finishedWithoutArrival = sampleTrip({ arrival: '', finished: true })
 
   for (const trip of [finishedWithoutFields, finishedWithoutArrival]) {
-    strictEqual(matchesTripFilter(trip, 'completed'), true)
     strictEqual(matchesTripFilter(trip, 'draft'), false)
     strictEqual(matchesTripFilter(trip, 'in_route'), false)
   }
 })
 
-test('tripFilterEmptyMessageOf usa el mensaje exacto para Completados sin coincidencias', () => {
-  strictEqual(tripFilterEmptyMessageOf('completed'), 'No hay fletes completados')
-})
-
-test('tripFilterEmptyMessageOf conserva el mensaje genérico en los demás filtros', () => {
+test('tripFilterEmptyMessageOf usa el mensaje genérico para los filtros vigentes', () => {
   for (const filter of ['all', 'draft', 'in_route'] as const) {
     strictEqual(tripFilterEmptyMessageOf(filter), 'No hay fletes que coincidan con este filtro.')
   }
@@ -125,11 +130,11 @@ test('draftMissingHintOf devuelve el aviso exacto de lo que falta', () => {
   strictEqual(draftMissingHintOf(withFuel, [withExpense]), null)
 })
 
-test('latestDraftOf devuelve null cuando no hay borradores', () => {
+test('latestDraftOf devuelve null cuando no hay borradores sin terminar', () => {
   strictEqual(latestDraftOf([]), null)
   const trips = [
     sampleTrip({ id: 'en-ruta', arrival: '' }),
-    sampleTrip({ id: 'completado', arrival: '12:30' }),
+    sampleTrip({ id: 'terminado', origin: '', finished: true }),
   ]
   strictEqual(latestDraftOf(trips), null)
 })
@@ -201,24 +206,25 @@ test('latestDraftOf resuelve empates deterministamente por el último de la list
   strictEqual(latestDraftOf([first, second])?.id, 'segundo')
 })
 
-test('latestDraftOf ignora fletes que no son borradores', () => {
+test('latestDraftOf ignora fletes terminados y en ruta', () => {
   const draft = sampleTrip({ id: 'borrador', origin: '', updatedAt: '2026-05-01T10:00:00.000Z' })
-  const completed = sampleTrip({
-    id: 'completado',
-    arrival: '12:30',
+  const finished = sampleTrip({
+    id: 'terminado',
     updatedAt: '2026-05-20T10:00:00.000Z',
+    finished: true,
   })
   const inRoute = sampleTrip({ id: 'en-ruta', updatedAt: '2026-05-21T10:00:00.000Z' })
-  strictEqual(latestDraftOf([draft, completed, inRoute])?.id, 'borrador')
+  strictEqual(latestDraftOf([draft, finished, inRoute])?.id, 'borrador')
 })
 
-test('tripCountsOf cuenta todos los fletes y cuántos son borradores', () => {
+test('tripCountsOf cuenta los fletes sin terminar y cuántos son borradores', () => {
   const trips = [
     sampleTrip({ id: 'borrador-1', origin: '' }),
     sampleTrip({ id: 'en-ruta', arrival: '' }),
     sampleTrip({ id: 'borrador-2', product: '' }),
-    sampleTrip({ id: 'completado', arrival: '12:30' }),
+    sampleTrip({ id: 'terminado-1', arrival: '12:30', finished: true }),
+    sampleTrip({ id: 'terminado-2', origin: '', finished: true }),
   ]
-  deepStrictEqual(tripCountsOf(trips), { total: 4, drafts: 2 })
+  deepStrictEqual(tripCountsOf(trips), { total: 3, drafts: 2 })
   deepStrictEqual(tripCountsOf([]), { total: 0, drafts: 0 })
 })

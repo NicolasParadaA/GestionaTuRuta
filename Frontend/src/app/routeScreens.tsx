@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, type ReactNode } from 'react'
 import {
   loadEditTripScreen,
   loadExpensesScreen,
+  loadFinishedTripsScreen,
   loadNewTripScreen,
   loadTrashScreen,
   loadTripListScreen,
@@ -19,6 +20,11 @@ import { LoadingState } from '../shared/ui/LoadingSpinner'
 const LazyTripListScreen = lazy(async () => {
   const { TripListScreen } = await loadTripListScreen()
   return { default: TripListScreen }
+})
+
+const LazyFinishedTripsScreen = lazy(async () => {
+  const { FinishedTripsScreen } = await loadFinishedTripsScreen()
+  return { default: FinishedTripsScreen }
 })
 
 const LazyNewTripScreen = lazy(async () => {
@@ -107,6 +113,14 @@ export function TripListRoute() {
   return (
     <RouteFrame label="Cargando fletes">
       <LazyTripListScreen />
+    </RouteFrame>
+  )
+}
+
+export function FinishedTripsRoute() {
+  return (
+    <RouteFrame label="Cargando fletes terminados">
+      <LazyFinishedTripsScreen />
     </RouteFrame>
   )
 }
