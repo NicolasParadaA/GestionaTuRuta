@@ -1,8 +1,8 @@
 import { normalizeDate } from '../../../shared/lib/date'
-import type { Expense, ExpenseCategory, ExpenseCategoryValue } from './expense'
+import { otherExpenseDescriptionOf, type Expense, type ExpenseCategory, type ExpenseCategoryValue } from './expense'
 import { expenseCategoryLabels } from './expenseCategories'
 import { expenseEffectiveDateOf } from './expenseOrder'
-import { isContentfulFuelLoad, type FuelPaymentMethod } from './fuelLoad'
+import { isContentfulFuelLoad, isCreditFuelLoad, type FuelPaymentMethod } from './fuelLoad'
 import type { Trip } from './trip'
 
 /** El título exacto de una carga de combustible en «Movimientos registrados». */
@@ -45,7 +45,10 @@ export type ExpenseMovement = {
   id: string
   kind: 'expense'
   category: ExpenseCategory
-  /** La etiqueta visible de la categoría del gasto. */
+  /**
+   * La etiqueta visible: la categoría del gasto o, para «Otros», su descripción (o «Sin
+   * descripción» en históricos vacíos).
+   */
   title: string
   /** Fecha efectiva normalizada a `YYYY-MM-DD` (la propia o la entrega del flete), o `''`. */
   date: string
@@ -76,9 +79,14 @@ export const tripDeliveryDateKeyOf = (trip: Trip): string => normalizeDate(trip.
 /**
  * Lista unificada «Movimientos registrados»: cargas de combustible y gastos de los fletes activos.
  *
- * Las cargas y los gastos sin fecha propia usan la fecha de entrega del flete (S10); los gastos con
- * fecha propia usan la suya. Los gastos generales, huérfanos o de fletes fuera de la lista activa
- * (por ejemplo, en papelera) no se muestran: solo se listan gastos propios de fletes activos.
+ * Excluye por completo las cargas de crédito (Shell/Copec), que se administran en la pantalla
+ * Créditos y solo suman en Utilidad (S6/S11). Las cargas y los gastos sin fecha propia usan la
+ * fecha de entrega del flete (S10); los gastos con fecha propia usan la suya. Los gastos
+ * generales, huérfanos o de fletes fuera de la lista activa (por ejemplo, en papelera) no se
+ * muestran: solo se listan gastos propios de fletes activos.
+ *
+ * Para «Otros» el título es su descripción (o «Sin descripción» si el histórico está vacío), así
+ * la lista lo muestra y la búsqueda puede encontrarlo. El resto de categorías usa su etiqueta.
  *
  * Orden: fecha de más reciente a más antigua; los movimientos sin fecha van al final. Los empates
  * mantienen el orden de origen —primero las cargas en el orden de sus fletes y luego los gastos en
@@ -102,7 +110,7 @@ export function movementsOf(
     const route = routeTextOf(trip)
 
     for (const load of trip.fuelLoads) {
-      if (!isContentfulFuelLoad(load)) continue
+      if (!isContentfulFuelLoad(load) || isCreditFuelLoad(load)) continue
       add({
         id: `fuel:${trip.id}:${load.id}`,
         kind: 'fuel',
@@ -130,7 +138,10 @@ export function movementsOf(
       id: `expense:${expense.id}`,
       kind: 'expense',
       category: expense.category,
-      title: movementCategoryLabels[expense.category],
+      title:
+        expense.category === 'other'
+          ? otherExpenseDescriptionOf(expense)
+          : movementCategoryLabels[expense.category],
       date: expenseEffectiveDateOf(expense, trips),
       route: routeTextOf(trip),
       amount: expense.amount,

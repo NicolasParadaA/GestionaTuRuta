@@ -10,6 +10,7 @@ import { HomeScreen } from './HomeScreen'
 import { RootLayout } from './RootLayout'
 import {
   AdminUsersRoute,
+  CreditsRoute,
   EditTripRoute,
   ExpensesRoute,
   FinishedTripsRoute,
@@ -53,6 +54,7 @@ export const router = createBrowserRouter([
           { path: 'fletes/papelera', Component: TrashRoute },
           { path: 'fletes/:tripId/editar', Component: EditTripRoute },
           { path: 'gastos', Component: ExpensesRoute },
+          { path: 'creditos', Component: CreditsRoute },
           { path: 'utilidad', Component: UtilityRoute },
           { path: 'usuarios', Component: AdminUsersRoute },
         ],

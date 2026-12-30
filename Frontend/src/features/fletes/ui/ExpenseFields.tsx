@@ -1,8 +1,14 @@
 import { InputText } from 'primereact/inputtext'
 import { effectiveDateOf, formatShortDate } from '../../../shared/lib/date'
 import { formatDecimal, parseDecimal } from '../../../shared/lib/number'
-import type { Expense } from '../domain/expense'
-import { expenseCategories, normalizeExpenseCategory } from '../domain/expense'
+import {
+  expenseCategories,
+  normalizeExpenseCategory,
+  otherExpenseDescriptionErrorOf,
+  otherExpenseDescriptionFallback,
+  otherExpenseDescriptionMaxLength,
+  type Expense,
+} from '../domain/expense'
 import { expenseCategoryLabels } from '../domain/expenseCategories'
 
 type Props = {
@@ -23,12 +29,70 @@ export const expenseSelectClass =
 const condensedSelectClass =
   'min-h-10 w-full min-w-0 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100'
 
+/** Campo obligatorio de descripción de un gasto «Otros», visible solo en esa categoría. */
+function OtherDescriptionField({
+  expense,
+  onChange,
+  readOnly,
+  variant,
+}: {
+  expense: Expense
+  onChange: (expense: Expense) => void
+  readOnly: boolean
+  variant: 'dialog' | 'trip-mobile' | 'trip-desktop'
+}) {
+  const error = otherExpenseDescriptionErrorOf(expense)
+  const desktop = variant === 'trip-desktop'
+  const dialog = variant === 'dialog'
+
+  return (
+    <div
+      className={
+        dialog
+          ? 'grid gap-2 sm:col-span-2'
+          : variant === 'trip-mobile'
+            ? 'col-span-full grid gap-2'
+            : 'grid gap-1'
+      }
+    >
+      <label
+        htmlFor={`${expense.id}-concept`}
+        className={
+          desktop
+            ? 'text-xs leading-none font-medium text-gray-900'
+            : dialog
+              ? 'text-sm leading-none font-medium text-gray-900'
+              : 'text-xs leading-none font-medium text-gray-900'
+        }
+      >
+        Descripción del gasto Otros
+      </label>
+      <InputText
+        id={`${expense.id}-concept`}
+        className={
+          desktop ? 'min-h-10 w-full min-w-0' : 'h-12 w-full min-w-0'
+        }
+        type="text"
+        maxLength={otherExpenseDescriptionMaxLength}
+        placeholder={otherExpenseDescriptionFallback}
+        value={expense.concept}
+        required
+        aria-required="true"
+        aria-invalid={error !== null ? true : undefined}
+        disabled={readOnly}
+        onChange={(event) => onChange({ ...expense, concept: event.currentTarget.value })}
+      />
+      <p className="text-xs text-gray-500">De 1 a 120 caracteres.</p>
+    </div>
+  )
+}
+
 /**
  * Los casilleros compartidos por el modal de «Mis gastos» y las filas de gasto del editor del
  * flete: fecha, categoría, monto y «Por revisar». Se renderizan como hijos directos de la grilla
  * del contenedor; el selector de flete, que solo tiene el modal de «Mis gastos», queda en
- * `ExpenseDialog`. El concepto de texto libre se reemplazó por la categoría del catálogo
- * estático.
+ * `ExpenseDialog`. La categoría sale del catálogo estático y, cuando es «Otros», se muestra el
+ * campo obligatorio de descripción que se guarda en `concept`.
  *
  * En el editor del flete la fecha es de solo lectura y muestra la fecha efectiva: la propia del
  * gasto o, si está vacía, la del viaje. Sigue guardándose `''` en ese caso para que el gasto siga
@@ -109,6 +173,15 @@ export function ExpenseFields({
           </select>
         </div>
 
+        {expense.category === 'other' && (
+          <OtherDescriptionField
+            expense={expense}
+            onChange={onChange}
+            readOnly={readOnly}
+            variant="trip-mobile"
+          />
+        )}
+
         <div className="flex min-h-12 items-center gap-2">
           <input
             id={`${expense.id}-needs-review`}
@@ -142,6 +215,15 @@ export function ExpenseFields({
           disabled={readOnly}
           onChange={(event) => update({ amount: parseDecimal(event.currentTarget.value) })}
         />
+        {expense.category === 'other' && (
+          <OtherDescriptionField
+            expense={expense}
+            onChange={onChange}
+            readOnly={readOnly}
+            variant="trip-desktop"
+          />
+        )}
+
         <div className="grid grid-cols-2 gap-2">
           <div className="grid gap-1">
             <label
@@ -238,6 +320,15 @@ export function ExpenseFields({
           ))}
         </select>
       </div>
+
+      {expense.category === 'other' && (
+        <OtherDescriptionField
+          expense={expense}
+          onChange={onChange}
+          readOnly={readOnly}
+          variant="dialog"
+        />
+      )}
 
       <div className="grid gap-2">
         <label

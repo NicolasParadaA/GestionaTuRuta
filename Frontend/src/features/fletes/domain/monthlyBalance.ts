@@ -2,7 +2,11 @@ import { effectiveDateOf, localMonthRangeOf, normalizeDate } from '../../../shar
 import type { Advance } from './advance'
 import { isExpenseCategory, type Expense, type ExpenseCategory } from './expense'
 import { expenseEffectiveDateOf } from './expenseOrder'
-import type { FuelPaymentMethod } from './fuelLoad'
+import {
+  fuelLoadsForCalculationsOf,
+  type CreditFuelOptions,
+  type FuelPaymentMethod,
+} from './fuelLoad'
 import { tripDeliveryDateKeyOf } from './movements'
 import type { Trip } from './trip'
 
@@ -64,19 +68,21 @@ export type MonthlyExpenseMovement =
 /**
  * Gastos reales de los fletes activos con su fecha: cargas de combustible atribuidas a la fecha de
  * entrega de su flete y gastos del catálogo vigente con su fecha efectiva (propia o de entrega).
- * Ignora gastos legados de categoría `fuel` (la carga ya los representa), gastos generales o
- * huérfanos y fletes fuera de `trips` (por ejemplo, en papelera). Los movimientos sin fecha se
- * conservan con `date: ''` para que cada consumidor los trate igual.
+ * Por defecto excluye cargas de crédito (Shell/Copec); solo quien pase `includeCreditFuel: true`
+ * las suma. Ignora gastos legados de categoría `fuel` (la carga ya los representa), gastos
+ * generales o huérfanos y fletes fuera de `trips` (por ejemplo, en papelera). Los movimientos sin
+ * fecha se conservan con `date: ''` para que cada consumidor los trate igual.
  */
 export function monthlyExpenseMovementsOf(
   trips: readonly Trip[],
   expenses: readonly Expense[],
+  options: CreditFuelOptions = {},
 ): MonthlyExpenseMovement[] {
   const movements: MonthlyExpenseMovement[] = []
 
   for (const trip of trips) {
     const deliveryDate = tripDeliveryDateKeyOf(trip)
-    for (const load of trip.fuelLoads) {
+    for (const load of fuelLoadsForCalculationsOf(trip.fuelLoads, options)) {
       movements.push({
         kind: 'fuel',
         date: deliveryDate,

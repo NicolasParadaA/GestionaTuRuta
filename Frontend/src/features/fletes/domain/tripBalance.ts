@@ -1,4 +1,5 @@
 import { isExpenseCategory, type Expense } from './expense'
+import { fuelLoadsForCalculationsOf } from './fuelLoad'
 import type { Trip } from './trip'
 
 /**
@@ -6,14 +7,15 @@ import type { Trip } from './trip'
  * combustibles del flete). Se calcula al leer y no se guarda, así no puede quedar desfasado de lo
  * que el chofer corrige en el editor.
  *
- * Solo restan los registros que tienen este flete asociado. Un monto sin completar cuenta como cero,
+ * Solo restan los registros que tienen este flete asociado. Por defecto las cargas de crédito
+ * (Shell/Copec) quedan excluidas de los cálculos (S6). Un monto sin completar cuenta como cero,
  * y un gasto legado de categoría `fuel` se ignora para no duplicar la carga de combustible.
  */
 export const balanceOf = (trip: Trip, expenses: readonly Expense[]): number => {
   const sum = (amounts: readonly (number | null)[]): number =>
     amounts.reduce<number>((total, amount) => total + (amount ?? 0), 0)
 
-  const fuel = sum(trip.fuelLoads.map((load) => load.amount))
+  const fuel = sum(fuelLoadsForCalculationsOf(trip.fuelLoads).map((load) => load.amount))
   const spent = expenses.filter(
     (expense) => expense.tripId === trip.id && isExpenseCategory(expense.category),
   )

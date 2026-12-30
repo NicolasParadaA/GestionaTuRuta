@@ -8,6 +8,7 @@ import {
   httpRequestError,
   invalidPayloadError,
   readJsonPayload,
+  type ApiRequestOptions,
 } from '../../../shared/api/http'
 import { readBoolean, readFiniteNumber, readList, readText } from './recordReaders'
 
@@ -47,6 +48,11 @@ const tripPayload = (trip: Trip) => ({
     liters: load.liters,
     amount: load.amount,
     paymentMethod: load.paymentMethod,
+    fuelDate: (load.fuelDate ?? '') === '' ? null : load.fuelDate,
+    fuelGuide:
+      (load.fuelGuide ?? '').trim() === '' ? null : (load.fuelGuide ?? '').trim(),
+    creditPaid: load.creditPaid === true,
+    creditPaidAt: load.creditPaidAt ?? null,
   })),
   advances: trip.advances.map((advance) => ({
     id: advance.id,
@@ -58,6 +64,12 @@ const tripPayload = (trip: Trip) => ({
   arrival: trip.arrival,
   notes: trip.notes,
 })
+
+/** Una fecha nullable de la API: una cadena vacía o ausente se lee como `null`. */
+const readNullableDate = (record: Record<string, unknown>, field: string): string | null => {
+  const value = record[field]
+  return typeof value === 'string' && value !== '' ? value : null
+}
 
 /** Una carga de combustible de la API como `FuelLoad`, o `null` cuando no tiene la forma mínima. */
 const asFuelLoad = (value: unknown): FuelLoad | null => {
@@ -73,6 +85,10 @@ const asFuelLoad = (value: unknown): FuelLoad | null => {
     liters: readFiniteNumber(record, 'liters'),
     amount: readFiniteNumber(record, 'amount'),
     paymentMethod: normalizeFuelPaymentMethod(record['paymentMethod']),
+    fuelDate: readText(record, 'fuelDate'),
+    fuelGuide: readText(record, 'fuelGuide'),
+    creditPaid: readBoolean(record, 'creditPaid'),
+    creditPaidAt: readNullableDate(record, 'creditPaidAt'),
   }
 }
 
@@ -97,12 +113,6 @@ const asAdvance = (value: unknown): Advance | null => {
 
 /** Los abonos de la API en su orden guardado; ausentes o inválidos se leen como lista vacía. */
 const readAdvances = (value: unknown): Advance[] => readList(value, asAdvance)
-
-/** Una fecha nullable de la API: una cadena vacía o ausente se lee como `null`. */
-const readNullableDate = (record: Record<string, unknown>, field: string): string | null => {
-  const value = record[field]
-  return typeof value === 'string' && value !== '' ? value : null
-}
 
 /** Un registro de la API como `Trip`, o `null` cuando no tiene la identidad mínima. */
 const asTrip = (value: unknown): Trip | null => {
@@ -155,8 +165,12 @@ const asTrashedTrip = (value: unknown): TrashedTrip | null => {
  * Lista los fletes guardados en la API. Falla con un mensaje técnico claro cuando la respuesta no
  * es exitosa o no trae una lista, para que la pantalla decida cómo seguir.
  */
-export async function listTripsFromApi(): Promise<Trip[]> {
-  const response = await fetchRead(tripsEndpoint, { headers: { Accept: 'application/json' } })
+export async function listTripsFromApi(options: ApiRequestOptions = {}): Promise<Trip[]> {
+  const response = await fetchRead(
+    tripsEndpoint,
+    { headers: { Accept: 'application/json' } },
+    options,
+  )
 
   if (!response.ok) {
     throw httpRequestError(
@@ -189,9 +203,16 @@ export async function listTripsFromApi(): Promise<Trip[]> {
  * para que la pantalla muestre el aviso de flete inexistente; falla con un mensaje técnico claro
  * ante cualquier otra respuesta no exitosa o un payload sin forma de flete.
  */
-export async function getTripFromApi(id: string): Promise<Trip | null> {
+export async function getTripFromApi(
+  id: string,
+  options: ApiRequestOptions = {},
+): Promise<Trip | null> {
   const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}`
-  const response = await fetchRead(endpoint, { headers: { Accept: 'application/json' } })
+  const response = await fetchRead(
+    endpoint,
+    { headers: { Accept: 'application/json' } },
+    options,
+  )
 
   if (response.status === 404) return null
   if (!response.ok) {
@@ -218,12 +239,19 @@ export async function getTripFromApi(id: string): Promise<Trip | null> {
  * registro guardado como `Trip`. Falla con un mensaje técnico claro cuando la respuesta no es
  * exitosa o no trae un flete válido, para que el formulario decida cómo seguir.
  */
-export async function createTripInApi(trip: Trip): Promise<Trip> {
-  const response = await fetchWrite(tripsEndpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(tripPayload(trip)),
-  })
+export async function createTripInApi(
+  trip: Trip,
+  options: ApiRequestOptions = {},
+): Promise<Trip> {
+  const response = await fetchWrite(
+    tripsEndpoint,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(tripPayload(trip)),
+    },
+    options,
+  )
 
   if (!response.ok) {
     throw httpRequestError(
@@ -251,13 +279,21 @@ export async function createTripInApi(trip: Trip): Promise<Trip> {
  * sus cargas y abonos. Falla con un mensaje técnico claro ante una respuesta no exitosa o un
  * payload sin forma de flete.
  */
-export async function setTripFinishedInApi(id: string, finished: boolean): Promise<Trip> {
+export async function setTripFinishedInApi(
+  id: string,
+  finished: boolean,
+  options: ApiRequestOptions = {},
+): Promise<Trip> {
   const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}/finished`
-  const response = await fetchWrite(endpoint, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ finished }),
-  })
+  const response = await fetchWrite(
+    endpoint,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ finished }),
+    },
+    options,
+  )
 
   if (!response.ok) {
     throw httpRequestError(
@@ -285,13 +321,20 @@ export async function setTripFinishedInApi(id: string, finished: boolean): Promi
  * devuelve el registro guardado como `Trip`. Falla con un mensaje técnico claro ante una respuesta
  * no exitosa o un payload sin forma de flete.
  */
-export async function updateTripInApi(trip: Trip): Promise<Trip> {
+export async function updateTripInApi(
+  trip: Trip,
+  options: ApiRequestOptions = {},
+): Promise<Trip> {
   const endpoint = `${tripsEndpoint}/${encodeURIComponent(trip.id)}`
-  const response = await fetchWrite(endpoint, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(tripPayload(trip)),
-  })
+  const response = await fetchWrite(
+    endpoint,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(tripPayload(trip)),
+    },
+    options,
+  )
 
   if (!response.ok) {
     throw httpRequestError(
@@ -312,10 +355,62 @@ export async function updateTripInApi(trip: Trip): Promise<Trip> {
   return updated
 }
 
+/**
+ * Marca o revierte el pago de una carga de crédito mediante el endpoint dedicado
+ * (`PUT /trips/:tripId/fuel-loads/:loadId/credit`) y devuelve el flete actualizado. Funciona
+ * también en fletes terminados (S9). Falla con un mensaje técnico claro ante una respuesta no
+ * exitosa o un payload sin forma de flete.
+ */
+export async function setFuelLoadCreditPaidInApi(
+  tripId: string,
+  loadId: string,
+  paid: boolean,
+  paidAt?: string | null,
+  options: ApiRequestOptions = {},
+): Promise<Trip> {
+  const endpoint = `${tripsEndpoint}/${encodeURIComponent(tripId)}/fuel-loads/${encodeURIComponent(loadId)}/credit`
+  const body = paidAt === undefined ? { paid } : { paid, paidAt }
+  const response = await fetchWrite(
+    endpoint,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+    },
+    options,
+  )
+
+  if (!response.ok) {
+    throw httpRequestError(
+      `Failed to set fuel load credit: PUT ${endpoint} responded ${response.status}`,
+      response.status,
+    )
+  }
+
+  const payload = await readJsonPayload(
+    response,
+    `Failed to set fuel load credit: PUT ${endpoint} did not return a trip`,
+  )
+  const updated = asTrip(payload)
+  if (updated === null) {
+    throw invalidPayloadError(
+      `Failed to set fuel load credit: PUT ${endpoint} did not return a trip`,
+    )
+  }
+
+  return updated
+}
+
 /** Lists trashed trips ordered by most recently deleted first with their preserved expenses. */
-export async function listTrashFromApi(): Promise<TrashedTrip[]> {
+export async function listTrashFromApi(
+  options: ApiRequestOptions = {},
+): Promise<TrashedTrip[]> {
   const endpoint = `${tripsEndpoint}/trash`
-  const response = await fetchRead(endpoint, { headers: { Accept: 'application/json' } })
+  const response = await fetchRead(
+    endpoint,
+    { headers: { Accept: 'application/json' } },
+    options,
+  )
 
   if (!response.ok) {
     throw httpRequestError(
@@ -343,12 +438,19 @@ export async function listTrashFromApi(): Promise<TrashedTrip[]> {
 }
 
 /** Soft-deletes a trip and its internal data to the trash (`DELETE /trips/:id`). */
-export async function trashTripInApi(id: string): Promise<void> {
+export async function trashTripInApi(
+  id: string,
+  options: ApiRequestOptions = {},
+): Promise<void> {
   const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}`
-  const response = await fetchWrite(endpoint, {
-    method: 'DELETE',
-    headers: { Accept: 'application/json' },
-  })
+  const response = await fetchWrite(
+    endpoint,
+    {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+    },
+    options,
+  )
 
   if (!response.ok) {
     throw httpRequestError(
@@ -359,12 +461,19 @@ export async function trashTripInApi(id: string): Promise<void> {
 }
 
 /** Restores a trashed trip with its internal data (`POST /trips/:id/restore`). */
-export async function restoreTripInApi(id: string): Promise<Trip> {
+export async function restoreTripInApi(
+  id: string,
+  options: ApiRequestOptions = {},
+): Promise<Trip> {
   const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}/restore`
-  const response = await fetchWrite(endpoint, {
-    method: 'POST',
-    headers: { Accept: 'application/json' },
-  })
+  const response = await fetchWrite(
+    endpoint,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+    },
+    options,
+  )
 
   if (!response.ok) {
     throw httpRequestError(
@@ -388,12 +497,19 @@ export async function restoreTripInApi(id: string): Promise<Trip> {
 }
 
 /** Permanently deletes a trashed trip (`DELETE /trips/:id/permanent`). */
-export async function permanentlyDeleteTripInApi(id: string): Promise<void> {
+export async function permanentlyDeleteTripInApi(
+  id: string,
+  options: ApiRequestOptions = {},
+): Promise<void> {
   const endpoint = `${tripsEndpoint}/${encodeURIComponent(id)}/permanent`
-  const response = await fetchWrite(endpoint, {
-    method: 'DELETE',
-    headers: { Accept: 'application/json' },
-  })
+  const response = await fetchWrite(
+    endpoint,
+    {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+    },
+    options,
+  )
 
   if (!response.ok) {
     throw httpRequestError(

@@ -1,7 +1,14 @@
 import { isDateOnly } from '../../../shared/lib/date'
 import {
+  duplicateFuelGuideLabel,
+  duplicateFuelGuideLoadIdsOf,
   hasFuelPaymentMethod,
+  invalidFuelDateLabel,
+  invalidFuelGuideLabel,
   isContentfulFuelLoad,
+  isValidFuelDate,
+  isValidFuelGuide,
+  missingFuelCreditFieldLabel,
   missingFuelDataWarning,
   missingFuelPaymentMethodLabel,
   type FuelLoad,
@@ -17,6 +24,9 @@ export type MissingTripFieldKey =
   | 'freightValue'
   | 'deliveryDate'
   | `fuelMethod:${string}`
+  | `fuelDate:${string}`
+  | `fuelGuide:${string}`
+  | `fuelGuideDuplicate:${string}`
   | `fuelWarning:${string}`
 
 export type MissingTripField = {
@@ -37,7 +47,20 @@ export function hasDeliveryDate(
   return typeof trip.deliveryDate === 'string' && isDateOnly(trip.deliveryDate)
 }
 
-/** Datos obligatorios faltantes de un registro existente, en el orden de los campos. */
+const fuelDateAlertValueOf = (value: string): string =>
+  (value ?? '').trim() === '' ? missingFuelCreditFieldLabel : invalidFuelDateLabel
+
+const fuelGuideAlertValueOf = (value: string): string => {
+  const guide = (value ?? '').trim()
+  if (guide === '') return missingFuelCreditFieldLabel
+  return invalidFuelGuideLabel
+}
+
+/**
+ * Datos obligatorios faltantes de un registro existente, en el orden de los campos.
+ * Las cargas con contenido exigen método, fecha de carga real no futura y número de guía de 1-40
+ * caracteres único dentro del flete (S4/S8); los históricos sin datos se reportan para regularizar.
+ */
 export function missingTripFieldsOf(trip: TripAlertInput): MissingTripField[] {
   const missing: MissingTripField[] = []
   if (!hasFreightValue(trip.freightValue)) {
@@ -55,13 +78,37 @@ export function missingTripFieldsOf(trip: TripAlertInput): MissingTripField[] {
     })
   }
   const loads = trip.fuelLoads ?? []
+  const duplicateIds = new Set(duplicateFuelGuideLoadIdsOf(loads))
   for (const load of loads) {
-    if (!isContentfulFuelLoad(load) || hasFuelPaymentMethod(load)) continue
-    missing.push({
-      key: `fuelMethod:${load.id}`,
-      label: 'Método de pago',
-      value: missingFieldValue,
-    })
+    if (!isContentfulFuelLoad(load)) continue
+    if (!hasFuelPaymentMethod(load)) {
+      missing.push({
+        key: `fuelMethod:${load.id}`,
+        label: 'Método de pago',
+        value: missingFieldValue,
+      })
+    }
+    if (!isValidFuelDate(load.fuelDate ?? '')) {
+      missing.push({
+        key: `fuelDate:${load.id}`,
+        label: 'Fecha de carga',
+        value: fuelDateAlertValueOf(load.fuelDate ?? ''),
+      })
+    }
+    if (!isValidFuelGuide(load.fuelGuide ?? '')) {
+      missing.push({
+        key: `fuelGuide:${load.id}`,
+        label: 'Número de guía',
+        value: fuelGuideAlertValueOf(load.fuelGuide ?? ''),
+      })
+    }
+    if (duplicateIds.has(load.id)) {
+      missing.push({
+        key: `fuelGuideDuplicate:${load.id}`,
+        label: 'Número de guía',
+        value: duplicateFuelGuideLabel,
+      })
+    }
   }
   return missing
 }

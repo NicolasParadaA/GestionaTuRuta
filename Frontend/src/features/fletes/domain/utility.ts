@@ -60,7 +60,10 @@ export type UtilityReport = {
 }
 
 const detailOf = (trip: Trip, expenses: readonly Expense[]): UtilityTrip => {
-  const realExpenses = realExpensesOf(trip.id, trip.fuelLoads, expenses)
+  // Utilidad es la única pantalla que suma las cargas de crédito (Shell/Copec) como gasto real.
+  const realExpenses = realExpensesOf(trip.id, trip.fuelLoads, expenses, {
+    includeCreditFuel: true,
+  })
   const deliveryDate = normalizeDate(trip.deliveryDate ?? '')
   const profit = freightProfitOf(trip.freightValue)
 
@@ -98,7 +101,8 @@ const detailOf = (trip: Trip, expenses: readonly Expense[]): UtilityTrip => {
  * entrega, sin importar la fecha propia de cada gasto. Los fletes sin fecha de entrega van a
  * `Sin fecha` y los fletes sin valor del flete positivo quedan pendientes; ninguno de los dos
  * participa de los totales del mes. Usa la fórmula S9 y los gastos reales de S8 (cargas de
- * combustible + peajes/otros; ignora combustible legado y no resta abonos).
+ * combustible —incluidas las de crédito, únicas que Utilidad suma— + peajes/otros; ignora
+ * combustible legado y no resta abonos).
  */
 export function utilityReportOf(
   trips: readonly Trip[],

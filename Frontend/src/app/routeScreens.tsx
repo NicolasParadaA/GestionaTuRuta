@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react'
 import {
+  loadCreditsScreen,
   loadEditTripScreen,
   loadExpensesScreen,
   loadFinishedTripsScreen,
@@ -45,6 +46,11 @@ const LazyExpensesScreen = lazy(async () => {
 const LazyTrashScreen = lazy(async () => {
   const { TrashScreen } = await loadTrashScreen()
   return { default: TrashScreen }
+})
+
+const LazyCreditsScreen = lazy(async () => {
+  const { CreditsScreen } = await loadCreditsScreen()
+  return { default: CreditsScreen }
 })
 
 const LazyAdminUsersScreen = lazy(async () => {
@@ -153,6 +159,14 @@ export function TrashRoute() {
   return (
     <RouteFrame label="Cargando papelera">
       <LazyTrashScreen />
+    </RouteFrame>
+  )
+}
+
+export function CreditsRoute() {
+  return (
+    <RouteFrame label="Cargando créditos">
+      <LazyCreditsScreen />
     </RouteFrame>
   )
 }

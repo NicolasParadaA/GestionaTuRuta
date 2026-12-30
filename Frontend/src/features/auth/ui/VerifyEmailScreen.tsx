@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { LoadErrorState } from '../../../shared/ui/LoadErrorState'
 import { LoadingState } from '../../../shared/ui/LoadingSpinner'
+import { OfflineStatusBanner } from '../../fletes'
 import { verifyEmailErrorMessageOf } from '../data/authApi'
 import { useVerifyEmailMutation } from '../data/authQueries'
 
@@ -49,11 +50,13 @@ export function VerifyEmailScreen() {
   }, [runVerification, token])
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-gray-50 px-4 py-8 text-gray-900">
-      <section
-        aria-labelledby="verify-email-title"
-        className="w-full max-w-sm rounded-xl border border-gray-200 bg-white p-4 lg:p-6"
-      >
+    <main className="flex min-h-dvh flex-col bg-gray-50 text-gray-900">
+      <OfflineStatusBanner />
+      <div className="flex flex-1 items-center justify-center px-4 py-8">
+        <section
+          aria-labelledby="verify-email-title"
+          className="w-full max-w-sm rounded-xl border border-gray-200 bg-white p-4 lg:p-6"
+        >
         <span className="text-xs font-medium text-gray-500">GestionaTuRuta</span>
         <h1 id="verify-email-title" className="mt-1 text-2xl font-semibold text-gray-900">
           Verificar correo
@@ -120,7 +123,8 @@ export function VerifyEmailScreen() {
             </Link>
           </>
         )}
-      </section>
+        </section>
+      </div>
     </main>
   )
 }

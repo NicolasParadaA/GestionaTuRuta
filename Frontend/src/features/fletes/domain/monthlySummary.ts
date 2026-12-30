@@ -2,6 +2,7 @@ import { isInMonth, normalizeDate } from '../../../shared/lib/date'
 import { isExpenseCategory, type Expense } from './expense'
 import { expenseEffectiveDateOf } from './expenseOrder'
 import { aggregateFuelLitersOf } from './fuelLitersAggregate'
+import { fuelLoadsForCalculationsOf, type CreditFuelOptions } from './fuelLoad'
 import {
   advanceEffectiveDateOf,
   monthlyBalanceOf,
@@ -16,19 +17,20 @@ export { advanceEffectiveDateOf } from './monthlyBalance'
  *
  * Las cargas de combustible se atribuyen a la fecha de entrega de su flete (S10); los gastos, a su
  * fecha efectiva (la propia o la fecha de entrega de su flete). Los abonos usan su fecha propia o,
- * si no la tienen, la fecha de entrega del flete (S11). Un monto sin completar suma cero. Las cargas son
- * el único registro de combustible: los gastos legados de categoría `fuel` no se vuelven a sumar.
+ * si no la tienen, la fecha de entrega del flete (S11). Un monto sin completar suma cero. Las
+ * cargas de crédito (Shell/Copec) quedan excluidas por defecto (S6); las cargas de combustible son
+ * el único registro de combustible y los gastos legados de categoría `fuel` no se vuelven a sumar.
  */
 export type MonthlySummary = {
-  /** Cargas de combustible de fletes del mes + gastos del catálogo vigente con fecha efectiva del mes. */
+  /** Cargas de combustible computables de fletes del mes + gastos del catálogo vigente con fecha efectiva del mes. */
   totalSpent: number
   /** Suma de abonos con fecha efectiva del mes. */
   advancesReceived: number
-  /** Litros de las cargas de combustible atribuidas al mes. */
+  /** Litros de las cargas de combustible computables atribuidas al mes. */
   fuelLiters: number
-  /** Monto de las cargas de combustible atribuidas al mes. */
+  /** Monto de las cargas de combustible computables atribuidas al mes. */
   fuelAmount: number
-  /** Monto de gastos del catálogo vigente (`toll`, `parts`, `food`, `other`) del mes. */
+  /** Monto de gastos del catálogo vigente (`toll`, `parts`, `food`, `fares`, `other`) del mes. */
   tollAndOtherAmount: number
 }
 
@@ -45,8 +47,8 @@ export type MonthlySummaryWithBalance = MonthlySummary & {
   balance: MonthlyBalance
 }
 
-/** Opciones de `monthlySummaryOf`; por defecto conserva exactamente el resumen de siempre. */
-export type MonthlySummaryOptions = {
+/** Opciones de `monthlySummaryOf`; por defecto excluye créditos y conserva el resumen de siempre. */
+export type MonthlySummaryOptions = CreditFuelOptions & {
   includeBalance?: boolean
 }
 
@@ -64,7 +66,7 @@ export function monthlySummaryOf(
   trips: readonly Trip[],
   expenses: readonly Expense[],
   referenceDate: Date | undefined,
-  options: { includeBalance: true },
+  options: MonthlySummaryOptions & { includeBalance: true },
 ): MonthlySummaryWithBalance
 export function monthlySummaryOf(
   trips: readonly Trip[],
@@ -74,11 +76,12 @@ export function monthlySummaryOf(
 ): MonthlySummary | MonthlySummaryWithBalance {
   let fuelLoadsAmount = 0
   let advancesReceived = 0
+  const includeCreditFuel = options.includeCreditFuel === true
 
   for (const trip of trips) {
     const deliveryDate = normalizeDate(trip.deliveryDate ?? '')
     if (isInMonth(deliveryDate, referenceDate)) {
-      for (const load of trip.fuelLoads) {
+      for (const load of fuelLoadsForCalculationsOf(trip.fuelLoads, { includeCreditFuel })) {
         fuelLoadsAmount += load.amount ?? 0
       }
     }
@@ -107,7 +110,7 @@ export function monthlySummaryOf(
   const summary: MonthlySummary = {
     totalSpent: fuelAmount + tollAndOtherAmount,
     advancesReceived,
-    fuelLiters: aggregateFuelLitersOf(trips, { referenceDate }),
+    fuelLiters: aggregateFuelLitersOf(trips, { referenceDate, includeCreditFuel }),
     fuelAmount,
     tollAndOtherAmount,
   }

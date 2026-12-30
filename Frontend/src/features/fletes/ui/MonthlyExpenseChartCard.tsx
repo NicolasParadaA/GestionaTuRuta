@@ -7,8 +7,9 @@ type Props = {
 
 /**
  * Gráfica de gastos del mes en Inicio (S12): barras horizontales por método de combustible
- * (`Efectivo`, `Shell`, `Copec` y `Falta especificar` si alguna carga no tiene método) y por
- * categoría (`Peajes`, `Repuestos`, `Alimentación`, `Otros`), más el total del mes. Con el mes sin gastos muestra el mensaje explícito de vacío;
+ * (`Efectivo` y `Falta especificar` si alguna carga no tiene método; los créditos quedan
+ * fuera) y por categoría (`Peajes`, `Repuestos`, `Alimentación`, `Pasajes`, `Otros`), más el
+ * total del mes. Con el mes sin gastos muestra el mensaje explícito de vacío;
  * las barras son CSS simple, sin librerías de gráficas, y se adaptan a móvil y escritorio.
  */
 export function MonthlyExpenseChartCard({ chart }: Props) {

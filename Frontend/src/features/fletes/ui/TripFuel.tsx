@@ -7,6 +7,7 @@ import type { FuelLoad } from '../domain/fuelLoad'
 import { fuelLitersOf } from '../domain/tripMetrics'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { newFuelLoad } from './formDrafts'
+import type { FuelLoadFieldErrors } from './fuelValidation'
 import { TripFuelLoadRow } from './TripFuelLoadRow'
 import { TripFuelSummary } from './TripFuelSummary'
 import { useIsDesktop } from './tripFormLayout'
@@ -23,6 +24,10 @@ type Props = {
   litersErrors: Readonly<Record<string, string>>
   /** Registra o limpia el error de litros de una carga. */
   onLitersErrorChange: (id: string, message: string | null) => void
+  /** Errores de fecha de carga y número de guía por fila, derivados de las reglas del dominio. */
+  fuelErrors?: Readonly<Record<string, FuelLoadFieldErrors>>
+  /** Ids de cargas con cambios locales pendientes de sincronizar. */
+  pendingLoadIds?: ReadonlySet<string>
 }
 
 /**
@@ -39,6 +44,8 @@ export function TripFuel({
   readOnly = false,
   litersErrors,
   onLitersErrorChange,
+  fuelErrors = {},
+  pendingLoadIds,
 }: Props) {
   const isDesktop = useIsDesktop()
   const totalLitersLabelId = useId()
@@ -117,6 +124,9 @@ export function TripFuel({
           readOnly={readOnly}
           litersError={litersErrors[load.id] ?? null}
           onLitersErrorChange={onLitersErrorChange}
+          fuelDateError={fuelErrors[load.id]?.fuelDate ?? null}
+          fuelGuideError={fuelErrors[load.id]?.fuelGuide ?? null}
+          pending={pendingLoadIds?.has(load.id) ?? false}
         />
       ))}
 

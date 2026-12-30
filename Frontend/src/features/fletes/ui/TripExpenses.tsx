@@ -25,10 +25,19 @@ type Props = {
   tripId: string
   /** La fecha de entrega del flete, propuesta para los gastos sin fecha propia (S10). */
   tripDate: string
+  /** Ids de gastos con cambios locales pendientes de sincronizar. */
+  pendingExpenseIds?: ReadonlySet<string>
   readOnly?: boolean
 }
 
-export function TripExpenses({ expenses, onChange, tripId, tripDate, readOnly = false }: Props) {
+export function TripExpenses({
+  expenses,
+  onChange,
+  tripId,
+  tripDate,
+  pendingExpenseIds,
+  readOnly = false,
+}: Props) {
   const isDesktop = useIsDesktop()
 
   /** Reemplaza la fila que tiene esa identidad y deja las demás como están. */
@@ -59,6 +68,7 @@ export function TripExpenses({ expenses, onChange, tripId, tripDate, readOnly = 
           onChange={replaceRow}
           onDelete={setDeletingId}
           isDesktop={isDesktop}
+          pending={pendingExpenseIds?.has(expense.id) ?? false}
           readOnly={readOnly}
         />
       ))}

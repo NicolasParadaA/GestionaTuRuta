@@ -12,7 +12,7 @@ import { sampleExpense, sampleFuelLoad, sampleTrip } from './fixtures'
 const december = new Date(2026, 11, 15, 12, 0, 0)
 const january = new Date(2027, 0, 15, 12, 0, 0)
 
-test('monthlyExpenseChartOf agrupa combustible por método y separa Peajes y Otros con el total del mes', () => {
+test('monthlyExpenseChartOf agrupa combustible no crédito y separa categorías; excluye Shell y Copec del mes', () => {
   const trip = sampleTrip({
     id: 'flete-diciembre',
     date: '2026-12-01',
@@ -46,8 +46,6 @@ test('monthlyExpenseChartOf agrupa combustible por método y separa Peajes y Otr
     chart.buckets.map((bucket) => ({ label: bucket.label, amount: bucket.amount })),
     [
       { label: 'Efectivo', amount: 30000 },
-      { label: 'Shell', amount: 20000 },
-      { label: 'Copec', amount: 10000 },
       { label: 'Peajes', amount: 5000 },
       { label: 'Otros', amount: 7000 },
     ],
@@ -56,7 +54,7 @@ test('monthlyExpenseChartOf agrupa combustible por método y separa Peajes y Otr
     chart.total,
     chart.buckets.reduce((sum, bucket) => sum + bucket.amount, 0),
   )
-  strictEqual(chart.total, 72000)
+  strictEqual(chart.total, 42000)
   strictEqual(chart.total, monthlyBalanceOf([trip], expenses, december).expenses)
   strictEqual(chart.total, monthlySummaryOf([trip], expenses, december).totalSpent)
 })
@@ -67,6 +65,7 @@ test('monthlyExpenseChartOf agrupa todas las categorías vigentes en el catálog
     sampleExpense({ id: 'peaje', tripId: trip.id, date: '2026-12-10', amount: 1000, category: 'toll' }),
     sampleExpense({ id: 'repuesto', tripId: trip.id, date: '2026-12-10', amount: 2000, category: 'parts' }),
     sampleExpense({ id: 'comida', tripId: trip.id, date: '2026-12-10', amount: 3000, category: 'food' }),
+    sampleExpense({ id: 'pasaje', tripId: trip.id, date: '2026-12-10', amount: 3500, category: 'fares' }),
     sampleExpense({ id: 'otro', tripId: trip.id, date: '2026-12-10', amount: 4000, category: 'other' }),
     sampleExpense({
       id: 'fuel-legado',
@@ -82,9 +81,10 @@ test('monthlyExpenseChartOf agrupa todas las categorías vigentes en el catálog
       { id: 'toll', label: 'Peajes', amount: 1000 },
       { id: 'parts', label: 'Repuestos', amount: 2000 },
       { id: 'food', label: 'Alimentación', amount: 3000 },
+      { id: 'fares', label: 'Pasajes', amount: 3500 },
       { id: 'other', label: 'Otros', amount: 4000 },
     ],
-    total: 10000,
+    total: 13500,
   })
 })
 
@@ -135,7 +135,7 @@ test('monthlyExpenseChartOf ignora gastos legados de categoría fuel para no dup
     id: 'flete-diciembre',
     date: '2026-12-01',
     deliveryDate: '2026-12-10',
-    fuelLoads: [sampleFuelLoad({ id: 'carga', amount: 10000, paymentMethod: 'shell' })],
+    fuelLoads: [sampleFuelLoad({ id: 'carga', amount: 10000, paymentMethod: 'cash' })],
   })
   const expenses = [
     sampleExpense({
@@ -150,7 +150,7 @@ test('monthlyExpenseChartOf ignora gastos legados de categoría fuel para no dup
   const chart = monthlyExpenseChartOf([trip], expenses, december)
   deepStrictEqual(
     chart.buckets.map((bucket) => ({ label: bucket.label, amount: bucket.amount })),
-    [{ label: 'Shell', amount: 10000 }],
+    [{ label: 'Efectivo', amount: 10000 }],
   )
   strictEqual(chart.total, 10000)
 })
@@ -160,7 +160,7 @@ test('monthlyExpenseChartOf solo suma gastos de fletes activos y excluye huérfa
     id: 'flete-activo',
     date: '2026-12-01',
     deliveryDate: '2026-12-10',
-    fuelLoads: [sampleFuelLoad({ id: 'carga', amount: 8000, paymentMethod: 'copec' })],
+    fuelLoads: [sampleFuelLoad({ id: 'carga', amount: 8000, paymentMethod: 'cash' })],
   })
   const expenses = [
     sampleExpense({
@@ -190,7 +190,7 @@ test('monthlyExpenseChartOf solo suma gastos de fletes activos y excluye huérfa
   deepStrictEqual(
     chart.buckets.map((bucket) => ({ label: bucket.label, amount: bucket.amount })),
     [
-      { label: 'Copec', amount: 8000 },
+      { label: 'Efectivo', amount: 8000 },
       { label: 'Peajes', amount: 1000 },
     ],
   )

@@ -12,9 +12,9 @@ import {
   matchesExpenseCategoryFilter,
 } from '../../src/features/fletes/domain/expenseCategories'
 
-test('expenseCategoryFilters ofrece todos y las categorías vigentes en su orden', () => {
-  deepStrictEqual(expenseCategoryFilters, ['all', 'toll', 'parts', 'food', 'other'])
-  deepStrictEqual(expenseCategories, ['toll', 'parts', 'food', 'other'])
+test('expenseCategoryFilters ofrece todos y las categorías vigentes en su orden con Pasajes entre Alimentación y Otros', () => {
+  deepStrictEqual(expenseCategoryFilters, ['all', 'toll', 'parts', 'food', 'fares', 'other'])
+  deepStrictEqual(expenseCategories, ['toll', 'parts', 'food', 'fares', 'other'])
 })
 
 test('las etiquetas de categorías y chips usan el catálogo estático es-CL', () => {
@@ -22,6 +22,7 @@ test('las etiquetas de categorías y chips usan el catálogo estático es-CL', (
     toll: 'Peajes',
     parts: 'Repuestos',
     food: 'Alimentación',
+    fares: 'Pasajes',
     other: 'Otros',
   })
   deepStrictEqual(expenseCategoryFilterLabels, {
@@ -29,6 +30,7 @@ test('las etiquetas de categorías y chips usan el catálogo estático es-CL', (
     toll: 'Peajes',
     parts: 'Repuestos',
     food: 'Alimentación',
+    fares: 'Pasajes',
     other: 'Otros',
   })
 })
@@ -48,6 +50,8 @@ test('matchesExpenseCategoryFilter solo acepta la categoría del chip elegido', 
   strictEqual(matchesExpenseCategoryFilter('toll', 'parts'), false)
   strictEqual(matchesExpenseCategoryFilter('other', 'other'), true)
   strictEqual(matchesExpenseCategoryFilter('toll', 'other'), false)
+  strictEqual(matchesExpenseCategoryFilter('fares', 'fares'), true)
+  strictEqual(matchesExpenseCategoryFilter('food', 'fares'), false)
 })
 
 test('isExpenseCategory reconoce solo el catálogo vigente', () => {
@@ -64,6 +68,7 @@ test('normalizeExpenseCategory conserva fuel legado y lee valores inválidos com
   strictEqual(normalizeExpenseCategory('toll'), 'toll')
   strictEqual(normalizeExpenseCategory('parts'), 'parts')
   strictEqual(normalizeExpenseCategory('food'), 'food')
+  strictEqual(normalizeExpenseCategory('fares'), 'fares')
   strictEqual(normalizeExpenseCategory('other'), 'other')
   strictEqual(normalizeExpenseCategory('transporte'), 'other')
   strictEqual(normalizeExpenseCategory(''), 'other')

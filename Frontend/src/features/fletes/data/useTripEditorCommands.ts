@@ -1,19 +1,21 @@
 import { useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { newId } from '../../../shared/lib/id'
 import { isContentfulExpense, type Expense } from '../domain/expense'
 import type { Trip } from '../domain/trip'
-import { replaceForTripInApi } from './apiExpenseRepository'
-import { createTripInApi, setTripFinishedInApi, updateTripInApi } from './apiTripRepository'
 import {
   actionErrorOf,
   actionOk,
   logActionFailure,
+  type ActionError,
   type ActionResult,
 } from '../../../shared/api/errors'
-import { actionMessages } from './actionErrors'
-import { storeTripExpensesInCache, storeTripInCache } from './queries'
+import {
+  actionMessages,
+  offlineActionErrorOf,
+} from './actionErrors'
+import { getDefaultOfflineFletesService } from './offlineService'
 
 type SaveTripInput = {
   /** El flete abierto, o `null` en un alta. */
@@ -26,25 +28,20 @@ type SaveTripInput = {
   navigateAfterSave?: boolean
 }
 
+const tripActionErrorOf = (error: unknown, baseMessage: string): ActionError =>
+  offlineActionErrorOf(error) ?? actionErrorOf(error, baseMessage)
+
 /**
  * Comandos de guardado, término y reapertura del editor de flete.
  *
- * Concentra las cuatro mutaciones, la actualización de la caché compartida, la secuencia
- * crear-vs-actualizar más reemplazo de gastos y las identidades de reintento del alta:
- *
- * - Un alta genera su identidad **una sola vez** por formulario (`createdId`). Si el flete ya se
- *   creó y falla el guardado de gastos, el reintento actualiza ese flete con los campos vigentes y
- *   repite solo sus gastos (`createdTrip`).
- * - Un flete existente se guarda con su identidad por `PUT` y luego se reemplazan sus gastos; si
- *   la API falla no se navega para no perder lo escrito.
- * - Terminar o reabrir solo informa éxito cuando la API responde; el editor conserva el estado y
- *   el diálogo abierto ante un fallo.
- *
- * Cada fallo se devuelve como `ActionResult` con su mensaje es-CL para que el formulario lo
- * muestre y permita reintentar; el diagnóstico queda en consola sin el contenido del formulario.
+ * En línea con la cola vacía conserva exactamente el flujo anterior contra la API; sin red o
+ * con cambios pendientes aplica el cambio en el espejo local, lo encola FIFO y dispara la
+ * sincronización. Un fallo de conectividad durante la escritura online también cae al espejo
+ * local de forma idempotente. Las validaciones y el bloqueo de flete terminado se aplican antes
+ * de encolar y se devuelven como `ActionResult`.
  */
 export function useTripEditorCommands() {
-  const queryClient = useQueryClient()
+  const service = getDefaultOfflineFletesService()
   const navigate = useNavigate()
   const createdId = useRef<string | null>(null)
   // El alta conserva también su marca de guardado entre reintentos: la API idempotente compara
@@ -56,23 +53,18 @@ export function useTripEditorCommands() {
   const savingRef = useRef(false)
 
   const createTrip = useMutation({
-    mutationFn: createTripInApi,
-    onSuccess: (created) => storeTripInCache(queryClient, created),
+    mutationFn: (trip: Trip) => service.createTrip(trip),
   })
   const updateTrip = useMutation({
-    mutationFn: updateTripInApi,
-    onSuccess: (updated) => storeTripInCache(queryClient, updated),
+    mutationFn: (trip: Trip) => service.updateTrip(trip),
   })
   const replaceTripExpenses = useMutation({
     mutationFn: ({ tripId, expenses }: { tripId: string; expenses: readonly Expense[] }) =>
-      replaceForTripInApi(tripId, expenses),
-    onSuccess: (_data, variables) =>
-      storeTripExpensesInCache(queryClient, variables.tripId, variables.expenses),
+      service.replaceTripExpenses(tripId, expenses),
   })
   const setFinished = useMutation({
     mutationFn: ({ tripId, finished }: { tripId: string; finished: boolean }) =>
-      setTripFinishedInApi(tripId, finished),
-    onSuccess: (updated) => storeTripInCache(queryClient, updated),
+      service.setTripFinished(tripId, finished),
   })
 
   const saveTrip = async ({
@@ -86,25 +78,15 @@ export function useTripEditorCommands() {
     setSaving(true)
 
     try {
-      // Los gastos se escriben por su propio repositorio, y solo los que tienen algo escrito: la
-      // fila vacía del formulario se descarta acá, antes de tocar lo guardado.
       const expensesToSave = expenses.filter(isContentfulExpense)
 
-      // Un flete nuevo se anota con una identidad que se genera **una sola vez** por formulario.
-      // Si la API falla, el formulario sigue a la vista con los valores escritos.
       if (trip === null) {
         const id = (createdId.current ??= newId())
         const built = buildTrip(id, false)
-        // El `updatedAt` fijado solo aplica al POST inicial para que un timeout ambiguo reintente
-        // el mismo contenido idempotente. Una vez creado el flete, si fallan los gastos, el
-        // reintento hace PUT con un `updatedAt` fresco.
         const created = createdTrip.current
           ? built
           : { ...built, updatedAt: (createdUpdatedAt.current ??= built.updatedAt) }
 
-        // Primero se crea el flete en la API; después se guardan sus gastos. Si el alta del flete
-        // falla no se navega; si falla el guardado de gastos, el reintento actualiza el flete ya
-        // creado con los campos vigentes y repite solo sus gastos.
         try {
           if (createdTrip.current) {
             await updateTrip.mutateAsync(created)
@@ -115,7 +97,7 @@ export function useTripEditorCommands() {
           }
         } catch (error) {
           logActionFailure('Failed to create trip in API', error)
-          return { ok: false, error: actionErrorOf(error, actionMessages.saveTrip) }
+          return { ok: false, error: tripActionErrorOf(error, actionMessages.saveTrip) }
         }
         try {
           await replaceTripExpenses.mutateAsync({
@@ -126,26 +108,21 @@ export function useTripEditorCommands() {
           logActionFailure('Failed to save trip expenses in API', error)
           return {
             ok: false,
-            error: actionErrorOf(error, actionMessages.saveTripExpenses),
+            error: tripActionErrorOf(error, actionMessages.saveTripExpenses),
           }
         }
         navigate('/fletes', { replace: true })
         return actionOk()
       }
 
-      // Una corrección se guarda con la identidad del flete abierto —nunca con una nueva— por
-      // `PUT` en la API, que actualiza ese flete en vez de agregar otro. Si la actualización falla,
-      // esta pantalla no vuelve a la lista: los valores escritos siguen a la vista.
       const edited = buildTrip(trip.id, trip.finished)
       try {
         await updateTrip.mutateAsync(edited)
       } catch (error) {
         logActionFailure('Failed to update trip in API', error)
-        return { ok: false, error: actionErrorOf(error, actionMessages.saveTrip) }
+        return { ok: false, error: tripActionErrorOf(error, actionMessages.saveTrip) }
       }
 
-      // Los gastos de este flete se reemplazan por los que quedaron en el formulario; los de los
-      // demás fletes y los que no son de ningún viaje no se tocan.
       try {
         await replaceTripExpenses.mutateAsync({
           tripId: edited.id,
@@ -153,7 +130,10 @@ export function useTripEditorCommands() {
         })
       } catch (error) {
         logActionFailure('Failed to save trip expenses in API', error)
-        return { ok: false, error: actionErrorOf(error, actionMessages.saveTripExpenses) }
+        return {
+          ok: false,
+          error: tripActionErrorOf(error, actionMessages.saveTripExpenses),
+        }
       }
       if (navigateAfterSave) navigate('/fletes', { replace: true })
       return actionOk()
@@ -174,7 +154,7 @@ export function useTripEditorCommands() {
       logActionFailure('Failed to set trip finished state in API', error)
       return {
         ok: false,
-        error: actionErrorOf(
+        error: tripActionErrorOf(
           error,
           finished ? actionMessages.finishTrip : actionMessages.reopenTrip,
         ),

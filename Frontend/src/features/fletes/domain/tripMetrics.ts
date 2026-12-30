@@ -1,18 +1,38 @@
 import { isContentfulAdvance, type Advance } from './advance'
 import { isContentfulExpense, type Expense } from './expense'
-import { isContentfulFuelLoad, type FuelLoad } from './fuelLoad'
+import {
+  fuelLoadsForCalculationsOf,
+  isContentfulFuelLoad,
+  type CreditFuelOptions,
+  type FuelLoad,
+} from './fuelLoad'
 import type { Trip } from './trip'
 
 const sumNullable = (values: readonly (number | null)[]): number =>
   values.reduce<number>((total, value) => total + (value ?? 0), 0)
 
-/** Monto total de combustible de las cargas indicadas; un monto sin completar suma cero. */
-export const fuelTotalOf = (fuelLoads: readonly FuelLoad[]): number =>
-  sumNullable(fuelLoads.map((load) => load.amount))
+/**
+ * Monto total de combustible de las cargas indicadas; por defecto excluye créditos (S6) y un
+ * monto sin completar suma cero.
+ */
+export const fuelTotalOf = (
+  fuelLoads: readonly FuelLoad[],
+  options: CreditFuelOptions = {},
+): number =>
+  sumNullable(fuelLoadsForCalculationsOf(fuelLoads, options).map((load) => load.amount))
 
-/** Litros totales de las cargas indicadas; unos litros sin completar suman cero. */
-export const fuelLitersOf = (fuelLoads: readonly FuelLoad[]): number =>
-  sumNullable(fuelLoads.map((load) => load.liters))
+/** Litros totales de las cargas indicadas; excluye créditos por defecto y los `null` suman cero. */
+export const fuelLitersOf = (
+  fuelLoads: readonly FuelLoad[],
+  options: CreditFuelOptions = {},
+): number =>
+  sumNullable(fuelLoadsForCalculationsOf(fuelLoads, options).map((load) => load.liters))
+
+/** Cantidad de cargas que participan de un cálculo; excluye créditos por defecto. */
+export const fuelLoadCountOf = (
+  fuelLoads: readonly FuelLoad[],
+  options: CreditFuelOptions = {},
+): number => fuelLoadsForCalculationsOf(fuelLoads, options).length
 
 /** Monto total de los abonos indicados; un monto sin completar suma cero. */
 export const advanceTotalOf = (advances: readonly Advance[]): number =>
@@ -41,7 +61,10 @@ export function distanceKmOf(
   return distance > 0 ? distance : null
 }
 
-/** Si la sección de combustible tiene al menos una carga con contenido. */
+/**
+ * Si la sección de combustible tiene al menos una carga con contenido. Incluye las de crédito: el
+ * editor conserva todas las cargas visibles para editarlas (S6).
+ */
 export const hasFuelContent = (fuelLoads: readonly FuelLoad[]): boolean =>
   fuelLoads.some(isContentfulFuelLoad)
 

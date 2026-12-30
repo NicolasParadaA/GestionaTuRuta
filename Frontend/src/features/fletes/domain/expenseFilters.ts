@@ -1,8 +1,8 @@
 import { localMonthRangeOf, normalizeDate } from '../../../shared/lib/date'
 import {
   fuelPaymentMethodLabels,
+  isCreditFuelPaymentMethod,
   missingFuelPaymentMethodLabel,
-  type FuelPaymentMethod,
 } from './fuelLoad'
 import {
   advanceEffectiveDateOf,
@@ -16,15 +16,16 @@ import {
 import type { Expense } from './expense'
 import type { Trip } from './trip'
 
-/** Método de pago elegido en el filtro: todos, uno canónico o las cargas sin método. */
-export type ExpenseMethodFilter = 'all' | FuelPaymentMethod | 'missing'
+/**
+ * Método de pago elegido en el filtro de «Mis gastos»: todos, Efectivo o las cargas sin método.
+ * Shell y Copec con crédito no se ofrecen porque esas cargas viven solo en Créditos y Utilidad.
+ */
+export type ExpenseMethodFilter = 'all' | 'cash' | 'missing'
 
 /** Opciones del selector de método en el orden aprobado. */
 export const expenseMethodFilters: readonly ExpenseMethodFilter[] = [
   'all',
   'cash',
-  'shell',
-  'copec',
   'missing',
 ]
 
@@ -32,8 +33,6 @@ export const expenseMethodFilters: readonly ExpenseMethodFilter[] = [
 export const expenseMethodFilterLabels: Record<ExpenseMethodFilter, string> = {
   all: 'Todos los métodos',
   cash: fuelPaymentMethodLabels.cash,
-  shell: fuelPaymentMethodLabels.shell,
-  copec: fuelPaymentMethodLabels.copec,
   missing: missingFuelPaymentMethodLabel,
 }
 
@@ -47,7 +46,7 @@ export type ExpenseFilters = {
   dateFrom: string
   /** Último día incluido en `YYYY-MM-DD`, o `''` sin límite superior. */
   dateTo: string
-  /** Texto a buscar en la categoría visible del movimiento. */
+  /** Texto a buscar en la categoría visible del movimiento y la descripción de «Otros». */
   query: string
   method: ExpenseMethodFilter
 }
@@ -96,6 +95,9 @@ export function isDateInExpenseRange(date: string, from: string, to: string): bo
 
 /** Si un movimiento cumple a la vez todos los filtros activos. */
 export function matchesExpenseFilters(movement: Movement, filters: ExpenseFilters): boolean {
+  // Las cargas de crédito nunca aparecen en «Mis gastos», aunque la lista recibida las traiga.
+  if (movement.kind === 'fuel' && isCreditFuelPaymentMethod(movement.paymentMethod)) return false
+
   if (!isDateInExpenseRange(movement.date, filters.dateFrom, filters.dateTo)) return false
 
   if (filters.method !== 'all') {
@@ -154,9 +156,10 @@ function movementTotalsOf(movements: readonly Movement[]): Pick<
  * Resumen de «Mis gastos» para los filtros activos: totales de la lista filtrada, litros crudos de
  * las cargas que pasan los filtros y abonos cuya fecha efectiva cae en el rango de fechas.
  *
- * Con los filtros por defecto (mes calendario actual) coincide con el resumen mensual de Inicio.
- * Los filtros de texto y método solo recortan movimientos; los abonos no tienen método ni categoría
- * de gasto, así que se recortan solo por el rango de fechas.
+ * Las cargas de crédito quedan fuera por construcción de `movementsOf`. Con los filtros por
+ * defecto (mes calendario actual) coincide con el resumen mensual de Inicio. Los filtros de texto
+ * y método solo recortan movimientos; los abonos no tienen método ni categoría de gasto, así que
+ * se recortan solo por el rango de fechas.
  */
 export function expenseSummaryOf(
   trips: readonly Trip[],

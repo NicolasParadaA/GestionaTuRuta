@@ -1,45 +1,31 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import type { TrashedTrip } from '../domain/trip'
-import {
-  permanentlyDeleteTripInApi,
-  restoreTripInApi,
-  trashTripInApi,
-} from './apiTripRepository'
 import {
   actionErrorOf,
   actionOk,
   logActionFailure,
   type ActionResult,
 } from '../../../shared/api/errors'
-import { actionMessages } from './actionErrors'
-import {
-  storeTripPermanentlyDeletedFromCache,
-  storeTripRestoredInCache,
-  storeTripTrashedInCache,
-} from './queries'
+import { actionMessages, offlineActionErrorOf } from './actionErrors'
+import { getDefaultOfflineFletesService } from './offlineService'
 
 /**
- * Trash commands shared by «Mis fletes» and «Papelera». Each mutation updates the
- * shared query cache with the API result so active trips and expenses reflect the
- * change without waiting for a reload; failures return an es-CL `ActionResult`.
+ * Trash commands shared by «Mis fletes» and «Papelera». Online with an empty outbox they call
+ * the API exactly as before; offline or with pending changes they mutate the local mirror,
+ * enqueue FIFO (including permanent purge) and trigger synchronization.
  */
 export function useTrashCommands() {
-  const queryClient = useQueryClient()
+  const service = getDefaultOfflineFletesService()
 
   const trashMutation = useMutation({
-    mutationFn: trashTripInApi,
-    onSuccess: (_data, tripId) => storeTripTrashedInCache(queryClient, tripId),
+    mutationFn: (tripId: string) => service.trashTrip(tripId),
   })
   const restoreMutation = useMutation({
-    mutationFn: ({ tripId }: { tripId: string; trashed: TrashedTrip }) =>
-      restoreTripInApi(tripId),
-    onSuccess: (restored, variables) =>
-      storeTripRestoredInCache(queryClient, restored, variables.trashed),
+    mutationFn: ({ trashed }: { tripId: string; trashed: TrashedTrip }) =>
+      service.restoreTrip(trashed),
   })
   const permanentDeleteMutation = useMutation({
-    mutationFn: permanentlyDeleteTripInApi,
-    onSuccess: (_data, tripId) =>
-      storeTripPermanentlyDeletedFromCache(queryClient, tripId),
+    mutationFn: (tripId: string) => service.permanentlyDeleteTrip(tripId),
   })
 
   const trashTrip = async (tripId: string): Promise<ActionResult> => {
@@ -48,7 +34,11 @@ export function useTrashCommands() {
       return actionOk()
     } catch (error) {
       logActionFailure('Failed to trash trip in API', error)
-      return { ok: false, error: actionErrorOf(error, actionMessages.deleteTrip) }
+      return {
+        ok: false,
+        error:
+          offlineActionErrorOf(error) ?? actionErrorOf(error, actionMessages.deleteTrip),
+      }
     }
   }
 
@@ -58,7 +48,11 @@ export function useTrashCommands() {
       return actionOk()
     } catch (error) {
       logActionFailure('Failed to restore trip in API', error)
-      return { ok: false, error: actionErrorOf(error, actionMessages.restoreTrip) }
+      return {
+        ok: false,
+        error:
+          offlineActionErrorOf(error) ?? actionErrorOf(error, actionMessages.restoreTrip),
+      }
     }
   }
 
@@ -70,7 +64,9 @@ export function useTrashCommands() {
       logActionFailure('Failed to permanently delete trip in API', error)
       return {
         ok: false,
-        error: actionErrorOf(error, actionMessages.permanentDeleteTrip),
+        error:
+          offlineActionErrorOf(error) ??
+          actionErrorOf(error, actionMessages.permanentDeleteTrip),
       }
     }
   }

@@ -1,6 +1,7 @@
 import { Paginator } from 'primereact/paginator'
 import type { ExpenseMovementsPage } from '../domain/expenseMovementsPage'
 import type { Trip } from '../domain/trip'
+import { expensePendingKey } from '../data/offlineService'
 import { MovementRow } from './MovementRow'
 import { expenseMovementsPaginatorTemplate } from './expenseMovementsPagination'
 import { useIsDesktop } from './tripFormLayout'
@@ -11,12 +12,20 @@ type Props = {
   onOpenExpense: (expenseId: string) => void
   /** Los fletes guardados, para derivar si un gasto pertenece a uno terminado. */
   trips: readonly Trip[]
+  /** Conteos por entidad del outbox local (`expense:<id>`, etc.). */
+  pendingCounts: Readonly<Record<string, number>>
   /** Cambia a la página 0-based indicada por el paginador. */
   onPageChange: (page: number) => void
 }
 
 /** Lista blanca de «Movimientos registrados», paginada con PrimeReact Paginator. */
-export function MovementList({ page, onOpenExpense, trips, onPageChange }: Props) {
+export function MovementList({
+  page,
+  onOpenExpense,
+  trips,
+  pendingCounts,
+  onPageChange,
+}: Props) {
   const isDesktop = useIsDesktop()
 
   return (
@@ -28,6 +37,10 @@ export function MovementList({ page, onOpenExpense, trips, onPageChange }: Props
               key={movement.id}
               movement={movement}
               trips={trips}
+              pending={
+                movement.kind === 'expense' &&
+                (pendingCounts[expensePendingKey(movement.expenseId)] ?? 0) > 0
+              }
               isDesktop={isDesktop}
               onOpenExpense={onOpenExpense}
             />

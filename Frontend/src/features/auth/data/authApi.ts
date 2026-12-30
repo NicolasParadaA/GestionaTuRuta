@@ -7,6 +7,15 @@ import {
   readJsonPayload,
 } from '../../../shared/api/http'
 import { advanceSessionEpoch } from '../../../shared/api/sessionEvents'
+import {
+  assertLogoutAllowed,
+  clearCachedSessionOnly,
+  clearLocalAccountAfterLogout,
+  isOfflineConnectivityFailure,
+  isOfflineLogoutBlockedError,
+  persistCachedSession,
+  readCachedSession,
+} from './offlineSession'
 
 /** Usuario autenticado tal como lo devuelve la API (`{ user: { id, name, email, role, emailVerified } }`). */
 export type AuthUser = {
@@ -110,22 +119,34 @@ function connectivityMessageOf(error: unknown): string | null {
  * un error con reintento en vez de tratar una caída de red como cierre de sesión.
  */
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
-  const response = await fetchRead(authEndpoints.me, {
-    headers: { Accept: 'application/json' },
-  })
+  try {
+    const response = await fetchRead(authEndpoints.me, {
+      headers: { Accept: 'application/json' },
+    })
 
-  if (response.status === 401) return null
-  if (!response.ok) {
-    throw httpRequestError(
-      `Failed to get session: GET ${authEndpoints.me} responded ${response.status}`,
-      response.status,
-    )
+    if (response.status === 401) {
+      await clearCachedSessionOnly()
+      return null
+    }
+    if (!response.ok) {
+      throw httpRequestError(
+        `Failed to get session: GET ${authEndpoints.me} responded ${response.status}`,
+        response.status,
+      )
+    }
+
+    const payload = await readJsonPayload(response, sessionInvalidPayloadMessage)
+    const user = asAuthUser(payload)
+    if (user === null) throw invalidPayloadError(sessionInvalidPayloadMessage)
+    await persistCachedSession(user)
+    return user
+  } catch (error) {
+    if (isOfflineConnectivityFailure(error)) {
+      const cached = await readCachedSession()
+      if (cached !== null) return { ...cached.user }
+    }
+    throw error
   }
-
-  const payload = await readJsonPayload(response, sessionInvalidPayloadMessage)
-  const user = asAuthUser(payload)
-  if (user === null) throw invalidPayloadError(sessionInvalidPayloadMessage)
-  return user
 }
 
 /**
@@ -153,12 +174,14 @@ export async function loginWithCredentials(
   const payload = await readJsonPayload(response, loginInvalidPayloadMessage)
   const user = asAuthUser(payload)
   if (user === null) throw invalidPayloadError(loginInvalidPayloadMessage)
+  await persistCachedSession(user)
   advanceSessionEpoch()
   return user
 }
 
 /** Cierra la sesión en la API (`POST /auth/logout`), que limpia la cookie. */
 export async function logoutSession(): Promise<void> {
+  const accountId = await assertLogoutAllowed()
   const response = await fetchWrite(authEndpoints.logout, {
     method: 'POST',
     headers: { Accept: 'application/json' },
@@ -172,6 +195,7 @@ export async function logoutSession(): Promise<void> {
   }
 
   advanceSessionEpoch()
+  await clearLocalAccountAfterLogout(accountId)
 }
 
 /** Solicita el correo de recuperación (`POST /auth/forgot-password`). */
@@ -246,6 +270,7 @@ export function loginErrorMessageOf(error: unknown): string {
 
 /** Copia en es-CL para el fallo del cierre de sesión. */
 export function logoutErrorMessageOf(error: unknown): string {
+  if (isOfflineLogoutBlockedError(error)) return error.message
   const connectionMessage = connectivityMessageOf(error)
   if (connectionMessage !== null) return connectionMessage
   return 'No pudimos cerrar sesión. Inténtalo de nuevo.'

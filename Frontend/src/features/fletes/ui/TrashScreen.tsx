@@ -4,13 +4,21 @@ import { LoadingState } from '../../../shared/ui/LoadingSpinner'
 import { formatSavedTime } from '../../../shared/lib/date'
 import { formatMoney } from '../../../shared/lib/number'
 import { useTrashQuery } from '../data/queries'
+import { usePendingCountsByEntity } from '../data/offlinePending'
+import { expensePendingKey, tripPendingKey } from '../data/offlineService'
 import { useLoadErrorState } from '../../../shared/lib/useLoadErrorState'
 import { useTrashCommands } from '../data/useTrashCommands'
 import type { TrashedTrip } from '../domain/trip'
-import { advanceTotalOf, expenseTotalOf, fuelTotalOf } from '../domain/tripMetrics'
+import {
+  advanceTotalOf,
+  expenseTotalOf,
+  fuelLoadCountOf,
+  fuelTotalOf,
+} from '../domain/tripMetrics'
 import { BackButton } from '../../../shared/ui/BackButton'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { countLabelOf } from './display'
+import { PendingSyncBadge } from './PendingSyncBadge'
 import { descriptionPartsOf, metaOf, routeOf } from './tripRowModel'
 
 const noTrash: readonly TrashedTrip[] = []
@@ -18,11 +26,13 @@ const noTrash: readonly TrashedTrip[] = []
 function TrashCard({
   trip,
   restoring,
+  pending,
   onRestore,
   onPermanentDelete,
 }: {
   trip: TrashedTrip
   restoring: boolean
+  pending: boolean
   onRestore: () => void
   onPermanentDelete: () => void
 }) {
@@ -43,7 +53,7 @@ function TrashCard({
       key: 'fuel',
       label: 'Combustible',
       total: fuelTotalOf(trip.fuelLoads),
-      count: countLabelOf(trip.fuelLoads.length, 'carga', 'cargas'),
+      count: countLabelOf(fuelLoadCountOf(trip.fuelLoads), 'carga', 'cargas'),
     },
     {
       key: 'advances',
@@ -57,7 +67,10 @@ function TrashCard({
     <li>
       <article className="flex h-full flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4">
         <header className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-gray-500 tabular-nums">{meta}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-gray-500 tabular-nums">{meta}</span>
+            {pending && <PendingSyncBadge />}
+          </div>
           <h2 className="text-base font-semibold leading-snug text-gray-900 wrap-break-word">
             {route}
           </h2>
@@ -110,6 +123,7 @@ export function TrashScreen() {
   const trashQuery = useTrashQuery()
   const loadError = useLoadErrorState([trashQuery])
   const { restoreTrip, permanentlyDeleteTrip } = useTrashCommands()
+  const pendingCounts = usePendingCountsByEntity()
   const trash = trashQuery.data ?? noTrash
   const loading = !loadError.failed && trashQuery.isPending
 
@@ -203,6 +217,13 @@ export function TrashScreen() {
                 key={trip.id}
                 trip={trip}
                 restoring={restoringId === trip.id}
+                pending={
+                  (pendingCounts[tripPendingKey(trip.id)] ?? 0) > 0 ||
+                  trip.expenses.some(
+                    (expense) =>
+                      (pendingCounts[expensePendingKey(expense.id)] ?? 0) > 0,
+                  )
+                }
                 onRestore={() => {
                   void handleRestore(trip)
                 }}

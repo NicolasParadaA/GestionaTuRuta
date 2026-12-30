@@ -79,16 +79,15 @@ const expenses = () => [
   }),
 ]
 
-test('movementsOf incluye cargas con contenido y solo gastos de fletes activos', () => {
+test('movementsOf incluye cargas con contenido no crédito y solo gastos de fletes activos', () => {
   const movements = movementsOf(trips(), expenses())
-  strictEqual(movements.length, 5)
+  strictEqual(movements.length, 4)
   deepStrictEqual(
     movements.map((movement) => movement.id).sort(),
     [
       'expense:e1',
       'expense:e3',
       'fuel:flete-a:c1',
-      'fuel:flete-b:c3',
       'fuel:flete-c:c4',
     ],
   )
@@ -124,7 +123,6 @@ test('movementsOf ordena por fecha de entrega más reciente, conserva empates y 
     movements.map((movement) => movement.id),
     [
       'expense:e3',
-      'fuel:flete-b:c3',
       'fuel:flete-a:c1',
       'expense:e1',
       'fuel:flete-c:c4',
@@ -132,7 +130,7 @@ test('movementsOf ordena por fecha de entrega más reciente, conserva empates y 
   )
   deepStrictEqual(
     movements.map((movement) => movement.date),
-    ['2026-06-02', '2026-06-01', '2026-05-14', '2026-05-14', ''],
+    ['2026-06-02', '2026-05-14', '2026-05-14', ''],
   )
 })
 
@@ -177,7 +175,7 @@ test('movementsOf arma el gasto con su categoría como título, fecha de entrega
   })
 })
 
-test('movementsOf usa la etiqueta de cada categoría vigente y omite el detalle legado y fuel', () => {
+test('movementsOf usa la etiqueta de cada categoría y la descripción en Otros, omitiendo fuel legado', () => {
   const trip = sampleTrip({ id: 'flete-categorias', deliveryDate: '2026-06-10' })
   const categoryExpenses = [
     sampleExpense({ id: 'repuesto', tripId: trip.id, date: '2026-06-10', concept: 'Filtro', category: 'parts' }),
@@ -195,7 +193,7 @@ test('movementsOf usa la etiqueta de cada categoría vigente y omite el detalle 
     [
       { id: 'expense:repuesto', title: 'Repuestos', category: 'parts' },
       { id: 'expense:comida', title: 'Alimentación', category: 'food' },
-      { id: 'expense:otro', title: 'Otros', category: 'other' },
+      { id: 'expense:otro', title: 'Varios', category: 'other' },
     ],
   )
 })
@@ -206,7 +204,6 @@ test('movementsOf usa la ruta completa, el extremo disponible o vacío', () => {
     movements.find((movement) => movement.id === 'fuel:flete-a:c1')?.route,
     'Santiago → Rancagua',
   )
-  strictEqual(movements.find((movement) => movement.id === 'fuel:flete-b:c3')?.route, 'Talca')
   strictEqual(movements.find((movement) => movement.id === 'fuel:flete-c:c4')?.route, 'Temuco')
   strictEqual(movements.find((movement) => movement.id === 'expense:e3')?.route, 'Talca')
 })

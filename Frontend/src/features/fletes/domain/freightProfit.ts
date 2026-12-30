@@ -1,7 +1,11 @@
 import { isInMonth } from '../../../shared/lib/date'
 import { parseDecimal } from '../../../shared/lib/number'
 import { isExpenseCategory, type Expense } from './expense'
-import type { FuelLoad } from './fuelLoad'
+import {
+  fuelLoadsForCalculationsOf,
+  type CreditFuelOptions,
+  type FuelLoad,
+} from './fuelLoad'
 import type { Trip } from './trip'
 
 /** Porcentajes CLP del desglose del flete (S9). */
@@ -47,15 +51,18 @@ export function freightProfitOf(freightValue: number | null | undefined): Freigh
 
 /**
  * Gastos reales de un flete: sus cargas de combustible más sus gastos no combustibles del mismo
- * viaje. Los gastos legados de categoría `fuel` se ignoran porque la carga ya los representa.
+ * viaje. Por defecto excluye las cargas de crédito (Shell/Copec); solo Utilidad pide
+ * `includeCreditFuel: true` (S6). Los gastos legados de categoría `fuel` se ignoran porque la
+ * carga ya los representa.
  */
 export function realExpensesOf(
   tripId: string,
   fuelLoads: readonly FuelLoad[],
   expenses: readonly Expense[],
+  options: CreditFuelOptions = {},
 ): number {
   let total = 0
-  for (const load of fuelLoads) total += load.amount ?? 0
+  for (const load of fuelLoadsForCalculationsOf(fuelLoads, options)) total += load.amount ?? 0
   for (const expense of expenses) {
     if (expense.tripId !== tripId) continue
     if (!isExpenseCategory(expense.category)) continue
@@ -64,25 +71,29 @@ export function realExpensesOf(
   return total
 }
 
-/** Gastos reales de un flete guardado (cargas del flete + gastos del viaje). */
+/** Gastos reales de un flete guardado (cargas del flete + gastos del viaje), sin créditos por defecto. */
 export function tripRealExpensesOf(
   trip: Pick<Trip, 'id' | 'fuelLoads'>,
   expenses: readonly Expense[],
+  options: CreditFuelOptions = {},
 ): number {
-  return realExpensesOf(trip.id, trip.fuelLoads, expenses)
+  return realExpensesOf(trip.id, trip.fuelLoads, expenses, options)
 }
 
 /**
  * Utilidad del flete (S9): resultado del desglose menos sus gastos reales. Los abonos no se
  * restan de la utilidad; un flete sin valor del flete devuelve `null` y queda excluido de totales.
+ * Por defecto excluye cargas de crédito; la pantalla Utilidad usa `realExpensesOf` con la opción
+ * explícita para incluirlas.
  */
 export function tripUtilityOf(
   trip: Pick<Trip, 'id' | 'fuelLoads' | 'freightValue'>,
   expenses: readonly Expense[],
+  options: CreditFuelOptions = {},
 ): number | null {
   const profit = freightProfitOf(trip.freightValue)
   if (profit === null) return null
-  return profit.result - tripRealExpensesOf(trip, expenses)
+  return profit.result - tripRealExpensesOf(trip, expenses, options)
 }
 
 export type MonthlyProfitBar = {
@@ -106,8 +117,9 @@ export const tripRouteLabelOf = (trip: Pick<Trip, 'origin' | 'destination'>): st
 
 /**
  * Datos de la gráfica de ganancia de Inicio (S9): barras por flete del mes según la fecha de
- * entrega y total acumulado del mes. Los fletes sin fecha de entrega no entran al mes; los que
- * están en el mes pero no tienen valor del flete se excluyen de las barras y del total.
+ * entrega y total acumulado del mes. Excluye cargas de crédito a través de `tripUtilityOf`. Los
+ * fletes sin fecha de entrega no entran al mes; los que están en el mes pero no tienen valor del
+ * flete se excluyen de las barras y del total.
  */
 export function monthlyProfitChartOf(
   trips: readonly Trip[],

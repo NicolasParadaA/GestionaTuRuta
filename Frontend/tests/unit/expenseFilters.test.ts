@@ -98,13 +98,11 @@ test('defaultExpenseFilters parte en el mes calendario local y sin texto ni mét
   })
 })
 
-test('expenseMethodFilters ofrece todos los métodos con etiquetas exactas', () => {
-  deepStrictEqual(expenseMethodFilters, ['all', 'cash', 'shell', 'copec', 'missing'])
+test('expenseMethodFilters ofrece Efectivo y Falta especificar, sin Shell ni Copec de crédito', () => {
+  deepStrictEqual(expenseMethodFilters, ['all', 'cash', 'missing'])
   deepStrictEqual(expenseMethodFilterLabels, {
     all: 'Todos los métodos',
     cash: 'Efectivo',
-    shell: 'Shell',
-    copec: 'Copec',
     missing: 'Falta especificar',
   })
 })
@@ -124,7 +122,6 @@ test('la lista filtrada usa la fecha de entrega de cargas y gastos y deja fuera 
   deepStrictEqual(idsOf(defaults), [
     'expense:e-colacion',
     'fuel:flete-a:c1',
-    'fuel:flete-a:c2',
     'fuel:flete-a:c3',
     'expense:e-peaje',
     'expense:e-lavado',
@@ -135,7 +132,6 @@ test('el rango de fechas es inclusivo en ambos bordes y usa la fecha de entrega 
   const defaults = defaultExpenseFilters(december)
   deepStrictEqual(idsOf({ ...defaults, dateFrom: '2026-12-10', dateTo: '2026-12-10' }), [
     'fuel:flete-a:c1',
-    'fuel:flete-a:c2',
     'fuel:flete-a:c3',
     'expense:e-peaje',
   ])
@@ -147,7 +143,6 @@ test('el rango de fechas es inclusivo en ambos bordes y usa la fecha de entrega 
   ])
   // El 30-11-2026 es la entrega del flete B, no su fecha de inicio del 12-12-2026.
   deepStrictEqual(idsOf({ ...defaults, dateFrom: '2026-11-30', dateTo: '2026-11-30' }), [
-    'fuel:flete-b:c4',
     'expense:e-peaje-nov',
   ])
 })
@@ -161,25 +156,25 @@ test('el texto busca por la etiqueta de categoría sin distinguir mayúsculas ni
   deepStrictEqual(idsOf({ ...defaults, query: 'repuestos' }), ['expense:e-lavado'])
   deepStrictEqual(idsOf({ ...defaults, query: 'Combustible' }), [
     'fuel:flete-a:c1',
-    'fuel:flete-a:c2',
     'fuel:flete-a:c3',
   ])
   deepStrictEqual(idsOf({ ...defaults, query: 'colacion' }), [])
   deepStrictEqual(idsOf({ ...defaults, query: 'diesel' }), [
     'fuel:flete-a:c1',
-    'fuel:flete-a:c2',
     'fuel:flete-a:c3',
   ])
 })
 
-test('el método filtra solo cargas por Efectivo, Shell, Copec o Falta especificar', () => {
+test('el método filtra cargas por Efectivo o Falta especificar y nunca por créditos', () => {
   const defaults = defaultExpenseFilters(december)
   deepStrictEqual(idsOf({ ...defaults, method: 'cash' }), ['fuel:flete-a:c1'])
-  deepStrictEqual(idsOf({ ...defaults, method: 'shell' }), ['fuel:flete-a:c2'])
-  deepStrictEqual(idsOf({ ...defaults, method: 'copec' }), [])
   deepStrictEqual(idsOf({ ...defaults, method: 'missing' }), ['fuel:flete-a:c3'])
-  deepStrictEqual(idsOf({ ...defaults, dateFrom: '', dateTo: '', method: 'copec' }), [
-    'fuel:flete-b:c4',
+  deepStrictEqual(idsOf({ ...defaults, dateFrom: '', dateTo: '', method: 'cash' }), [
+    'fuel:flete-a:c1',
+    'fuel:flete-sin-entrega:c5',
+  ])
+  deepStrictEqual(idsOf({ ...defaults, dateFrom: '', dateTo: '', method: 'missing' }), [
+    'fuel:flete-a:c3',
   ])
 })
 
@@ -190,9 +185,9 @@ test('los filtros se combinan entre sí y con el rango de fechas', () => {
     dateFrom: '2026-12-01',
     dateTo: '2026-12-10',
     query: 'combustible',
-    method: 'shell',
+    method: 'cash',
   }
-  deepStrictEqual(idsOf(combined), ['fuel:flete-a:c2'])
+  deepStrictEqual(idsOf(combined), ['fuel:flete-a:c1'])
   deepStrictEqual(
     idsOf({ ...combined, query: 'peaje' }),
     [],
@@ -206,7 +201,7 @@ test('sin rango de fechas se incluyen también los movimientos sin fecha', () =>
     dateFrom: '',
     dateTo: '',
   })
-  strictEqual(all.length, 9)
+  strictEqual(all.length, 7)
   strictEqual(all.some((movement) => movement.id === 'fuel:flete-sin-entrega:c5'), true)
   strictEqual(
     matchesExpenseFilters(
@@ -227,15 +222,15 @@ test('sin rango de fechas se incluyen también los movimientos sin fecha', () =>
 test('expenseSummaryOf suma la lista filtrada, los litros crudos y los abonos por su fecha', () => {
   const defaults = defaultExpenseFilters(december)
   deepStrictEqual(expenseSummaryOf(trips(), expenses(), defaults), {
-    totalSpent: 129900,
+    totalSpent: 99900,
     advancesReceived: 100000,
-    fuelLiters: 175.4,
-    fuelAmount: 90000,
+    fuelLiters: 125.4,
+    fuelAmount: 60000,
     tollAndOtherAmount: 39900,
   })
   strictEqual(
     formatAggregateLiters(expenseSummaryOf(trips(), expenses(), defaults).fuelLiters),
-    '175 L',
+    '125 L',
   )
   deepStrictEqual(expenseSummaryOf(trips(), expenses(), { ...defaults, method: 'cash' }), {
     totalSpent: 50000,
@@ -247,10 +242,10 @@ test('expenseSummaryOf suma la lista filtrada, los litros crudos y los abonos po
   deepStrictEqual(
     expenseSummaryOf(trips(), expenses(), { ...defaults, dateFrom: '', dateTo: '' }),
     {
-      totalSpent: 226901,
+      totalSpent: 106901,
       advancesReceived: 170000,
-      fuelLiters: 1374.4,
-      fuelAmount: 180001,
+      fuelLiters: 1124.4,
+      fuelAmount: 60001,
       tollAndOtherAmount: 46900,
     },
   )
@@ -282,5 +277,5 @@ test('filterMovementsWithFilters no muta la lista recibida', () => {
     defaultExpenseFilters(december),
   )
   notStrictEqual(filtered, movements)
-  strictEqual(movements.length, 9)
+  strictEqual(movements.length, 7)
 })

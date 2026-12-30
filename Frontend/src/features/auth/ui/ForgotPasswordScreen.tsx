@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { InputText } from 'primereact/inputtext'
 import { Link } from 'react-router'
 import { Spinner } from '../../../shared/ui/LoadingSpinner'
+import { OfflineStatusBanner } from '../../fletes'
 import { forgotPasswordErrorMessageOf } from '../data/authApi'
 import { useForgotPasswordMutation } from '../data/authQueries'
 
@@ -47,11 +48,13 @@ export function ForgotPasswordScreen() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-gray-50 px-4 py-8 text-gray-900">
-      <section
-        aria-labelledby="forgot-password-title"
-        className="w-full max-w-sm rounded-xl border border-gray-200 bg-white p-4 lg:p-6"
-      >
+    <main className="flex min-h-dvh flex-col bg-gray-50 text-gray-900">
+      <OfflineStatusBanner />
+      <div className="flex flex-1 items-center justify-center px-4 py-8">
+        <section
+          aria-labelledby="forgot-password-title"
+          className="w-full max-w-sm rounded-xl border border-gray-200 bg-white p-4 lg:p-6"
+        >
         <span className="text-xs font-medium text-gray-500">GestionaTuRuta</span>
         <h1 id="forgot-password-title" className="mt-1 text-2xl font-semibold text-gray-900">
           Recuperar contraseña
@@ -134,7 +137,8 @@ export function ForgotPasswordScreen() {
             </form>
           </>
         )}
-      </section>
+        </section>
+      </div>
     </main>
   )
 }

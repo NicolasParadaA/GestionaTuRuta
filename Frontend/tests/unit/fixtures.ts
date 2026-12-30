@@ -9,6 +9,10 @@ export const sampleFuelLoad = (overrides: Partial<FuelLoad> = {}): FuelLoad => (
   liters: null,
   amount: null,
   paymentMethod: null,
+  fuelDate: '',
+  fuelGuide: '',
+  creditPaid: false,
+  creditPaidAt: null,
   ...overrides,
 })
 

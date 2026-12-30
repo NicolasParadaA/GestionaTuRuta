@@ -29,5 +29,15 @@ export function newExpense(tripId = ''): Expense {
 
 /** Una carga de combustible recién empezada: identidad nueva y los datos vacíos. */
 export function newFuelLoad(): FuelLoad {
-  return { id: newId(), odometer: null, liters: null, amount: null, paymentMethod: null }
+  return {
+    id: newId(),
+    odometer: null,
+    liters: null,
+    amount: null,
+    paymentMethod: null,
+    fuelDate: '',
+    fuelGuide: '',
+    creditPaid: false,
+    creditPaidAt: null,
+  }
 }

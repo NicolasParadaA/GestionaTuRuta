@@ -9,6 +9,7 @@ export const expenseCategoryFilters: readonly ExpenseCategoryFilter[] = [
   'toll',
   'parts',
   'food',
+  'fares',
   'other',
 ]
 
@@ -16,6 +17,7 @@ export const expenseCategoryLabels: Record<ExpenseCategory, string> = {
   toll: 'Peajes',
   parts: 'Repuestos',
   food: 'Alimentación',
+  fares: 'Pasajes',
   other: 'Otros',
 }
 

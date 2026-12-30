@@ -12,6 +12,7 @@ import { tripRealExpensesOf } from '../domain/freightProfit'
 import { advanceTotalOf, fuelTotalOf, tripExpenseTotalOf } from '../domain/tripMetrics'
 import { hasDeliveryDate, missingTripFieldsOf, tripWarningsOf } from '../domain/tripAlerts'
 import { tripStatusLabels, tripStatusOf } from '../domain/tripStatus'
+import { PendingSyncBadge } from './PendingSyncBadge'
 import { TripFinishedIndicator } from './TripFinishedIndicator'
 import { TripMissingFieldsAlert } from './TripMissingFieldsAlert'
 import { TripProfitBreakdown } from './TripProfitBreakdown'
@@ -42,6 +43,7 @@ export function TripRow({
   expenses,
   balance,
   expanded,
+  pending,
   onToggle,
   onDelete,
 }: {
@@ -49,6 +51,7 @@ export function TripRow({
   expenses: readonly Expense[]
   balance: number
   expanded: boolean
+  pending: boolean
   onToggle: () => void
   onDelete: () => void
 }) {
@@ -111,6 +114,7 @@ export function TripRow({
                 {route}
               </Link>
             </h3>
+            {pending && <PendingSyncBadge className="mt-1 self-start" />}
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span

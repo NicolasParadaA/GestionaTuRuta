@@ -211,6 +211,7 @@ test('destinationsForUser agrega Usuarios solo a la navegación del administrado
     { to: '/', label: 'Menú inicio', icon: 'pi-home' },
     { to: '/fletes', label: 'Ver mis fletes', icon: 'pi-truck' },
     { to: '/gastos', label: 'Ver mis gastos', icon: 'pi-receipt' },
+    { to: '/creditos', label: 'Créditos', icon: 'pi-credit-card' },
     { to: '/utilidad', label: 'Utilidad', icon: 'pi-chart-line' },
   ])
   const adminDestinations = destinationsForUser({ role: 'admin' })

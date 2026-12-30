@@ -1,10 +1,15 @@
-import { normalizeExpenseCategory, type Expense } from '../domain/expense'
+import {
+  expenseConceptForSaveOf,
+  normalizeExpenseCategory,
+  type Expense,
+} from '../domain/expense'
 import {
   fetchRead,
   fetchWrite,
   httpRequestError,
   invalidPayloadError,
   readJsonPayload,
+  type ApiRequestOptions,
 } from '../../../shared/api/http'
 import { readBoolean, readFiniteNumber, readList, readText } from './recordReaders'
 
@@ -60,7 +65,7 @@ const fullExpensePayload = (expense: Expense) => ({
   id: expense.id,
   tripId: expense.tripId,
   date: expense.date,
-  concept: expense.concept,
+  concept: expenseConceptForSaveOf(expense),
   amount: expense.amount,
   category: expense.category,
   needsReview: expense.needsReview,
@@ -70,7 +75,7 @@ const fullExpensePayload = (expense: Expense) => ({
 const tripExpensePayload = (expense: Expense) => ({
   id: expense.id,
   date: expense.date,
-  concept: expense.concept,
+  concept: expenseConceptForSaveOf(expense),
   amount: expense.amount,
   category: expense.category,
   needsReview: expense.needsReview,
@@ -80,8 +85,14 @@ const tripExpensePayload = (expense: Expense) => ({
  * Lista los gastos guardados en la API, del flete que sean y en el orden guardado. Falla cuando la
  * respuesta no es exitosa o no trae una lista, para que la pantalla decida cómo seguir.
  */
-export async function listExpensesFromApi(): Promise<Expense[]> {
-  const response = await fetchRead(expensesEndpoint, { headers: { Accept: 'application/json' } })
+export async function listExpensesFromApi(
+  options: ApiRequestOptions = {},
+): Promise<Expense[]> {
+  const response = await fetchRead(
+    expensesEndpoint,
+    { headers: { Accept: 'application/json' } },
+    options,
+  )
 
   if (!response.ok) {
     throw httpRequestError(
@@ -110,13 +121,18 @@ export async function listExpensesFromApi(): Promise<Expense[]> {
 export async function replaceForTripInApi(
   tripId: string,
   expenses: readonly Expense[],
+  options: ApiRequestOptions = {},
 ): Promise<void> {
   const endpoint = `${tripsEndpoint}/${encodeURIComponent(tripId)}/expenses`
-  const response = await fetchWrite(endpoint, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ expenses: expenses.map(tripExpensePayload) }),
-  })
+  const response = await fetchWrite(
+    endpoint,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ expenses: expenses.map(tripExpensePayload) }),
+    },
+    options,
+  )
 
   if (!response.ok) {
     throw httpRequestError(
@@ -134,15 +150,20 @@ export async function replaceForTripInApi(
 export async function replaceAllExpensesInApi(
   expenses: readonly Expense[],
   removed: readonly string[],
+  options: ApiRequestOptions = {},
 ): Promise<Expense[]> {
-  const response = await fetchWrite(expensesEndpoint, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({
-      expenses: expenses.map(fullExpensePayload),
-      removed: [...removed],
-    }),
-  })
+  const response = await fetchWrite(
+    expensesEndpoint,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        expenses: expenses.map(fullExpensePayload),
+        removed: [...removed],
+      }),
+    },
+    options,
+  )
 
   if (!response.ok) {
     throw httpRequestError(

@@ -3,6 +3,7 @@ import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
 import { formatLitersInput, parseDecimal } from '../../../shared/lib/number'
 import {
+  FUEL_GUIDE_MAX_LENGTH,
   fuelLoadHasMissingData,
   fuelPaymentMethodLabels,
   fuelPaymentMethods,
@@ -12,6 +13,7 @@ import {
   readLitersInput,
   type FuelLoad,
 } from '../domain/fuelLoad'
+import { PendingSyncBadge } from './PendingSyncBadge'
 import { formatSavedNumber } from './tripFormModel'
 
 const INVALID_LITERS_MESSAGE =
@@ -32,9 +34,15 @@ type Props = {
   litersError?: string | null
   /** Avisa al formulario si los litros escritos son válidos para poder bloquear el guardado. */
   onLitersErrorChange?: (id: string, message: string | null) => void
+  /** Error de validación de la fecha de carga de esta fila, o `null` si es válida. */
+  fuelDateError?: string | null
+  /** Error de validación del número de guía de esta fila, o `null` si es válido. */
+  fuelGuideError?: string | null
+  /** Si la carga tiene cambios locales pendientes de sincronizar. */
+  pending?: boolean
 }
 
-/** Una fila de carga de combustible: odómetro, litros, monto y método, con su botón de eliminar. */
+/** Una fila de carga de combustible: odómetro, litros, monto, fecha, guía y método. */
 export function TripFuelLoadRow({
   load,
   position,
@@ -44,6 +52,9 @@ export function TripFuelLoadRow({
   readOnly = false,
   litersError = null,
   onLitersErrorChange,
+  fuelDateError = null,
+  fuelGuideError = null,
+  pending = false,
 }: Props) {
   /**
    * El texto tal como se está escribiendo. Se separa del número guardado para no perder lo
@@ -84,9 +95,11 @@ export function TripFuelLoadRow({
       aria-label={`Carga ${position}`}
       className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 lg:gap-2 lg:p-2"
     >
-
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-gray-600">Carga {position}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-gray-600">Carga {position}</span>
+          {pending && <PendingSyncBadge />}
+        </div>
         {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
             sin tipo envía el flete. */}
         <Button
@@ -174,7 +187,72 @@ export function TripFuelLoadRow({
           />
         </div>
 
-        <div className="col-span-2 grid gap-2 lg:col-span-3">
+        <div className="grid gap-2">
+          <label
+            htmlFor={`${load.id}-fuel-date`}
+            className="text-xs leading-none font-medium text-gray-900"
+          >
+            Fecha de carga
+          </label>
+          <InputText
+            id={`${load.id}-fuel-date`}
+            className="h-12 w-full min-w-0 lg:min-h-10"
+            type="date"
+            value={load.fuelDate}
+            required
+            disabled={readOnly}
+            aria-invalid={fuelDateError !== null ? true : undefined}
+            aria-describedby={
+              fuelDateError !== null ? `${load.id}-fuel-date-error` : undefined
+            }
+            onChange={(event) => update({ fuelDate: event.currentTarget.value })}
+          />
+          {fuelDateError !== null && (
+            <p
+              id={`${load.id}-fuel-date-error`}
+              role="alert"
+              className="text-xs font-medium text-red-600"
+            >
+              {fuelDateError}
+            </p>
+          )}
+        </div>
+
+        <div className="grid gap-2">
+          <label
+            htmlFor={`${load.id}-fuel-guide`}
+            className="text-xs leading-none font-medium text-gray-900"
+          >
+            Número de guía
+          </label>
+          <InputText
+            id={`${load.id}-fuel-guide`}
+            className="h-12 w-full min-w-0 lg:min-h-10"
+            type="text"
+            maxLength={FUEL_GUIDE_MAX_LENGTH}
+            spellCheck={false}
+            placeholder="Por completar"
+            value={load.fuelGuide}
+            required
+            disabled={readOnly}
+            aria-invalid={fuelGuideError !== null ? true : undefined}
+            aria-describedby={
+              fuelGuideError !== null ? `${load.id}-fuel-guide-error` : undefined
+            }
+            onChange={(event) => update({ fuelGuide: event.currentTarget.value })}
+          />
+          {fuelGuideError !== null && (
+            <p
+              id={`${load.id}-fuel-guide-error`}
+              role="alert"
+              className="text-xs font-medium text-red-600"
+            >
+              {fuelGuideError}
+            </p>
+          )}
+        </div>
+
+        <div className="col-span-2 grid gap-2 lg:col-span-1">
           <label
             htmlFor={`${load.id}-payment-method`}
             className="text-xs leading-none font-medium text-gray-900"

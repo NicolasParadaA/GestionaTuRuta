@@ -3,7 +3,8 @@
  *
  * S1 quita «Nuevo flete» de la navegación (se abre desde la tarjeta de acción de Inicio);
  * «Ver mis fletes» se conserva en la barra superior de escritorio. Quedan «Menú inicio»,
- * «Ver mis fletes», «Ver mis gastos» y «Utilidad» (más «Usuarios» solo para administradores).
+ * «Ver mis fletes», «Ver mis gastos», «Créditos» y «Utilidad» (más «Usuarios» solo para
+ * administradores).
  *
  * La barra superior de escritorio (`TopBar`) consume esta lista.
  */
@@ -21,6 +22,7 @@ export const destinations: readonly Destination[] = [
   { to: '/', label: 'Menú inicio', icon: 'pi-home' },
   { to: '/fletes', label: 'Ver mis fletes', icon: 'pi-truck' },
   { to: '/gastos', label: 'Ver mis gastos', icon: 'pi-receipt' },
+  { to: '/creditos', label: 'Créditos', icon: 'pi-credit-card' },
   { to: '/utilidad', label: 'Utilidad', icon: 'pi-chart-line' },
 ]
 

@@ -69,10 +69,11 @@ export type MonthlyExpenseChart = {
  * Gráfica de gastos del mes calendario local de `referenceDate` (hoy por defecto) para Inicio
  * (S12). Usa las mismas reglas de fecha y elegibilidad que el saldo mensual (S11): cargas de
  * combustible de fletes activos atribuidas a la fecha de entrega de su flete, agrupadas por
- * método de pago (`Efectivo`, `Shell`, `Copec` o `Falta especificar` cuando una carga no lo
- * tiene) y gastos por categoría (`Peajes`, `Repuestos`, `Alimentación`, `Otros`) con su fecha
- * efectiva. Ignora gastos legados `fuel`, gastos generales o huérfanos y movimientos sin fecha o
- * con entrega faltante. El total reconcilia con los gastos reales del mes.
+ * método de pago (`Efectivo`, `Shell (crédito)`, `Copec (crédito)` o `Falta especificar` cuando
+ * una carga no lo tiene) y gastos por categoría (`Peajes`, `Repuestos`, `Alimentación`, `Pasajes`,
+ * `Otros`) con su fecha efectiva. Las cargas de crédito quedan excluidas por
+ * `monthlyExpenseMovementsOf` (S6). Ignora gastos legados `fuel`, gastos generales o huérfanos y
+ * movimientos sin fecha o con entrega faltante. El total reconcilia con los gastos reales del mes.
  */
 export function monthlyExpenseChartOf(
   trips: readonly Trip[],
@@ -87,6 +88,7 @@ export function monthlyExpenseChartOf(
     toll: 0,
     parts: 0,
     food: 0,
+    fares: 0,
     other: 0,
   }
 

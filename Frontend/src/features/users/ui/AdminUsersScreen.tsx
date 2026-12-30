@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { getDefaultOfflineFletesService } from '../../fletes'
+import { useOfflineStatus } from '../../../shared/offline'
 import { LoadErrorState } from '../../../shared/ui/LoadErrorState'
 import { LoadingState, Spinner } from '../../../shared/ui/LoadingSpinner'
 import { useSessionQuery } from '../../auth'
@@ -43,6 +45,7 @@ function AdminUserCard({
   user,
   currentUserId,
   resendingId,
+  disabled,
   onDeactivate,
   onReactivate,
   onResetPassword,
@@ -51,6 +54,7 @@ function AdminUserCard({
   user: AdminUser
   currentUserId: string
   resendingId: string | null
+  disabled: boolean
   onDeactivate: () => void
   onReactivate: () => void
   onResetPassword: () => void
@@ -117,12 +121,22 @@ function AdminUserCard({
 
         <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
           {actions.statusAction === 'deactivate' && (
-            <button type="button" onClick={onDeactivate} className={deactivateActionClass}>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={onDeactivate}
+              className={deactivateActionClass}
+            >
               Desactivar
             </button>
           )}
           {actions.statusAction === 'reactivate' && (
-            <button type="button" onClick={onReactivate} className={reactivateActionClass}>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={onReactivate}
+              className={reactivateActionClass}
+            >
               Reactivar
             </button>
           )}
@@ -144,14 +158,19 @@ function AdminUserCard({
             </>
           )}
           {actions.canResetPassword && (
-            <button type="button" onClick={onResetPassword} className={secondaryActionClass}>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={onResetPassword}
+              className={secondaryActionClass}
+            >
               Restablecer contraseña
             </button>
           )}
           {actions.canResendVerification && (
             <button
               type="button"
-              disabled={resendState.disabled}
+              disabled={resendState.disabled || disabled}
               aria-busy={resendState.pending || undefined}
               onClick={onResendVerification}
               className={secondaryActionClass}
@@ -177,6 +196,9 @@ export function AdminUsersScreen() {
   const loadError = useLoadErrorState([usersQuery])
   const users = usersQuery.data ?? noUsers
   const loading = !loadError.failed && usersQuery.isPending
+  const connection = getDefaultOfflineFletesService().core.connection
+  const connectionSnapshot = useOfflineStatus(connection)
+  const networkUnavailable = connectionSnapshot.status !== 'online'
 
   const deactivate = useDeactivateAdminUserMutation()
   const reactivate = useReactivateAdminUserMutation()
@@ -190,19 +212,33 @@ export function AdminUsersScreen() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [resendingId, setResendingId] = useState<string | null>(null)
 
+  useEffect(() => {
+    return connection.subscribe(() => {
+      if (connection.getSnapshot().status === 'online') return
+      setCreateOpen(false)
+      setResetTarget(null)
+      setConfirmTarget(null)
+      setConfirmError(null)
+      setActionError(null)
+    })
+  }, [connection])
+
   const openCreate = () => {
+    if (networkUnavailable) return
     setActionError(null)
     setSuccessMessage(null)
     setCreateOpen(true)
   }
 
   const openReset = (user: AdminUser) => {
+    if (networkUnavailable) return
     setActionError(null)
     setSuccessMessage(null)
     setResetTarget(user)
   }
 
   const openConfirm = (action: ConfirmTarget['action'], user: AdminUser) => {
+    if (networkUnavailable) return
     setActionError(null)
     setSuccessMessage(null)
     setConfirmError(null)
@@ -215,7 +251,7 @@ export function AdminUsersScreen() {
   }
 
   const handleConfirm = async () => {
-    if (confirmTarget === null) return
+    if (networkUnavailable || confirmTarget === null) return
     const { action, user } = confirmTarget
     setConfirmError(null)
     try {
@@ -233,7 +269,7 @@ export function AdminUsersScreen() {
   }
 
   const handleResend = async (user: AdminUser) => {
-    if (resendingId !== null) return
+    if (networkUnavailable || resendingId !== null) return
     setActionError(null)
     setSuccessMessage(null)
     setResendingId(user.id)
@@ -280,7 +316,12 @@ export function AdminUsersScreen() {
               Crea cuentas, desactiva accesos y restablece contraseñas.
             </p>
           </div>
-          <button type="button" onClick={openCreate} className={primaryActionClass}>
+          <button
+            type="button"
+            disabled={networkUnavailable}
+            onClick={openCreate}
+            className={primaryActionClass}
+          >
             <i aria-hidden="true" className="pi pi-plus" />
             <span>Nuevo usuario</span>
           </button>
@@ -288,6 +329,19 @@ export function AdminUsersScreen() {
       </header>
 
       <div className="px-4 pt-4 pb-24 lg:px-0 lg:pt-6 lg:pb-0">
+        {networkUnavailable && (
+          <div
+            role="alert"
+            className="mt-0 mb-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+          >
+            <p className="m-0 font-semibold">Usuarios no está disponible sin conexión</p>
+            <p className="m-0 mt-1 text-xs leading-snug">
+              Necesitas conexión a internet para listar y administrar usuarios. Revisa tu
+              conexión e inténtalo de nuevo.
+            </p>
+          </div>
+        )}
+
         {successMessage !== null && (
           <p
             role="status"
@@ -306,7 +360,27 @@ export function AdminUsersScreen() {
           </p>
         )}
 
-        {loadError.failed ? (
+        {networkUnavailable ? (
+          users.length > 0 ? (
+            <ul className="grid gap-3 lg:grid-cols-2 lg:gap-4">
+              {users.map((user) => (
+                <AdminUserCard
+                  key={user.id}
+                  user={user}
+                  currentUserId={currentUserId}
+                  resendingId={resendingId}
+                  disabled
+                  onDeactivate={() => openConfirm('deactivate', user)}
+                  onReactivate={() => openConfirm('reactivate', user)}
+                  onResetPassword={() => openReset(user)}
+                  onResendVerification={() => {
+                    void handleResend(user)
+                  }}
+                />
+              ))}
+            </ul>
+          ) : null
+        ) : loadError.failed ? (
           <LoadErrorState
             title="No pudimos cargar los usuarios"
             message={loadError.message}
@@ -330,6 +404,7 @@ export function AdminUsersScreen() {
                 user={user}
                 currentUserId={currentUserId}
                 resendingId={resendingId}
+                disabled={false}
                 onDeactivate={() => openConfirm('deactivate', user)}
                 onReactivate={() => openConfirm('reactivate', user)}
                 onResetPassword={() => openReset(user)}
@@ -343,13 +418,18 @@ export function AdminUsersScreen() {
       </div>
 
       <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">
-        <button type="button" onClick={openCreate} className={`${primaryActionClass} w-full`}>
+        <button
+          type="button"
+          disabled={networkUnavailable}
+          onClick={openCreate}
+          className={`${primaryActionClass} w-full`}
+        >
           <i aria-hidden="true" className="pi pi-plus" />
           <span>Nuevo usuario</span>
         </button>
       </footer>
 
-      {createOpen && (
+      {createOpen && !networkUnavailable && (
         <CreateUserDialog
           onCancel={() => {
             setCreateOpen(false)
@@ -362,7 +442,7 @@ export function AdminUsersScreen() {
         />
       )}
 
-      {resetTarget !== null && (
+      {resetTarget !== null && !networkUnavailable && (
         <ResetPasswordDialog
           key={resetTarget.id}
           user={resetTarget}
@@ -378,7 +458,7 @@ export function AdminUsersScreen() {
       )}
 
       <ConfirmUserDialog
-        open={confirmTarget !== null}
+        open={confirmTarget !== null && !networkUnavailable}
         title={confirmTitle}
         description={confirmDescription}
         confirmLabel={confirmLabel}

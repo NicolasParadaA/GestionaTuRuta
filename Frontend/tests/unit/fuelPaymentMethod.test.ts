@@ -14,8 +14,8 @@ test('los métodos de combustible usan ids canónicos y etiquetas exactas', () =
   deepStrictEqual(fuelPaymentMethods, ['cash', 'shell', 'copec'])
   deepStrictEqual(fuelPaymentMethodLabels, {
     cash: 'Efectivo',
-    shell: 'Shell',
-    copec: 'Copec',
+    shell: 'Shell (crédito)',
+    copec: 'Copec (crédito)',
   })
 })
 

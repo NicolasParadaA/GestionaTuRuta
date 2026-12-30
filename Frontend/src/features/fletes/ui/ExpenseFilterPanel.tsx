@@ -81,7 +81,7 @@ export function ExpenseFilterPanel({
             type="search"
             maxLength={conceptLimit}
             spellCheck={false}
-            placeholder="Combustible, Peajes, Repuestos, Alimentación, Otros…"
+            placeholder="Combustible, Peajes, Repuestos, Alimentación, Pasajes, Otros…"
             value={filters.query}
             onChange={(event) => update({ query: event.currentTarget.value })}
           />

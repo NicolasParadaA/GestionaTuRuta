@@ -10,6 +10,7 @@ import {
 import { cn } from '../../../shared/lib/utils'
 import { useExpenseCommands } from '../data/useExpenseCommands'
 import { useExpensesQuery, useTripsQuery } from '../data/queries'
+import { usePendingCountsByEntity } from '../data/offlinePending'
 import { useLoadErrorState } from '../../../shared/lib/useLoadErrorState'
 import type { Expense } from '../domain/expense'
 import { isExpenseLockedByFinishedTrip } from '../domain/finishedLock'
@@ -108,6 +109,7 @@ export function ExpensesScreen() {
   const loadError = useLoadErrorState([tripsQuery, expensesQuery])
   const trips = tripsQuery.data ?? noTrips
   const expenses = expensesQuery.data ?? noExpenses
+  const pendingCounts = usePendingCountsByEntity()
   const { saveExpense, deleteExpense } = useExpenseCommands(trips)
   const defaultFilters = defaultExpenseFilters()
 
@@ -328,6 +330,7 @@ export function ExpensesScreen() {
                 <MovementList
                   page={movementsPage}
                   trips={trips}
+                  pendingCounts={pendingCounts}
                   onOpenExpense={openEdit}
                   onPageChange={handlePageChange}
                 />

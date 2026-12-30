@@ -39,8 +39,28 @@ test('balanceOf resta las cargas de combustible del flete', () => {
     id: 'flete-1',
     advances: [sampleAdvance({ amount: 300000 })],
     fuelLoads: [
-      { id: 'carga-1', odometer: 1, liters: 10, amount: 100000, paymentMethod: 'cash' },
-      { id: 'carga-2', odometer: 2, liters: null, amount: null, paymentMethod: null },
+      {
+        id: 'carga-1',
+        odometer: 1,
+        liters: 10,
+        amount: 100000,
+        paymentMethod: 'cash',
+        fuelDate: '2024-05-10',
+        fuelGuide: 'G-1',
+        creditPaid: false,
+        creditPaidAt: null,
+      },
+      {
+        id: 'carga-2',
+        odometer: 2,
+        liters: null,
+        amount: null,
+        paymentMethod: null,
+        fuelDate: '',
+        fuelGuide: '',
+        creditPaid: false,
+        creditPaidAt: null,
+      },
     ],
   })
   const expenses = [sampleExpense({ id: 'propio', tripId: 'flete-1', amount: 50000 })]

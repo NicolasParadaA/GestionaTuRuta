@@ -231,6 +231,29 @@ export function HomeScreen() {
               </Link>
 
               <Link
+                to="/creditos"
+                aria-labelledby="inicio-accion-creditos"
+                className="flex h-full min-h-20 items-center justify-between gap-3 rounded-md border border-gray-200 bg-white p-4 transition-colors hover:bg-gray-50 lg:hidden"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <i
+                    aria-hidden="true"
+                    className="pi pi-credit-card shrink-0 text-2xl text-blue-600"
+                  />
+                  <span
+                    id="inicio-accion-creditos"
+                    className="text-base font-semibold text-gray-900"
+                  >
+                    Créditos
+                  </span>
+                </span>
+                <i
+                  aria-hidden="true"
+                  className="pi pi-angle-right shrink-0 text-xl text-gray-500"
+                />
+              </Link>
+
+              <Link
                 to="/utilidad"
                 aria-labelledby="inicio-accion-utilidad"
                 className="flex h-full min-h-20 items-center justify-between gap-3 rounded-md border border-gray-200 bg-white p-4 transition-colors hover:bg-gray-50 lg:col-span-2"

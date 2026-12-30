@@ -2,14 +2,18 @@ import type { ReactNode } from 'react'
 import { LoadErrorState } from '../../../shared/ui/LoadErrorState'
 import { LoadingState } from '../../../shared/ui/LoadingSpinner'
 import { useLoadErrorState } from '../../../shared/lib/useLoadErrorState'
+import { OfflineStatusBanner } from '../../fletes'
 import { useSessionQuery } from '../data/authQueries'
 import type { AuthUser } from '../data/authApi'
 
 /** Encabezado de verificación de sesión para las pantallas de carga/error. */
 function SessionGateFrame({ children }: { children: ReactNode }) {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-gray-50 px-4 py-8 text-gray-900">
-      <div className="w-full max-w-md">{children}</div>
+    <main className="flex min-h-dvh flex-col bg-gray-50 text-gray-900">
+      <OfflineStatusBanner />
+      <div className="flex flex-1 items-center justify-center px-4 py-8">
+        <div className="w-full max-w-md">{children}</div>
+      </div>
     </main>
   )
 }

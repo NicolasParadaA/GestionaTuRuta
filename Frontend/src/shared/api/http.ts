@@ -3,11 +3,22 @@ import {
   notifyUnauthorized,
 } from './sessionEvents'
 import { RequestError, classifyError } from './errors'
+import {
+  reportHttpFailure,
+  reportHttpResponse,
+  reportHttpSuccess,
+} from '../offline/httpReporter'
 
 /** Tiempo máximo de una lectura (`GET`): holgado frente a la latencia del pooler remoto. */
 export const READ_TIMEOUT_MS = 20_000
 /** Tiempo máximo de una escritura (`POST`/`PUT`), que hace más de una transacción en PostgreSQL. */
 export const WRITE_TIMEOUT_MS = 30_000
+
+/** Opciones opcionales de una solicitud a la API (idempotencia y fetch inyectable). */
+export type ApiRequestOptions = {
+  idempotencyKey?: string
+  fetchImpl?: typeof fetch
+}
 
 type RequestMode = 'read' | 'write'
 
@@ -25,15 +36,33 @@ function requestPathOf(input: RequestInfo | URL): string {
   }
 }
 
-/** `true` para las APIs que exigen sesión: `/trips*` y `/expenses*`. */
+/** Ruta del endpoint dedicado de crédito (`/trips/:tripId/fuel-loads/:loadId/credit`). */
+const creditEndpointPattern = /^\/trips\/[^/]+\/fuel-loads\/[^/]+\/credit$/
+
+/**
+ * `true` para las APIs que exigen sesión: `/trips*`, `/expenses*` y el endpoint
+ * dedicado de estado de pago de créditos. `/auth/*` y `/admin/*` conservan su
+ * propio tratamiento de 401.
+ */
 const isProtectedApi = (input: RequestInfo | URL): boolean => {
   const path = requestPathOf(input)
   return (
     path === '/trips' ||
     path.startsWith('/trips/') ||
     path === '/expenses' ||
-    path.startsWith('/expenses/')
+    path.startsWith('/expenses/') ||
+    creditEndpointPattern.test(path)
   )
+}
+
+function withIdempotencyKey(
+  init: RequestInit,
+  idempotencyKey: string | undefined,
+): RequestInit {
+  if (idempotencyKey === undefined || idempotencyKey.trim() === '') return init
+  const headers = new Headers(init.headers)
+  headers.set('Idempotency-Key', idempotencyKey)
+  return { ...init, headers }
 }
 
 /**
@@ -41,26 +70,42 @@ const isProtectedApi = (input: RequestInfo | URL): boolean => {
  * los 30 s. Un fallo de red, un timeout o una falta de conexión se convierten en `RequestError`
  * tipado para que las pantallas distingan el motivo sin inspeccionar mensajes del navegador.
  *
- * Un 401 en una API protegida dispara el aviso de sesión vencida antes de que el repositorio
- * convierta la respuesta en error; `/auth/*` queda fuera porque su 401 es parte del contrato.
+ * Cada resultado se reporta al monitor de conexión activo: 2xx y 4xx limpian el estado de
+ * servidor caído, 5xx/408 lo marcan no disponible y un fallo de red/timeout marca cliente sin
+ * conexión o servidor no disponible según el navegador. Un 401 en una API protegida dispara el
+ * aviso de sesión vencida antes de que el repositorio convierta la respuesta en error; `/auth/*`
+ * queda fuera porque su 401 es parte del contrato.
  */
 export async function fetchWithTimeout(
   input: RequestInfo | URL,
   init: RequestInit,
   mode: RequestMode,
+  options: ApiRequestOptions = {},
 ): Promise<Response> {
   const requestEpoch = currentSessionEpoch()
+  const requestInit = withIdempotencyKey(init, options.idempotencyKey)
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch
   let response: Response
   try {
-    response = await fetch(input, {
-      ...init,
+    response = await fetchImpl(input, {
+      ...requestInit,
       signal: AbortSignal.timeout(timeoutOf(mode)),
     })
   } catch (error) {
     const kind = classifyError(error)
-    throw new RequestError(kind, `Request failed (${kind}): ${String(input)}`, {
-      cause: error,
-    })
+    const requestError = new RequestError(
+      kind,
+      `Request failed (${kind}): ${String(input)}`,
+      { cause: error },
+    )
+    reportHttpFailure(requestError)
+    throw requestError
+  }
+
+  if (response.ok) {
+    reportHttpSuccess()
+  } else {
+    reportHttpResponse({ status: response.status })
   }
 
   if (response.status === 401 && isProtectedApi(input)) {
@@ -69,11 +114,17 @@ export async function fetchWithTimeout(
   return response
 }
 
-export const fetchRead = (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> =>
-  fetchWithTimeout(input, init, 'read')
+export const fetchRead = (
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  options: ApiRequestOptions = {},
+): Promise<Response> => fetchWithTimeout(input, init, 'read', options)
 
-export const fetchWrite = (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> =>
-  fetchWithTimeout(input, init, 'write')
+export const fetchWrite = (
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  options: ApiRequestOptions = {},
+): Promise<Response> => fetchWithTimeout(input, init, 'write', options)
 
 /**
  * Lee el cuerpo JSON preservando la tolerancia de los repositorios: un cuerpo que no es JSON se

@@ -22,7 +22,13 @@ import {
   createTripInApi,
   getTripFromApi,
   listTripsFromApi,
+  setFuelLoadCreditPaidInApi,
 } from '../../src/features/fletes/data/apiTripRepository'
+import {
+  listExpensesFromApi,
+  replaceAllExpensesInApi,
+} from '../../src/features/fletes/data/apiExpenseRepository'
+import { sampleExpense, sampleFuelLoad, sampleTrip } from './fixtures'
 
 const realFetch = globalThis.fetch
 const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
@@ -261,6 +267,270 @@ test('los repositorios preservan 404, fallos HTTP, payload inválido y el parseo
       id: 'flete-nuevo',
     })
     strictEqual(created.id, 'flete-nuevo')
+  } finally {
+    restoreGlobals()
+  }
+})
+
+test('listTripsFromApi lee los campos de crédito y completa los históricos con valores por defecto', async () => {
+  try {
+    stubOnline(true)
+    stubFetch((async () =>
+      new Response(
+        JSON.stringify([
+          {
+            id: 'flete-1',
+            fuelLoads: [
+              {
+                id: 'historica',
+                odometer: null,
+                liters: null,
+                amount: 587103,
+                paymentMethod: null,
+              },
+              {
+                id: 'credito',
+                odometer: 10,
+                liters: 5,
+                amount: 100,
+                paymentMethod: 'shell',
+                fuelDate: '2026-12-10',
+                fuelGuide: 'G-100',
+                creditPaid: true,
+                creditPaidAt: '2026-12-10T12:00:00.000Z',
+              },
+            ],
+          },
+        ]),
+        { status: 200 },
+      )) as typeof fetch)
+
+    const trips = await listTripsFromApi()
+    deepStrictEqual(trips[0]?.fuelLoads, [
+      {
+        id: 'historica',
+        odometer: null,
+        liters: null,
+        amount: 587103,
+        paymentMethod: null,
+        fuelDate: '',
+        fuelGuide: '',
+        creditPaid: false,
+        creditPaidAt: null,
+      },
+      {
+        id: 'credito',
+        odometer: 10,
+        liters: 5,
+        amount: 100,
+        paymentMethod: 'shell',
+        fuelDate: '2026-12-10',
+        fuelGuide: 'G-100',
+        creditPaid: true,
+        creditPaidAt: '2026-12-10T12:00:00.000Z',
+      },
+    ])
+  } finally {
+    restoreGlobals()
+  }
+})
+
+test('createTripInApi envía fecha, guía y estado de crédito normalizando los vacíos a null', async () => {
+  try {
+    stubOnline(true)
+    let capturedUrl = ''
+    let capturedInit: RequestInit | undefined
+    stubFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
+      capturedUrl = String(input)
+      capturedInit = init
+      return new Response(
+        JSON.stringify({
+          id: 'flete-nuevo',
+          fuelLoads: [
+            {
+              id: 'c1',
+              odometer: 10,
+              liters: 5,
+              amount: 100,
+              paymentMethod: 'cash',
+              fuelDate: '2026-12-10',
+              fuelGuide: 'G-1',
+              creditPaid: true,
+              creditPaidAt: '2026-12-10T12:00:00.000Z',
+            },
+          ],
+        }),
+        { status: 201 },
+      )
+    }) as typeof fetch)
+
+    const trip = sampleTrip({
+      id: 'flete-nuevo',
+      fuelLoads: [
+        sampleFuelLoad({
+          id: 'c1',
+          odometer: 10,
+          liters: 5,
+          amount: 100,
+          paymentMethod: 'cash',
+          fuelDate: '2026-12-10',
+          fuelGuide: '  G-1  ',
+          creditPaid: true,
+          creditPaidAt: '2026-12-10T12:00:00.000Z',
+        }),
+        sampleFuelLoad({ id: 'vacia' }),
+      ],
+    })
+    const created = await createTripInApi(trip)
+    strictEqual(capturedUrl, '/trips')
+    strictEqual(capturedInit?.method, 'POST')
+    deepStrictEqual(JSON.parse(String(capturedInit?.body)).fuelLoads, [
+      {
+        id: 'c1',
+        odometer: 10,
+        liters: 5,
+        amount: 100,
+        paymentMethod: 'cash',
+        fuelDate: '2026-12-10',
+        fuelGuide: 'G-1',
+        creditPaid: true,
+        creditPaidAt: '2026-12-10T12:00:00.000Z',
+      },
+      {
+        id: 'vacia',
+        odometer: null,
+        liters: null,
+        amount: null,
+        paymentMethod: null,
+        fuelDate: null,
+        fuelGuide: null,
+        creditPaid: false,
+        creditPaidAt: null,
+      },
+    ])
+    strictEqual(created.id, 'flete-nuevo')
+  } finally {
+    restoreGlobals()
+  }
+})
+
+test('setFuelLoadCreditPaidInApi usa el endpoint dedicado y devuelve el flete actualizado', async () => {
+  try {
+    stubOnline(true)
+    const requests: Array<{ url: string; method: string | undefined; body: unknown }> = []
+    stubFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push({
+        url: String(input),
+        method: init?.method,
+        body: JSON.parse(String(init?.body)),
+      })
+      return new Response(
+        JSON.stringify({
+          id: 'flete-1',
+          finished: true,
+          fuelLoads: [
+            {
+              id: 'carga-1',
+              odometer: 10,
+              liters: 5,
+              amount: 100,
+              paymentMethod: 'shell',
+              fuelDate: '2026-12-10',
+              fuelGuide: 'G-1',
+              creditPaid: requests.at(-1)?.body && (requests.at(-1)?.body as { paid: boolean }).paid,
+              creditPaidAt:
+                (requests.at(-1)?.body as { paid: boolean }).paid
+                  ? '2026-12-10T12:00:00.000Z'
+                  : null,
+            },
+          ],
+        }),
+        { status: 200 },
+      )
+    }) as typeof fetch)
+
+    const paid = await setFuelLoadCreditPaidInApi('flete 1', 'carga/1', true)
+    strictEqual(requests[0]?.url, '/trips/flete%201/fuel-loads/carga%2F1/credit')
+    strictEqual(requests[0]?.method, 'PUT')
+    deepStrictEqual(requests[0]?.body, { paid: true })
+    strictEqual(paid.fuelLoads[0]?.creditPaid, true)
+    strictEqual(paid.fuelLoads[0]?.creditPaidAt, '2026-12-10T12:00:00.000Z')
+
+    const unpaid = await setFuelLoadCreditPaidInApi('flete 1', 'carga/1', false, null)
+    deepStrictEqual(requests[1]?.body, { paid: false, paidAt: null })
+    strictEqual(unpaid.fuelLoads[0]?.creditPaid, false)
+    strictEqual(unpaid.fuelLoads[0]?.creditPaidAt, null)
+  } finally {
+    restoreGlobals()
+  }
+})
+
+test('apiExpenseRepository recorta Otros, conserva el concept de otras categorías y lee Pasajes', async () => {
+  try {
+    stubOnline(true)
+    let capturedBody: unknown
+    stubFetch((async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedBody = JSON.parse(String(init?.body))
+      return new Response(
+        JSON.stringify([
+          {
+            id: 'g-otro',
+            tripId: 'flete-1',
+            date: '2026-12-10',
+            concept: 'Lavado',
+            amount: 1000,
+            category: 'other',
+            needsReview: false,
+          },
+          {
+            id: 'g-pasaje',
+            tripId: 'flete-1',
+            date: '2026-12-10',
+            concept: 'Bus',
+            amount: 500,
+            category: 'fares',
+            needsReview: false,
+          },
+        ]),
+        { status: 200 },
+      )
+    }) as typeof fetch)
+
+    const saved = await replaceAllExpensesInApi(
+      [
+        sampleExpense({ id: 'g-otro', category: 'other', concept: '  Lavado  ' }),
+        sampleExpense({ id: 'g-peaje', category: 'toll', concept: '  Texto legado  ' }),
+      ],
+      [],
+    )
+    deepStrictEqual(
+      (capturedBody as { expenses: Array<{ id: string; concept: string }> }).expenses.map(
+        (expense) => [expense.id, expense.concept],
+      ),
+      [
+        ['g-otro', 'Lavado'],
+        ['g-peaje', '  Texto legado  '],
+      ],
+    )
+    strictEqual(saved[1]?.category, 'fares')
+
+    stubFetch((async () =>
+      new Response(
+        JSON.stringify([
+          {
+            id: 'desconocida',
+            tripId: 'flete-1',
+            date: '',
+            concept: '',
+            amount: null,
+            category: 'categoria-rara',
+            needsReview: false,
+          },
+        ]),
+        { status: 200 },
+      )) as typeof fetch)
+    const listed = await listExpensesFromApi()
+    strictEqual(listed[0]?.category, 'other')
   } finally {
     restoreGlobals()
   }

@@ -2,6 +2,7 @@ import { Button } from 'primereact/button'
 import { effectiveDateOf, formatShortDate } from '../../../shared/lib/date'
 import type { Expense } from '../domain/expense'
 import { ExpenseFields } from './ExpenseFields'
+import { PendingSyncBadge } from './PendingSyncBadge'
 
 type Props = {
   expense: Expense
@@ -14,6 +15,8 @@ type Props = {
   onDelete: (id: string) => void
   /** Si el editor está en escritorio; lo resuelve la lista una vez para todas las filas. */
   isDesktop: boolean
+  /** Si el gasto tiene cambios locales pendientes de sincronizar. */
+  pending?: boolean
   readOnly?: boolean
 }
 
@@ -31,6 +34,7 @@ export function TripExpenseRow({
   onChange,
   onDelete,
   isDesktop,
+  pending = false,
   readOnly = false,
 }: Props) {
   const dateLabel = formatShortDate(effectiveDateOf(expense.date, tripDate))
@@ -43,10 +47,13 @@ export function TripExpenseRow({
       className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 lg:gap-2 lg:p-2"
     >
 
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-gray-600">
-          {isDesktop ? desktopTitle : `Gasto ${position}`}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-gray-600">
+            {isDesktop ? desktopTitle : `Gasto ${position}`}
+          </span>
+          {pending && <PendingSyncBadge />}
+        </div>
         {/* `type="button"` por la misma razón que el de agregar: dentro del formulario, un botón
             sin tipo envía el flete. */}
         <Button

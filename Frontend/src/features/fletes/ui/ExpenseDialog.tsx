@@ -3,7 +3,11 @@ import { Button } from 'primereact/button'
 import { Dialog } from 'primereact/dialog'
 import { Spinner } from '../../../shared/ui/LoadingSpinner'
 import { formatDate } from '../../../shared/lib/date'
-import { isContentfulExpense, type Expense } from '../domain/expense'
+import {
+  isContentfulExpense,
+  otherExpenseDescriptionErrorOf,
+  type Expense,
+} from '../domain/expense'
 import { tripDeliveryDateOf } from '../domain/expenseOrder'
 import { isTripLocked } from '../domain/finishedLock'
 import type { Trip } from '../domain/trip'
@@ -88,12 +92,24 @@ export function ExpenseDialog({
 
     // Una fila entera vacía no se guarda, igual que en el editor del flete. En edición se cancela
     // sin destruir el gasto que ya estaba guardado.
-    if (!isContentfulExpense(effectiveDraft)) {
+    const contentful = isContentfulExpense(effectiveDraft)
+    if (!contentful && !editing) {
       onCancel()
       return
     }
     if (effectiveDraft.tripId === '') {
       setSubmitError('Selecciona un flete para guardar el gasto.')
+      return
+    }
+    const descriptionError = otherExpenseDescriptionErrorOf(effectiveDraft)
+    if (descriptionError !== null) {
+      setSubmitError(descriptionError)
+      const field = document.getElementById(`${effectiveDraft.id}-concept`)
+      if (field instanceof HTMLElement) field.focus()
+      return
+    }
+    if (!contentful) {
+      onCancel()
       return
     }
 

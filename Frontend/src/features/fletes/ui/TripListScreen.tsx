@@ -5,6 +5,8 @@ import { LoadingState } from '../../../shared/ui/LoadingSpinner'
 import { formatMonthYearLower, isInMonth } from '../../../shared/lib/date'
 import { cn } from '../../../shared/lib/utils'
 import { useExpensesQuery, useTripsQuery } from '../data/queries'
+import { usePendingCountsByEntity } from '../data/offlinePending'
+import { expensePendingKey, tripPendingKey } from '../data/offlineService'
 import { useLoadErrorState } from '../../../shared/lib/useLoadErrorState'
 import { useTrashCommands } from '../data/useTrashCommands'
 import { balanceOf } from '../domain/tripBalance'
@@ -63,6 +65,7 @@ export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope
   const loadError = useLoadErrorState([tripsQuery, expensesQuery])
   const trips = tripsQuery.data ?? noTrips
   const expenses = expensesQuery.data ?? noExpenses
+  const pendingCounts = usePendingCountsByEntity()
   const [filter, setFilter] = useState<TripFilter>('all')
   // El detalle expandido vive solo en esta pantalla: parte contraído, no se persiste y cada
   // tarjeta mantiene su estado aunque cambie el filtro o la página.
@@ -173,6 +176,11 @@ export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope
 
   const renderRow = (trip: Trip) => {
     const tripExpenses = expensesByTrip.get(trip.id) ?? noExpenses
+    const pending =
+      (pendingCounts[tripPendingKey(trip.id)] ?? 0) > 0 ||
+      tripExpenses.some(
+        (expense) => (pendingCounts[expensePendingKey(expense.id)] ?? 0) > 0,
+      )
     return (
       <TripRow
         key={trip.id}
@@ -180,6 +188,7 @@ export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope
         expenses={tripExpenses}
         balance={balanceOf(trip, tripExpenses)}
         expanded={expandedTripIds.has(trip.id)}
+        pending={pending}
         onToggle={() => toggleTripExpanded(trip.id)}
         onDelete={() => {
           setDeleteError(null)

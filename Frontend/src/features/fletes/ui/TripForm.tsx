@@ -3,8 +3,20 @@ import { Spinner } from '../../../shared/ui/LoadingSpinner'
 import { formatDecimal, formatMoney, formatWeightInput } from '../../../shared/lib/number'
 import { cn } from '../../../shared/lib/utils'
 import { useTripEditorCommands } from '../data/useTripEditorCommands'
+import { usePendingCountsByEntity } from '../data/offlinePending'
+import {
+  creditPendingKey,
+  expensePendingKey,
+  tripPendingKey,
+} from '../data/offlineService'
 import type { Advance } from '../domain/advance'
-import { isContentfulExpense, type Expense } from '../domain/expense'
+import {
+  invalidOtherExpenseDescriptionIdsOf,
+  isContentfulExpense,
+  otherExpenseDescriptionErrorOf,
+  otherExpenseDescriptionRequiredMessage,
+  type Expense,
+} from '../domain/expense'
 import { isTripLocked } from '../domain/finishedLock'
 import {
   freightValueOfInput,
@@ -37,11 +49,18 @@ import { TripDataFields } from './TripDataFields'
 import { TripExpenses } from './TripExpenses'
 import { TripFuel } from './TripFuel'
 import { TripFinishedIndicator } from './TripFinishedIndicator'
+import { PendingSyncBadge } from './PendingSyncBadge'
 import { TripFormSection } from './TripFormSection'
 import { TripMissingFieldsAlert } from './TripMissingFieldsAlert'
 import { TripProfitBreakdown } from './TripProfitBreakdown'
 import { tripStatusBadgeClass } from './display'
 import { newAdvance, newExpense, newFuelLoad } from './formDrafts'
+import {
+  duplicateFuelGuideMessage,
+  fuelDateErrorMessageOf,
+  fuelGuideErrorMessageOf,
+  fuelLoadValidationOf,
+} from './fuelValidation'
 import { readTrip, type TextField } from './tripFormModel'
 import {
   tripFormSectionContentOf,
@@ -120,6 +139,7 @@ export function TripForm({
   const [freightError, setFreightError] = useState<string | null>(null)
 
   const { saving, finishing, saveTrip, finishTrip, reopenTrip } = useTripEditorCommands()
+  const pendingCounts = usePendingCountsByEntity()
   const [statusConfirm, setStatusConfirm] = useState<'finish' | 'reopen' | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -133,6 +153,7 @@ export function TripForm({
 
   /** Errores de litros por carga: con alguno pendiente no se guarda el flete. */
   const [fuelLitersErrors, setFuelLitersErrors] = useState<Record<string, string>>({})
+  const fuelValidation = fuelLoadValidationOf(fuelLoads)
 
   const reportLitersError = (id: string, message: string | null) => {
     setFuelLitersErrors((previous) => {
@@ -153,6 +174,27 @@ export function TripForm({
    */
   const [expenses, setExpenses] = useState<Expense[]>(() =>
     savedExpenses.length > 0 ? [...savedExpenses] : [newExpense(trip?.id ?? '')],
+  )
+
+  const tripPending =
+    trip !== null && (pendingCounts[tripPendingKey(trip.id)] ?? 0) > 0
+  const pendingExpenseIds = new Set(
+    expenses
+      .filter(
+        (expense) =>
+          (pendingCounts[expensePendingKey(expense.id)] ?? 0) > 0,
+      )
+      .map((expense) => expense.id),
+  )
+  const pendingLoadIds = new Set(
+    trip === null
+      ? []
+      : fuelLoads
+          .filter(
+            (load) =>
+              (pendingCounts[creditPendingKey(trip.id, load.id)] ?? 0) > 0,
+          )
+          .map((load) => load.id),
   )
 
   const [activeStep, setActiveStep] = useState<TripFormStepKey>('data')
@@ -254,10 +296,44 @@ export function TripForm({
     return matchesSaved ? null : actionMessages.finishTripUnsavedPaymentMethod
   }
 
+  const fuelGuideBlockedIds = (): string[] => {
+    const blocked = new Set([
+      ...fuelValidation.fuelGuideInvalidIds,
+      ...fuelValidation.fuelGuideDuplicateIds,
+    ])
+    return fuelLoads.filter((load) => blocked.has(load.id)).map((load) => load.id)
+  }
+
+  const fuelDateBlockMessage = (): string | null => {
+    const id = fuelValidation.fuelDateInvalidIds[0]
+    if (id === undefined) return null
+    const load = fuelLoads.find((candidate) => candidate.id === id)
+    const empty = (load?.fuelDate ?? '').trim() === ''
+    return empty
+      ? 'Falta completar la fecha de carga de las cargas para terminar el flete.'
+      : 'Fecha inválida: la fecha de carga debe ser una fecha real y no futura para terminar el flete.'
+  }
+
+  const fuelGuideBlockMessage = (): string | null => {
+    const id = fuelGuideBlockedIds()[0]
+    if (id === undefined) return null
+    const invalidGuide = fuelValidation.fuelGuideInvalidIds.includes(id)
+    if (!invalidGuide && fuelValidation.fuelGuideDuplicateIds.includes(id)) {
+      return duplicateFuelGuideMessage
+    }
+    const load = fuelLoads.find((candidate) => candidate.id === id)
+    const empty = (load?.fuelGuide ?? '').trim() === ''
+    return empty
+      ? 'Falta completar el número de guía de las cargas para terminar el flete.'
+      : 'Máximo 40 caracteres: revisa el número de guía de las cargas para terminar el flete.'
+  }
+
   const finishBlockMessage = (): string | null =>
     deliveryDateBlockMessage() ??
     freightValueBlockMessage() ??
-    fuelLoadsBlockMessage()
+    fuelLoadsBlockMessage() ??
+    fuelDateBlockMessage() ??
+    fuelGuideBlockMessage()
 
   const finishBlockerTarget = () => {
     const currentLoads = fuelLoads.filter(isContentfulFuelLoad)
@@ -285,25 +361,66 @@ export function TripForm({
         ...missingMethodIds,
         ...unsavedMethodIds.filter((id) => !missingMethodIds.includes(id)),
       ],
+      fuelDateBlockedIds: fuelValidation.fuelDateInvalidIds,
+      fuelGuideBlockedIds: fuelGuideBlockedIds(),
     })
   }
 
-  /** Validación de los campos numéricos del formulario, compartida por guardar y terminar. */
+  /** Validación del formulario, compartida por guardar y terminar. */
   const invalidFormFeedback = () => {
+    const otherDescriptionExpenseIds = invalidOtherExpenseDescriptionIdsOf(
+      expenses.filter(
+        (expense) =>
+          isContentfulExpense(expense) ||
+          savedExpenses.some((saved) => saved.id === expense.id),
+      ),
+    )
     const target = firstInvalidTripFieldOf({
       freightInvalid: freightError !== null,
       weightInvalid: weightError !== null,
       fuelLitersInvalidIds: fuelLoads
         .filter((load) => fuelLitersErrors[load.id] !== undefined)
         .map((load) => load.id),
+      fuelDateInvalidIds: fuelValidation.fuelDateInvalidIds,
+      fuelGuideInvalidIds: fuelValidation.fuelGuideInvalidIds,
+      fuelGuideDuplicateIds: fuelValidation.fuelGuideDuplicateIds,
+      otherDescriptionExpenseIds,
     })
     if (target === null) return null
-    const message =
-      target.elementId === 'freightValue'
-        ? 'Revisa el valor del flete: debe ser un número no negativo.'
-        : target.elementId === 'weight'
-          ? 'Revisa el peso: debe ser un número no negativo.'
-          : 'Revisa los litros de las cargas: deben ser números no negativos.'
+
+    let message: string
+    if (target.elementId === 'freightValue') {
+      message = 'Revisa el valor del flete: debe ser un número no negativo.'
+    } else if (target.elementId === 'weight') {
+      message = 'Revisa el peso: debe ser un número no negativo.'
+    } else if (target.elementId.endsWith('-liters')) {
+      message = 'Revisa los litros de las cargas: deben ser números no negativos.'
+    } else if (target.elementId.endsWith('-fuel-date')) {
+      const load = fuelLoads.find((candidate) => `${candidate.id}-fuel-date` === target.elementId)
+      message = fuelDateErrorMessageOf(load) ?? 'Revisa la fecha de carga.'
+    } else if (target.elementId.endsWith('-fuel-guide')) {
+      const load = fuelLoads.find(
+        (candidate) => `${candidate.id}-fuel-guide` === target.elementId,
+      )
+      const isDuplicate = fuelValidation.fuelGuideDuplicateIds.some(
+        (id) => `${id}-fuel-guide` === target.elementId,
+      )
+      const isInvalidLength = fuelValidation.fuelGuideInvalidIds.some(
+        (id) => `${id}-fuel-guide` === target.elementId,
+      )
+      message =
+        isDuplicate && !isInvalidLength
+          ? duplicateFuelGuideMessage
+          : (fuelGuideErrorMessageOf(load) ?? 'Revisa el número de guía.')
+    } else {
+      const expense = expenses.find(
+        (candidate) => `${candidate.id}-concept` === target.elementId,
+      )
+      message =
+        expense === undefined
+          ? otherExpenseDescriptionRequiredMessage
+          : (otherExpenseDescriptionErrorOf(expense) ?? otherExpenseDescriptionRequiredMessage)
+    }
     return { target, message }
   }
 
@@ -420,6 +537,7 @@ export function TripForm({
           title={sectionTitle}
           icon={icon}
           meta={totalMeta(fuelTotalOf(fuelLoads))}
+          pending={tripPending || pendingLoadIds.size > 0}
         >
           <TripFuel
             savedStartOdometer={trip?.startOdometer ?? null}
@@ -429,6 +547,8 @@ export function TripForm({
             readOnly={readOnly}
             litersErrors={fuelLitersErrors}
             onLitersErrorChange={reportLitersError}
+            fuelErrors={fuelValidation.rowErrors}
+            pendingLoadIds={pendingLoadIds}
           />
         </TripFormSection>
       )
@@ -440,12 +560,14 @@ export function TripForm({
           title={sectionTitle}
           icon={icon}
           meta={totalMeta(expenseTotalOf(expenses))}
+          pending={tripPending || pendingExpenseIds.size > 0}
         >
           <TripExpenses
             expenses={expenses}
             onChange={setExpenses}
             tripId={trip?.id ?? ''}
             tripDate={deliveryDate}
+            pendingExpenseIds={pendingExpenseIds}
             readOnly={readOnly}
           />
         </TripFormSection>
@@ -472,6 +594,7 @@ export function TripForm({
     <section aria-label={title}>
       <form
         ref={formRef}
+        noValidate
         className="flex flex-col gap-4 lg:gap-6"
         aria-busy={saving || undefined}
         onSubmit={async (event) => {
@@ -522,6 +645,7 @@ export function TripForm({
                   {tripStatusLabels[status]}
                 </span>
                 {trip !== null && <TripFinishedIndicator finished={trip.finished} />}
+                {tripPending && <PendingSyncBadge />}
               </div>
             </div>
           </div>
@@ -572,6 +696,7 @@ export function TripForm({
                 return (
                   <TripFormSection
                     title="Datos del flete"
+                    pending={tripPending}
                     meta={
                       stepLabel === 'Completado' ? (
                         <span className="text-xs font-medium text-blue-700">{stepLabel}</span>

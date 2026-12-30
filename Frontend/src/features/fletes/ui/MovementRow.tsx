@@ -7,6 +7,7 @@ import { isExpenseLockedByFinishedTrip } from '../domain/finishedLock'
 import { fuelPaymentMethodLabels, missingFuelPaymentMethodLabel } from '../domain/fuelLoad'
 import type { Movement } from '../domain/movements'
 import type { Trip } from '../domain/trip'
+import { PendingSyncBadge } from './PendingSyncBadge'
 
 /** Icono PrimeIcons por categoría de gasto y para las cargas de combustible. */
 const categoryIconClass: Record<ExpenseCategoryValue, string> = {
@@ -14,6 +15,7 @@ const categoryIconClass: Record<ExpenseCategoryValue, string> = {
   toll: 'pi pi-ticket',
   parts: 'pi pi-wrench',
   food: 'pi pi-shopping-bag',
+  fares: 'pi pi-car',
   other: 'pi pi-receipt',
 }
 
@@ -23,10 +25,12 @@ const rowClass =
 function MovementContent({
   movement,
   locked,
+  pending,
   isDesktop,
 }: {
   movement: Movement
   locked: boolean
+  pending: boolean
   isDesktop: boolean
 }) {
   const dateText =
@@ -80,6 +84,7 @@ function MovementContent({
               {meta}
             </span>
           )}
+          {pending && <PendingSyncBadge className="mt-1 self-start" />}
         </span>
       </span>
       <span
@@ -102,6 +107,8 @@ type Props = {
   onOpenExpense: (expenseId: string) => void
   /** Los fletes guardados, para saber si el gasto pertenece a uno terminado. */
   trips: readonly Trip[]
+  /** Si el gasto tiene cambios locales pendientes de sincronizar. */
+  pending: boolean
   /** Si la pantalla está en escritorio; lo resuelve la lista una vez para todas las filas. */
   isDesktop: boolean
 }
@@ -114,12 +121,23 @@ type Props = {
  * litros y método de pago cuando corresponde, y «Por revisar» si el gasto está marcado. Un gasto
  * de un flete terminado usa la regla de dominio para mostrarse como solo lectura.
  */
-export function MovementRow({ movement, onOpenExpense, trips, isDesktop }: Props) {
+export function MovementRow({
+  movement,
+  onOpenExpense,
+  trips,
+  pending,
+  isDesktop,
+}: Props) {
   if (movement.kind === 'fuel') {
     return (
       <li>
         <Link to={`/fletes/${movement.tripId}/editar`} className={rowClass}>
-          <MovementContent movement={movement} locked={false} isDesktop={isDesktop} />
+          <MovementContent
+            movement={movement}
+            locked={false}
+            pending={false}
+            isDesktop={isDesktop}
+          />
         </Link>
       </li>
     )
@@ -133,7 +151,12 @@ export function MovementRow({ movement, onOpenExpense, trips, isDesktop }: Props
         className={rowClass}
         onClick={() => onOpenExpense(movement.expenseId)}
       >
-        <MovementContent movement={movement} locked={locked} isDesktop={isDesktop} />
+        <MovementContent
+          movement={movement}
+          locked={locked}
+          pending={pending}
+          isDesktop={isDesktop}
+        />
       </button>
     </li>
   )
