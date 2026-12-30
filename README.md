@@ -1,6 +1,6 @@
 # GestionaTuRuta
 
-Aplicación web mobile-first para camioneros independientes en Chile: registra cada flete, sus gastos, combustible y abonos, y muestra cuánto deja realmente el viaje y el mes.
+Aplicación web mobile-first para camioneros independientes en Chile: registra cada flete, sus gastos, combustible (incluido el comprado a crédito) y abonos, y muestra cuánto deja realmente el viaje y el mes.
 
 **Demo en línea:** https://gestionaturuta.duckdns.org/login
 
@@ -22,10 +22,12 @@ GestionaTuRuta reúne todo por viaje y lo convierte en saldos, totales y utilida
 ## Qué incluye
 
 - Registro progresivo de fletes: se pueden guardar incompletos, retomar después y cerrar como terminados.
-- Gastos por categoría, resumen mensual y paginación de movimientos.
-- Combustible con litros y odómetro para calcular rendimiento.
+- Gastos por categoría (Peajes, Repuestos, Alimentación, Pasajes y Otros con descripción obligatoria), búsqueda, filtros combinables, resumen mensual y paginación de movimientos.
+- Combustible con litros, odómetro, fecha de carga y número de guía único por flete para calcular rendimiento, con método de pago Efectivo, Shell (crédito) o Copec (crédito).
+- Créditos Shell y Copec en `/creditos`: total general, pendientes y pagados, filtros por estado, búsqueda, paginación y confirmación de pago reversible. Las cargas a crédito se excluyen de Mis gastos, saldos, resumen mensual, gráficos de gastos y papelera; sí se incluyen en Utilidad.
 - Abonos y saldo por flete.
 - Utilidad mensual con gastos reales, comisión, rampla, utilidad y gráfico de distribución.
+- Uso sin conexión: caché local por cuenta, cola de cambios pendientes, resolución de conflictos, reintento de sincronización y protección del cierre de sesión con cambios pendientes.
 - Papelera con restauración y eliminación diferida de 30 días.
 - Cuentas con correo y contraseña, recuperación de acceso y datos separados por usuario.
 - Administración de cuentas para el rol administrador, sin acceso a la flota de otros usuarios.

@@ -23,6 +23,10 @@ La identidad visible es el `username` de la sesión autenticada: Inicio saluda �
 | Foco de campo nativo | `focus:border-blue-600`, `focus:ring-2`, `focus:ring-blue-100` | `<select>` nativo |
 | Badge «En borrador» | `bg-gray-200 text-gray-700` | Badge de estado en tarjetas y formulario |
 | Badge «Completado» | `bg-gray-100 text-gray-600` | Badge de estado en tarjetas y formulario |
+| Crédito pendiente / pagado | `bg-amber-50 text-amber-700` / `bg-green-50 text-green-700` | Estado en tarjetas de Créditos |
+| «Pendiente de sincronizar» | `border-amber-200 bg-amber-50 text-amber-800` | Cambios locales aún no sincronizados |
+| Barra sin conexión / servidor | `border-amber-200 bg-amber-50 text-amber-900` / `border-red-200 bg-red-50 text-red-900` | Aviso global de conexión |
+| Barra pendiente / sincronizando | `border-blue-200 bg-blue-50 text-blue-900` | Cola local y sincronización en curso |
 | «Por revisar» | `text-amber-700` | Metadato e icono de un movimiento marcado para revisión |
 | Peligro | `severity="danger"` de PrimeReact; `text-red-600` | Eliminar y saldo negativo |
 | Bloque anidado | `bg-gray-50` | `Carga`, `Abono` y `Gasto` dentro de una tarjeta |
@@ -65,7 +69,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 ### Escritorio (`lg`, 1024 px y más)
 
-- `TopBar` visible: marca «GestionaTuRuta» y `<nav aria-label="Navegación principal">` con los destinos generales (`Menú inicio`, `Ver mis fletes`, `Ver mis gastos`, `Utilidad`, más `Usuarios` solo para administradores); no muestra identidad ni patente. Cada destino antepone su icono PrimeIcons (`pi-home`, `pi-truck`, `pi-receipt`, `pi-chart-line`, `pi-users`) con `aria-hidden="true"`, por lo que el nombre accesible sigue siendo solo el texto del enlace. «Nuevo flete» no vive en la navegación: se abre desde la tarjeta de acción de Inicio.
+- `TopBar` visible: marca «GestionaTuRuta» y `<nav aria-label="Navegación principal">` con los destinos generales (`Menú inicio`, `Ver mis fletes`, `Ver mis gastos`, `Créditos`, `Utilidad`, más `Usuarios` solo para administradores); no muestra identidad ni patente. Cada destino antepone su icono PrimeIcons (`pi-home`, `pi-truck`, `pi-receipt`, `pi-credit-card`, `pi-chart-line`, `pi-users`) con `aria-hidden="true"`, por lo que el nombre accesible sigue siendo solo el texto del enlace. «Nuevo flete» no vive en la navegación: se abre desde la tarjeta de acción de Inicio.
 - «Cerrar sesión» vive únicamente en el encabezado de Inicio (botón compacto en móvil y botón con texto en escritorio) y pide confirmación antes de cerrar.
 - El destino activo usa `NavLink` con `aria-current="page"` y se pinta con `bg-blue-50 text-blue-700`.
 - No hay rail lateral ni barra inferior fija.
@@ -76,7 +80,8 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 ### Móvil (menos de `lg`)
 
 - No hay navegación global fija; cada pantalla muestra su encabezado blanco con borde inferior y, cuando corresponde, enlace de volver de 48 px.
-- Mis fletes y Mis gastos muestran cabecera fija con volver, título, contador/período y chips de filtro; Mis fletes conserva la Papelera y ya no muestra pestañas locales `Nuevo flete`/`Ver mis fletes` ni el CTA «Nuevo flete» del encabezado.
+- Mis fletes y Mis gastos muestran cabecera fija con volver, título y contador/período; Mis fletes conserva sus chips de filtro y la Papelera y ya no muestra pestañas locales `Nuevo flete`/`Ver mis fletes` ni el CTA «Nuevo flete» del encabezado. Mis gastos ubica sus filtros combinables en el contenido y su acción principal fija al pie.
+- Inicio móvil muestra la tarjeta de acceso `Créditos` hacia `/creditos`, además de `Nuevo flete`, `Ver mis fletes`, `Ver mis gastos` y `Utilidad`; la barra superior de escritorio incluye el mismo destino.
 - Mis gastos tiene una acción principal fija al pie (`Anotar gasto en flete`); Nuevo/Editar flete tiene las acciones fijas al pie (Guardar avance y terminar/reabrir). Mis fletes no tiene pie fijo.
 - El contenido de cada pantalla usa `px-4` y `py-4`/`py-6`; el editor del flete muestra el slider horizontal por pasos con riel desplazable en móvil y el panel activo debajo, con las acciones de guardado y término fijas al pie.
 
@@ -94,17 +99,20 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - Controles nativos cuando corresponde: `<input type="date">`, `<input type="time">`, `<textarea>` y `<select>` con clases estándar de Tailwind y foco `focus:border-blue-600 focus:ring-2 focus:ring-blue-100`.
 - Cada campo conserva `<label htmlFor>`; los grupos dinámicos usan `<fieldset>` y `<legend>` con nombres `Carga N`, `Abono N` y `Gasto N`.
 - Las filas condensadas de escritorio llevan `aria-label` en sus campos (`Categoría del gasto`, `Monto del gasto`, `Concepto del abono`, `Monto recibido`) y en el botón de eliminar (`Eliminar gasto N`, `Eliminar abono N`).
+- Cada carga de combustible incluye `Fecha de carga` (fecha real no futura), `Número de guía` (texto obligatorio de 1 a 40 caracteres, único dentro del flete) y `Método de pago` (`Falta especificar`, `Efectivo`, `Shell (crédito)` o `Copec (crédito)`). Los errores de fila usan `Fecha inválida`, `Máximo 40 caracteres` y `Guía duplicada`; guardar o terminar se bloquea con alertas que nombran la fecha, la guía o la guía duplicada.
+- En gastos «Otros» aparece `Descripción del gasto Otros`, obligatoria y recortada, con máximo 120 caracteres y ayuda `De 1 a 120 caracteres.`; si está vacía al guardar se muestra `Completa la descripción del gasto Otros` y el campo queda `aria-invalid`. Los históricos vacíos se muestran como `Sin descripción`.
 
 ### Badges de estado
 
 - Badge redondeado `rounded-full px-2 py-0.5 text-xs font-medium` con el estado unificado: `En borrador` (`bg-gray-200 text-gray-700`), `En ruta` (`bg-blue-50 text-blue-700`) y `Completado` (`bg-gray-100 text-gray-600`) solo cuando `finished=true` (aunque falten datos). Con `finished=false`, faltar origen, destino o producto da `En borrador` y tenerlos da `En ruta`; la llegada no completa un flete abierto.
 - Aparece en las tarjetas de Mis fletes y Fletes terminados y en el encabezado de Nuevo/Editar flete; cada fila muestra además el indicador rojo `Sin terminar` o verde `Terminado`.
+- Los créditos usan el badge de estado `Pendiente` (`bg-amber-50 text-amber-700`) o `Pagado` (`bg-green-50 text-green-700`); los registros con cambios locales muestran `Pendiente de sincronizar` (`border-amber-200 bg-amber-50 text-amber-800`).
 
 ### Chips de filtro
 
-- Grupo `role="group"` con `aria-label` (`Filtrar fletes` o `Filtrar gastos`), chips `rounded-full px-3 text-xs font-medium` con `aria-pressed`.
+- Grupo `role="group"` con `aria-label` (`Filtrar fletes`, `Filtrar gastos` o `Filtrar créditos por estado`), chips `rounded-full px-3 text-xs font-medium` con `aria-pressed`.
 - Chip activo: `bg-blue-600 text-white`. Chip inactivo: `border border-gray-300 bg-white text-gray-600 hover:bg-gray-50`. En móvil miden `min-h-12`.
-- Mis fletes filtra los pendientes por estado (`Todos`, `En borrador`, `En ruta`); «Completados» ya no es un chip: los fletes terminados viven en `Fletes terminados` (`/fletes/terminados`), accesible con el botón `Ver fletes terminados` desde `/fletes`, y esa pantalla no muestra chips de filtro. Mis gastos filtra la lista unificada por categoría estática (`Todos`, `Peajes`, `Repuestos`, `Alimentación`, `Otros`).
+- Mis fletes filtra los pendientes por estado (`Todos`, `En borrador`, `En ruta`); «Completados» ya no es un chip: los fletes terminados viven en `Fletes terminados` (`/fletes/terminados`), accesible con el botón `Ver fletes terminados` desde `/fletes`, y esa pantalla no muestra chips de filtro. Mis gastos usa un panel de filtros combinables con `Desde`, `Hasta`, búsqueda `Categoría` (incluye `Combustible`, `Peajes`, `Repuestos`, `Alimentación`, `Pasajes`, `Otros` y la descripción de Otros) y selector `Método de pago` (`Todos los métodos`, `Efectivo`, `Falta especificar`; sin Shell/Copec). Créditos filtra por `Todos`, `Pendiente` y `Pagado`.
 
 ### Tarjetas y secciones
 
@@ -125,7 +133,7 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - El grupo de controles usa `role="group"` con `aria-label="Secciones del flete"`. Los botones de paso miden al menos 48 px de alto (`min-h-12`) y la pista se desplaza horizontalmente en móvil (`overflow-x-auto`); en escritorio los cuatro pasos quedan en una fila.
 - El paso activo se resalta con `border-blue-600 bg-blue-600 font-semibold text-white` y su número con `bg-blue-700 text-white`; el inactivo conserva fondo blanco, borde gris y texto oscuro. El foco visible usa `focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2`, distinto de la selección.
 - Se navega con clics, flechas izquierda/derecha (con vuelta circular), `Home` y `End`; los paneles se deslizan horizontalmente con `transition-transform` y cada panel inactivo permanece montado pero con `inert`, `aria-hidden="true"`, `invisible` y altura cero para que no sea alcanzable por teclado y no se pierdan inputs no controlados ni borradores.
-- Cada panel activo es `role="region"` con `aria-labelledby` al botón de su paso. Si la validación falla, el editor cambia al paso del primer campo inválido (`Datos del flete` para valor del flete o peso, `Combustible y odómetro` para litros o método de pago) y enfoca el control correspondiente; un bloqueo de término también mueve al paso responsable.
+- Cada panel activo es `role="region"` con `aria-labelledby` al botón de su paso. Si la validación falla, el editor cambia al paso del primer campo inválido (`Datos del flete` para valor del flete o peso, `Combustible y odómetro` para litros, método de pago, fecha o guía de carga, y `Gastos del flete` para la descripción de Otros) y enfoca el control correspondiente; un bloqueo de término también mueve al paso responsable.
 - Las acciones `Guardar avance`, `Terminar flete` y `Reabrir flete` viven fuera de los paneles: en la cabecera de escritorio y en el pie fijo móvil. Un flete terminado mantiene los cuatro pasos navegables con todos sus campos bloqueados. El volver del editor está disponible también en escritorio.
 - El rótulo de avance de Datos del flete muestra `Completado` cuando las tres secciones de registros tienen contenido; mientras tanto el indicador global del slider sigue mostrando `Paso N de 4`.
 
@@ -141,9 +149,21 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 - La fecha propia guardada se conserva; la vacía sigue guardándose como `''` para que la fila siga acompañando al viaje si cambia su fecha.
 - La edición de fecha propia de un gasto queda en el modal general de Mis gastos, donde el campo sí es editable.
 
+### Créditos
+
+- `CreditsScreen` (`/creditos`) es una sección `aria-label="Créditos"` con resumen en `<section aria-label="Resumen de créditos">` (`<dl>` con `Total general`, `Pendiente` y `Pagado`, montos con `formatMoney`), filtros por estado, búsqueda `Buscar por guía o flete`, lista de `article` paginada de a 4 con `Paginación de créditos` y estado vacío `No hay créditos que coincidan con el filtro.`.
+- Cada tarjeta muestra estado, ruta, `Guía del flete`, fecha/hora `Pagado el` cuando corresponde, `Fecha de carga`, `Número de guía`, `Método de pago`, `Monto (CLP)`, enlace `Editar flete` y acción `Marcar pagado`/`Volver a pendiente`; una fecha o guía histórica faltante se muestra como `Falta completar`. Las acciones piden confirmación con títulos `¿Marcar este crédito como pagado?` y `¿Volver a pendiente?`.
+- La pantalla incluye créditos de fletes activos, incluso terminados, y excluye efectivo y fletes en papelera. Es la única vista de listado que muestra cargas Shell/Copec; Mis gastos, saldos, resumen mensual, gráficos de gastos, tarjetas de flete y papelera las excluyen, mientras Utilidad las incluye en sus gastos reales.
+
+### Sin conexión y sincronización
+
+- `OfflineStatusBanner` es una región `role="status"` con `aria-live="polite"` sobre el contenido: ámbar `Sin conexión a internet` y rojo `Problemas con el servidor de la app`, más estados azules de cambios pendientes o sincronización. Ofrece `Reintentar` y `Sincronizar ahora` según el caso, y el conteo `N cambio(s) pendiente(s) de sincronizar`.
+- `OfflineConflictDialog` muestra un conflicto con contador, operación, `Tu cambio local`, `Estado en el servidor`, diferencias y acciones `Reintentar`, `Descartar local` y `Recargar servidor` (además de `Decidir después`); mientras haya conflictos, la cola queda en pausa y el aviso permanece accesible desde la barra.
+- `LogoutPendingDialog` (`¿Cerrar sesión?`) bloquea el cierre con cambios pendientes y ofrece `Cancelar` y `Sincronizar ahora`; nunca descarta la cola local.
+
 ### Utilidad · Resumen del mes y gráfico de torta
 
-- `UtilityScreen` prioriza «Resumen del mes» al inicio, con selector de mes integrado, cinco totales y el detalle por flete debajo. Se conservan las fórmulas y los casos pendientes y sin fecha.
+- `UtilityScreen` prioriza «Resumen del mes» al inicio, con selector de mes integrado, cinco totales y el detalle por flete debajo. Se conservan las fórmulas y los casos pendientes y sin fecha. Utilidad es la única vista que suma las cargas a crédito Shell/Copec en los gastos reales; el resto de resúmenes, saldos y movimientos las excluye.
 - `UtilityPieChart` reparte el valor de fletes entre rampla, comisión, gastos reales y utilidad; el bruto no es otra porción. Paleta de categorías nativa de Tailwind: azul (`blue-600`), ámbar (`amber-500`), violeta (`violet-600`) y verde (`emerald-600`), con etiquetas y montos legibles sin depender del color.
 - SVG propio, sin dependencias nuevas. Pasar el mouse, enfocar o tocar una porción o su leyenda actualiza el monto y porcentaje; la leyenda ofrece botones de 48 px y acceso con teclado. La distribución completa tiene descripción para lectores de pantalla. Las porciones no dibujan recuadro de foco exterior (`outline-none`): el foco por teclado sigue visible en la porción activa con su borde oscuro (`stroke-gray-900`).
 - Cada porción muestra su porcentaje con `formatDecimal` en una capa superpuesta `aria-hidden` con `pointer-events: none`: texto de peso normal (`font-weight 400`), sin halo ni contorno, de 11 unidades SVG. La porción seleccionada siempre usa porcentaje blanco (`fill-white`) y un tono activo al 100%: `blue-600` y `violet-600` se mantienen; comisión y utilidad se oscurecen a `amber-700` y `emerald-700` para conservar contraste >= 4.5. Las porciones inactivas mantienen su tono base al 80% sobre la tarjeta blanca y porcentaje oscuro (`fill-gray-900`, salvo violeta inactiva con `fill-gray-950`); las etiquetas externas siempre son `fill-gray-900` sobre blanco. Las porciones de al menos 8% lo llevan dentro a radio medio (58 sobre 88); las más angostas lo llevan afuera con una línea guía (`stroke-gray-700`) anclada dentro de la porción, separadas verticalmente por lado y dentro de un viewBox con margen (`250 × 210`) que evita recortes en 390 y 320 sin encoger la torta.
@@ -153,26 +173,26 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 - `MonthlySummaryCard` es un `<aside aria-label="Resumen mensual">` con `rounded-md border border-gray-200 bg-white p-4 lg:p-6`.
 - Muestra el total gastado del mes calendario actual (`text-3xl font-bold tracking-tight tabular-nums lg:text-4xl`), los abonos recibidos en `text-blue-700`, y las filas de combustible (litros y monto) y peajes/otros gastos con montos `font-mono`.
-- Los valores salen de `monthlySummaryOf`; la tarjeta solo formatea con es-CL y los rótulos aprobados.
+- Los valores salen de `monthlySummaryOf`, que excluye las cargas a crédito Shell/Copec; la tarjeta solo formatea con es-CL y los rótulos aprobados.
 
 ### Lista unificada «Movimientos registrados»
 
 - `MovementList` es un contenedor `rounded-md border border-gray-200 bg-white` con `<ul className="divide-y divide-gray-100">`; cada `MovementRow` es un `<li>` con un único control activo: enlace al flete para una carga de combustible y botón para editar un gasto. Muestra 6 movimientos por página en escritorio (4 en móvil) con PrimeReact `Paginator` (etiquetas es-CL, 48 px) cuando hay más de una página; las filas adicionales aprovechan el alto libre de la columna sin superar el resumen y sin generar scroll extra. El total y el resumen siguen usando todos los movimientos filtrados, el filtro vuelve a la página 1, borrar la última fila ajusta a la página válida y cambiar de página vuelve arriba.
-- La fila (`min-h-16`, `hover:bg-gray-50`) muestra icono PrimeIcons por categoría (`pi-bolt` combustible, `pi-ticket` peajes, `pi-receipt` otros gastos), título, metadato con fecha (`DD-MM` móvil, `DD-MM-YYYY` escritorio), ruta, litros cuando corresponde y `Por revisar`, y el monto o `Por completar`.
+- La fila (`min-h-16`, `hover:bg-gray-50`) muestra icono PrimeIcons por categoría (`pi-bolt` combustible, `pi-ticket` peajes, `pi-wrench` repuestos, `pi-shopping-bag` alimentación, `pi-car` pasajes, `pi-receipt` otros), título (la categoría o la descripción en Otros, con `Sin descripción` en históricos vacíos), metadato con fecha (`DD-MM` móvil, `DD-MM-YYYY` escritorio), ruta, litros y método de pago cuando corresponde, `Por revisar`, y el monto o `Por completar`. Las cargas de crédito Shell/Copec se excluyen de esta lista.
 - Los colores de revisión usan `text-amber-700` nativo; el resto, `text-blue-600`/`text-gray-500`/`text-gray-900`.
 
 ### Modal «Anotar gasto en flete» y ConfirmDialog
 
-- `ExpenseDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `draggable={false}`, `resizable={false}` y `className="w-11/12 max-w-lg"`. Se usa para alta y edición; incluye selector `Flete` con `Sin flete`, fecha, categoría estática (`Peajes`, `Repuestos`, `Alimentación`, `Otros`), monto y `Por revisar`, y acciones `Cancelar`/`Guardar gasto`/`Guardar cambios` y `Eliminar gasto` al editar, con `min-h-12`. El texto libre de concepto ya no se edita ni se muestra; se preserva como dato legado.
+- `ExpenseDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `draggable={false}`, `resizable={false}` y `className="w-11/12 max-w-lg"`. Se usa para alta y edición; incluye selector `Flete` con `Sin flete`, fecha, categoría estática (`Peajes`, `Repuestos`, `Alimentación`, `Pasajes`, `Otros`), monto y `Por revisar`, y acciones `Cancelar`/`Guardar gasto`/`Guardar cambios` y `Eliminar gasto` al editar, con `min-h-12`. Al elegir `Otros` aparece `Descripción del gasto Otros` (obligatoria, 1 a 120 caracteres); el `concept` legado de otras categorías se conserva sin editarse.
 - `ConfirmDialog` es un `Dialog` modal de PrimeReact con `dismissableMask`, `closeOnEscape`, `closable`, `showCloseIcon={false}`, `draggable={false}` y `resizable={false}`. El pie usa `Button` secundario outlined para «Cancelar» y `Button severity="danger"` para confirmar; ambos `min-h-12`.
-- El título de confirmación de un gasto en Mis gastos nombra el movimiento visible por su concepto (o su fecha efectiva si no tiene concepto); en el editor de un flete usa la posición visible del grupo (`¿Eliminar Gasto N?`, `¿Eliminar Abono N?`, `¿Eliminar Carga N?`).
+- El título de confirmación de un gasto en Mis gastos usa la etiqueta visible de su categoría (`¿Eliminar gasto «Categoría»?`); en el editor de un flete usa la posición visible del grupo (`¿Eliminar Gasto N?`, `¿Eliminar Abono N?`, `¿Eliminar Carga N?`). Los créditos confirman con `¿Marcar este crédito como pagado?` o `¿Volver a pendiente?`.
 
 ## Accesibilidad
 
 - Landmarks y nombres: `nav` «Navegación principal», encabezados `h1` por pantalla, listas etiquetadas y `fieldset`/`legend` por fila.
 - Los enlaces de abrir flete conservan el nombre accesible `Abrir flete <recorrido>`; los accesos de Inicio usan `aria-labelledby`/`aria-describedby`.
 - En «Mis fletes» el encabezado nativo del `Accordion` («Detalles del flete») conserva el foco visible y responde a Enter y Espacio; las tarjetas parten contraídas, el clic en zonas no interactivas alterna su detalle y los controles internos (enlaces, «Eliminar») mantienen su acción independiente.
-- `ConfirmDialog` cubre Cancelar, Escape y clic en el fondo sin borrar; solo la confirmación explícita elimina.
+- `ConfirmDialog` cubre Cancelar, Escape y clic en el fondo sin borrar; solo la confirmación explícita elimina. Los filtros de estado de Créditos usan `aria-pressed`; la barra de conexión es `role="status"` con `aria-live="polite"` y los diálogos de conflicto y cierre de sesión conservan foco, Escape y acciones de 48 px en móvil.
 - El saldo negativo conserva el signo antes de `$` y el color `text-red-600`; los positivos y el cero son neutros.
 - Se respeta `prefers-reduced-motion` con la regla base de `index.css`.
 - El slider de pasos del editor expone el indicador `role="status"`, grupo de pasos con `aria-label`, asociación con `aria-controls`/`aria-labelledby`, `aria-current="step"`, roving tabindex y navegación por flechas, `Home` y `End`; los paneles inactivos quedan `inert` y `aria-hidden`.
@@ -180,4 +200,4 @@ Se usa la escala por defecto de Tailwind, sin valores arbitrarios:
 
 ## Historia
 
-La migración anterior a tokens MD3 personalizados, rail lateral y barra inferior fue reemplazada por esta base nativa de Tailwind CSS y PrimeReact. La paridad con los diseños Penpot/Stitch se completó en las fases T1–T6 de `odd/tasks/penpot-parity.md`, y T7 actualizó esta documentación y cerró los avisos de revisión. Los artboards históricos de `design/trucker-notebook/` quedan como referencia de las historias funcionales; la referencia visual vigente son los tableros de Penpot de Stitch adaptados a esta paleta.
+La migración anterior a tokens MD3 personalizados, rail lateral y barra inferior fue reemplazada por esta base nativa de Tailwind CSS y PrimeReact. La paridad con los diseños Penpot/Stitch se completó en las fases T1–T6 de `odd/tasks/penpot-parity.md`, y T7 actualizó esta documentación y cerró los avisos de revisión. Los artboards históricos de `design/trucker-notebook/` quedan como referencia de las historias funcionales; la referencia visual vigente son los tableros de Penpot de Stitch adaptados a esta paleta. Las historias posteriores incorporaron la pantalla Créditos, la categoría Pasajes, la descripción obligatoria de Otros, la fecha/guía de cargas y los componentes de conexión y sincronización descritos aquí.
