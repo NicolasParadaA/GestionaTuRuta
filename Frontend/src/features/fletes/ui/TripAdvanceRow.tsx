@@ -5,13 +5,13 @@ import { formatDecimal, parseDecimal } from '../../../shared/lib/number'
 import {
   advanceCategories,
   advanceCategoryErrorOf,
+  advanceCategoryLabels,
   advanceCategoryPlaceholder,
   normalizeAdvanceCategory,
   otherAdvanceDescriptionErrorOf,
   otherAdvanceDescriptionMaxLength,
   type Advance,
 } from '../domain/advance'
-import { expenseCategoryLabels } from '../domain/expenseCategories'
 import { expenseSelectClass } from './ExpenseFields'
 
 const condensedSelectClass =
@@ -101,7 +101,7 @@ export function TripAdvanceRow({
               </option>
               {advanceCategories.map((category) => (
                 <option key={category} value={category}>
-                  {expenseCategoryLabels[category]}
+                  {advanceCategoryLabels[category]}
                 </option>
               ))}
             </select>
@@ -205,7 +205,7 @@ export function TripAdvanceRow({
               </option>
               {advanceCategories.map((category) => (
                 <option key={category} value={category}>
-                  {expenseCategoryLabels[category]}
+                  {advanceCategoryLabels[category]}
                 </option>
               ))}
             </select>

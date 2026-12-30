@@ -533,8 +533,8 @@ test('acepta un abono con concepto de 120 caracteres', () => {
   assert.equal(parsed.advances[0]?.concept, concept)
 })
 
-test('acepta las categorías del catálogo de abonos en alta y actualización', () => {
-  for (const category of ['toll', 'parts', 'food', 'fares', 'other']) {
+test('acepta las categorías del catálogo de abonos, incluida fuel, en alta y actualización', () => {
+  for (const category of ['toll', 'parts', 'food', 'fares', 'fuel', 'other']) {
     const concept = category === 'other' ? 'Estacionamiento' : undefined
     const advance = {
       id: `abono-${category}`,
@@ -588,7 +588,7 @@ test('other exige concepto recortado de 1 a 120 y las demás categorías lo admi
   }
 })
 
-test('rechaza categorías inválidas, fuel y abonos con contenido sin categoría', () => {
+test('rechaza categorías inválidas y abonos con contenido sin categoría', () => {
   const validAdvance = {
     id: 'abono-1',
     date: '2026-03-14',
@@ -597,7 +597,7 @@ test('rechaza categorías inválidas, fuel y abonos con contenido sin categoría
     amount: 45000,
   }
 
-  for (const category of ['fuel', 'Peaje', 'toll ', '', 1, true]) {
+  for (const category of ['Peaje', 'toll ', '', 'fuel-cash', 1, true]) {
     assertRejected({ ...EMPTY_TRIP, advances: [{ ...validAdvance, category }] })
     assertRejected({
       ...EMPTY_TRIP,
@@ -792,7 +792,7 @@ test('la entrada de actualización acepta advances opcional y lo valida', () => 
   assert.equal(
     tripUpdateInputSchema.safeParse({
       ...withoutId,
-      advances: [{ id: 'abono-1', date: '2026-03-14', category: 'fuel', concept: 'Peaje', amount: null }],
+      advances: [{ id: 'abono-1', date: '2026-03-14', category: 'fuel-cash', concept: 'Peaje', amount: null }],
     }).success,
     false,
   )

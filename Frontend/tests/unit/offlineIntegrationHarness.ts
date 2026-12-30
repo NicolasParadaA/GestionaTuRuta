@@ -127,6 +127,7 @@ const parseTrip = (value: unknown): Trip | null => {
               advance['category'] === 'parts' ||
               advance['category'] === 'food' ||
               advance['category'] === 'fares' ||
+              advance['category'] === 'fuel' ||
               advance['category'] === 'other'
                 ? (advance['category'] as NonNullable<Trip['advances'][number]['category']>)
                 : null,

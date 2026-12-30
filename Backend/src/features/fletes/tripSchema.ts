@@ -97,8 +97,8 @@ export const fuelLoads = pgTable(
  * Cada fila pertenece a un único flete (se borra en cascada con él) y su `id`
  * es el identificador del cliente, único dentro del viaje: por eso la clave
  * primaria es la pareja (`trip_id`, `id`). El monto admite `null` mientras
- * falte. `category` usa el catálogo de gastos (sin `fuel`) y admite `NULL`
- * histórico para no reescribir abonos anteriores. `concept` conserva la
+ * falte. `category` usa el catálogo de abonos (incluye `fuel`, «Combustible
+ * (efectivo)») y admite `NULL` histórico para no reescribir abonos anteriores. `concept` conserva la
  * descripción de «Otros» o el texto legado.
  */
 export const advances = pgTable(

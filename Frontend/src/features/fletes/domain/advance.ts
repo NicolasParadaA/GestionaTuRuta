@@ -1,4 +1,4 @@
-import { expenseCategories, isExpenseCategory, type ExpenseCategory } from './expense'
+import { expenseCategoryLabels } from './expenseCategories'
 
 /**
  * An advance («abono») the company makes for one trip: money handed over to cover that trip's
@@ -23,14 +23,38 @@ export type Advance = {
   /** Pesos recibidos, or `null` while the amount has not been written down. */
   amount: number | null
   /**
-   * Categoría del abono (mismo catálogo que gastos), o `null` en borradores e históricos sin
-   * categoría. La UI muestra el placeholder deshabilitado cuando es `null`.
+   * Categoría del abono, o `null` en borradores e históricos sin categoría. La UI muestra el
+   * placeholder deshabilitado cuando es `null`.
    */
-  category: ExpenseCategory | null
+  category: AdvanceCategory | null
 }
 
-/** Las mismas categorías del catálogo de gastos, en el mismo orden. */
-export const advanceCategories: readonly ExpenseCategory[] = expenseCategories
+/** Categoría de abono «Combustible (efectivo)», además del catálogo de gastos. */
+export type AdvanceCategory = 'toll' | 'parts' | 'food' | 'fares' | 'fuel' | 'other'
+
+/** Las categorías de abono en el orden en que se ofrecen. */
+export const advanceCategories: readonly AdvanceCategory[] = [
+  'toll',
+  'parts',
+  'food',
+  'fares',
+  'fuel',
+  'other',
+]
+
+/** Etiquetas visibles de las categorías de abono; `fuel` aclara que es combustible en efectivo. */
+export const advanceCategoryLabels: Record<AdvanceCategory, string> = {
+  ...expenseCategoryLabels,
+  fuel: 'Combustible (efectivo)',
+}
+
+/** Si el valor pertenece al catálogo de categorías de abono. */
+export function isAdvanceCategory(value: unknown): value is AdvanceCategory {
+  return (
+    typeof value === 'string' &&
+    (advanceCategories as readonly string[]).includes(value)
+  )
+}
 
 /** Texto visible de la opción deshabilitada y preseleccionada de un abono nuevo. */
 export const advanceCategoryPlaceholder = 'Selecciona una categoría'
@@ -50,15 +74,15 @@ export const otherAdvanceDescriptionTooLongMessage =
   'La descripción del abono Otros no puede superar los 120 caracteres.'
 
 /** Lee una categoría de abono guardada o escrita a mano; fuera del catálogo queda `null`. */
-export function normalizeAdvanceCategory(value: unknown): ExpenseCategory | null {
-  return isExpenseCategory(value) ? value : null
+export function normalizeAdvanceCategory(value: unknown): AdvanceCategory | null {
+  return isAdvanceCategory(value) ? value : null
 }
 
-/** Si el abono tiene una categoría vigente del catálogo de gastos. */
+/** Si el abono tiene una categoría vigente del catálogo de abonos. */
 export function hasAdvanceCategory(advance: {
   category?: Advance['category'] | undefined
 }): boolean {
-  return isExpenseCategory(advance.category)
+  return isAdvanceCategory(advance.category)
 }
 
 type AdvanceCoreInput = Pick<Advance, 'date' | 'concept' | 'amount'> & {

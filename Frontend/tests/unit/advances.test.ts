@@ -1,13 +1,27 @@
 import { deepStrictEqual, strictEqual } from 'node:assert'
 import { test } from 'node:test'
 import * as advanceModule from '../../src/features/fletes/domain/advance'
-import { expenseCategories } from '../../src/features/fletes/domain/expense'
 import { advanceTotalOf } from '../../src/features/fletes/domain/tripMetrics'
 import { newAdvance } from '../../src/features/fletes/ui/formDrafts'
 import { sampleAdvance } from './fixtures'
 
-test('Abonos reutiliza el catálogo de gastos, el placeholder exacto y el mensaje de Otros', () => {
-  deepStrictEqual(advanceModule.advanceCategories, expenseCategories)
+test('Abonos tiene su catálogo con Combustible (efectivo), el placeholder exacto y el mensaje de Otros', () => {
+  deepStrictEqual(advanceModule.advanceCategories, [
+    'toll',
+    'parts',
+    'food',
+    'fares',
+    'fuel',
+    'other',
+  ])
+  deepStrictEqual(advanceModule.advanceCategoryLabels, {
+    toll: 'Peajes',
+    parts: 'Repuestos',
+    food: 'Alimentación',
+    fares: 'Pasajes',
+    fuel: 'Combustible (efectivo)',
+    other: 'Otros',
+  })
   strictEqual(advanceModule.advanceCategoryPlaceholder, 'Selecciona una categoría')
   strictEqual(
     advanceModule.otherAdvanceDescriptionRequiredMessage,
@@ -25,8 +39,8 @@ test('un abono nuevo arranca sin categoría seleccionada y no es contenido', () 
   strictEqual(advanceModule.advanceCategoryErrorOf(empty), null)
 })
 
-test('normalizeAdvanceCategory acepta solo el catálogo vigente y deja null lo demás', () => {
-  for (const category of expenseCategories) {
+test('normalizeAdvanceCategory acepta solo el catálogo de abonos y deja null lo demás', () => {
+  for (const category of ['toll', 'parts', 'food', 'fares', 'fuel', 'other']) {
     strictEqual(advanceModule.normalizeAdvanceCategory(category), category)
   }
   for (const value of [
@@ -34,7 +48,7 @@ test('normalizeAdvanceCategory acepta solo el catálogo vigente y deja null lo d
     undefined,
     '',
     'Selecciona una categoría',
-    'fuel',
+    'fuel-cash',
     'transporte',
     3,
   ]) {
@@ -52,6 +66,7 @@ test('un abono con contenido exige categoría real, sin coercionar el histórico
   })
   const legacyWithAmount = sampleAdvance({ id: 'monto', category: null, amount: 0 })
   const toll = sampleAdvance({ id: 'peaje', category: 'toll', amount: 0 })
+  const fuel = sampleAdvance({ id: 'combustible', category: 'fuel', amount: 0 })
   const other = sampleAdvance({ id: 'otro', category: 'other' })
 
   strictEqual(advanceModule.isContentfulAdvance(empty), false)
@@ -67,6 +82,7 @@ test('un abono con contenido exige categoría real, sin coercionar el histórico
   )
   strictEqual(advanceModule.advanceCategoryErrorOf(legacyWithAmount), advanceModule.advanceCategoryRequiredMessage)
   strictEqual(advanceModule.advanceCategoryErrorOf(toll), null)
+  strictEqual(advanceModule.advanceCategoryErrorOf(fuel), null)
   strictEqual(advanceModule.advanceCategoryErrorOf(other), null)
 
   deepStrictEqual(

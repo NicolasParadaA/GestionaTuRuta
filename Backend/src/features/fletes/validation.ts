@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { EXPENSE_CATEGORIES, type ExpenseCategory } from './expenseCategories.js'
+import { EXPENSE_CATEGORIES, LEGACY_EXPENSE_CATEGORY } from './expenseCategories.js'
 
 /** Tope compartido de textos largos, alineado con `Frontend/src/features/fletes/ui/fieldLimits.ts`. */
 export const TEXT_LIMIT = 120
@@ -63,9 +63,10 @@ export const timeInputSchema = z.string().refine(isTimeOrEmpty, { message: 'Inva
 export const fuelPaymentMethodSchema = z.enum(['cash', 'shell', 'copec'])
 export type FuelPaymentMethod = z.infer<typeof fuelPaymentMethodSchema>
 
-/** Categorías de abono: mismo catálogo que gastos, sin la marca legada `fuel`. */
-export const advanceCategorySchema = z.enum(EXPENSE_CATEGORIES)
-export type AdvanceCategory = ExpenseCategory
+/** Categorías de abono: catálogo de gastos más `fuel` («Combustible (efectivo)»). */
+export const ADVANCE_CATEGORIES = [...EXPENSE_CATEGORIES, LEGACY_EXPENSE_CATEGORY] as const
+export const advanceCategorySchema = z.enum(ADVANCE_CATEGORIES)
+export type AdvanceCategory = z.infer<typeof advanceCategorySchema>
 
 /** Recorta la guía y convierte vacío/ausente en `null` para conservar NULL histórico. */
 export function normalizeFuelGuide(value: string | null | undefined): string | null {

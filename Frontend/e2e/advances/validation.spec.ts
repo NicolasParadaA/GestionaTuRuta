@@ -394,6 +394,7 @@ test('un abono nuevo parte con Selecciona una categoría deshabilitada y Otros e
     'Repuestos',
     'Alimentación',
     'Pasajes',
+    'Combustible (efectivo)',
     'Otros',
   ])
   await expect(category).toHaveValue('')
@@ -451,4 +452,35 @@ test('un abono nuevo parte con Selecciona una categoría deshabilitada y Otros e
       category: 'other',
     },
   ])
+})
+
+test('un abono de Combustible (efectivo) se guarda como fuel sin pedir descripción', async ({
+  page,
+  request,
+}) => {
+  await openLocalTrip(page, request)
+  await selectTripTab(page, 'Abonos del flete')
+
+  const abono = firstAdvance(page)
+  const category = abono.getByLabel('Categoría del abono', { exact: true })
+  await category.selectOption({ label: 'Combustible (efectivo)' })
+  await expect(abono.getByLabel('Descripción del abono Otros', { exact: true })).toHaveCount(0)
+
+  await abono.getByLabel('Monto recibido (CLP)', { exact: true }).fill('45000')
+  await page.getByRole('button', { name: 'Guardar avance', exact: true }).click()
+  await expect(page).toHaveURL('/fletes')
+  expect((await storedTrip(request, localTripId)).advances).toEqual([
+    {
+      id: expect.any(String),
+      date: '',
+      concept: '',
+      amount: 45000,
+      category: 'fuel',
+    },
+  ])
+
+  await openSeededEditor(page)
+  const reopened = firstAdvance(page).getByLabel('Categoría del abono', { exact: true })
+  await expect(reopened).toHaveValue('fuel')
+  await expect(reopened.locator('option:checked')).toHaveText('Combustible (efectivo)')
 })

@@ -907,6 +907,7 @@ test('la API guarda categorías y descripción de abonos en alta, actualización
     { id: 'abono-parts', date: '2026-03-14', category: 'parts', concept: '', amount: 2000 },
     { id: 'abono-food', date: '2026-03-14', category: 'food', concept: 'Almuerzo', amount: 3000 },
     { id: 'abono-fares', date: '2026-03-14', category: 'fares', concept: 'Pasaje', amount: 4000 },
+    { id: 'abono-fuel', date: '2026-03-14', category: 'fuel', concept: 'Petróleo', amount: 4500 },
     { id: 'abono-other', date: '2026-03-14', category: 'other', concept: '  Estacionamiento  ', amount: 5000 },
   ]
   const expectedAdvances = advances.map((advance) =>
@@ -1083,7 +1084,7 @@ test('la API rechaza abonos inválidos y fletes inexistentes sin modificar datos
     { id: 'abono-2', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: -1 },
     { id: 'abono-2', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: '100' },
     { id: 'abono-2', date: '2026-03-14', category: 'toll', concept: 123, amount: 100 },
-    { id: 'abono-2', date: '2026-03-14', category: 'fuel', concept: 'Peaje', amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', category: 'fuel-cash', concept: 'Peaje', amount: 100 },
     { id: 'abono-2', date: '2026-03-14', category: 'invalida', concept: 'Peaje', amount: 100 },
     { id: 'abono-2', date: '2026-03-14', concept: 'Peaje', amount: 100 },
     { id: 'abono-2', date: '2026-03-14', category: null, concept: 'Peaje', amount: 100 },

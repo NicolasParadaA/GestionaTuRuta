@@ -6,6 +6,7 @@ export type AdvanceCategoryLabel =
   | 'Repuestos'
   | 'Alimentación'
   | 'Pasajes'
+  | 'Combustible (efectivo)'
   | 'Otros'
 
 export type AdvanceFields = {

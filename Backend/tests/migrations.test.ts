@@ -39,7 +39,7 @@ test('runMigrations aplica las migraciones Drizzle de forma idempotente en un es
 
   await runMigrations(client, undefined, schema)
   const firstCount = await migrationCount(client, schema)
-  assert.equal(firstCount, 16)
+  assert.equal(firstCount, 17)
 
   const authColumns = (await client.unsafe(
     `SELECT table_name, column_name, is_nullable FROM information_schema.columns
@@ -436,7 +436,7 @@ test('las migraciones adoptan filas existentes con un dueño provisional y 0009 
      VALUES ('legacy-expense', 'legacy-trip', 0, '', '', NULL, 'other', false)`,
   )
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 16)
+  assert.equal(await migrationCount(client, schema), 17)
   assert.equal(await rowCount('trips'), 1)
   assert.equal(await rowCount('expenses'), 1)
   assert.equal(await rowCount('fuel_loads'), 1)
@@ -584,7 +584,7 @@ test('0011 agrega payment_method y convierte el gasto legado de combustible sin 
   )
 
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 16)
+  assert.equal(await migrationCount(client, schema), 17)
 
   const loads = (await client.unsafe(
     `SELECT "id", "position", "odometer", "liters", "amount", "payment_method"
@@ -633,7 +633,7 @@ test('0011 agrega payment_method y convierte el gasto legado de combustible sin 
   ])
 
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 16)
+  assert.equal(await migrationCount(client, schema), 17)
   const loadCount = (await client.unsafe(
     `SELECT count(*)::int AS count FROM "fuel_loads"`,
   )) as unknown as Array<{ count?: unknown }>
@@ -699,7 +699,7 @@ test('0013 normaliza categorías desconocidas, conserva conceptos y fuel legado,
   )
 
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 16)
+  assert.equal(await migrationCount(client, schema), 17)
 
   const rows = (await client.unsafe(
     `SELECT "id", "concept", "category" FROM "expenses" ORDER BY "id"`,
@@ -718,7 +718,7 @@ test('0013 normaliza categorías desconocidas, conserva conceptos y fuel legado,
   )
 
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 16)
+  assert.equal(await migrationCount(client, schema), 17)
   const unchanged = (await client.unsafe(
     `SELECT "id", "concept", "category" FROM "expenses" ORDER BY "id"`,
   )) as unknown as Array<{ id: string; concept: string; category: string }>
@@ -790,7 +790,7 @@ test('0014 agrega campos de crédito sobre fuel_loads, guía única por flete y 
   )
 
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 16)
+  assert.equal(await migrationCount(client, schema), 17)
 
   const legacyLoads = (await client.unsafe(
     `SELECT "fuel_date", "fuel_guide", "credit_paid", "credit_paid_at"
@@ -864,7 +864,7 @@ test('0014 agrega campos de crédito sobre fuel_loads, guía única por flete y 
       if (statement !== '') await client.unsafe(statement)
     }
   }
-  assert.equal(await migrationCount(client, schema), 16)
+  assert.equal(await migrationCount(client, schema), 17)
   const preservedLoads = (await client.unsafe(
     `SELECT "id", "fuel_guide", "credit_paid" FROM "fuel_loads" WHERE "trip_id" = 'trip-1' ORDER BY "position"`,
   )) as unknown as Array<{ id: string; fuel_guide: string | null; credit_paid: boolean }>
@@ -932,7 +932,7 @@ test('0015 agrega category nullable a advances con catálogo de abonos, preserva
   )
 
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 16)
+  assert.equal(await migrationCount(client, schema), 17)
 
   const legacyRows = (await client.unsafe(
     `SELECT "id", "date", "concept", "amount", "category"
@@ -967,7 +967,7 @@ test('0015 agrega category nullable a advances con catálogo de abonos, preserva
      VALUES ('trip-1', 'empty-null', 6, '', '', NULL, NULL)`,
   )
 
-  for (const invalidCategory of ['fuel', 'invalida', '']) {
+  for (const invalidCategory of ['invalida', 'fuel-cash', '']) {
     await assert.rejects(() =>
       client.unsafe(
         `INSERT INTO "advances" ("trip_id", "id", "position", "date", "concept", "amount", "category")
@@ -999,7 +999,7 @@ test('0015 agrega category nullable a advances con catálogo de abonos, preserva
     [`${schema}.advances`],
   )) as unknown as Array<{ conname: string; definition: string }>
   assert.equal(constraintRows.length, 1)
-  assert.match(constraintRows[0]?.definition ?? '', /category.*toll.*parts.*food.*fares.*other/i)
+  assert.match(constraintRows[0]?.definition ?? '', /category.*toll.*parts.*food.*fares.*fuel.*other/i)
 
   const migrationSql = readFileSync(new URL('../drizzle/0015_add_advance_category.sql', import.meta.url), 'utf8')
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -1008,10 +1008,119 @@ test('0015 agrega category nullable a advances con catálogo de abonos, preserva
       if (statement !== '') await client.unsafe(statement)
     }
   }
-  assert.equal(await migrationCount(client, schema), 16)
+  assert.equal(await migrationCount(client, schema), 17)
   const unchanged = (await client.unsafe(
     `SELECT "id", "category", "concept" FROM "advances"
       WHERE "trip_id" = 'trip-1' ORDER BY "position"`,
   )) as unknown as Array<{ id: string; category: string | null; concept: string }>
   assert.deepStrictEqual([...unchanged], categoryRows.map((row) => ({ ...row })))
+})
+
+test('0016 amplía el catálogo de abonos con fuel, preserva históricos y es idempotente', async (t: TestContext) => {
+  loadLocalEnv()
+  const databaseEnv = parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' })
+  const schema = `test_migrate_0016_${randomUUID().replaceAll('-', '')}`
+  const client = createDatabaseClient(databaseEnv, { max: 1, onnotice: () => {} })
+  const preFolder = mkdtempSync(join(tmpdir(), 'gestion-rutas-pre0016-'))
+
+  t.after(async () => {
+    rmSync(preFolder, { recursive: true, force: true })
+    try {
+      await client.unsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`)
+    } finally {
+      await client.end({ timeout: 5 })
+    }
+  })
+
+  const journal = JSON.parse(
+    readFileSync(new URL('../drizzle/meta/_journal.json', import.meta.url), 'utf8'),
+  ) as {
+    version: string
+    dialect: string
+    entries: Array<{ idx: number; version: string; when: number; tag: string; breakpoints: boolean }>
+  }
+  const entries = journal.entries.filter((entry) => entry.idx < 16)
+  mkdirSync(join(preFolder, 'meta'), { recursive: true })
+  writeFileSync(
+    join(preFolder, 'meta', '_journal.json'),
+    JSON.stringify({ ...journal, entries }),
+  )
+  for (const entry of entries) {
+    const fileName = `${entry.tag}.sql`
+    writeFileSync(
+      join(preFolder, fileName),
+      readFileSync(new URL(`../drizzle/${fileName}`, import.meta.url)),
+    )
+  }
+
+  await client.unsafe(`CREATE SCHEMA "${schema}"`)
+  await client.unsafe(`SET search_path TO "${schema}"`)
+  await runMigrations(client, preFolder, schema)
+  assert.equal(await migrationCount(client, schema), 16)
+
+  await client.unsafe(
+    `INSERT INTO "auth_users" ("id", "name", "email", "email_verified", "role")
+     VALUES ('owner-1', 'Conductor', 'owner-1@example.test', true, 'user')`,
+  )
+  await client.unsafe(
+    `INSERT INTO "trips" ("id", "updated_at", "date", "guide", "origin", "destination", "product", "departure", "arrival", "notes", "user_id")
+     VALUES ('trip-1', '2026-01-01T00:00:00.000Z', '2026-01-01', '', '', '', '', '', '', '', 'owner-1')`,
+  )
+  await client.unsafe(
+    `INSERT INTO "advances" ("trip_id", "id", "position", "date", "concept", "amount", "category")
+     VALUES ('trip-1', 'legacy-advance', 0, '2026-03-01', 'Peaje histórico', 1000, 'toll')`,
+  )
+
+  await runMigrations(client, undefined, schema)
+  assert.equal(await migrationCount(client, schema), 17)
+
+  await client.unsafe(
+    `INSERT INTO "advances" ("trip_id", "id", "position", "date", "concept", "amount", "category")
+     VALUES ('trip-1', 'fuel-advance', 1, '2026-03-02', 'Petróleo', 20000, 'fuel')`,
+  )
+  for (const invalidCategory of ['invalida', 'fuel-cash', '']) {
+    await assert.rejects(() =>
+      client.unsafe(
+        `INSERT INTO "advances" ("trip_id", "id", "position", "date", "concept", "amount", "category")
+         VALUES ('trip-1', $1, 2, '', '', NULL, $2)`,
+        [`invalid-${invalidCategory || 'empty'}`, invalidCategory],
+      ),
+    )
+  }
+
+  const rows = (await client.unsafe(
+    `SELECT "id", "category", "concept" FROM "advances"
+      WHERE "trip_id" = 'trip-1' ORDER BY "position"`,
+  )) as unknown as Array<{ id: string; category: string | null; concept: string }>
+  assert.deepStrictEqual([...rows], [
+    { id: 'legacy-advance', category: 'toll', concept: 'Peaje histórico' },
+    { id: 'fuel-advance', category: 'fuel', concept: 'Petróleo' },
+  ])
+
+  const constraintRows = (await client.unsafe(
+    `SELECT conname, pg_get_constraintdef(oid) AS definition
+       FROM pg_constraint
+      WHERE conname = 'advances_category_check'
+        AND conrelid = $1::regclass`,
+    [`${schema}.advances`],
+  )) as unknown as Array<{ conname: string; definition: string }>
+  assert.equal(constraintRows.length, 1)
+  assert.match(constraintRows[0]?.definition ?? '', /category.*toll.*parts.*food.*fares.*fuel.*other/i)
+
+  const migrationSql = readFileSync(
+    new URL('../drizzle/0016_add_advance_fuel_category.sql', import.meta.url),
+    'utf8',
+  )
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    for (const chunk of migrationSql.split('--> statement-breakpoint')) {
+      const statement = chunk.trim()
+      if (statement !== '') await client.unsafe(statement)
+    }
+  }
+  assert.equal(await migrationCount(client, schema), 17)
+  const unchanged = (await client.unsafe(
+    `SELECT "id", "category", "concept" FROM "advances"
+      WHERE "trip_id" = 'trip-1' ORDER BY "position"`,
+  )) as unknown as Array<{ id: string; category: string | null; concept: string }>
+  assert.deepStrictEqual([...unchanged], rows.map((row) => ({ ...row })))
 })
