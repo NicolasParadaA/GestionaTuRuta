@@ -34,7 +34,13 @@ const trip = {
   arrival: '12:30',
   notes: '',
   advances: [
-    { id: 'abono-1', date: '2026-06-14', concept: 'Abono del jefe', amount: 300000 },
+    {
+      id: 'abono-1',
+      date: '2026-06-14',
+      concept: 'Abono del jefe',
+      amount: 300000,
+      category: 'toll',
+    },
   ],
 } as const
 
@@ -109,7 +115,15 @@ const shortTrip = {
   departure: '07:00',
   arrival: '11:00',
   notes: '',
-  advances: [{ id: 'abono-2', date: '2026-06-15', concept: 'Abono del jefe', amount: 100000 }],
+  advances: [
+    {
+      id: 'abono-2',
+      date: '2026-06-15',
+      concept: 'Abono del jefe',
+      amount: 100000,
+      category: 'toll',
+    },
+  ],
 }
 
 const shortExpenses = [
@@ -147,8 +161,20 @@ const tripWithEmptyAmounts = {
   guide: 'F-300',
   date: '2026-06-16',
   advances: [
-    { id: 'abono-3', date: '2026-06-16', concept: 'Abono del jefe', amount: 300000 },
-    { id: 'abono-4', date: '2026-06-16', concept: 'Abono por completar', amount: null },
+    {
+      id: 'abono-3',
+      date: '2026-06-16',
+      concept: 'Abono del jefe',
+      amount: 300000,
+      category: 'toll',
+    },
+    {
+      id: 'abono-4',
+      date: '2026-06-16',
+      concept: 'Abono por completar',
+      amount: null,
+      category: 'toll',
+    },
   ],
 }
 

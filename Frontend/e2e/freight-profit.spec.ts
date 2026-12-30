@@ -94,6 +94,68 @@ test('Valor del flete se guarda como borrador vacío o cero, alerta su falta y l
   }
 })
 
+test('Valor del flete agrupa miles mientras se escribe, acepta valor pegado formateado y persiste el entero crudo', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/fletes/nuevo')
+
+  const input = page.getByLabel('Valor del flete', { exact: true })
+  await input.pressSequentially('1000000')
+  await expect(input).toHaveValue('1.000.000')
+
+  // La validación existente conserva lo tecleado y bloquea el guardado inválido.
+  await input.fill('-100')
+  await expect(input).toHaveValue('-100')
+  await expect(
+    page.getByText('El valor del flete no puede ser negativo.', { exact: true }),
+  ).toBeVisible()
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await input.fill('mucho')
+  await expect(input).toHaveValue('mucho')
+  await expect(
+    page.getByText('Escribe el valor del flete como un número, por ejemplo 1.000.000.', {
+      exact: true,
+    }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Guardar avance', exact: true }).click()
+  await expect(page).toHaveURL('/fletes/nuevo')
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'Revisa el valor del flete: debe ser un número no negativo.' }),
+  ).toBeVisible()
+  expect(await (await request.get('/trips')).json()).toEqual([])
+
+  // Un valor formateado pegado se conserva agrupado y se lee como el mismo entero.
+  await input.fill('')
+  await input.click()
+  await page.keyboard.insertText('1.000.000')
+  await expect(input).toHaveValue('1.000.000')
+
+  await page.getByLabel('Fecha', { exact: true }).fill('2026-12-14')
+  await page.getByLabel('Fecha de entrega', { exact: true }).fill('2026-12-15')
+  await page.getByLabel('Origen', { exact: true }).fill('Maipú')
+  await page.getByLabel('Destino', { exact: true }).fill('Rancagua')
+  await page.getByLabel('Producto', { exact: true }).fill('Asfalto')
+  await saveTripAndReturnToList(page)
+
+  const stored = (await (await request.get('/trips')).json()) as readonly {
+    id: string
+    freightValue: unknown
+  }[]
+  expect(stored).toHaveLength(1)
+  expect(stored[0]?.freightValue).toBe(1000000)
+  const tripId = stored[0]?.id ?? ''
+
+  await openTripEditor(page, tripId)
+  await expect(page.getByLabel('Valor del flete', { exact: true })).toHaveValue('1.000.000')
+  await page.reload()
+  await expect(page.getByLabel('Valor del flete', { exact: true })).toHaveValue('1.000.000')
+})
+
 test('Terminar exige el valor del flete guardado y tarjeta y editor muestran el desglose y la utilidad', async ({
   page,
   request,
@@ -112,7 +174,15 @@ test('Terminar exige el valor del flete guardado y tarjeta y editor muestran el 
       fuelLoads: [
         { id: 'carga-1', odometer: 1000, liters: 80, amount: 80000, paymentMethod: 'cash' },
       ],
-      advances: [{ id: 'abono-1', date: '2026-12-14', concept: 'Abono', amount: 100000 }],
+      advances: [
+        {
+          id: 'abono-1',
+          date: '2026-12-14',
+          concept: 'Abono',
+          amount: 100000,
+          category: 'toll',
+        },
+      ],
     }),
   ])
 

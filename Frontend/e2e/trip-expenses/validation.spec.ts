@@ -194,7 +194,15 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
     departure: '06:15',
     arrival: '11:40',
     notes: 'Pesaje en balanza norte',
-    advances: [{ id: 'abono-1', date: '2026-04-20', concept: 'Peaje y petróleo', amount: 160000 }],
+    advances: [
+      {
+        id: 'abono-1',
+        date: '2026-04-20',
+        concept: 'Peaje y petróleo',
+        amount: 160000,
+        category: 'other',
+      },
+    ],
   } as const
 
   await seedApiTripsWithExpenses(page, request, [seedTrip(legacy)])
@@ -227,9 +235,10 @@ test('abrir un flete guardado antes de los gastos sin perder sus datos ni invent
   await selectTripTab(page, 'Gastos del flete')
 
   await expect(expensesShown).toHaveCount(1)
-  await expect(
-    expenseGroup(page, 1).getByLabel('Categoría del gasto', { exact: true }),
-  ).toHaveValue('other')
+  const emptyCategory = expenseGroup(page, 1).getByLabel('Categoría del gasto', { exact: true })
+  await expect(emptyCategory).toHaveValue('')
+  await expect(emptyCategory.locator('option:checked')).toHaveText('Selecciona una categoría')
+  await expect(emptyCategory.locator('option').first()).toBeDisabled()
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue(legacy.notes)
 
   const storedResponse = await request.get(`/trips/${legacy.id}`)

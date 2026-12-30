@@ -92,7 +92,12 @@ test('Pasajes se guarda y se busca como categoría normal; Otros exige y recorta
   await expect(rows).toHaveCount(1)
 
   dialog = await openCreateExpense(page)
-  await expect(dialog.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
+  const newCategory = dialog.getByLabel('Categoría del gasto', { exact: true })
+  await expect(newCategory).toHaveValue('')
+  await expect(newCategory.locator('option:checked')).toHaveText('Selecciona una categoría')
+  await expect(newCategory.locator('option').first()).toBeDisabled()
+  await expect(dialog.getByLabel(descriptionInput, { exact: true })).toHaveCount(0)
+  await newCategory.selectOption({ label: 'Otros' })
   const description = dialog.getByLabel(descriptionInput, { exact: true })
   await expect(description).toBeVisible()
   await expect(description).toHaveAttribute('maxlength', '120')
@@ -101,7 +106,12 @@ test('Pasajes se guarda y se busca como categoría normal; Otros exige y recorta
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('7000')
   await dialog.getByRole('button', { name: 'Guardar gasto', exact: true }).click()
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('alert')).toHaveText('Completa la descripción del gasto Otros')
+  await expect(
+    dialog
+      .getByRole('alert')
+      .filter({ hasText: 'Completa la descripción del gasto Otros' })
+      .first(),
+  ).toBeVisible()
   await expect(description).toHaveAttribute('aria-invalid', 'true')
   expect(await readExpenses(request)).toHaveLength(1)
 
@@ -211,7 +221,12 @@ test('un Otros histórico sin descripción se muestra como Sin descripción y ex
 
   await dialog.getByRole('button', { name: 'Guardar cambios', exact: true }).click()
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('alert')).toHaveText('Completa la descripción del gasto Otros')
+  await expect(
+    dialog
+      .getByRole('alert')
+      .filter({ hasText: 'Completa la descripción del gasto Otros' })
+      .first(),
+  ).toBeVisible()
   expect((await readExpenses(request))[0]?.concept).toBe('Descripción previa')
 
   await description.fill('  Descripción nueva  ')
@@ -240,14 +255,38 @@ test('en el editor del flete un Otros sin descripción bloquea Guardar avance y 
   await selectTripTab(page, 'Gastos del flete')
 
   const group = page.getByRole('group', { name: 'Gasto 1', exact: true })
-  const description = group.getByLabel(descriptionInput, { exact: true })
-  await expect(description).toBeVisible()
+  const category = group.getByLabel('Categoría del gasto', { exact: true })
+  await expect(category).toHaveValue('')
+  await expect(category.locator('option:checked')).toHaveText('Selecciona una categoría')
+  await expect(category.locator('option').first()).toBeDisabled()
+  await expect(group.getByLabel(descriptionInput, { exact: true })).toHaveCount(0)
   await group.getByLabel('Monto del gasto', { exact: true }).fill('8500')
+
   await page.getByRole('button', { name: 'Guardar avance', exact: true }).click()
   await expect(page).toHaveURL(`/fletes/${tripId}/editar`)
   await expect(
-    page.getByRole('alert').filter({ hasText: 'Completa la descripción del gasto Otros' }),
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'Selecciona una categoría para el gasto' })
+      .first(),
   ).toBeVisible()
+  await expect(category).toHaveAttribute('aria-invalid', 'true')
+  await expect(category).toBeFocused()
+  expect(await readExpenses(request)).toHaveLength(0)
+
+  await category.selectOption({ label: 'Otros' })
+  const description = group.getByLabel(descriptionInput, { exact: true })
+  await expect(description).toBeVisible()
+  await page.getByRole('button', { name: 'Guardar avance', exact: true }).click()
+  await expect(page).toHaveURL(`/fletes/${tripId}/editar`)
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'Completa la descripción del gasto Otros' })
+      .first(),
+  ).toBeVisible()
+  await expect(description).toHaveAttribute('aria-invalid', 'true')
+  await expect(description).toBeFocused()
   expect(await readExpenses(request)).toHaveLength(0)
 
   await description.fill('  Lavado de camión  ')

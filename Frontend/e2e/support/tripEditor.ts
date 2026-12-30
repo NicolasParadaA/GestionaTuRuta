@@ -1,9 +1,21 @@
 import { expect, type Page } from '../fixtures'
 import { advanceGroup, expenseGroup, fuelLoadGroup } from './recordRows'
 
-export type AdvanceFields = { concept: string; amount: string }
+export type AdvanceCategoryLabel =
+  | 'Peajes'
+  | 'Repuestos'
+  | 'Alimentación'
+  | 'Pasajes'
+  | 'Otros'
+
+export type AdvanceFields = {
+  category: AdvanceCategoryLabel
+  /** Descripción obligatoria cuando la categoría es «Otros». */
+  concept?: string
+  amount: string
+}
 export type ExpenseFields = {
-  category: 'Peajes' | 'Repuestos' | 'Alimentación' | 'Pasajes' | 'Otros'
+  category: AdvanceCategoryLabel
   amount: string
   description?: string
 }
@@ -11,7 +23,7 @@ export type FuelLoadFields = {
   odometer: string
   liters: string
   amount: string
-  paymentMethod?: 'Efectivo' | 'Shell (crédito)' | 'Copec (crédito)' | 'Falta especificar'
+  paymentMethod?: 'Efectivo' | 'Shell (crédito)' | 'Copec (crédito)'
   fuelDate?: string
   fuelGuide?: string
 }
@@ -50,7 +62,7 @@ export async function expandFuel(page: Page): Promise<void> {
   await expandSection(page, '+ Carga')
 }
 
-/** Escribe concepto y monto de un abono en el grupo que le corresponde. */
+/** Elige categoría, completa la descripción de «Otros» si corresponde y escribe el monto. */
 export async function fillAdvance(
   page: Page,
   position: number,
@@ -58,7 +70,14 @@ export async function fillAdvance(
 ): Promise<void> {
   await expandSection(page, '+ Abono')
   const group = advanceGroup(page, position)
-  await group.getByLabel('Concepto del abono', { exact: true }).fill(data.concept)
+  await group
+    .getByLabel('Categoría del abono', { exact: true })
+    .selectOption({ label: data.category })
+  if (data.category === 'Otros') {
+    await group
+      .getByLabel('Descripción del abono Otros', { exact: true })
+      .fill(data.concept ?? 'Descripción del abono Otros')
+  }
   await group.getByLabel('Monto recibido (CLP)', { exact: true }).fill(data.amount)
 }
 

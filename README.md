@@ -21,11 +21,11 @@ GestionaTuRuta reúne todo por viaje y lo convierte en saldos, totales y utilida
 
 ## Qué incluye
 
-- Registro progresivo de fletes: se pueden guardar incompletos, retomar después y cerrar como terminados.
-- Gastos por categoría (Peajes, Repuestos, Alimentación, Pasajes y Otros con descripción obligatoria), búsqueda, filtros combinables, resumen mensual y paginación de movimientos.
-- Combustible con litros, odómetro, fecha de carga y número de guía único por flete para calcular rendimiento, con método de pago Efectivo, Shell (crédito) o Copec (crédito).
+- Registro progresivo de fletes: se pueden guardar incompletos, retomar después y cerrar como terminados; el valor del flete se agrupa automáticamente en CLP mientras se escribe y conserva el entero guardado. Las toneladas se escriben con coma decimal (`25,25`); el punto solo separa miles y `25.250` se interpreta como 25.250 toneladas, no como 25,25. En «Mis fletes», «Ver fletes terminados» queda alineado a la izquierda en la misma fila de los chips de filtro, y «Fletes terminados» ofrece «Volver atrás» también en escritorio.
+- Gastos por categoría (Peajes, Repuestos, Alimentación, Pasajes y Otros con descripción obligatoria): el alta parte con «Selecciona una categoría» deshabilitado, exige categoría antes de guardar y ofrece búsqueda, filtros combinables, resumen mensual y paginación de movimientos. «Por revisar» es una marca manual visible en los movimientos que no afecta totales, filtros ni bloqueos y queda deshabilitada en fletes terminados.
+- Combustible con litros, odómetro, fecha de carga y número de guía único por flete para calcular rendimiento; los odómetros inicial, final y de carga agrupan miles con puntos es-CL mientras se escribe y conservan el número crudo. El método de pago exige elegir Efectivo, Shell (crédito) o Copec (crédito) desde «Selecciona el método de pago».
 - Créditos Shell y Copec en `/creditos`: total general, pendientes y pagados, filtros por estado, búsqueda, paginación y confirmación de pago reversible. Las cargas a crédito se excluyen de Mis gastos, saldos, resumen mensual, gráficos de gastos y papelera; sí se incluyen en Utilidad.
-- Abonos y saldo por flete.
+- Abonos y saldo por flete; cada abono usa las mismas categorías que los gastos, con «Selecciona una categoría» deshabilitado al crear y descripción obligatoria cuando se elige «Otros».
 - Utilidad mensual con gastos reales, comisión, rampla, utilidad y gráfico de distribución.
 - Uso sin conexión: caché local por cuenta, cola de cambios pendientes, resolución de conflictos, reintento de sincronización y protección del cierre de sesión con cambios pendientes.
 - Papelera con restauración y eliminación diferida de 30 días.

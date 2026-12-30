@@ -7,6 +7,7 @@ import {
   seedExpense,
   seedTrip,
   selectTripStep,
+  serveLegacyNullFuelMethod,
 } from '../support'
 
 /**
@@ -190,7 +191,10 @@ test('los paneles inactivos siguen montados, conservan lo escrito y no son alcan
 
   await selectTripStep(page, 'Abonos del flete')
   const advance = page.getByRole('group', { name: 'Abono 1', exact: true })
-  await advance.getByLabel('Concepto del abono', { exact: true }).fill('Abono')
+  await advance
+    .getByLabel('Categoría del abono', { exact: true })
+    .selectOption({ label: 'Otros' })
+  await advance.getByLabel('Descripción del abono Otros', { exact: true }).fill('Abono')
   await advance.getByLabel('Monto recibido (CLP)', { exact: true }).fill('150000')
 
   await selectTripStep(page, 'Datos del flete')
@@ -199,8 +203,8 @@ test('los paneles inactivos siguen montados, conservan lo escrito y no son alcan
   await expect(page.getByLabel('Observaciones', { exact: true })).toHaveValue('Descarga en patio')
 
   await selectTripStep(page, 'Combustible y odómetro')
-  await expect(page.getByLabel('Odómetro inicial (km)', { exact: true })).toHaveValue('120000')
-  await expect(load.getByLabel('Odómetro carga (km)', { exact: true })).toHaveValue('120100')
+  await expect(page.getByLabel('Odómetro inicial (km)', { exact: true })).toHaveValue('120.000')
+  await expect(load.getByLabel('Odómetro carga (km)', { exact: true })).toHaveValue('120.100')
   await expect(load.getByLabel('Litros', { exact: true })).toHaveValue('80')
   await expect(load.getByLabel('Monto de combustible (CLP)', { exact: true })).toHaveValue('95000')
 
@@ -209,7 +213,10 @@ test('los paneles inactivos siguen montados, conservan lo escrito y no son alcan
   await expect(expense.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4000')
 
   await selectTripStep(page, 'Abonos del flete')
-  await expect(advance.getByLabel('Concepto del abono', { exact: true })).toHaveValue('Abono')
+  await expect(advance.getByLabel('Categoría del abono', { exact: true })).toHaveValue('other')
+  await expect(
+    advance.getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue('Abono')
   await expect(advance.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150000')
 
   await main(page).getByRole('button', { name: 'Guardar avance', exact: true }).click()
@@ -223,7 +230,11 @@ test('los paneles inactivos siguen montados, conservan lo escrito y no son alcan
     notes: string
     startOdometer: number | null
     fuelLoads: readonly { liters: number | null }[]
-    advances: readonly { concept: string; amount: number | null }[]
+    advances: readonly {
+      concept: string
+      amount: number | null
+      category: string | null
+    }[]
   }[]
   expect(trips).toHaveLength(1)
   expect(trips[0]?.guide).toBe('4825')
@@ -231,7 +242,11 @@ test('los paneles inactivos siguen montados, conservan lo escrito y no son alcan
   expect(trips[0]?.notes).toBe('Descarga en patio')
   expect(trips[0]?.startOdometer).toBe(120000)
   expect(trips[0]?.fuelLoads[0]?.liters).toBe(80)
-  expect(trips[0]?.advances[0]).toMatchObject({ concept: 'Abono', amount: 150000 })
+  expect(trips[0]?.advances[0]).toMatchObject({
+    concept: 'Abono',
+    amount: 150000,
+    category: 'other',
+  })
 })
 
 test('en escritorio la edición muestra los cuatro pasos en una fila y cada panel conserva sus datos', async ({
@@ -254,7 +269,15 @@ test('en escritorio la edición muestra los cuatro pasos en una fila y cada pane
         fuelLoads: [
           { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: 'cash' },
         ],
-        advances: [{ id: 'abono-1', date: '', concept: 'Abono', amount: 150000 }],
+        advances: [
+          {
+            id: 'abono-1',
+            date: '',
+            concept: 'Abono',
+            amount: 150000,
+            category: 'other',
+          },
+        ],
       }),
     ],
     [
@@ -301,7 +324,7 @@ test('en escritorio la edición muestra los cuatro pasos en una fila y cada pane
   await expect(
     page
       .getByRole('group', { name: 'Abono 1', exact: true })
-      .getByLabel('Concepto del abono', { exact: true }),
+      .getByLabel('Descripción del abono Otros', { exact: true }),
   ).toHaveValue('Abono')
   await expect(stepIndicator(page)).toHaveText('Paso 4 de 4')
 })
@@ -352,7 +375,15 @@ test('un bloqueo de término mueve al paso del primer dato faltante', async ({ p
       fuelLoads: [
         { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: 'cash' },
       ],
-      advances: [{ id: 'abono-1', date: '2026-12-14', concept: 'Abono', amount: 150000 }],
+      advances: [
+        {
+          id: 'abono-1',
+          date: '2026-12-14',
+          concept: 'Abono',
+          amount: 150000,
+          category: 'other',
+        },
+      ],
     }),
     seedTrip({
       id: 'flete-sin-entrega',
@@ -362,16 +393,27 @@ test('un bloqueo de término mueve al paso del primer dato faltante', async ({ p
       origin: 'Maipú',
       destination: 'Rancagua',
       product: 'Asfalto',
-      advances: [{ id: 'abono-1', date: '2026-12-14', concept: 'Abono', amount: 150000 }],
+      advances: [
+        {
+          id: 'abono-1',
+          date: '2026-12-14',
+          concept: 'Abono',
+          amount: 150000,
+          category: 'other',
+        },
+      ],
     }),
   ])
+  await serveLegacyNullFuelMethod(page, 'carga-1')
 
   await page.goto('/fletes/flete-sin-metodo/editar')
   await selectTripStep(page, 'Combustible y odómetro')
-  await page
+  const missingMethod = page
     .getByRole('group', { name: 'Carga 1', exact: true })
     .getByLabel('Método de pago', { exact: true })
-    .selectOption({ label: 'Falta especificar' })
+  await expect(missingMethod).toHaveValue('')
+  await expect(missingMethod.locator('option:checked')).toHaveText('Selecciona el método de pago')
+  await expect(missingMethod.locator('option').first()).toBeDisabled()
   await selectTripStep(page, 'Gastos del flete')
   await page.getByRole('button', { name: 'Terminar flete', exact: true }).click()
   const fuelDialog = page.getByRole('dialog', { name: '¿Terminar este flete?' })

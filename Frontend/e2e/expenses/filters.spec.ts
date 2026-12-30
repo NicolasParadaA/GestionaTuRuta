@@ -45,7 +45,13 @@ const seedFilterData = async (
           { id: 'c2', odometer: 120400, liters: 40, amount: 30000, paymentMethod: 'shell' },
         ],
         advances: [
-          { id: 'abono-a', date: '2026-12-02', concept: 'Abono', amount: 100000 },
+          {
+            id: 'abono-a',
+            date: '2026-12-02',
+            concept: 'Abono',
+            amount: 100000,
+            category: 'toll',
+          },
         ],
       }),
       seedTrip({
@@ -58,7 +64,13 @@ const seedFilterData = async (
           { id: 'c4', odometer: 130100, liters: 200, amount: 90000, paymentMethod: 'copec' },
         ],
         advances: [
-          { id: 'abono-b', date: '2026-11-30', concept: 'Abono', amount: 70000 },
+          {
+            id: 'abono-b',
+            date: '2026-11-30',
+            concept: 'Abono',
+            amount: 70000,
+            category: 'toll',
+          },
         ],
       }),
       seedTrip({

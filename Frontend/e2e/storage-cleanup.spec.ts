@@ -40,7 +40,15 @@ test('al iniciar se eliminan las claves viejas de localStorage, se conservan las
     origin: 'Maipú',
     destination: 'Rancagua',
     product: 'Asfalto',
-    advances: [{ id: 'abono-1', date: '2026-06-14', concept: 'Abono de la API', amount: 100000 }],
+    advances: [
+      {
+        id: 'abono-1',
+        date: '2026-06-14',
+        concept: 'Abono de la API',
+        amount: 100000,
+        category: 'toll',
+      },
+    ],
   })
   await seedApiTripsWithExpenses(page, request, [trip])
 

@@ -50,7 +50,11 @@ const correctedExpense = {
 } as const
 
 /** Los datos de un abono, para probar que corregir un gasto no los toca. */
-const advance = { concept: 'Peaje y petróleo', amount: '150000' } as const
+const advance = {
+  category: 'Otros',
+  concept: 'Peaje y petróleo',
+  amount: '150000',
+} as const
 
 /** La identidad del flete sembrado en la API que abre el editor. */
 const localTripId = 'flete-local-1'
@@ -202,7 +206,9 @@ test('corregir categoría y monto de un gasto deja los demás y los abonos como 
   await selectTripTab(page, 'Abonos del flete')
   const abono = advanceGroup(page, 1)
   await expect(abono.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-06-2026')
-  await expect(abono.getByLabel('Concepto del abono', { exact: true })).toHaveValue(advance.concept)
+  await expect(
+    abono.getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue(advance.concept)
   await expect(abono.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
 
   // Y el viaje, como estaba.

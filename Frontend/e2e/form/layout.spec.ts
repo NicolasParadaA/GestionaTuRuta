@@ -221,7 +221,15 @@ test('en escritorio con registros los pasos se recorren en orden y Guardar avanc
         fuelLoads: [
           { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: 'cash' },
         ],
-        advances: [{ id: 'abono-1', date: '2026-12-15', concept: 'Abono', amount: 150000 }],
+        advances: [
+          {
+            id: 'abono-1',
+            date: '2026-12-15',
+            concept: 'Abono',
+            amount: 150000,
+            category: 'toll',
+          },
+        ],
       }),
     ],
     [

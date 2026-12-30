@@ -53,8 +53,20 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
           { id: 'carga-2', odometer: null, liters: null, amount: null, paymentMethod: null },
         ],
         advances: [
-          { id: 'abono-1', date: '', concept: 'Peaje y petróleo', amount: 150000 },
-          { id: 'abono-2', date: '', concept: 'Sin monto', amount: null },
+          {
+            id: 'abono-1',
+            date: '',
+            concept: 'Peaje y petróleo',
+            amount: 150000,
+            category: 'other',
+          },
+          {
+            id: 'abono-2',
+            date: '',
+            concept: 'Sin monto',
+            amount: null,
+            category: 'other',
+          },
         ],
       }),
     ],
@@ -123,10 +135,11 @@ test('en móvil las tarjetas con registros muestran totales, etiquetas del mocku
   const advanceDate = advance.getByLabel('Fecha del abono', { exact: true })
   await expect(advanceDate).toHaveValue('15-12-2026')
   await expect(advanceDate).toHaveAttribute('readonly', '')
-  await expect(advance.getByText('Concepto', { exact: true })).toBeVisible()
-  await expect(advance.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
-    'Peaje y petróleo',
-  )
+  await expect(advance.getByText('Categoría del abono', { exact: true })).toBeVisible()
+  await expect(advance.getByLabel('Categoría del abono', { exact: true })).toHaveValue('other')
+  await expect(
+    advance.getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue('Peaje y petróleo')
   await expect(advance.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
   await expect(advance.getByRole('button', { name: 'Eliminar abono 1', exact: true })).toBeVisible()
   await expect(
@@ -153,8 +166,20 @@ test('en escritorio las filas de Gasto y Abono son condensadas con título, aria
           { id: 'carga-1', odometer: 148410, liters: 95, amount: 102600, paymentMethod: 'cash' },
         ],
         advances: [
-          { id: 'abono-1', date: '', concept: 'Peaje y petróleo', amount: 150000 },
-          { id: 'abono-2', date: '2026-12-13', concept: 'Alimentación', amount: 40000 },
+          {
+            id: 'abono-1',
+            date: '',
+            concept: 'Peaje y petróleo',
+            amount: 150000,
+            category: 'other',
+          },
+          {
+            id: 'abono-2',
+            date: '2026-12-13',
+            concept: 'Alimentación',
+            amount: 40000,
+            category: 'other',
+          },
         ],
       }),
     ],
@@ -212,9 +237,14 @@ test('en escritorio las filas de Gasto y Abono son condensadas con título, aria
   await expect(firstAdvance.getByText('Abono 1 · 15-12-2026', { exact: true })).toBeVisible()
   const deleteAdvance = firstAdvance.getByRole('button', { name: 'Eliminar abono 1', exact: true })
   await expect(deleteAdvance).toHaveAttribute('aria-label', 'Eliminar abono 1')
-  const advanceConcept = firstAdvance.getByLabel('Concepto del abono', { exact: true })
-  await expect(advanceConcept).toHaveValue('Peaje y petróleo')
-  await expect(advanceConcept).toHaveAttribute('aria-label', 'Concepto del abono')
+  const advanceDescription = firstAdvance.getByLabel('Descripción del abono Otros', {
+    exact: true,
+  })
+  await expect(advanceDescription).toHaveValue('Peaje y petróleo')
+  await expect(advanceDescription).toHaveAttribute(
+    'aria-label',
+    'Descripción del abono Otros',
+  )
   const received = firstAdvance.getByLabel('Monto recibido', { exact: true })
   await expect(received).toHaveValue('150.000')
   await expect(received).toHaveAttribute('aria-label', 'Monto recibido')

@@ -12,11 +12,15 @@ export type SeedFuelLoad = {
   creditPaidAt?: string | null
 }
 
+export type SeedAdvanceCategory = 'toll' | 'parts' | 'food' | 'fares' | 'other'
+
 export type SeedAdvance = {
   id: string
   date: string
   concept: string
   amount: number | null
+  /** Categoría del catálogo de gastos; `null` solo para abonos históricos simulados. */
+  category: SeedAdvanceCategory | null
 }
 
 export type SeedExpense = {

@@ -43,6 +43,28 @@ export function normalizeSeedFuelLoads(
   })
 }
 
+const isContentfulSeedAdvance = (advance: Record<string, unknown>): boolean =>
+  advance['date'] !== '' ||
+  (typeof advance['concept'] === 'string' && advance['concept'] !== '') ||
+  advance['amount'] != null ||
+  advance['category'] != null
+
+/**
+ * Completa un abono sembrado con una categoría del catálogo cuando la prueba no la indica.
+ * Respeta `category: null` explícita para simular históricos o casos de error, igual que
+ * `normalizeSeedFuelLoads` conserva `paymentMethod: null`.
+ */
+export function normalizeSeedAdvances(
+  advances: readonly unknown[],
+): Record<string, unknown>[] {
+  return advances.map((raw) => {
+    const advance = (raw ?? {}) as Record<string, unknown>
+    if (!isContentfulSeedAdvance(advance)) return advance
+    if (advance['category'] === undefined) return { ...advance, category: 'toll' }
+    return advance
+  })
+}
+
 /** Soft-deletes a seeded trip through the API so it appears in the trash. */
 export async function trashTripViaApi(
   request: APIRequestContext,
@@ -67,7 +89,9 @@ export async function seedTripsViaApi(
     const fuelLoads = normalizeSeedFuelLoads(
       Array.isArray(trip['fuelLoads']) ? trip['fuelLoads'] : [],
     )
-    const advances = Array.isArray(trip['advances']) ? trip['advances'] : []
+    const advances = normalizeSeedAdvances(
+      Array.isArray(trip['advances']) ? trip['advances'] : [],
+    )
     const response = await request.post('/trips', {
       data: { ...trip, fuelLoads, advances },
     })

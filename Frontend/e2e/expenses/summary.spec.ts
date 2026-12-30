@@ -28,8 +28,20 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
       { id: 'carga-2', odometer: 120400, liters: 40, amount: 43000, paymentMethod: 'shell' },
     ],
     advances: [
-      { id: 'abono-1', date: '2026-12-10', concept: 'Abono', amount: 300000 },
-      { id: 'abono-2', date: '2026-12-11', concept: 'Abono', amount: 130000 },
+      {
+        id: 'abono-1',
+        date: '2026-12-10',
+        concept: 'Abono',
+        amount: 300000,
+        category: 'toll',
+      },
+      {
+        id: 'abono-2',
+        date: '2026-12-11',
+        concept: 'Abono',
+        amount: 130000,
+        category: 'toll',
+      },
     ],
   })
   const decStartTrip = seedTrip({
@@ -41,7 +53,15 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
     fuelLoads: [
       { id: 'carga-3', odometer: 120500, liters: 15, amount: 7600, paymentMethod: 'cash' },
     ],
-    advances: [{ id: 'abono-3', date: '2026-12-01', concept: 'Abono', amount: 50000 }],
+    advances: [
+      {
+        id: 'abono-3',
+        date: '2026-12-01',
+        concept: 'Abono',
+        amount: 50000,
+        category: 'toll',
+      },
+    ],
   })
   const novTrip = seedTrip({
     id: 'noviembre',
@@ -52,7 +72,15 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
     fuelLoads: [
       { id: 'carga-4', odometer: 120000, liters: 100, amount: 100000, paymentMethod: 'cash' },
     ],
-    advances: [{ id: 'abono-4', date: '2026-11-30', concept: 'Abono', amount: 999999 }],
+    advances: [
+      {
+        id: 'abono-4',
+        date: '2026-11-30',
+        concept: 'Abono',
+        amount: 999999,
+        category: 'toll',
+      },
+    ],
   })
   const janTrip = seedTrip({
     id: 'enero',
@@ -63,7 +91,15 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
     fuelLoads: [
       { id: 'carga-5', odometer: 120000, liters: 50, amount: 50000, paymentMethod: 'cash' },
     ],
-    advances: [{ id: 'abono-5', date: '2027-01-01', concept: 'Abono', amount: 888888 }],
+    advances: [
+      {
+        id: 'abono-5',
+        date: '2027-01-01',
+        concept: 'Abono',
+        amount: 888888,
+        category: 'toll',
+      },
+    ],
   })
 
   await seedApiTripsWithExpenses(

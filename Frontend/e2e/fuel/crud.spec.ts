@@ -187,7 +187,15 @@ const tripWithFuel = seedTrip({
   id: 'flete-fuel-1',
   date: '2026-05-14',
   destination: 'Rancagua',
-  advances: [{ id: 'abono-1', date: '2026-05-14', concept: 'Abono', amount: 300000 }],
+  advances: [
+    {
+      id: 'abono-1',
+      date: '2026-05-14',
+      concept: 'Abono',
+      amount: 300000,
+      category: 'toll',
+    },
+  ],
   fuelLoads: [
     { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000 },
     { id: 'carga-2', odometer: 120500, liters: 120, amount: 140000 },

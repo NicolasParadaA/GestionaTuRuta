@@ -8,6 +8,10 @@ import {
   seedTrip,
 } from '../support'
 
+// Sembrar 11 fletes (los terminados suman POST + PUT) contra el PostgreSQL remoto de E2E y
+// recorrer ambas pantallas supera con holgura los 60 s cuando el pooler responde lento.
+test.describe.configure({ timeout: 120_000 })
+
 /**
  * T3 / S3 — «Mis fletes» y «Fletes terminados»: paginación de 4 cards por página, accordion y
  * divisores de PrimeReact.

@@ -77,12 +77,16 @@ test('los límites y validaciones conservan el texto tecleado y no crean montos 
 
   const category = dialog.getByLabel('Categoría del gasto', { exact: true })
   await expect(category.locator('option')).toHaveText([
+    'Selecciona una categoría',
     'Peajes',
     'Repuestos',
     'Alimentación',
     'Pasajes',
     'Otros',
   ])
+  await expect(category).toHaveValue('')
+  await expect(category.locator('option:checked')).toHaveText('Selecciona una categoría')
+  await expect(category.locator('option').first()).toBeDisabled()
   await category.selectOption({ label: 'Alimentación' })
   await expect(category).toHaveValue('food')
 

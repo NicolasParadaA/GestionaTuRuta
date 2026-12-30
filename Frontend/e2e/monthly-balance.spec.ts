@@ -28,7 +28,13 @@ test('Inicio muestra el saldo del mes actual con arrastre y conserva el contenid
           { id: 'carga-nov', odometer: 100000, liters: 80, amount: 30000, paymentMethod: 'cash' },
         ],
         advances: [
-          { id: 'abono-nov', date: '2026-11-10', concept: 'Abono', amount: 100000 },
+          {
+            id: 'abono-nov',
+            date: '2026-11-10',
+            concept: 'Abono',
+            amount: 100000,
+            category: 'toll',
+          },
         ],
       }),
       seedTrip({
@@ -41,8 +47,20 @@ test('Inicio muestra el saldo del mes actual con arrastre y conserva el contenid
           { id: 'carga-dic', odometer: 120000, liters: 50, amount: 50000, paymentMethod: 'shell' },
         ],
         advances: [
-          { id: 'abono-dic', date: '2026-12-05', concept: 'Abono', amount: 200000 },
-          { id: 'abono-heredado', date: '', concept: 'Abono sin fecha propia', amount: 15000 },
+          {
+            id: 'abono-dic',
+            date: '2026-12-05',
+            concept: 'Abono',
+            amount: 200000,
+            category: 'toll',
+          },
+          {
+            id: 'abono-heredado',
+            date: '',
+            concept: 'Abono sin fecha propia',
+            amount: 15000,
+            category: 'toll',
+          },
         ],
       }),
     ],
@@ -115,7 +133,13 @@ test('Mis gastos muestra el detalle del saldo con déficit arrastrado en rojo y 
           { id: 'carga-nov', odometer: 100000, liters: 80, amount: 50000, paymentMethod: 'cash' },
         ],
         advances: [
-          { id: 'abono-nov', date: '2026-11-05', concept: 'Abono', amount: 10000 },
+          {
+            id: 'abono-nov',
+            date: '2026-11-05',
+            concept: 'Abono',
+            amount: 10000,
+            category: 'toll',
+          },
         ],
       }),
       seedTrip({
@@ -125,7 +149,13 @@ test('Mis gastos muestra el detalle del saldo con déficit arrastrado en rojo y 
         origin: 'Maipú',
         destination: 'Temuco',
         advances: [
-          { id: 'abono-dic', date: '2026-12-05', concept: 'Abono', amount: 20000 },
+          {
+            id: 'abono-dic',
+            date: '2026-12-05',
+            concept: 'Abono',
+            amount: 20000,
+            category: 'toll',
+          },
         ],
       }),
     ],
@@ -182,7 +212,13 @@ test('Mis gastos recalcula el saldo con el rango Desde/Hasta y deja fuera los mo
           { id: 'carga-oct', odometer: 100000, liters: 80, amount: 20000, paymentMethod: 'cash' },
         ],
         advances: [
-          { id: 'abono-oct', date: '2026-10-05', concept: 'Abono', amount: 100000 },
+          {
+            id: 'abono-oct',
+            date: '2026-10-05',
+            concept: 'Abono',
+            amount: 100000,
+            category: 'toll',
+          },
         ],
       }),
       seedTrip({
@@ -192,7 +228,13 @@ test('Mis gastos recalcula el saldo con el rango Desde/Hasta y deja fuera los mo
         origin: 'Rancagua',
         destination: 'Talca',
         advances: [
-          { id: 'abono-nov', date: '2026-11-05', concept: 'Abono', amount: 5000 },
+          {
+            id: 'abono-nov',
+            date: '2026-11-05',
+            concept: 'Abono',
+            amount: 5000,
+            category: 'toll',
+          },
         ],
       }),
       seedTrip({
@@ -205,7 +247,13 @@ test('Mis gastos recalcula el saldo con el rango Desde/Hasta y deja fuera los mo
           { id: 'carga-dic', odometer: 120000, liters: 40, amount: 10000, paymentMethod: 'copec' },
         ],
         advances: [
-          { id: 'abono-dic', date: '2026-12-05', concept: 'Abono', amount: 30000 },
+          {
+            id: 'abono-dic',
+            date: '2026-12-05',
+            concept: 'Abono',
+            amount: 30000,
+            category: 'toll',
+          },
         ],
       }),
       seedTrip({
@@ -218,7 +266,13 @@ test('Mis gastos recalcula el saldo con el rango Desde/Hasta y deja fuera los mo
           { id: 'carga-sin-fecha', odometer: 140000, liters: 500, amount: 99999, paymentMethod: 'cash' },
         ],
         advances: [
-          { id: 'abono-sin-fecha', date: '', concept: 'Abono sin fecha', amount: 88888 },
+          {
+            id: 'abono-sin-fecha',
+            date: '',
+            concept: 'Abono sin fecha',
+            amount: 88888,
+            category: 'toll',
+          },
         ],
       }),
     ],

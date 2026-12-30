@@ -38,7 +38,15 @@ function tripWithInternalData(overrides: Record<string, unknown> = {}) {
         paymentMethod: 'shell',
       },
     ],
-    advances: [{ id: 'abono-papelera', date: '2026-12-14', concept: 'Peaje', amount: 45000 }],
+    advances: [
+      {
+        id: 'abono-papelera',
+        date: '2026-12-14',
+        concept: 'Peaje',
+        amount: 45000,
+        category: 'toll',
+      },
+    ],
     ...overrides,
   })
 }

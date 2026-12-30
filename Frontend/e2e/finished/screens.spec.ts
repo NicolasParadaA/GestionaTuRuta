@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '../fixtures'
 import {
+  boxOf,
   currentMonthDate,
   currentPeriodLower,
   expectMinTouchTarget,
@@ -72,6 +73,15 @@ test('Mis fletes solo muestra pendientes, sin chip Completados, y Ver fletes ter
   await expect(finishedLink).toBeVisible()
   await expect(finishedLink).toHaveAttribute('href', '/fletes/terminados')
   await expectMinTouchTarget(finishedLink)
+  const mobileFiltersBox = await boxOf(filters)
+  const mobileLinkBox = await boxOf(finishedLink)
+  expect(mobileLinkBox.x).toBeGreaterThanOrEqual(mobileFiltersBox.x - 1)
+  expect(Math.abs(mobileLinkBox.x - mobileFiltersBox.x)).toBeLessThan(4)
+  expect(mobileLinkBox.x + mobileLinkBox.width).toBeLessThanOrEqual(390)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    'la fila de filtros no desborda horizontalmente en móvil',
+  ).toBe(true)
 
   await finishedLink.click()
   await expect(page).toHaveURL('/fletes/terminados')
@@ -104,6 +114,45 @@ test('Mis fletes solo muestra pendientes, sin chip Completados, y Ver fletes ter
   await expect(page).toHaveURL('/fletes/terminados')
   await main(page).getByRole('button', { name: 'Volver atrás' }).click()
   await expect(page).toHaveURL('/fletes')
+})
+
+test('en escritorio Ver fletes terminados queda alineado a la izquierda y en la misma fila que los chips', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await seedApiTripsWithExpenses(page, request, [pendingTrip, finishedTrip])
+  await page.goto('/fletes')
+
+  const heading = page.getByRole('heading', { level: 1, name: 'Mis fletes' })
+  await expect(heading).toBeVisible()
+  const filters = page.getByRole('group', { name: 'Filtrar fletes' })
+  const chips = filters.getByRole('button')
+  const finishedLink = filters.getByRole('link', {
+    name: 'Ver fletes terminados',
+    exact: true,
+  })
+  await expect(chips).toHaveCount(3)
+  await expect(finishedLink).toBeVisible()
+
+  const headingBox = await boxOf(heading)
+  const filtersBox = await boxOf(filters)
+  const linkBox = await boxOf(finishedLink)
+  const chipBoxes = await Promise.all(
+    [0, 1, 2].map((index) => boxOf(chips.nth(index))),
+  )
+  for (const chipBox of chipBoxes) {
+    expect(
+      Math.abs(chipBox.y - linkBox.y),
+      'el botón comparte la fila horizontal de los chips',
+    ).toBeLessThan(8)
+  }
+  expect(linkBox.x).toBeGreaterThan(
+    (chipBoxes[2]?.x ?? 0) + (chipBoxes[2]?.width ?? 0) - 1,
+  )
+  expect(Math.abs(filtersBox.x - headingBox.x)).toBeLessThan(4)
+  expect(linkBox.x, 'el botón no se empuja al borde derecho').toBeLessThan(720)
+  expect(1440 - (linkBox.x + linkBox.width)).toBeGreaterThan(200)
 })
 
 test('con todos los fletes terminados, Mis fletes muestra su vacío propio y sigue permitiendo abrir Fletes terminados', async ({
@@ -155,6 +204,40 @@ test('Inicio y cada pantalla cuentan solo su ámbito: pendientes en Mis fletes y
   ).toBeVisible()
   await expect(mainRows(page).filter({ hasText: 'TerminadoOrigen' })).toHaveCount(1)
   await expect(mainRows(page).filter({ hasText: 'PendienteOrigen' })).toHaveCount(0)
+})
+
+test('en escritorio Fletes terminados muestra Volver atrás de 48 px, respeta el historial y /fletes lo oculta', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await seedApiTripsWithExpenses(page, request, [finishedTrip])
+
+  await page.goto('/fletes/terminados')
+  await expect(page.getByRole('heading', { level: 1, name: 'Fletes terminados' })).toBeVisible()
+  const directBack = main(page).getByRole('button', { name: 'Volver atrás', exact: true })
+  await expect(directBack).toBeVisible()
+  await expectMinTouchTarget(directBack)
+  await directBack.click()
+  await expect(page).toHaveURL('/fletes')
+  await expect(page.getByRole('button', { name: 'Volver atrás' })).toBeHidden()
+
+  await page.goto('/gastos')
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: 'Ver mis fletes', exact: true })
+    .click()
+  await expect(page).toHaveURL('/fletes')
+  await expect(page.getByRole('button', { name: 'Volver atrás' })).toBeHidden()
+  await main(page).getByRole('link', { name: 'Ver fletes terminados', exact: true }).click()
+  await expect(page).toHaveURL('/fletes/terminados')
+  const historyBack = main(page).getByRole('button', { name: 'Volver atrás', exact: true })
+  await expect(historyBack).toBeVisible()
+  await expectMinTouchTarget(historyBack)
+  await historyBack.click()
+  await expect(page).toHaveURL('/fletes')
+  await page.goBack()
+  await expect(page).toHaveURL('/gastos')
 })
 
 test('abriendo /fletes/terminados directo, Volver atrás usa Mis fletes como respaldo', async ({

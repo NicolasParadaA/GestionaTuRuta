@@ -106,10 +106,18 @@ test('crear un gasto con flete por defecto conserva los defaults y no guarda fil
     'Flete del 10 de diciembre de 2026',
   ])
   await expect(dialog.getByLabel('Flete', { exact: true })).toHaveValue('flete-a')
-  await expect(
-    dialog.getByLabel('Categoría del gasto', { exact: true }).locator('option'),
-  ).toHaveText(['Peajes', 'Repuestos', 'Alimentación', 'Pasajes', 'Otros'])
-  await expect(dialog.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
+  const category = dialog.getByLabel('Categoría del gasto', { exact: true })
+  await expect(category.locator('option')).toHaveText([
+    'Selecciona una categoría',
+    'Peajes',
+    'Repuestos',
+    'Alimentación',
+    'Pasajes',
+    'Otros',
+  ])
+  await expect(category).toHaveValue('')
+  await expect(category.locator('option:checked')).toHaveText('Selecciona una categoría')
+  await expect(category.locator('option').first()).toBeDisabled()
   await expect(dialog.getByLabel('Por revisar', { exact: true })).not.toBeChecked()
 
   await dialog.getByRole('button', { name: 'Guardar gasto' }).click()
@@ -137,7 +145,44 @@ test('crear un gasto con flete por defecto conserva los defaults y no guarda fil
   await expect(dialog).toBeHidden()
   await expect(mainRows(page)).toHaveCount(0)
 
-  // Alta válida con el flete por defecto: defaults `other` y `needsReview=false`.
+  // Con contenido pero sin categoría, el modal bloquea el guardado y enfoca el placeholder.
+  dialog = await openCreateExpense(page)
+  const blockedCategory = dialog.getByLabel('Categoría del gasto', { exact: true })
+  await dialog.getByLabel('Fecha del gasto', { exact: true }).fill('2026-12-14')
+  await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('4000')
+  await dialog.getByRole('button', { name: 'Guardar gasto' }).click()
+  await expect(dialog).toBeVisible()
+  await expect(
+    dialog.getByRole('alert').filter({ hasText: 'Selecciona una categoría para el gasto' }).first(),
+  ).toBeVisible()
+  await expect(blockedCategory).toHaveAttribute('aria-invalid', 'true')
+  await expect(blockedCategory).toBeFocused()
+  await expect(mainRows(page)).toHaveCount(0)
+  expect(await (await request.get('/expenses')).json()).toEqual([])
+
+  // Al elegir Otros aparece la descripción obligatoria y su ausencia también bloquea.
+  await blockedCategory.selectOption({ label: 'Otros' })
+  const blockedDescription = dialog.getByLabel('Descripción del gasto Otros', { exact: true })
+  await expect(blockedDescription).toBeVisible()
+  await expect(blockedDescription).toHaveAttribute('required', '')
+  await expect(blockedDescription).toHaveAttribute('maxlength', '120')
+  await expect(dialog.getByText('De 1 a 120 caracteres.', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Guardar gasto' }).click()
+  await expect(dialog).toBeVisible()
+  await expect(
+    dialog
+      .getByRole('alert')
+      .filter({ hasText: 'Completa la descripción del gasto Otros' })
+      .first(),
+  ).toBeVisible()
+  await expect(blockedDescription).toHaveAttribute('aria-invalid', 'true')
+  await expect(blockedDescription).toBeFocused()
+  await expect(mainRows(page)).toHaveCount(0)
+  expect(await (await request.get('/expenses')).json()).toEqual([])
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(dialog).toBeHidden()
+
+  // Alta válida con el flete por defecto: `needsReview=false` y categoría elegida.
   await createExpense(page, { date: '2026-12-14', category: 'Otros', amount: '4000' })
 
   const rows = mainRows(page)
@@ -258,9 +303,10 @@ test('reasignar un gasto a otro flete lo mueve del editor anterior al nuevo', as
   await selectTripTab(page, 'Gastos del flete')
   const previousExpenses = page.getByRole('group', { name: /^Gasto \d+$/ })
   await expect(previousExpenses).toHaveCount(1)
-  await expect(previousExpenses.getByLabel('Categoría del gasto', { exact: true })).toHaveValue(
-    'other',
-  )
+  const emptyCategory = previousExpenses.getByLabel('Categoría del gasto', { exact: true })
+  await expect(emptyCategory).toHaveValue('')
+  await expect(emptyCategory.locator('option:checked')).toHaveText('Selecciona una categoría')
+  await expect(emptyCategory.locator('option').first()).toBeDisabled()
   await openTripEditor(page, otherTripId)
   await selectTripTab(page, 'Gastos del flete')
   const newExpenseGroup = expenseGroup(page, 1)

@@ -43,12 +43,14 @@ const trip = {
 
 /** El abono tal como lo escribe el chofer. */
 const advance: AdvanceFields = {
+  category: 'Otros',
   concept: 'Peaje y petróleo',
   amount: '150000',
 }
 
 /** El segundo abono del mismo viaje: otro depósito, para otro gasto. */
 const secondAdvance: AdvanceFields = {
+  category: 'Otros',
   concept: 'Alimentación',
   amount: '40000',
 }
@@ -65,7 +67,13 @@ async function openSeededEditor(page: Page): Promise<void> {
   await selectTripTab(page, 'Abonos del flete')
 }
 
-type StoredAdvance = { id: string; date: string; concept: string; amount: number | null }
+type StoredAdvance = {
+  id: string
+  date: string
+  concept: string
+  amount: number | null
+  category: string | null
+}
 type StoredTrip = {
   date: string
   destination: string
@@ -95,14 +103,25 @@ test('anotar un abono en un flete y verlo al volver a abrirlo', async ({ page, r
   const abono = firstAdvance(page)
   await expect(abono, 'el bloque del abono').toBeVisible()
 
-  await abono.getByLabel('Concepto del abono', { exact: true }).fill(advance.concept)
+  await abono
+    .getByLabel('Categoría del abono', { exact: true })
+    .selectOption({ label: advance.category })
+  await abono
+    .getByLabel('Descripción del abono Otros', { exact: true })
+    .fill(advance.concept ?? '')
   await abono.getByLabel('Monto recibido (CLP)', { exact: true }).fill(advance.amount)
 
   await saveTripAndReturnToList(page)
 
   const saved = await storedTrip(request, localTripId)
   expect(saved.advances).toEqual([
-    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: advance.concept,
+      amount: 150000,
+      category: 'other',
+    },
   ])
 
   // Se vuelve a abrir el flete sembrado: «Mis fletes» solo lista los fletes de la API.
@@ -111,7 +130,10 @@ test('anotar un abono en un flete y verlo al volver a abrirlo', async ({ page, r
   const reopened = firstAdvance(page)
   await expect(reopened, 'el bloque del abono al reabrir el flete').toBeVisible()
   await expect(reopened.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-05-2026')
-  await expect(reopened.getByLabel('Concepto del abono', { exact: true })).toHaveValue(advance.concept)
+  await expect(reopened.getByLabel('Categoría del abono', { exact: true })).toHaveValue('other')
+  await expect(
+    reopened.getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue(advance.concept ?? '')
   await expect(reopened.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
 })
 
@@ -135,8 +157,20 @@ test('anotar dos abonos en el mismo flete y conservar ambos', async ({ page, req
 
   const saved = await storedTrip(request, localTripId)
   expect(saved.advances).toEqual([
-    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
-    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 40000 },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: advance.concept,
+      amount: 150000,
+      category: 'other',
+    },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: secondAdvance.concept,
+      amount: 40000,
+      category: 'other',
+    },
   ])
 
   await openSeededEditor(page)
@@ -146,9 +180,9 @@ test('anotar dos abonos en el mismo flete y conservar ambos', async ({ page, req
 
   const reopenedFirst = advanceGroup(page, 1)
   await expect(reopenedFirst.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-05-2026')
-  await expect(reopenedFirst.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
-    advance.concept,
-  )
+  await expect(
+    reopenedFirst.getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue(advance.concept ?? '')
   await expect(reopenedFirst.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue(
     '150.000',
   )
@@ -157,9 +191,9 @@ test('anotar dos abonos en el mismo flete y conservar ambos', async ({ page, req
   await expect(reopenedSecond.getByLabel('Fecha del abono', { exact: true })).toHaveValue(
     '14-05-2026',
   )
-  await expect(reopenedSecond.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
-    secondAdvance.concept,
-  )
+  await expect(
+    reopenedSecond.getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue(secondAdvance.concept ?? '')
   await expect(reopenedSecond.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue(
     '40.000',
   )
@@ -184,8 +218,20 @@ test('recuperar los abonos y sus datos después de recargar', async ({ page, req
 
   const saved = await storedTrip(request, localTripId)
   expect(saved.advances).toEqual([
-    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
-    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 40000 },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: advance.concept,
+      amount: 150000,
+      category: 'other',
+    },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: secondAdvance.concept,
+      amount: 40000,
+      category: 'other',
+    },
   ])
 
   // Primera recarga: sobre el listado, como volver a abrir la aplicación.
@@ -204,16 +250,18 @@ test('recuperar los abonos y sus datos después de recargar', async ({ page, req
 
   const first = advanceGroup(page, 1)
   await expect(first.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-05-2026')
-  await expect(first.getByLabel('Concepto del abono', { exact: true })).toHaveValue(advance.concept)
+  await expect(
+    first.getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue(advance.concept ?? '')
   await expect(first.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
 
   const second = advanceGroup(page, 2)
   await expect(second.getByLabel('Fecha del abono', { exact: true })).toHaveValue(
     '14-05-2026',
   )
-  await expect(second.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
-    secondAdvance.concept,
-  )
+  await expect(
+    second.getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue(secondAdvance.concept ?? '')
   await expect(second.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('40.000')
 })
 
@@ -249,8 +297,20 @@ test('corregir el monto de un abono sin duplicarlo', async ({ page, request }) =
 
   const saved = await storedTrip(request, localTripId)
   expect(saved.advances).toEqual([
-    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
-    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 180000 },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: advance.concept,
+      amount: 150000,
+      category: 'other',
+    },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: secondAdvance.concept,
+      amount: 180000,
+      category: 'other',
+    },
   ])
 
   // El flete sigue siendo el mismo: se reabre su editor y es el único flete guardado ahí.
@@ -305,15 +365,29 @@ test('cancelar la eliminación de un abono y conservarlo tal como estaba', async
   // Cancelar no borra: el abono sigue a la vista con su fecha, concepto y monto.
   const kept = advanceGroup(page, 1)
   await expect(kept.getByLabel('Fecha del abono', { exact: true })).toHaveValue('14-05-2026')
-  await expect(kept.getByLabel('Concepto del abono', { exact: true })).toHaveValue(advance.concept)
+  await expect(
+    kept.getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue(advance.concept ?? '')
   await expect(kept.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('150.000')
 
   // Y sigue guardado: se guarda el flete, se vuelve a abrir y está igual.
   await saveTripAndReturnToList(page)
   const saved = await storedTrip(request, localTripId)
   expect(saved.advances).toEqual([
-    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
-    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 40000 },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: advance.concept,
+      amount: 150000,
+      category: 'other',
+    },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: secondAdvance.concept,
+      amount: 40000,
+      category: 'other',
+    },
   ])
   await openSeededEditor(page)
 
@@ -358,16 +432,22 @@ test('eliminar un abono deja intactos los demás y no vuelve al recargar', async
   await expect(survivor.getByLabel('Fecha del abono', { exact: true })).toHaveValue(
     '14-05-2026',
   )
-  await expect(survivor.getByLabel('Concepto del abono', { exact: true })).toHaveValue(
-    secondAdvance.concept,
-  )
+  await expect(
+    survivor.getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue(secondAdvance.concept ?? '')
   await expect(survivor.getByLabel('Monto recibido (CLP)', { exact: true })).toHaveValue('40.000')
 
   // Guardado y vuelto a abrir: un folio menos, y el que queda es el mismo.
   await saveTripAndReturnToList(page)
   const saved = await storedTrip(request, localTripId)
   expect(saved.advances).toEqual([
-    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 40000 },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: secondAdvance.concept,
+      amount: 40000,
+      category: 'other',
+    },
   ])
   await openSeededEditor(page)
 
@@ -389,8 +469,12 @@ test('eliminar un abono deja intactos los demás y no vuelve al recargar', async
  * del flete siguen como estaban: guardar desde el editor no puede llevarse el viaje.
  */
 test('corregir concepto y monto de un abono deja el flete como estaba', async ({ page, request }) => {
-  /** Concepto y monto corregidos del segundo abono. */
-  const corrected: AdvanceFields = { concept: 'Peaje y estacionamiento', amount: '99000' }
+  /** Categoría, descripción y monto corregidos del segundo abono. */
+  const corrected: AdvanceFields = {
+    category: 'Otros',
+    concept: 'Peaje y estacionamiento',
+    amount: '99000',
+  }
 
   await openLocalTrip(page, request)
 
@@ -401,7 +485,9 @@ test('corregir concepto y monto de un abono deja el flete como estaba', async ({
   await saveTripAndReturnToList(page)
   await openSeededEditor(page)
 
-  await advanceGroup(page, 2).getByLabel('Concepto del abono', { exact: true }).fill(corrected.concept)
+  await advanceGroup(page, 2)
+    .getByLabel('Descripción del abono Otros', { exact: true })
+    .fill(corrected.concept ?? '')
   await advanceGroup(page, 2)
     .getByLabel('Monto recibido (CLP)', { exact: true })
     .fill(corrected.amount)
@@ -409,8 +495,20 @@ test('corregir concepto y monto de un abono deja el flete como estaba', async ({
   await saveTripAndReturnToList(page)
   const saved = await storedTrip(request, localTripId)
   expect(saved.advances).toEqual([
-    { id: expect.any(String), date: '', concept: advance.concept, amount: 150000 },
-    { id: expect.any(String), date: '', concept: corrected.concept, amount: 99000 },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: advance.concept,
+      amount: 150000,
+      category: 'other',
+    },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: corrected.concept,
+      amount: 99000,
+      category: 'other',
+    },
   ])
   expect(saved.date).toBe(trip.date)
   expect(saved.destination).toBe(trip.destination)
@@ -422,8 +520,8 @@ test('corregir concepto y monto de un abono deja el flete como estaba', async ({
     '14-05-2026',
   )
   await expect(
-    advanceGroup(page, 2).getByLabel('Concepto del abono', { exact: true }),
-  ).toHaveValue(corrected.concept)
+    advanceGroup(page, 2).getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue(corrected.concept ?? '')
   await expect(
     advanceGroup(page, 2).getByLabel('Monto recibido (CLP)', { exact: true }),
   ).toHaveValue('99.000')
@@ -433,8 +531,8 @@ test('corregir concepto y monto de un abono deja el flete como estaba', async ({
     '14-05-2026',
   )
   await expect(
-    advanceGroup(page, 1).getByLabel('Concepto del abono', { exact: true }),
-  ).toHaveValue(advance.concept)
+    advanceGroup(page, 1).getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toHaveValue(advance.concept ?? '')
   await expect(
     advanceGroup(page, 1).getByLabel('Monto recibido (CLP)', { exact: true }),
   ).toHaveValue('150.000')
@@ -458,7 +556,15 @@ test('anotar un abono en un flete ya guardado lo conserva al volver a abrirlo', 
       id: localTripId,
       date: trip.date,
       destination: trip.destination,
-      advances: [{ id: 'abono-1', date: trip.date, concept: advance.concept, amount: 150000 }],
+      advances: [
+        {
+          id: 'abono-1',
+          date: trip.date,
+          concept: advance.concept ?? '',
+          amount: 150000,
+          category: 'other',
+        },
+      ],
     }),
   ])
   await openSeededEditor(page)
@@ -470,8 +576,20 @@ test('anotar un abono en un flete ya guardado lo conserva al volver a abrirlo', 
   await saveTripAndReturnToList(page)
   const saved = await storedTrip(request, localTripId)
   expect(saved.advances).toEqual([
-    { id: 'abono-1', date: trip.date, concept: advance.concept, amount: 150000 },
-    { id: expect.any(String), date: '', concept: secondAdvance.concept, amount: 40000 },
+    {
+      id: 'abono-1',
+      date: trip.date,
+      concept: advance.concept,
+      amount: 150000,
+      category: 'other',
+    },
+    {
+      id: expect.any(String),
+      date: '',
+      concept: secondAdvance.concept,
+      amount: 40000,
+      category: 'other',
+    },
   ])
   await openSeededEditor(page)
 

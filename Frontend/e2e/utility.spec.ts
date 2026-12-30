@@ -73,7 +73,13 @@ test('en móvil se navega desde Inicio a Utilidad con el mes actual, totales, de
           { id: 'carga-2', odometer: 1200, liters: 20, amount: 50000, paymentMethod: 'shell' },
         ],
         advances: [
-          { id: 'abono-1', date: '2026-12-08', concept: 'Abono', amount: 100000 },
+          {
+            id: 'abono-1',
+            date: '2026-12-08',
+            concept: 'Abono',
+            amount: 100000,
+            category: 'toll',
+          },
         ],
       }),
       seedTrip({

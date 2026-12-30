@@ -81,7 +81,10 @@ test('el total de cada sección se actualiza al agregar y quitar filas', async (
   const advancesCard = card(page, 'Abonos')
   await expect(advancesCard.getByText('$0', { exact: true })).toBeVisible()
   const advance = group(page, 'Abono 1')
-  await advance.getByLabel('Concepto del abono', { exact: true }).fill('Abono')
+  await advance
+    .getByLabel('Categoría del abono', { exact: true })
+    .selectOption({ label: 'Otros' })
+  await advance.getByLabel('Descripción del abono Otros', { exact: true }).fill('Abono')
   await advance.getByLabel('Monto recibido (CLP)', { exact: true }).fill('150000')
   await expect(advancesCard.getByText('$150.000', { exact: true })).toBeVisible()
 })
@@ -98,8 +101,20 @@ test('las fechas readonly siguen la fecha del flete cuando están vacías y cons
       seedTrip({
         ...tripBase,
         advances: [
-          { id: 'abono-1', date: '', concept: 'Abono sin fecha', amount: 150000 },
-          { id: 'abono-2', date: '2026-12-13', concept: 'Abono con fecha', amount: 40000 },
+          {
+            id: 'abono-1',
+            date: '',
+            concept: 'Abono sin fecha',
+            amount: 150000,
+            category: 'other',
+          },
+          {
+            id: 'abono-2',
+            date: '2026-12-13',
+            concept: 'Abono con fecha',
+            amount: 40000,
+            category: 'other',
+          },
         ],
       }),
     ],
@@ -239,7 +254,10 @@ test('en escritorio editar y eliminar un gasto condensado guarda y borra de verd
   // para anotar uno nuevo.
   await selectTripTab(page, 'Gastos del flete')
   const remaining = group(page, 'Gasto 1')
-  await expect(remaining.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
+  const emptyCategory = remaining.getByLabel('Categoría del gasto', { exact: true })
+  await expect(emptyCategory).toHaveValue('')
+  await expect(emptyCategory.locator('option:checked')).toHaveText('Selecciona una categoría')
+  await expect(emptyCategory.locator('option').first()).toBeDisabled()
   await expect(remaining.getByLabel('Monto del gasto', { exact: true })).toHaveValue('')
   await expect(card(page, 'Gastos del flete').getByText('$0', { exact: true })).toBeVisible()
 })

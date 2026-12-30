@@ -40,7 +40,10 @@ test('al escribir contenido en las tres secciones de registros Datos del flete p
 
   await selectTripStep(page, 'Abonos del flete')
   const abono = main(page).getByRole('group', { name: 'Abono 1', exact: true })
-  await abono.getByLabel('Concepto del abono', { exact: true }).fill('Abono')
+  await abono
+    .getByLabel('Categoría del abono', { exact: true })
+    .selectOption({ label: 'Otros' })
+  await abono.getByLabel('Descripción del abono Otros', { exact: true }).fill('Abono')
 
   await selectTripStep(page, 'Datos del flete')
   await expect(main(page).getByText('Completado', { exact: true })).toBeVisible()
@@ -151,9 +154,9 @@ test('al pasar a Combustible se conservan los odómetros escritos y el foco de l
   await page.keyboard.type('120100', { delay: 20 })
 
   await expect(loadOdometer).toBeFocused()
-  await expect(loadOdometer).toHaveValue('120100')
-  await expect(startOdometer).toHaveValue('120000')
-  await expect(endOdometer).toHaveValue('120500')
+  await expect(loadOdometer).toHaveValue('120.100')
+  await expect(startOdometer).toHaveValue('120.000')
+  await expect(endOdometer).toHaveValue('120.500')
 
   const load = page.getByRole('group', { name: 'Carga 1', exact: true })
   await load.getByLabel('Fecha de carga', { exact: true }).fill('2026-12-14')

@@ -39,7 +39,15 @@ async function seedEditableTrip(page: Page, request: Parameters<typeof seedApiTr
         fuelLoads: [
           { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: 'cash' },
         ],
-        advances: [{ id: 'abono-1', date: '2026-12-14', concept: 'Abono', amount: 150000 }],
+        advances: [
+          {
+            id: 'abono-1',
+            date: '2026-12-14',
+            concept: 'Abono',
+            amount: 150000,
+            category: 'other',
+          },
+        ],
       }),
     ],
     [
@@ -110,6 +118,9 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
   await selectTripTab(page, 'Combustible y odómetro')
   const fuel = group(page, 'Carga 1')
   await expect(fuel.getByLabel('Odómetro carga', { exact: true })).toBeDisabled()
+  await expect(fuel.getByLabel('Fecha de carga', { exact: true })).toBeDisabled()
+  await expect(fuel.getByLabel('Número de guía', { exact: true })).toBeDisabled()
+  await expect(fuel.getByLabel('Método de pago', { exact: true })).toBeDisabled()
   await expect(fuel.getByRole('button', { name: 'Eliminar carga 1', exact: true })).toBeDisabled()
   await expect(main(page).getByRole('button', { name: 'Agregar otra carga', exact: true })).toBeDisabled()
 
@@ -121,7 +132,10 @@ test('terminar un flete pide confirmación, bloquea el editor, actualiza la list
 
   await selectTripTab(page, 'Abonos del flete')
   const advance = group(page, 'Abono 1')
-  await expect(advance.getByLabel('Concepto del abono', { exact: true })).toBeDisabled()
+  await expect(advance.getByLabel('Categoría del abono', { exact: true })).toBeDisabled()
+  await expect(
+    advance.getByLabel('Descripción del abono Otros', { exact: true }),
+  ).toBeDisabled()
   await expect(advance.getByRole('button', { name: 'Eliminar abono 1', exact: true })).toBeDisabled()
   await expect(main(page).getByRole('button', { name: 'Agregar abono', exact: true })).toBeDisabled()
 
