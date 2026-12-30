@@ -10,6 +10,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 import { authUsers } from '../auth/index.js'
+import type { AdvanceCategory } from './validation.js'
 import type { FuelPaymentMethod } from './validation.js'
 
 /**
@@ -96,7 +97,9 @@ export const fuelLoads = pgTable(
  * Cada fila pertenece a un único flete (se borra en cascada con él) y su `id`
  * es el identificador del cliente, único dentro del viaje: por eso la clave
  * primaria es la pareja (`trip_id`, `id`). El monto admite `null` mientras
- * falte.
+ * falte. `category` usa el catálogo de gastos (sin `fuel`) y admite `NULL`
+ * histórico para no reescribir abonos anteriores. `concept` conserva la
+ * descripción de «Otros» o el texto legado.
  */
 export const advances = pgTable(
   'advances',
@@ -109,6 +112,7 @@ export const advances = pgTable(
     date: text('date').notNull(),
     concept: text('concept').notNull(),
     amount: doublePrecision('amount'),
+    category: text('category').$type<AdvanceCategory>(),
   },
   (table) => [
     primaryKey({ columns: [table.tripId, table.id] }),

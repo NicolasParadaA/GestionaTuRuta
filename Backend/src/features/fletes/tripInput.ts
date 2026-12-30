@@ -6,9 +6,11 @@ import {
   NOTES_LIMIT,
   TEXT_LIMIT,
   UPDATED_AT_LIMIT,
+  advanceCategorySchema,
   dateInputSchema,
   fuelPaymentMethodSchema,
   idInputSchema,
+  isContentfulAdvance,
   isContentfulFuelLoad,
   isIsoTimestamp,
   isNotFutureDate,
@@ -17,6 +19,7 @@ import {
   nullableDateInputSchema,
   refineUniqueIds,
   timeInputSchema,
+  type AdvanceCategory,
   type FuelPaymentMethod,
 } from './validation.js'
 
@@ -70,13 +73,70 @@ const fuelLoadUpdateInputSchema = z.object({
   creditPaidAt: fuelCreditPaidAtInputSchema.optional(),
 })
 
-/** Un abono del flete; fecha, concepto y monto toleran el vacío. */
-const advanceInputSchema = z.object({
-  id: idInputSchema,
-  date: dateInputSchema,
-  concept: z.string().max(TEXT_LIMIT),
-  amount: nullableAmountSchema,
-})
+/**
+ * Un abono del flete; fecha, concepto y monto toleran el vacío y la categoría
+ * admite `null` para marcadores vacíos o filas históricas. `concept` es la
+ * descripción de «Otros» (se recorta y exige 1-120) y conserva el texto legado
+ * de las demás categorías.
+ */
+const advanceInputSchema = z
+  .object({
+    id: idInputSchema,
+    date: dateInputSchema,
+    category: advanceCategorySchema.nullable().default(null),
+    concept: z.string().optional(),
+    amount: nullableAmountSchema,
+  })
+  .transform((advance) => {
+    const concept = advance.concept ?? ''
+    return {
+      id: advance.id,
+      date: advance.date,
+      category: advance.category,
+      concept: advance.category === 'other' ? concept.trim() : concept,
+      amount: advance.amount,
+    }
+  })
+
+type AdvanceRefineInput = {
+  id: string
+  date: string
+  category: AdvanceCategory | null
+  concept: string
+  amount: number | null
+}
+
+function refineAdvanceContent(
+  advances: readonly AdvanceRefineInput[] | undefined,
+  ctx: z.RefinementCtx,
+): void {
+  if (advances === undefined) return
+
+  advances.forEach((advance, index) => {
+    if (advance.concept.length > TEXT_LIMIT) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['advances', index, 'concept'],
+        message: 'Invalid advance concept',
+      })
+    }
+    if (isContentfulAdvance(advance) && advance.category === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['advances', index, 'category'],
+        message: 'Advance category is required',
+      })
+      return
+    }
+    if (advance.category === 'other' && advance.concept.trim().length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['advances', index, 'concept'],
+        message: 'Other advance requires a description',
+      })
+    }
+  })
+}
 
 type FuelLoadRefineInput = {
   id: string
@@ -126,13 +186,14 @@ function refineFuelLoadContent(
 function refineTripChildren(
   input: {
     fuelLoads?: readonly FuelLoadRefineInput[] | undefined
-    advances?: readonly { id: string }[] | undefined
+    advances?: readonly AdvanceRefineInput[] | undefined
   },
   ctx: z.RefinementCtx,
 ): void {
   refineUniqueIds(input.fuelLoads, 'fuelLoads', ctx)
   refineFuelLoadContent(input.fuelLoads, ctx)
   refineUniqueIds(input.advances, 'advances', ctx)
+  refineAdvanceContent(input.advances, ctx)
 }
 
 const tripCoreFields = {

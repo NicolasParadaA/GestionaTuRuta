@@ -108,6 +108,7 @@ export async function readTripAdvances(
     .select({
       id: advances.id,
       date: advances.date,
+      category: advances.category,
       concept: advances.concept,
       amount: advances.amount,
     })
@@ -128,6 +129,7 @@ export async function readAllAdvances(
       tripId: advances.tripId,
       id: advances.id,
       date: advances.date,
+      category: advances.category,
       concept: advances.concept,
       amount: advances.amount,
     })

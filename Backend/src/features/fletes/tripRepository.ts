@@ -199,6 +199,7 @@ function sameFuelLoads(
 const ADVANCE_FIELDS = {
   id: true,
   date: true,
+  category: true,
   concept: true,
   amount: true,
 } as const satisfies Record<keyof AdvanceRecord, true>

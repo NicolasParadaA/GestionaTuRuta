@@ -1,5 +1,5 @@
 import type { advances, fuelLoads, trips } from './tripSchema.js'
-import type { FuelPaymentMethod } from './validation.js'
+import type { AdvanceCategory, FuelPaymentMethod } from './validation.js'
 
 /** Una carga de combustible tal como la expone la API, sin `tripId` ni `position`. */
 export type FuelLoadRecord = {
@@ -34,6 +34,7 @@ export type FuelLoadWriteInput = {
 export type AdvanceRecord = {
   id: string
   date: string
+  category: AdvanceCategory | null
   concept: string
   amount: number | null
 }
@@ -76,11 +77,12 @@ export function toFuelLoad(
 }
 
 export function toAdvance(
-  row: Pick<AdvanceRow, 'id' | 'date' | 'concept' | 'amount'>,
+  row: Pick<AdvanceRow, 'id' | 'date' | 'category' | 'concept' | 'amount'>,
 ): AdvanceRecord {
   return {
     id: row.id,
     date: row.date,
+    category: row.category,
     concept: row.concept,
     amount: row.amount,
   }

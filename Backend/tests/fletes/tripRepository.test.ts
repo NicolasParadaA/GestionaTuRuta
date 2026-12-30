@@ -277,9 +277,9 @@ test('el repositorio guarda, lista y reemplaza abonos en orden', async (t) => {
   })
 
   const advances = [
-    { id: 'abono-c', date: '2026-03-14', concept: 'Peaje y petróleo', amount: 45000 },
-    { id: 'abono-a', date: '', concept: '', amount: null },
-    { id: 'abono-b', date: '2026-03-15', concept: 'Almuerzo', amount: 12000.5 },
+    { id: 'abono-c', date: '2026-03-14', category: 'toll', concept: 'Peaje y petróleo', amount: 45000 },
+    { id: 'abono-a', date: '', category: null, concept: '', amount: null },
+    { id: 'abono-b', date: '2026-03-15', category: 'food', concept: 'Almuerzo', amount: 12000.5 },
   ]
   const expectedSaved: TripRecord = { ...FIXTURE, advances }
 
@@ -289,8 +289,8 @@ test('el repositorio guarda, lista y reemplaza abonos en orden', async (t) => {
   assert.deepStrictEqual(await listTrips(testDatabase.database, OWNER), [expectedSaved])
 
   const replacement = [
-    { id: 'abono-c', date: '2026-03-16', concept: 'Peaje corregido', amount: 50000 },
-    { id: 'abono-d', date: '', concept: 'Estacionamiento', amount: null },
+    { id: 'abono-c', date: '2026-03-16', category: 'toll', concept: 'Peaje corregido', amount: 50000 },
+    { id: 'abono-d', date: '', category: 'other', concept: 'Estacionamiento', amount: null },
   ]
   const updatedFields = {
     updatedAt: '2026-03-15T12:00:00.000Z',
@@ -350,6 +350,35 @@ test('el repositorio guarda, lista y reemplaza abonos en orden', async (t) => {
   })
   assert.deepStrictEqual(await listTrips(testDatabase.database, OWNER), [
     { ...expectedReplaced, advances: [] },
+  ])
+})
+
+test('el repositorio conserva category NULL histórico y lo expone como null sin convertirlo en other', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  await saveTrip(testDatabase.database, OWNER, FIXTURE_CORE)
+  await testDatabase.database.execute(sql`
+    INSERT INTO "advances" ("trip_id", "id", "position", "date", "concept", "amount")
+    VALUES (${FIXTURE.id}, 'abono-legacy', 0, '2026-03-01', 'Peaje histórico', 1000)
+  `)
+  const expectedAdvance = {
+    id: 'abono-legacy',
+    date: '2026-03-01',
+    category: null,
+    concept: 'Peaje histórico',
+    amount: 1000,
+  }
+
+  assert.deepStrictEqual(await getTripById(testDatabase.database, OWNER, FIXTURE.id), {
+    ...FIXTURE,
+    advances: [expectedAdvance],
+  })
+  assert.deepStrictEqual(await listTrips(testDatabase.database, OWNER), [
+    { ...FIXTURE, advances: [expectedAdvance] },
   ])
 })
 
@@ -416,7 +445,7 @@ test('el repositorio no crea cargas ni abonos al actualizar un flete inexistente
         fuelGuide: 'G-HUERFANA',
       },
     ],
-    advances: [{ id: 'abono-huerfano', date: '', concept: '', amount: null }],
+    advances: [{ id: 'abono-huerfano', date: '', category: null, concept: '', amount: null }],
   })
 
   assert.equal(missing, null)
@@ -673,7 +702,9 @@ test('createTrip es idempotente con el mismo contenido y rechaza distinto sin es
       creditPaidAt: null,
     },
   ]
-  const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }]
+  const advances = [
+    { id: 'abono-1', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 45000 },
+  ]
   const input = { ...FIXTURE_CORE, fuelLoads, advances }
   const expected: TripRecord = { ...FIXTURE, fuelLoads, advances }
 
@@ -696,6 +727,8 @@ test('createTrip es idempotente con el mismo contenido y rechaza distinto sin es
     { ...input, fuelLoads: [{ ...fuelLoads[0], creditPaid: true, creditPaidAt: '2026-03-15T10:00:00.000Z' }, fuelLoads[1]] },
     { ...input, fuelLoads: [{ ...fuelLoads[0], odometer: 104301 }, fuelLoads[1]] },
     { ...input, advances: [{ ...advances[0], amount: 46000 }] },
+    { ...input, advances: [{ ...advances[0], category: 'food' }] },
+    { ...input, advances: [{ ...advances[0], concept: 'Peaje distinto' }] },
   ]
   for (const different of differentCases) {
     await assert.rejects(
@@ -734,7 +767,9 @@ test('createTrip concurrente con el mismo id no duplica el flete ni sus hijos', 
       creditPaidAt: null,
     },
   ]
-  const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }]
+  const advances = [
+    { id: 'abono-1', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 45000 },
+  ]
   const input = { ...FIXTURE_CORE, fuelLoads, advances }
   const expected: TripRecord = { ...FIXTURE, fuelLoads, advances }
 

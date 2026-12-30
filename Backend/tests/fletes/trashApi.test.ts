@@ -56,7 +56,7 @@ const FIXTURE: TripRecord = {
       creditPaidAt: null,
     },
   ],
-  advances: [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }],
+  advances: [{ id: 'abono-1', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 45000 }],
   departure: '08:15',
   arrival: '13:40',
   notes: 'Descarga en playa 3',
@@ -591,7 +591,7 @@ test('listTrashTrips lee fletes e hijos de una instantánea consistente ante un 
     ...FIXTURE_CORE,
     id: tripId,
     fuelLoads: [{ id: 'carga-snapshot', odometer: 100, liters: 10, amount: 1000 }],
-    advances: [{ id: 'abono-snapshot', date: '2026-03-14', concept: 'Peaje', amount: 500 }],
+    advances: [{ id: 'abono-snapshot', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 500 }],
   })
   const expense: ExpenseRecord = {
     ...TRIP_EXPENSE,
@@ -701,7 +701,7 @@ test('la purga automática conserva 29 días y borra 30 y 31 días con cascada d
       ...FIXTURE_CORE,
       id,
       fuelLoads: [{ id: `${id}-carga`, odometer: 100, liters: 10, amount: 1000 }],
-      advances: [{ id: `${id}-abono`, date: '2026-03-14', concept: 'Peaje', amount: 500 }],
+      advances: [{ id: `${id}-abono`, date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 500 }],
     })
     const expense: ExpenseRecord = {
       ...TRIP_EXPENSE,

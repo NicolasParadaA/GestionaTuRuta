@@ -215,7 +215,7 @@ test('la API POST /trips es idempotente con el mismo id y contenido, y rechaza c
     }),
   ]
   const advances = [
-    { id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 },
+    { id: 'abono-1', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 45000 },
   ]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-idempotente', fuelLoads, advances }
 
@@ -264,6 +264,10 @@ test('la API POST /trips es idempotente con el mismo id y contenido, y rechaza c
     {
       ...trip,
       advances: [{ ...advances[0], amount: 46000 }],
+    },
+    {
+      ...trip,
+      advances: [{ ...advances[0], category: 'food' }],
     },
   ]
   for (const body of differentBodies) {
@@ -864,9 +868,9 @@ test('la API rechaza cargas inválidas y fletes inexistentes sin modificar datos
 test('la API crea, lista y obtiene un flete con abonos en orden', async (t) => {
   const baseUrl = await setupApi(t)
   const advances = [
-    { id: 'abono-3', date: '2026-03-14', concept: 'Peaje', amount: 45000 },
-    { id: 'abono-1', date: '', concept: '', amount: null },
-    { id: 'abono-2', date: '', concept: 'Petróleo', amount: 120000.5 },
+    { id: 'abono-3', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 45000 },
+    { id: 'abono-1', date: '', category: null, concept: '', amount: null },
+    { id: 'abono-2', date: '', category: 'other', concept: 'Petróleo', amount: 120000.5 },
   ]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-con-abonos', advances }
 
@@ -896,11 +900,113 @@ test('la API crea, lista y obtiene un flete con abonos en orden', async (t) => {
   assert.deepStrictEqual(withoutAdvances.advances, [])
 })
 
+test('la API guarda categorías y descripción de abonos en alta, actualización, terminado y reapertura', async (t) => {
+  const baseUrl = await setupApi(t)
+  const advances = [
+    { id: 'abono-toll', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 1000 },
+    { id: 'abono-parts', date: '2026-03-14', category: 'parts', concept: '', amount: 2000 },
+    { id: 'abono-food', date: '2026-03-14', category: 'food', concept: 'Almuerzo', amount: 3000 },
+    { id: 'abono-fares', date: '2026-03-14', category: 'fares', concept: 'Pasaje', amount: 4000 },
+    { id: 'abono-other', date: '2026-03-14', category: 'other', concept: '  Estacionamiento  ', amount: 5000 },
+  ]
+  const expectedAdvances = advances.map((advance) =>
+    advance.id === 'abono-other' ? { ...advance, concept: 'Estacionamiento' } : advance,
+  )
+  const trip: TripRecord = { ...FIXTURE, id: 'flete-categorias-abonos', advances: expectedAdvances }
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...trip, advances }),
+  })
+  assert.equal(createdResponse.status, 201)
+  assert.deepStrictEqual(await createdResponse.json(), trip)
+
+  const { id: _id, fuelLoads: _loads, advances: _advances, ...core } = FIXTURE
+  const replacement = [
+    { id: 'abono-other', date: '2026-03-15', category: 'other', concept: '  Lavado  ', amount: 7000 },
+    { id: 'abono-empty', date: '', category: null, concept: '', amount: null },
+  ]
+  const expectedReplacement = [
+    { id: 'abono-other', date: '2026-03-15', category: 'other', concept: 'Lavado', amount: 7000 },
+    { id: 'abono-empty', date: '', category: null, concept: '', amount: null },
+  ]
+  const updatedResponse = await fetch(`${baseUrl}/trips/${trip.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...core, advances: replacement }),
+  })
+  assert.equal(updatedResponse.status, 200)
+  assert.deepStrictEqual(await updatedResponse.json(), { ...trip, advances: expectedReplacement })
+
+  const finishedResponse = await fetch(`${baseUrl}/trips/${trip.id}/finished`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finished: true }),
+  })
+  assert.equal(finishedResponse.status, 200)
+  assert.deepStrictEqual(await finishedResponse.json(), {
+    ...trip,
+    finished: true,
+    advances: expectedReplacement,
+  })
+
+  const reopenedResponse = await fetch(`${baseUrl}/trips/${trip.id}/finished`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finished: false }),
+  })
+  assert.equal(reopenedResponse.status, 200)
+  assert.deepStrictEqual(await reopenedResponse.json(), { ...trip, advances: expectedReplacement })
+})
+
+test('la API lee category null de abonos históricos sin convertirlo en other', async (t) => {
+  const { baseUrl, database } = await setupApiWithDatabase(t)
+  const trip: TripRecord = {
+    ...FIXTURE,
+    id: 'flete-abono-historico',
+    advances: [{ id: 'abono-plantilla', date: '', category: null, concept: '', amount: null }],
+  }
+
+  const createdResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...trip, advances: [{ id: 'abono-plantilla', date: '', concept: '', amount: null }] }),
+  })
+  assert.equal(createdResponse.status, 201)
+  assert.deepStrictEqual(await createdResponse.json(), trip)
+
+  await database.execute(sql`
+    INSERT INTO "advances" ("trip_id", "id", "position", "date", "concept", "amount")
+    VALUES (${trip.id}, 'abono-historico', 1, '2026-03-01', 'Peaje historico', 2500)
+  `)
+  const expectedHistorical = {
+    id: 'abono-historico',
+    date: '2026-03-01',
+    category: null,
+    concept: 'Peaje historico',
+    amount: 2500,
+  }
+
+  const fetchedResponse = await fetch(`${baseUrl}/trips/${trip.id}`)
+  assert.equal(fetchedResponse.status, 200)
+  assert.deepStrictEqual(await fetchedResponse.json(), {
+    ...trip,
+    advances: [...trip.advances, expectedHistorical],
+  })
+
+  const listedResponse = await fetch(`${baseUrl}/trips`)
+  assert.equal(listedResponse.status, 200)
+  assert.deepStrictEqual(await listedResponse.json(), [
+    { ...trip, advances: [...trip.advances, expectedHistorical] },
+  ])
+})
+
 test('la API reemplaza abonos al actualizar, preserva los existentes sin advances y los vacía con []', async (t) => {
   const baseUrl = await setupApi(t)
   const initialAdvances = [
-    { id: 'abono-a', date: '2026-03-14', concept: 'Peaje', amount: 45000 },
-    { id: 'abono-b', date: '', concept: 'Petróleo', amount: null },
+    { id: 'abono-a', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 45000 },
+    { id: 'abono-b', date: '', category: 'other', concept: 'Petróleo', amount: null },
   ]
 
   const createdResponse = await fetch(`${baseUrl}/trips`, {
@@ -912,8 +1018,8 @@ test('la API reemplaza abonos al actualizar, preserva los existentes sin advance
 
   const { id: _id, fuelLoads: _fuelLoads, advances: _advances, ...core } = FIXTURE
   const replacement = [
-    { id: 'abono-b', date: '2026-03-15', concept: 'Petróleo corregido', amount: 130000 },
-    { id: 'abono-c', date: '', concept: 'Estacionamiento', amount: null },
+    { id: 'abono-b', date: '2026-03-15', category: 'other', concept: 'Petróleo corregido', amount: 130000 },
+    { id: 'abono-c', date: '', category: 'other', concept: 'Estacionamiento', amount: null },
   ]
 
   const replacedResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
@@ -959,7 +1065,7 @@ test('la API reemplaza abonos al actualizar, preserva los existentes sin advance
 test('la API rechaza abonos inválidos y fletes inexistentes sin modificar datos', async (t) => {
   const baseUrl = await setupApi(t)
   const validAdvances = [
-    { id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 },
+    { id: 'abono-1', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 45000 },
   ]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-abonos-validos', advances: validAdvances }
 
@@ -971,12 +1077,19 @@ test('la API rechaza abonos inválidos y fletes inexistentes sin modificar datos
   assert.equal(createdResponse.status, 201)
 
   for (const invalidAdvance of [
-    { id: '', date: '', concept: '', amount: null },
-    { id: 'abono-2', date: '2026-02-31', concept: 'Peaje', amount: 100 },
-    { id: 'abono-2', date: '2026-03-14', concept: 'a'.repeat(121), amount: 100 },
-    { id: 'abono-2', date: '2026-03-14', concept: 'Peaje', amount: -1 },
-    { id: 'abono-2', date: '2026-03-14', concept: 'Peaje', amount: '100' },
-    { id: 'abono-2', date: '2026-03-14', concept: 123, amount: 100 },
+    { id: '', date: '', category: null, concept: '', amount: null },
+    { id: 'abono-2', date: '2026-02-31', category: 'toll', concept: 'Peaje', amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', category: 'toll', concept: 'a'.repeat(121), amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: -1 },
+    { id: 'abono-2', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: '100' },
+    { id: 'abono-2', date: '2026-03-14', category: 'toll', concept: 123, amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', category: 'fuel', concept: 'Peaje', amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', category: 'invalida', concept: 'Peaje', amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', concept: 'Peaje', amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', category: null, concept: 'Peaje', amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', category: 'other', amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', category: 'other', concept: '', amount: 100 },
+    { id: 'abono-2', date: '2026-03-14', category: 'other', concept: '   ', amount: 100 },
   ]) {
     const invalidPostResponse = await fetch(`${baseUrl}/trips`, {
       method: 'POST',
@@ -1138,7 +1251,9 @@ test('la API rechaza ids duplicados en fuelLoads y advances con 400 sin modifica
   const fuelLoads = [
     makeFuelLoad({ id: 'carga-1', odometer: 100, liters: 10, amount: 1000 }),
   ]
-  const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 500 }]
+  const advances = [
+    { id: 'abono-1', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 500 },
+  ]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-duplicados', fuelLoads, advances }
 
   const createdResponse = await fetch(`${baseUrl}/trips`, {
@@ -1249,7 +1364,9 @@ test('la API termina y reabre un flete de forma idempotente y valida body e inex
       fuelGuide: 'G-FIN',
     }),
   ]
-  const advances = [{ id: 'abono-fin', date: '2026-03-14', concept: 'Peaje', amount: 500 }]
+  const advances = [
+    { id: 'abono-fin', date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 500 },
+  ]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-finish', fuelLoads, advances }
 
   const createdResponse = await fetch(`${baseUrl}/trips`, {

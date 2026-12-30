@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { EXPENSE_CATEGORIES, type ExpenseCategory } from './expenseCategories.js'
 
 /** Tope compartido de textos largos, alineado con `Frontend/src/features/fletes/ui/fieldLimits.ts`. */
 export const TEXT_LIMIT = 120
@@ -62,6 +63,10 @@ export const timeInputSchema = z.string().refine(isTimeOrEmpty, { message: 'Inva
 export const fuelPaymentMethodSchema = z.enum(['cash', 'shell', 'copec'])
 export type FuelPaymentMethod = z.infer<typeof fuelPaymentMethodSchema>
 
+/** Categorías de abono: mismo catálogo que gastos, sin la marca legada `fuel`. */
+export const advanceCategorySchema = z.enum(EXPENSE_CATEGORIES)
+export type AdvanceCategory = ExpenseCategory
+
 /** Recorta la guía y convierte vacío/ausente en `null` para conservar NULL histórico. */
 export function normalizeFuelGuide(value: string | null | undefined): string | null {
   if (typeof value !== 'string') return null
@@ -73,6 +78,17 @@ export function normalizeFuelGuide(value: string | null | undefined): string | n
 export function fuelGuideKey(value: string | null | undefined): string | null {
   const normalized = normalizeFuelGuide(value)
   return normalized === null ? null : normalized.toLowerCase()
+}
+
+export type AdvanceContentFields = {
+  date: string
+  concept: string
+  amount: number | null
+}
+
+/** Un abono vacío (sin fecha, concepto ni monto) es solo un marcador del formulario. */
+export function isContentfulAdvance(advance: AdvanceContentFields): boolean {
+  return advance.date !== '' || advance.concept !== '' || advance.amount !== null
 }
 
 export type FuelLoadContentFields = {

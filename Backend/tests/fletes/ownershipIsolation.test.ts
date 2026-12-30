@@ -604,7 +604,7 @@ test('purgeExpiredTrash limpia la papelera vencida de todos los usuarios y conse
           creditPaidAt: null,
         },
       ],
-      advances: [{ id: `${id}-abono`, date: '2026-03-14', concept: 'Peaje', amount: 500 }],
+      advances: [{ id: `${id}-abono`, date: '2026-03-14', category: 'toll', concept: 'Peaje', amount: 500 }],
     })
     const expense = makeExpense(`${id}-gasto`, id)
     await replaceAllExpenses(database, ownerId, [expense])
