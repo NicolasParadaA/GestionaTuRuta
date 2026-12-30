@@ -6,10 +6,7 @@ import { TRIP_LIST_PAGE_SIZE, type TripListPage } from '../domain/tripListPagina
 
 /** Al cambiar de página, la lista vuelve arriba para mostrar el inicio de la nueva página. */
 const scrollPageToTop = () => {
-  const reduceMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
+  window.scrollTo(0, 0)
 }
 
 type Props = {

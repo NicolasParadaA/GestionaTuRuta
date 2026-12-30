@@ -14,6 +14,9 @@ export const fuelPaymentMethodLabels: Record<FuelPaymentMethod, string> = {
   copec: 'Copec (crédito)',
 }
 
+/** Texto visible de la opción deshabilitada y preseleccionada del método de pago. */
+export const fuelPaymentMethodPlaceholder = 'Selecciona el método de pago'
+
 /** Texto exacto para una carga histórica sin método de pago. */
 export const missingFuelPaymentMethodLabel = 'Falta especificar'
 

@@ -6,13 +6,14 @@ import {
   FUEL_GUIDE_MAX_LENGTH,
   fuelLoadHasMissingData,
   fuelPaymentMethodLabels,
+  fuelPaymentMethodPlaceholder,
   fuelPaymentMethods,
   missingFuelDataWarning,
-  missingFuelPaymentMethodLabel,
   normalizeFuelPaymentMethod,
   readLitersInput,
   type FuelLoad,
 } from '../domain/fuelLoad'
+import { GroupedIntegerInput } from './GroupedIntegerInput'
 import { PendingSyncBadge } from './PendingSyncBadge'
 import { formatSavedNumber } from './tripFormModel'
 
@@ -64,8 +65,29 @@ export function TripFuelLoadRow({
     load.liters === null ? '' : formatLitersInput(load.liters),
   )
 
+  /**
+   * Borrador del odómetro tal como se escribe, separado del número guardado para conservar
+   * texto inválido o decimal. El texto visible solo usa el borrador mientras su lectura coincide
+   * con el valor guardado; si la carga cambia desde afuera se vuelve a mostrar el valor guardado.
+   */
+  const [odometerDraft, setOdometerDraft] = useState<{
+    text: string
+    parsed: number | null
+  } | null>(null)
+  const odometerText =
+    odometerDraft !== null && odometerDraft.parsed === load.odometer
+      ? odometerDraft.text
+      : formatSavedNumber(load.odometer)
+
   /** Reemplaza un dato de esta carga y deja los demás como están. */
   const update = (patch: Partial<FuelLoad>) => onChange({ ...load, ...patch })
+
+  /** Agrupa el odómetro mientras se escribe y guarda su lectura numérica cruda. */
+  const updateOdometer = (value: string) => {
+    const parsed = parseDecimal(value)
+    setOdometerDraft({ text: value, parsed })
+    update({ odometer: parsed })
+  }
 
   /** Lee los litros, conserva el valor anterior si el texto no sirve y reporta el error. */
   const updateLiters = (raw: string) => {
@@ -116,7 +138,7 @@ export function TripFuelLoadRow({
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="grid grid-cols-2 items-start gap-3 lg:grid-cols-3">
         <div className="grid gap-2">
           <label
             htmlFor={`${load.id}-odometer`}
@@ -124,15 +146,13 @@ export function TripFuelLoadRow({
           >
             {isDesktop ? 'Odómetro carga' : 'Odómetro carga (km)'}
           </label>
-          <InputText
+          <GroupedIntegerInput
             id={`${load.id}-odometer`}
             className="h-12 w-full min-w-0 lg:min-h-10"
-            type="text"
-            inputMode="decimal"
             placeholder="Por completar"
-            defaultValue={formatSavedNumber(load.odometer)}
+            value={odometerText}
             disabled={readOnly}
-            onChange={(event) => update({ odometer: parseDecimal(event.currentTarget.value) })}
+            onValueChange={updateOdometer}
           />
         </div>
 
@@ -261,7 +281,7 @@ export function TripFuelLoadRow({
           </label>
           <select
             id={`${load.id}-payment-method`}
-            className={`h-12 w-full min-w-0 rounded-md border bg-white px-3 text-sm text-gray-900 disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-10 ${
+            className={`h-12 w-full min-w-0 rounded-md border bg-white px-3 text-base text-gray-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-10 ${
               load.paymentMethod === null ? 'border-red-300' : 'border-gray-300'
             }`}
             value={load.paymentMethod ?? ''}
@@ -271,7 +291,9 @@ export function TripFuelLoadRow({
               update({ paymentMethod: normalizeFuelPaymentMethod(event.currentTarget.value) })
             }
           >
-            <option value="">{missingFuelPaymentMethodLabel}</option>
+            <option value="" disabled>
+              {fuelPaymentMethodPlaceholder}
+            </option>
             {fuelPaymentMethods.map((method) => (
               <option key={method} value={method}>
                 {fuelPaymentMethodLabels[method]}

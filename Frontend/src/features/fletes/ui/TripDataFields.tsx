@@ -1,6 +1,7 @@
+import { useLayoutEffect, useRef } from 'react'
 import { InputText } from 'primereact/inputtext'
 import { InputTextarea } from 'primereact/inputtextarea'
-import { freightValuePrompt } from '../domain/freightProfit'
+import { formatFreightValueInputWithCaret, freightValuePrompt } from '../domain/freightProfit'
 import { guideLimit, notesLimit, textLimit } from './fieldLimits'
 import type { TextField } from './tripFormModel'
 
@@ -35,6 +36,17 @@ export function TripDataFields({
   weightError,
   readOnly = false,
 }: Props) {
+  const pendingFreightCaretRef = useRef<number | null | undefined>(undefined)
+
+  useLayoutEffect(() => {
+    const caret = pendingFreightCaretRef.current
+    if (caret === undefined) return
+    pendingFreightCaretRef.current = undefined
+    if (caret === null) return
+    const input = document.getElementById('freightValue')
+    if (input instanceof HTMLInputElement) input.setSelectionRange(caret, caret)
+  }, [freightValue])
+
   return (
     <div className="grid grid-cols-2 gap-3">
       <div className="grid gap-2">
@@ -85,7 +97,17 @@ export function TripDataFields({
           disabled={readOnly}
           aria-invalid={freightError !== null ? true : undefined}
           aria-describedby={freightError !== null ? 'freight-value-error' : undefined}
-          onChange={(event) => onFreightValueChange(event.currentTarget.value)}
+          onChange={(event) => {
+            const input = event.currentTarget
+            const formatted = formatFreightValueInputWithCaret(
+              input.value,
+              input.selectionStart,
+            )
+            if (formatted.value !== freightValue) {
+              pendingFreightCaretRef.current = formatted.caret
+            }
+            onFreightValueChange(formatted.value)
+          }}
         />
         {freightError !== null && (
           <p id="freight-value-error" role="alert" className="text-xs font-medium text-red-600">

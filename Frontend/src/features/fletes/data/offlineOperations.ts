@@ -1,6 +1,19 @@
 import type { OfflineWrite, OutboxOperationKind } from '../../../shared/offline/types'
 import {
+  advanceCategoryErrorOf,
+  advanceConceptForSaveOf,
+  isContentfulAdvance,
+  normalizeAdvanceCategory,
+  otherAdvanceDescriptionErrorOf,
+  type Advance,
+} from '../domain/advance'
+import {
+  expenseCategoryErrorOf,
+  expenseCategoryForSaveOf,
+  expenseCategoryPlaceholder,
   expenseConceptForSaveOf,
+  isContentfulExpense,
+  normalizeExpenseCategory,
   otherExpenseDescriptionErrorOf,
   type Expense,
 } from '../domain/expense'
@@ -11,6 +24,7 @@ import {
   isContentfulFuelLoad,
   isValidFuelDate,
   isValidFuelGuide,
+  normalizeFuelPaymentMethod,
   type FuelLoad,
 } from '../domain/fuelLoad'
 import { hasFreightValue } from '../domain/freightProfit'
@@ -105,14 +119,42 @@ export function normalizeTripForOffline(trip: Trip): Trip {
   return {
     ...trip,
     expenses: [],
-    fuelLoads: trip.fuelLoads.map((load) => ({
-      ...load,
-      fuelDate: load.fuelDate ?? '',
-      fuelGuide: (load.fuelGuide ?? '').trim(),
-      creditPaid: load.creditPaid === true,
-      creditPaidAt: load.creditPaidAt ?? null,
-    })),
+    fuelLoads: (trip.fuelLoads ?? [])
+      .filter(isContentfulFuelLoad)
+      .map((load) => ({
+        ...load,
+        paymentMethod: normalizeFuelPaymentMethod(load.paymentMethod),
+        fuelDate: load.fuelDate ?? '',
+        fuelGuide: (load.fuelGuide ?? '').trim(),
+        creditPaid: load.creditPaid === true,
+        creditPaidAt: load.creditPaidAt ?? null,
+      })),
+    advances: (trip.advances ?? [])
+      .filter(isContentfulAdvance)
+      .map((advance) => ({
+        ...advance,
+        concept: advanceConceptForSaveOf(advance),
+        category: normalizeAdvanceCategory(advance.category),
+      })),
   }
+}
+
+export function normalizeTrashedTripForOffline(trashed: TrashedTrip): TrashedTrip {
+  const normalized = normalizeTripForOffline(trashed)
+  return {
+    ...normalized,
+    deletedAt: trashed.deletedAt,
+    expenses: normalizeExpensesForOffline(trashed.expenses ?? [], trashed.id),
+  }
+}
+
+const normalizeExpenseCategoryForOffline = (value: unknown): Expense['category'] => {
+  if (value === null) return null
+  if (value === '' || value === expenseCategoryPlaceholder) return null
+  return (
+    expenseCategoryForSaveOf({ category: value as Expense['category'] }) ??
+    normalizeExpenseCategory(value)
+  )
 }
 
 export function normalizeExpenseForOffline(
@@ -122,18 +164,48 @@ export function normalizeExpenseForOffline(
   return {
     ...expense,
     tripId: tripId ?? expense.tripId,
+    category: normalizeExpenseCategoryForOffline(expense.category),
     concept: expenseConceptForSaveOf(expense),
   }
 }
 
+export function normalizeExpensesForOffline(
+  expenses: readonly Expense[],
+  tripId?: string,
+): Expense[] {
+  return expenses
+    .map((expense) => normalizeExpenseForOffline(expense, tripId))
+    .filter(isContentfulExpense)
+}
+
 function validateExpenseDescription(expenses: readonly Expense[]): void {
   for (const expense of expenses) {
+    if (!isContentfulExpense(expense)) continue
     const message = otherExpenseDescriptionErrorOf(expense)
     if (message !== null) throw offlineActionError('invalid', message)
   }
 }
 
+function validateExpenseCategories(expenses: readonly Expense[]): void {
+  for (const expense of expenses) {
+    if (!isContentfulExpense(expense)) continue
+    const message = expenseCategoryErrorOf(expense)
+    if (message !== null) throw offlineActionError('invalid', message)
+  }
+}
+
+function validateAdvances(advances: readonly Advance[]): void {
+  for (const advance of advances) {
+    if (!isContentfulAdvance(advance)) continue
+    const categoryError = advanceCategoryErrorOf(advance)
+    if (categoryError !== null) throw offlineActionError('invalid', categoryError)
+    const descriptionError = otherAdvanceDescriptionErrorOf(advance)
+    if (descriptionError !== null) throw offlineActionError('invalid', descriptionError)
+  }
+}
+
 function validateTripSave(trip: Trip, now: number): void {
+  validateAdvances(trip.advances)
   const loads = trip.fuelLoads.filter(isContentfulFuelLoad)
   for (const load of loads) {
     if (!hasFuelPaymentMethod(load)) {
@@ -170,6 +242,7 @@ function validateTripFinish(trip: Trip, now: number): void {
   if (!hasFreightValue(trip.freightValue)) {
     throw offlineActionError('invalid', actionMessages.finishTripMissingFreightValue)
   }
+  validateAdvances(trip.advances)
   const loads = trip.fuelLoads.filter(isContentfulFuelLoad)
   for (const load of loads) {
     if (!hasFuelPaymentMethod(load)) {
@@ -409,10 +482,9 @@ export function planLocalOperation(input: LocalOperationInput): LocalOperationPl
         throw offlineActionError('locked', lockedTripActionError().message)
       }
       const incoming = Array.isArray(data['expenses'])
-        ? (data['expenses'] as Expense[]).map((expense) =>
-            normalizeExpenseForOffline(expense, tripId),
-          )
+        ? normalizeExpensesForOffline(data['expenses'] as Expense[], tripId)
         : []
+      validateExpenseCategories(incoming)
       validateExpenseDescription(incoming)
       const current = readExpensesSnapshot(sections) ?? []
       const beforeTrip = current.filter((expense) => expense.tripId === tripId)
@@ -437,10 +509,9 @@ export function planLocalOperation(input: LocalOperationInput): LocalOperationPl
         : []
       const removedSet = new Set(removed)
       const changed = Array.isArray(data['changed'])
-        ? (data['changed'] as Expense[]).map((expense) =>
-            normalizeExpenseForOffline(expense, expense.tripId),
-          )
+        ? normalizeExpensesForOffline(data['changed'] as Expense[])
         : []
+      validateExpenseCategories(changed)
       validateExpenseDescription(changed)
       const current = readExpensesSnapshot(sections) ?? []
       const trips = readTripsSnapshot(sections) ?? []

@@ -1,4 +1,5 @@
 import {
+  expenseCategoryForSaveOf,
   expenseConceptForSaveOf,
   normalizeExpenseCategory,
   type Expense,
@@ -67,7 +68,7 @@ const fullExpensePayload = (expense: Expense) => ({
   date: expense.date,
   concept: expenseConceptForSaveOf(expense),
   amount: expense.amount,
-  category: expense.category,
+  category: expenseCategoryForSaveOf(expense),
   needsReview: expense.needsReview,
 })
 
@@ -77,7 +78,7 @@ const tripExpensePayload = (expense: Expense) => ({
   date: expense.date,
   concept: expenseConceptForSaveOf(expense),
   amount: expense.amount,
-  category: expense.category,
+  category: expenseCategoryForSaveOf(expense),
   needsReview: expense.needsReview,
 })
 

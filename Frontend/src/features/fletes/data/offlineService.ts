@@ -64,6 +64,8 @@ import {
   SectionPlanBuilder,
   findLocalTrip,
   normalizeExpenseForOffline,
+  normalizeExpensesForOffline,
+  normalizeTrashedTripForOffline,
   normalizeTripForOffline,
   offlineSnapshotKeys,
   planLocalOperation,
@@ -397,15 +399,22 @@ export class OfflineFletesService {
       offlineSnapshotKeys.tripDetail(tripId),
     )
     if (detail !== null) {
-      if (detail.trip !== null) return { present: true, value: detail.trip }
+      if (detail.trip !== null) {
+        return { present: true, value: normalizeTripForOffline(detail.trip) }
+      }
       const trips = await this.readSnapshot<Trip[]>(accountId, offlineSnapshotKeys.trips)
       const found = trips?.find((trip) => trip.id === tripId) ?? null
-      return { present: true, value: found }
+      return {
+        present: true,
+        value: found === null ? null : normalizeTripForOffline(found),
+      }
     }
     const trips = await this.readSnapshot<Trip[]>(accountId, offlineSnapshotKeys.trips)
     if (trips !== undefined && trips !== null) {
       const found = trips.find((trip) => trip.id === tripId)
-      if (found !== undefined) return { present: true, value: found }
+      if (found !== undefined) {
+        return { present: true, value: normalizeTripForOffline(found) }
+      }
     }
     return { present: false, value: null }
   }
@@ -490,7 +499,10 @@ export class OfflineFletesService {
           accountId,
           offlineSnapshotKeys.trips,
         )
-        return { present: local !== null, value: local ?? [] }
+        return {
+          present: local !== null,
+          value: local === null ? [] : local.map(normalizeTripForOffline),
+        }
       },
       () => listTripsFromApi(this.apiOptions()),
       async (accountId, trips) => {
@@ -506,7 +518,10 @@ export class OfflineFletesService {
           accountId,
           offlineSnapshotKeys.expenses,
         )
-        return { present: local !== null, value: local ?? [] }
+        return {
+          present: local !== null,
+          value: local === null ? [] : normalizeExpensesForOffline(local),
+        }
       },
       () => listExpensesFromApi(this.apiOptions()),
       async (accountId, expenses) => {
@@ -522,7 +537,11 @@ export class OfflineFletesService {
           accountId,
           offlineSnapshotKeys.trash,
         )
-        return { present: local !== null, value: local ?? [] }
+        return {
+          present: local !== null,
+          value:
+            local === null ? [] : local.map(normalizeTrashedTripForOffline),
+        }
       },
       () => listTrashFromApi(this.apiOptions()),
       async (accountId, trash) => {

@@ -21,6 +21,7 @@ export const sampleAdvance = (overrides: Partial<Advance> = {}): Advance => ({
   date: '',
   concept: '',
   amount: null,
+  category: null,
   ...overrides,
 })
 

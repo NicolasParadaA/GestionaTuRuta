@@ -1,8 +1,13 @@
 import { isInMonth, normalizeDate } from '../../../shared/lib/date'
-import { isExpenseCategory, type Expense } from './expense'
+import { isContentfulAdvance } from './advance'
+import { isContentfulExpense, isExpenseCategory, type Expense } from './expense'
 import { expenseEffectiveDateOf } from './expenseOrder'
 import { aggregateFuelLitersOf } from './fuelLitersAggregate'
-import { fuelLoadsForCalculationsOf, type CreditFuelOptions } from './fuelLoad'
+import {
+  fuelLoadsForCalculationsOf,
+  isContentfulFuelLoad,
+  type CreditFuelOptions,
+} from './fuelLoad'
 import {
   advanceEffectiveDateOf,
   monthlyBalanceOf,
@@ -82,11 +87,13 @@ export function monthlySummaryOf(
     const deliveryDate = normalizeDate(trip.deliveryDate ?? '')
     if (isInMonth(deliveryDate, referenceDate)) {
       for (const load of fuelLoadsForCalculationsOf(trip.fuelLoads, { includeCreditFuel })) {
+        if (!isContentfulFuelLoad(load)) continue
         fuelLoadsAmount += load.amount ?? 0
       }
     }
 
     for (const advance of trip.advances) {
+      if (!isContentfulAdvance(advance)) continue
       if (isInMonth(advanceEffectiveDateOf(advance, trip), referenceDate)) {
         advancesReceived += advance.amount ?? 0
       }
@@ -97,7 +104,7 @@ export function monthlySummaryOf(
   const activeTripIds = new Set(trips.map((trip) => trip.id))
 
   for (const expense of expenses) {
-    if (!isExpenseCategory(expense.category)) continue
+    if (!isContentfulExpense(expense) || !isExpenseCategory(expense.category)) continue
     const tripId: string | null = expense.tripId
     if (tripId === null || !activeTripIds.has(tripId)) continue
     if (!isInMonth(expenseEffectiveDateOf(expense, trips), referenceDate)) continue

@@ -246,13 +246,22 @@ export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope
         </div>
 
         <div className="hidden items-end justify-between gap-4 lg:flex">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold text-gray-900">{heading}</h1>
-            {!loading && !loadError.failed && (
-              <p className="text-sm text-gray-600">{desktopSubtitleOf(currentMonthCount)}</p>
+          <div className="flex min-w-0 items-center gap-3">
+            {scope === 'finished' && (
+              <BackButton
+                label="Volver atrás"
+                fallback="/fletes"
+                className="min-h-12 min-w-12 shrink-0 border border-gray-200 bg-white text-gray-900 hover:bg-gray-50"
+              />
             )}
+            <div className="flex min-w-0 flex-col gap-1">
+              <h1 className="text-2xl font-semibold text-gray-900">{heading}</h1>
+              {!loading && !loadError.failed && (
+                <p className="text-sm text-gray-600">{desktopSubtitleOf(currentMonthCount)}</p>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               to="/fletes/papelera"
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50"
@@ -264,7 +273,11 @@ export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope
         </div>
 
         {scope === 'unfinished' && (
-          <div role="group" aria-label="Filtrar fletes" className="flex items-center gap-2 overflow-x-auto">
+          <div
+            role="group"
+            aria-label="Filtrar fletes"
+            className="flex flex-wrap items-center gap-2"
+          >
             {tripFilters.map((value) => {
               const selected = filter === value
               return (
@@ -284,14 +297,9 @@ export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope
                 </button>
               )
             })}
-          </div>
-        )}
-
-        {scope === 'unfinished' && (
-          <div className="flex justify-end">
             <Link
               to="/fletes/terminados"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50"
+              className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50"
             >
               <i aria-hidden="true" className="pi pi-check-circle" />
               <span>Ver fletes terminados</span>

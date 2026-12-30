@@ -8,6 +8,8 @@ import { usePendingCountsByEntity } from '../data/offlinePending'
 import { expensePendingKey, tripPendingKey } from '../data/offlineService'
 import { useLoadErrorState } from '../../../shared/lib/useLoadErrorState'
 import { useTrashCommands } from '../data/useTrashCommands'
+import { isContentfulAdvance } from '../domain/advance'
+import { isContentfulExpense } from '../domain/expense'
 import type { TrashedTrip } from '../domain/trip'
 import {
   advanceTotalOf,
@@ -47,7 +49,7 @@ function TrashCard({
       key: 'expenses',
       label: 'Gastos',
       total: expenseTotalOf(trip.expenses),
-      count: countLabelOf(trip.expenses.length, 'gasto', 'gastos'),
+      count: countLabelOf(trip.expenses.filter(isContentfulExpense).length, 'gasto', 'gastos'),
     },
     {
       key: 'fuel',
@@ -59,7 +61,7 @@ function TrashCard({
       key: 'advances',
       label: 'Abonos',
       total: advanceTotalOf(trip.advances),
-      count: countLabelOf(trip.advances.length, 'abono', 'abonos'),
+      count: countLabelOf(trip.advances.filter(isContentfulAdvance).length, 'abono', 'abonos'),
     },
   ] as const
 

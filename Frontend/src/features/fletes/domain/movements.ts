@@ -1,5 +1,12 @@
 import { normalizeDate } from '../../../shared/lib/date'
-import { otherExpenseDescriptionOf, type Expense, type ExpenseCategory, type ExpenseCategoryValue } from './expense'
+import {
+  isContentfulExpense,
+  isExpenseCategory,
+  otherExpenseDescriptionOf,
+  type Expense,
+  type ExpenseCategory,
+  type ExpenseCategoryValue,
+} from './expense'
 import { expenseCategoryLabels } from './expenseCategories'
 import { expenseEffectiveDateOf } from './expenseOrder'
 import { isContentfulFuelLoad, isCreditFuelLoad, type FuelPaymentMethod } from './fuelLoad'
@@ -14,9 +21,13 @@ export const movementCategoryLabels: Record<'fuel' | ExpenseCategory, string> = 
   ...expenseCategoryLabels,
 }
 
-/** Etiqueta visible de la categoría de un movimiento legado o vigente. */
-export function movementCategoryLabelOf(category: ExpenseCategoryValue): string {
-  return category === 'fuel' ? movementCategoryLabels.fuel : movementCategoryLabels[category]
+/** Etiqueta visible de la categoría de un movimiento legado o vigente; tolera null. */
+export function movementCategoryLabelOf(
+  category: ExpenseCategoryValue | null | undefined,
+): string {
+  if (category === 'fuel') return movementCategoryLabels.fuel
+  if (category === null || category === undefined) return 'Gasto'
+  return movementCategoryLabels[category]
 }
 
 /** Una carga de combustible vista como movimiento de la lista unificada. */
@@ -130,18 +141,20 @@ export function movementsOf(
   }
 
   for (const expense of expenses) {
-    if (expense.category === 'fuel') continue
+    if (!isContentfulExpense(expense)) continue
+    const category = expense.category
+    if (!isExpenseCategory(category)) continue
     const trip = trips.find((candidate) => candidate.id === expense.tripId)
     if (trip === undefined) continue
 
     add({
       id: `expense:${expense.id}`,
       kind: 'expense',
-      category: expense.category,
+      category,
       title:
-        expense.category === 'other'
+        category === 'other'
           ? otherExpenseDescriptionOf(expense)
-          : movementCategoryLabels[expense.category],
+          : movementCategoryLabels[category],
       date: expenseEffectiveDateOf(expense, trips),
       route: routeTextOf(trip),
       amount: expense.amount,

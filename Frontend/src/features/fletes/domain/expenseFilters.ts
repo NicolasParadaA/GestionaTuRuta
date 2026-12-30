@@ -1,4 +1,5 @@
 import { localMonthRangeOf, normalizeDate } from '../../../shared/lib/date'
+import { isContentfulAdvance } from './advance'
 import {
   fuelPaymentMethodLabels,
   isCreditFuelPaymentMethod,
@@ -172,6 +173,7 @@ export function expenseSummaryOf(
   let advancesReceived = 0
   for (const trip of trips) {
     for (const advance of trip.advances) {
+      if (!isContentfulAdvance(advance)) continue
       const date = normalizeDate(advanceEffectiveDateOf(advance, trip))
       if (!isDateInExpenseRange(date, filters.dateFrom, filters.dateTo)) continue
       advancesReceived += advance.amount ?? 0

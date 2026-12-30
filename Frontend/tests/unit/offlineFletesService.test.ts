@@ -20,7 +20,9 @@ import {
 import { offlineSnapshotKeys } from '../../src/features/fletes/data/offlineOperations'
 import type { Expense } from '../../src/features/fletes/domain/expense'
 import type { TrashedTrip, Trip } from '../../src/features/fletes/domain/trip'
+import { newExpense } from '../../src/features/fletes/ui/formDrafts'
 import {
+  sampleAdvance,
   sampleExpense,
   sampleFuelLoad,
   sampleTrip,
@@ -993,6 +995,168 @@ test('sync 503 deja la operación en cola con backoff y sin conflictos', async (
       offlineSnapshotKeys.tripDetail('flete-1'),
     ))?.trip.notes,
     'local',
+  )
+})
+
+test('las lecturas offline normalizan abonos históricos sin categoría y descartan filas vacías', async () => {
+  const setup = await setupFletes()
+  const legacyAdvance = {
+    id: 'abono-legado',
+    date: '2026-12-02',
+    concept: '  Peaje y petróleo  ',
+    amount: 50000,
+  }
+  const emptyAdvance = { id: 'abono-vacio', date: '', concept: '', amount: null }
+  const legacyTrip = {
+    ...sampleTrip({ id: 'flete-legado', date: '2026-12-01', deliveryDate: '2026-12-10' }),
+    advances: [legacyAdvance, emptyAdvance],
+    fuelLoads: [sampleFuelLoad()],
+  } as unknown as Trip
+  const legacyTrash: TrashedTrip = {
+    ...legacyTrip,
+    id: 'flete-papelera',
+    deletedAt: '2026-12-03T00:00:00.000Z',
+    expenses: [],
+  }
+  await setup.store.writeSection('user-a', offlineSnapshotKeys.trips, [legacyTrip])
+  await setup.store.writeSection('user-a', offlineSnapshotKeys.tripDetail('flete-legado'), {
+    trip: legacyTrip,
+  })
+  await setup.store.writeSection('user-a', offlineSnapshotKeys.trash, [legacyTrash])
+  setup.goOffline()
+
+  const expectedAdvance = { ...legacyAdvance, category: null }
+  const trips = await setup.service.loadTrips()
+  deepStrictEqual(trips, [{ ...legacyTrip, advances: [expectedAdvance], fuelLoads: [] }])
+  deepStrictEqual((await setup.service.loadTrip('flete-legado'))?.advances, [expectedAdvance])
+  deepStrictEqual((await setup.service.loadTrip('flete-legado'))?.fuelLoads, [])
+  const trash = await setup.service.loadTrash()
+  deepStrictEqual(trash[0]?.advances, [expectedAdvance])
+  deepStrictEqual(trash[0]?.fuelLoads, [])
+})
+
+test('las mutaciones offline validan abonos y gastos e ignoran filas placeholder vacías', async () => {
+  const active = sampleTrip({ id: 'flete-1' })
+  const setup = await setupFletes({ trips: [active] })
+  await setup.service.loadTrips()
+  await setup.service.loadExpenses()
+  await setup.service.loadTrip('flete-1')
+  setup.goOffline()
+
+  await rejects(
+    setup.service.createTrip(
+      sampleTrip({
+        id: 'flete-abono-sin-categoria',
+        advances: [
+          sampleAdvance({ id: 'a1', concept: 'Peaje', amount: 5000, category: null }),
+        ],
+      }),
+    ),
+    (error) => expectOfflineActionError(error, 'invalid'),
+  )
+  strictEqual(await setup.service.pendingCountForActive(), 0)
+
+  await rejects(
+    setup.service.createTrip(
+      sampleTrip({
+        id: 'flete-abono-otro-vacio',
+        advances: [
+          sampleAdvance({ id: 'a2', concept: '   ', amount: 5000, category: 'other' }),
+        ],
+      }),
+    ),
+    (error) => {
+      ok(error instanceof OfflineActionError)
+      strictEqual(error.actionError.kind, 'invalid')
+      strictEqual(error.actionError.message, 'Completa la descripción del abono Otros')
+      return true
+    },
+  )
+  strictEqual(await setup.service.pendingCountForActive(), 0)
+
+  const saved = await setup.service.createTrip(
+    sampleTrip({
+      id: 'flete-abonos-validos',
+      advances: [
+        sampleAdvance({ id: 'vacio', category: null }),
+        sampleAdvance({ id: 'a-otro', category: 'other', concept: '  Peaje  ', amount: 1000 }),
+        sampleAdvance({ id: 'a-peaje', category: 'toll', concept: '  legado  ', amount: 500 }),
+      ],
+    }),
+  )
+  strictEqual(saved.advances.length, 2)
+  strictEqual(saved.advances[0]?.category, 'other')
+  strictEqual(saved.advances[0]?.concept, 'Peaje')
+  strictEqual(saved.advances[1]?.category, 'toll')
+  strictEqual(saved.advances[1]?.concept, '  legado  ')
+  strictEqual(await setup.service.pendingCountForActive(), 1)
+
+  await rejects(
+    setup.service.replaceTripExpenses('flete-1', [
+      sampleExpense({
+        id: 'gasto-sin-categoria',
+        tripId: 'flete-1',
+        category: null,
+        concept: 'Peaje',
+        amount: 1000,
+      }),
+    ]),
+    (error) => expectOfflineActionError(error, 'invalid'),
+  )
+  await rejects(
+    setup.service.replaceTripExpenses('flete-1', [
+      sampleExpense({ id: 'gasto-otro-vacio', tripId: 'flete-1', category: 'other', concept: '   ' }),
+    ]),
+    (error) => {
+      ok(error instanceof OfflineActionError)
+      strictEqual(error.actionError.kind, 'invalid')
+      strictEqual(error.actionError.message, 'Completa la descripción del gasto Otros')
+      return true
+    },
+  )
+  strictEqual(await setup.service.pendingCountForActive(), 1)
+
+  const validExpense = sampleExpense({
+    id: 'gasto-ok',
+    tripId: 'flete-1',
+    category: 'toll',
+    concept: 'Peaje',
+    amount: 1000,
+  })
+  await setup.service.replaceTripExpenses('flete-1', [newExpense('flete-1'), validExpense])
+  deepStrictEqual((await setup.service.loadExpenses()).map((expense) => expense.id), ['gasto-ok'])
+  strictEqual(await setup.service.pendingCountForActive(), 2)
+
+  const applied = await setup.service.replaceAllExpenses(
+    [
+      newExpense('flete-1'),
+      sampleExpense({
+        id: 'gasto-global',
+        tripId: 'flete-1',
+        category: 'food',
+        concept: 'Almuerzo',
+        amount: 200,
+      }),
+    ],
+    [],
+  )
+  deepStrictEqual(
+    applied.map((expense) => expense.id),
+    ['gasto-ok', 'gasto-global'],
+  )
+  strictEqual(await setup.service.pendingCountForActive(), 3)
+  const ops = await setup.service.listPendingOutbox()
+  const replaceOp = ops.find((operation) => operation.kind === 'trip-expenses.replace')
+  ok(replaceOp !== undefined)
+  deepStrictEqual(
+    (replaceOp.payload as { expenses: Expense[] }).expenses.map((expense) => expense.id),
+    ['gasto-ok'],
+  )
+  const allOp = ops.find((operation) => operation.kind === 'expense.replaceAll')
+  ok(allOp !== undefined)
+  deepStrictEqual(
+    (allOp.payload as { changed: Expense[] }).changed.map((expense) => expense.id),
+    ['gasto-global'],
   )
 })
 

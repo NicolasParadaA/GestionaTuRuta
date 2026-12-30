@@ -32,7 +32,8 @@ export const fuelLitersOf = (
 export const fuelLoadCountOf = (
   fuelLoads: readonly FuelLoad[],
   options: CreditFuelOptions = {},
-): number => fuelLoadsForCalculationsOf(fuelLoads, options).length
+): number =>
+  fuelLoadsForCalculationsOf(fuelLoads, options).filter(isContentfulFuelLoad).length
 
 /** Monto total de los abonos indicados; un monto sin completar suma cero. */
 export const advanceTotalOf = (advances: readonly Advance[]): number =>

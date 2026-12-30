@@ -9,8 +9,19 @@ import {
   expensePendingKey,
   tripPendingKey,
 } from '../data/offlineService'
-import type { Advance } from '../domain/advance'
 import {
+  advanceCategoryErrorOf,
+  advanceCategoryRequiredMessage,
+  invalidAdvanceCategoryIdsOf,
+  invalidOtherAdvanceDescriptionIdsOf,
+  otherAdvanceDescriptionErrorOf,
+  otherAdvanceDescriptionRequiredMessage,
+  type Advance,
+} from '../domain/advance'
+import {
+  expenseCategoryErrorOf,
+  expenseCategoryRequiredMessage,
+  invalidExpenseCategoryIdsOf,
   invalidOtherExpenseDescriptionIdsOf,
   isContentfulExpense,
   otherExpenseDescriptionErrorOf,
@@ -368,13 +379,16 @@ export function TripForm({
 
   /** Validación del formulario, compartida por guardar y terminar. */
   const invalidFormFeedback = () => {
-    const otherDescriptionExpenseIds = invalidOtherExpenseDescriptionIdsOf(
-      expenses.filter(
-        (expense) =>
-          isContentfulExpense(expense) ||
-          savedExpenses.some((saved) => saved.id === expense.id),
-      ),
+    const contentfulExpenses = expenses.filter(
+      (expense) =>
+        isContentfulExpense(expense) ||
+        savedExpenses.some((saved) => saved.id === expense.id),
     )
+    const expenseCategoryInvalidIds = invalidExpenseCategoryIdsOf(contentfulExpenses)
+    const otherDescriptionExpenseIds =
+      invalidOtherExpenseDescriptionIdsOf(contentfulExpenses)
+    const advanceCategoryInvalidIds = invalidAdvanceCategoryIdsOf(advances)
+    const otherDescriptionAdvanceIds = invalidOtherAdvanceDescriptionIdsOf(advances)
     const target = firstInvalidTripFieldOf({
       freightInvalid: freightError !== null,
       weightInvalid: weightError !== null,
@@ -384,7 +398,10 @@ export function TripForm({
       fuelDateInvalidIds: fuelValidation.fuelDateInvalidIds,
       fuelGuideInvalidIds: fuelValidation.fuelGuideInvalidIds,
       fuelGuideDuplicateIds: fuelValidation.fuelGuideDuplicateIds,
+      expenseCategoryInvalidIds,
       otherDescriptionExpenseIds,
+      advanceCategoryInvalidIds,
+      otherDescriptionAdvanceIds,
     })
     if (target === null) return null
 
@@ -412,6 +429,33 @@ export function TripForm({
         isDuplicate && !isInvalidLength
           ? duplicateFuelGuideMessage
           : (fuelGuideErrorMessageOf(load) ?? 'Revisa el número de guía.')
+    } else if (target.elementId.endsWith('-category')) {
+      if (target.step === 'advances') {
+        const advance = advances.find(
+          (candidate) => `${candidate.id}-category` === target.elementId,
+        )
+        message =
+          advance === undefined
+            ? advanceCategoryRequiredMessage
+            : (advanceCategoryErrorOf(advance) ?? advanceCategoryRequiredMessage)
+      } else {
+        const expense = expenses.find(
+          (candidate) => `${candidate.id}-category` === target.elementId,
+        )
+        message =
+          expense === undefined
+            ? expenseCategoryRequiredMessage
+            : (expenseCategoryErrorOf(expense) ?? expenseCategoryRequiredMessage)
+      }
+    } else if (target.step === 'advances') {
+      const advance = advances.find(
+        (candidate) => `${candidate.id}-concept` === target.elementId,
+      )
+      message =
+        advance === undefined
+          ? otherAdvanceDescriptionRequiredMessage
+          : (otherAdvanceDescriptionErrorOf(advance) ??
+            otherAdvanceDescriptionRequiredMessage)
     } else {
       const expense = expenses.find(
         (candidate) => `${candidate.id}-concept` === target.elementId,

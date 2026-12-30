@@ -1,6 +1,6 @@
 import { isInMonth } from '../../../shared/lib/date'
 import { parseDecimal } from '../../../shared/lib/number'
-import { isExpenseCategory, type Expense } from './expense'
+import { isContentfulExpense, isExpenseCategory, type Expense } from './expense'
 import {
   fuelLoadsForCalculationsOf,
   type CreditFuelOptions,
@@ -65,7 +65,7 @@ export function realExpensesOf(
   for (const load of fuelLoadsForCalculationsOf(fuelLoads, options)) total += load.amount ?? 0
   for (const expense of expenses) {
     if (expense.tripId !== tripId) continue
-    if (!isExpenseCategory(expense.category)) continue
+    if (!isContentfulExpense(expense) || !isExpenseCategory(expense.category)) continue
     total += expense.amount ?? 0
   }
   return total
@@ -167,3 +167,9 @@ export function freightValueOfInput(value: string): number | null {
   const reading = readFreightValueInput(value)
   return reading.status === 'valid' ? reading.value : null
 }
+
+export {
+  formatGroupedIntegerInput as formatFreightValueInput,
+  formatGroupedIntegerInputWithCaret as formatFreightValueInputWithCaret,
+  type GroupedIntegerFormattedInput as FreightValueFormattedInput,
+} from './groupedInteger'

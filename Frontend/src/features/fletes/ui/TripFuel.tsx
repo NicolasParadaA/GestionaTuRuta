@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
 import { Button } from 'primereact/button'
-import { InputText } from 'primereact/inputtext'
 import { formatLiters } from '../../../shared/lib/number'
 import { fuelSummaryOf } from '../domain/fuelEfficiency'
 import type { FuelLoad } from '../domain/fuelLoad'
@@ -8,10 +7,30 @@ import { fuelLitersOf } from '../domain/tripMetrics'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { newFuelLoad } from './formDrafts'
 import type { FuelLoadFieldErrors } from './fuelValidation'
+import { GroupedIntegerInput } from './GroupedIntegerInput'
 import { TripFuelLoadRow } from './TripFuelLoadRow'
 import { TripFuelSummary } from './TripFuelSummary'
 import { useIsDesktop } from './tripFormLayout'
 import { formatSavedNumber } from './tripFormModel'
+
+type SavedOdometerInputProps = {
+  savedValue: number | null
+  id: string
+  className: string
+  name: string
+  placeholder: string
+  disabled?: boolean
+}
+
+/**
+ * Odómetro guardado como texto controlado. El formulario lo remonta con `key` cuando cambia el
+ * valor guardado, así el texto se reinicia al cargar, guardar o reabrir sin perder lo tecleado
+ * mientras se navega entre pasos.
+ */
+function SavedOdometerInput({ savedValue, ...props }: SavedOdometerInputProps) {
+  const [value, setValue] = useState(() => formatSavedNumber(savedValue))
+  return <GroupedIntegerInput {...props} value={value} onValueChange={setValue} />
+}
 
 type Props = {
   savedStartOdometer: number | null
@@ -84,14 +103,13 @@ export function TripFuel({
           >
             Odómetro inicial (km)
           </label>
-          <InputText
+          <SavedOdometerInput
+            key={`start-${savedStartOdometer ?? 'empty'}`}
+            savedValue={savedStartOdometer}
             id="startOdometer"
             className="h-12 w-full min-w-0"
             name="startOdometer"
-            type="text"
-            inputMode="decimal"
             placeholder="Por completar"
-            defaultValue={formatSavedNumber(savedStartOdometer)}
             disabled={readOnly}
           />
         </div>
@@ -100,14 +118,13 @@ export function TripFuel({
           <label htmlFor="endOdometer" className="text-sm leading-none font-medium text-gray-900">
             Odómetro final (km)
           </label>
-          <InputText
+          <SavedOdometerInput
+            key={`end-${savedEndOdometer ?? 'empty'}`}
+            savedValue={savedEndOdometer}
             id="endOdometer"
             className="h-12 w-full min-w-0"
             name="endOdometer"
-            type="text"
-            inputMode="decimal"
             placeholder="Por completar"
-            defaultValue={formatSavedNumber(savedEndOdometer)}
             disabled={readOnly}
           />
         </div>

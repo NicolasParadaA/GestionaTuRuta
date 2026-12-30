@@ -1,4 +1,5 @@
-import { isExpenseCategory, type Expense } from './expense'
+import { isContentfulAdvance } from './advance'
+import { isContentfulExpense, isExpenseCategory, type Expense } from './expense'
 import { fuelLoadsForCalculationsOf } from './fuelLoad'
 import type { Trip } from './trip'
 
@@ -17,8 +18,15 @@ export const balanceOf = (trip: Trip, expenses: readonly Expense[]): number => {
 
   const fuel = sum(fuelLoadsForCalculationsOf(trip.fuelLoads).map((load) => load.amount))
   const spent = expenses.filter(
-    (expense) => expense.tripId === trip.id && isExpenseCategory(expense.category),
+    (expense) =>
+      expense.tripId === trip.id &&
+      isContentfulExpense(expense) &&
+      isExpenseCategory(expense.category),
   )
-  const advances = sum(trip.advances.map((advance) => advance.amount))
+  const advances = sum(
+    trip.advances
+      .filter(isContentfulAdvance)
+      .map((advance) => advance.amount),
+  )
   return advances - fuel - sum(spent.map((expense) => expense.amount))
 }

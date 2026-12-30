@@ -36,14 +36,21 @@ export type TripSaveValidationState = {
   fuelGuideInvalidIds?: readonly string[]
   /** Identidades de cargas con guía repetida dentro del flete. */
   fuelGuideDuplicateIds?: readonly string[]
+  /** Identidades de gastos con contenido sin categoría real. */
+  expenseCategoryInvalidIds?: readonly string[]
   /** Identidades de gastos «Otros» sin descripción válida. */
   otherDescriptionExpenseIds?: readonly string[]
+  /** Identidades de abonos con contenido sin categoría real. */
+  advanceCategoryInvalidIds?: readonly string[]
+  /** Identidades de abonos «Otros» sin descripción válida. */
+  otherDescriptionAdvanceIds?: readonly string[]
 }
 
 /**
  * Primer campo inválido al guardar: decide el paso y el control que recibe el foco. El orden
  * sigue el orden visual del formulario: Datos del flete (valor, luego peso), después las cargas
- * (litros, fecha, guía y duplicados) y finalmente la descripción de los gastos «Otros».
+ * (litros, fecha, guía y duplicados), luego gastos (categoría y descripción «Otros») y finalmente
+ * abonos (categoría y descripción «Otros»).
  */
 export function firstInvalidTripFieldOf(
   state: TripSaveValidationState,
@@ -60,9 +67,21 @@ export function firstInvalidTripFieldOf(
   if (duplicateGuideId !== undefined) {
     return { step: 'fuel', elementId: `${duplicateGuideId}-fuel-guide` }
   }
+  const expenseCategoryId = state.expenseCategoryInvalidIds?.[0]
+  if (expenseCategoryId !== undefined) {
+    return { step: 'expenses', elementId: `${expenseCategoryId}-category` }
+  }
   const otherExpenseId = state.otherDescriptionExpenseIds?.[0]
   if (otherExpenseId !== undefined) {
     return { step: 'expenses', elementId: `${otherExpenseId}-concept` }
+  }
+  const advanceCategoryId = state.advanceCategoryInvalidIds?.[0]
+  if (advanceCategoryId !== undefined) {
+    return { step: 'advances', elementId: `${advanceCategoryId}-category` }
+  }
+  const otherAdvanceId = state.otherDescriptionAdvanceIds?.[0]
+  if (otherAdvanceId !== undefined) {
+    return { step: 'advances', elementId: `${otherAdvanceId}-concept` }
   }
   return null
 }

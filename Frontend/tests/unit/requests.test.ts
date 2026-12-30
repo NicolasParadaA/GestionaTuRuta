@@ -28,7 +28,7 @@ import {
   listExpensesFromApi,
   replaceAllExpensesInApi,
 } from '../../src/features/fletes/data/apiExpenseRepository'
-import { sampleExpense, sampleFuelLoad, sampleTrip } from './fixtures'
+import { sampleAdvance, sampleExpense, sampleFuelLoad, sampleTrip } from './fixtures'
 
 const realFetch = globalThis.fetch
 const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
@@ -409,6 +409,137 @@ test('createTripInApi envía fecha, guía y estado de crédito normalizando los 
       },
     ])
     strictEqual(created.id, 'flete-nuevo')
+  } finally {
+    restoreGlobals()
+  }
+})
+
+test('createTripInApi envía y lee categorías de abonos sin coercionar históricos a other', async () => {
+  try {
+    stubOnline(true)
+    let capturedBody: unknown
+    stubFetch((async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedBody = JSON.parse(String(init?.body))
+      return new Response(
+        JSON.stringify({
+          id: 'flete-abonos',
+          advances: [
+            {
+              id: 'a-otro',
+              date: '2026-12-10',
+              concept: 'Peaje',
+              amount: 1000,
+              category: 'other',
+            },
+            {
+              id: 'a-legado',
+              date: '2026-12-11',
+              concept: 'Legado',
+              amount: 500,
+              category: null,
+            },
+            {
+              id: 'a-sin-campo',
+              date: '2026-12-12',
+              concept: 'Sin campo',
+              amount: 500,
+            },
+          ],
+        }),
+        { status: 201 },
+      )
+    }) as typeof fetch)
+
+    const created = await createTripInApi(
+      sampleTrip({
+        id: 'flete-abonos',
+        advances: [
+          sampleAdvance({
+            id: 'a-otro',
+            date: '',
+            concept: '  Peaje  ',
+            amount: 1000,
+            category: 'other',
+          }),
+          sampleAdvance({
+            id: 'a-peaje',
+            date: '',
+            concept: '  legado  ',
+            amount: 500,
+            category: 'toll',
+          }),
+        ],
+      }),
+    )
+    deepStrictEqual((capturedBody as { advances: unknown }).advances, [
+      {
+        id: 'a-otro',
+        date: '',
+        concept: 'Peaje',
+        amount: 1000,
+        category: 'other',
+      },
+      {
+        id: 'a-peaje',
+        date: '',
+        concept: '  legado  ',
+        amount: 500,
+        category: 'toll',
+      },
+    ])
+    deepStrictEqual(created.advances, [
+      {
+        id: 'a-otro',
+        date: '2026-12-10',
+        concept: 'Peaje',
+        amount: 1000,
+        category: 'other',
+      },
+      {
+        id: 'a-legado',
+        date: '2026-12-11',
+        concept: 'Legado',
+        amount: 500,
+        category: null,
+      },
+      {
+        id: 'a-sin-campo',
+        date: '2026-12-12',
+        concept: 'Sin campo',
+        amount: 500,
+        category: null,
+      },
+    ])
+  } finally {
+    restoreGlobals()
+  }
+})
+
+test('apiExpenseRepository nunca envía el texto placeholder como categoría', async () => {
+  try {
+    stubOnline(true)
+    let capturedBody: unknown
+    stubFetch((async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedBody = JSON.parse(String(init?.body))
+      return new Response('[]', { status: 200 })
+    }) as typeof fetch)
+
+    await replaceAllExpensesInApi(
+      [
+        sampleExpense({
+          id: 'g-sin-categoria',
+          tripId: 'flete-1',
+          date: '2026-12-10',
+          concept: 'Peaje',
+          amount: 1000,
+          category: null,
+        }),
+      ],
+      [],
+    )
+    const sent = (capturedBody as { expenses: Array<{ category: unknown }> }).expenses[0]
+    strictEqual(sent?.category, null)
+    ok(sent?.category !== 'Selecciona una categoría')
   } finally {
     restoreGlobals()
   }

@@ -1,11 +1,11 @@
 import { newId } from '../../../shared/lib/id'
 import type { Advance } from '../domain/advance'
-import { defaultExpenseCategory, type Expense } from '../domain/expense'
+import type { Expense } from '../domain/expense'
 import type { FuelLoad } from '../domain/fuelLoad'
 
-/** Un abono recién empezado: identidad nueva y los tres datos vacíos. */
+/** Un abono recién empezado: identidad nueva, sin categoría seleccionada y los datos vacíos. */
 export function newAdvance(): Advance {
-  return { id: newId(), date: '', concept: '', amount: null }
+  return { id: newId(), date: '', concept: '', amount: null, category: null }
 }
 
 /**
@@ -13,7 +13,8 @@ export function newAdvance(): Advance {
  * abrirse.
  *
  * `tripId` queda vacío hasta que el chofer elige un flete (los gastos generales ya no se admiten).
- * La categoría arranca en `other`, el concepto legado en `''` y `needsReview` en `false`.
+ * La categoría arranca sin seleccionar (`null`, visible como placeholder), el concepto legado en
+ * `''` y `needsReview` en `false`.
  */
 export function newExpense(tripId = ''): Expense {
   return {
@@ -22,7 +23,7 @@ export function newExpense(tripId = ''): Expense {
     date: '',
     concept: '',
     amount: null,
-    category: defaultExpenseCategory,
+    category: null,
     needsReview: false,
   }
 }

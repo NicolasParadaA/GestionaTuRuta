@@ -8,6 +8,7 @@ import {
   isContentfulFuelLoad,
   normalizeFuelPaymentMethod,
 } from '../../src/features/fletes/domain/fuelLoad'
+import * as fuelLoadModule from '../../src/features/fletes/domain/fuelLoad'
 import { sampleFuelLoad } from './fixtures'
 
 test('los métodos de combustible usan ids canónicos y etiquetas exactas', () => {
@@ -35,6 +36,20 @@ test('isContentfulFuelLoad incluye una carga con método aunque los datos numér
   strictEqual(isContentfulFuelLoad(sampleFuelLoad()), false)
   strictEqual(isContentfulFuelLoad(sampleFuelLoad({ paymentMethod: 'cash' })), true)
   strictEqual(isContentfulFuelLoad(sampleFuelLoad({ amount: 0 })), true)
+})
+
+test('el placeholder de método de pago es visible, no válido y no se trata como efectivo ni crédito', () => {
+  strictEqual(fuelLoadModule.fuelPaymentMethodPlaceholder, 'Selecciona el método de pago')
+  strictEqual(
+    normalizeFuelPaymentMethod(fuelLoadModule.fuelPaymentMethodPlaceholder),
+    null,
+  )
+  strictEqual(normalizeFuelPaymentMethod('Falta especificar'), null)
+  const placeholder = sampleFuelLoad({
+    paymentMethod: normalizeFuelPaymentMethod(fuelLoadModule.fuelPaymentMethodPlaceholder),
+  })
+  strictEqual(hasFuelPaymentMethod(placeholder), false)
+  strictEqual(fuelLoadModule.isCreditFuelLoad(placeholder), false)
 })
 
 test('hasFuelPaymentMethod distingue método asignado de Falta especificar', () => {

@@ -19,8 +19,23 @@ export const expenseCategories: readonly ExpenseCategory[] = [
   'other',
 ]
 
-/** Categoría de un gasto que no trae una válida: los legados y los nuevos arrancan en `other`. */
+/** Texto visible de la opción deshabilitada y preseleccionada de un gasto nuevo. */
+export const expenseCategoryPlaceholder = 'Selecciona una categoría'
+
+/** Mensaje de validación cuando un gasto con contenido todavía no tiene categoría real. */
+export const expenseCategoryRequiredMessage = 'Selecciona una categoría para el gasto'
+
+/** Categoría con la que se normalizan los gastos históricos sin una categoría válida. */
 export const defaultExpenseCategory: ExpenseCategory = 'other'
+
+/** Categoría que se envía a la API: solo una vigente o `fuel`; un placeholder se envía como null. */
+export function expenseCategoryForSaveOf(
+  expense: Pick<Expense, 'category'>,
+): ExpenseCategoryValue | null {
+  return expense.category === 'fuel' || isExpenseCategory(expense.category)
+    ? expense.category
+    : null
+}
 
 /** Si el valor es una categoría vigente del catálogo estático (excluye `fuel` legado). */
 export function isExpenseCategory(value: unknown): value is ExpenseCategory {
@@ -30,6 +45,34 @@ export function isExpenseCategory(value: unknown): value is ExpenseCategory {
 /** Lee una categoría guardada o escrita a mano; conserva `fuel` legado para no duplicar cargas. */
 export function normalizeExpenseCategory(value: unknown): ExpenseCategoryValue {
   return value === 'fuel' || isExpenseCategory(value) ? value : defaultExpenseCategory
+}
+
+/** Si el gasto tiene una categoría real del catálogo o la marca legada `fuel`. */
+export function hasExpenseCategory(expense: {
+  category?: Expense['category'] | undefined
+}): boolean {
+  return expense.category === 'fuel' || isExpenseCategory(expense.category)
+}
+
+type ExpenseCategoryInput = Pick<Expense, 'date' | 'concept' | 'amount'> & {
+  category?: Expense['category']
+}
+
+/** Error de categoría de un gasto con contenido: vacío en borradores placeholder y en categorías reales. */
+export function expenseCategoryErrorOf(expense: ExpenseCategoryInput): string | null {
+  if (!isContentfulExpense(expense)) return null
+  return hasExpenseCategory({ category: expense.category })
+    ? null
+    : expenseCategoryRequiredMessage
+}
+
+/** Ids de gastos con contenido a los que les falta una categoría real, en su orden. */
+export function invalidExpenseCategoryIdsOf(
+  expenses: readonly (ExpenseCategoryInput & { id: string })[],
+): string[] {
+  return expenses
+    .filter((expense) => expenseCategoryErrorOf(expense) !== null)
+    .map((expense) => expense.id)
 }
 
 /** Largo máximo de la descripción obligatoria de un gasto de categoría «Otros» (S12). */
@@ -128,8 +171,11 @@ export type Expense = {
   concept: string
   /** Pesos gastados, or `null` while the amount has not been written down. */
   amount: number | null
-  /** Categoría del gasto; `fuel` solo puede venir de un registro legado y no suma en totales. */
-  category: ExpenseCategoryValue
+  /**
+   * Categoría del gasto; `null` es el placeholder sin elegir de una fila nueva. `fuel` solo puede
+   * venir de un registro legado y no suma en totales.
+   */
+  category: ExpenseCategoryValue | null
   /** Marcado para revisar después («Por revisar»); los legados se leen como `false`. */
   needsReview: boolean
 }
@@ -137,15 +183,12 @@ export type Expense = {
 /**
  * Si el gasto tiene algo escrito; una fila entera vacía se descarta al guardar.
  *
- * Se miran fecha, detalle legado, monto y una categoría distinta de la por defecto: marcar «Por
- * revisar» no convierte una fila vacía en un gasto guardado. El detalle legado mantiene con
- * contenido a un gasto viejo aunque ya no se muestre ni se edite; elegir una categoría nueva
- * distinta de `other` también cuenta, porque reemplaza al antiguo concepto escrito.
+ * Se miran fecha, detalle legado, monto y una categoría real ya elegida: marcar «Por revisar» no
+ * convierte una fila vacía en un gasto guardado. El placeholder nuevo (`category: null`) no cuenta
+ * por sí solo; elegir una categoría del catálogo —incluida `other`— sí convierte la fila en gasto.
  */
-export const isContentfulExpense = (
-  expense: Pick<Expense, 'date' | 'concept' | 'amount' | 'category'>,
-): boolean =>
+export const isContentfulExpense = (expense: ExpenseCategoryInput): boolean =>
   expense.date !== '' ||
   expense.concept !== '' ||
   expense.amount !== null ||
-  expense.category !== defaultExpenseCategory
+  expense.category != null

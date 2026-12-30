@@ -1,9 +1,15 @@
 import { effectiveDateOf, localMonthRangeOf, normalizeDate } from '../../../shared/lib/date'
-import type { Advance } from './advance'
-import { isExpenseCategory, type Expense, type ExpenseCategory } from './expense'
+import { isContentfulAdvance, type Advance } from './advance'
+import {
+  isContentfulExpense,
+  isExpenseCategory,
+  type Expense,
+  type ExpenseCategory,
+} from './expense'
 import { expenseEffectiveDateOf } from './expenseOrder'
 import {
   fuelLoadsForCalculationsOf,
+  isContentfulFuelLoad,
   type CreditFuelOptions,
   type FuelPaymentMethod,
 } from './fuelLoad'
@@ -83,6 +89,7 @@ export function monthlyExpenseMovementsOf(
   for (const trip of trips) {
     const deliveryDate = tripDeliveryDateKeyOf(trip)
     for (const load of fuelLoadsForCalculationsOf(trip.fuelLoads, options)) {
+      if (!isContentfulFuelLoad(load)) continue
       movements.push({
         kind: 'fuel',
         date: deliveryDate,
@@ -94,7 +101,8 @@ export function monthlyExpenseMovementsOf(
 
   const activeTripIds = new Set(trips.map((trip) => trip.id))
   for (const expense of expenses) {
-    if (!isExpenseCategory(expense.category)) continue
+    const category = expense.category
+    if (!isContentfulExpense(expense) || !isExpenseCategory(category)) continue
     const tripId: string | null = expense.tripId
     if (tripId === null || !activeTripIds.has(tripId)) continue
 
@@ -102,7 +110,7 @@ export function monthlyExpenseMovementsOf(
       kind: 'expense',
       date: expenseEffectiveDateOf(expense, trips),
       amount: expense.amount ?? 0,
-      category: expense.category,
+      category,
     })
   }
 
@@ -128,6 +136,7 @@ function balanceMovementsOf(
 
   for (const trip of trips) {
     for (const advance of trip.advances) {
+      if (!isContentfulAdvance(advance)) continue
       movements.push({
         kind: 'advance',
         date: advanceEffectiveDateOf(advance, trip),

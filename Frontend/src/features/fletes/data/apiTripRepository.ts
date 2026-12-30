@@ -1,4 +1,8 @@
-import type { Advance } from '../domain/advance'
+import {
+  advanceConceptForSaveOf,
+  normalizeAdvanceCategory,
+  type Advance,
+} from '../domain/advance'
 import { normalizeFuelPaymentMethod, type FuelLoad } from '../domain/fuelLoad'
 import type { TrashedTrip, Trip } from '../domain/trip'
 import { asExpense } from './apiExpenseRepository'
@@ -57,8 +61,9 @@ const tripPayload = (trip: Trip) => ({
   advances: trip.advances.map((advance) => ({
     id: advance.id,
     date: advance.date,
-    concept: advance.concept,
+    concept: advanceConceptForSaveOf(advance),
     amount: advance.amount,
+    category: normalizeAdvanceCategory(advance.category),
   })),
   departure: trip.departure,
   arrival: trip.arrival,
@@ -108,6 +113,7 @@ const asAdvance = (value: unknown): Advance | null => {
     date: readText(record, 'date'),
     concept: readText(record, 'concept'),
     amount: readFiniteNumber(record, 'amount'),
+    category: normalizeAdvanceCategory(record['category']),
   }
 }
 

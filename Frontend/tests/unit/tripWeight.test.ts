@@ -12,6 +12,16 @@ test('readWeightInput convierte toneladas es-CL a kilos sin perder precisión', 
   deepStrictEqual(readWeightInput('25,256'), { status: 'valid', kilograms: 25256 })
 })
 
+test('readWeightInput fija la lectura es-CL de toneladas con coma decimal y punto de miles', () => {
+  deepStrictEqual(readWeightInput('25,25'), { status: 'valid', kilograms: 25250 })
+  deepStrictEqual(readWeightInput('1.234,50'), { status: 'valid', kilograms: 1234500 })
+  deepStrictEqual(readWeightInput('25.250'), { status: 'valid', kilograms: 25250000 })
+  deepStrictEqual(readWeightInput('25.25'), { status: 'valid', kilograms: 25250 })
+  deepStrictEqual(readWeightInput('25,250'), { status: 'valid', kilograms: 25250 })
+  deepStrictEqual(readWeightInput('1.234'), { status: 'valid', kilograms: 1234000 })
+  deepStrictEqual(readWeightInput('1,234.50'), { status: 'invalid' })
+})
+
 test('readWeightInput distingue vacío, texto inválido y negativos', () => {
   deepStrictEqual(readWeightInput(''), { status: 'empty' })
   deepStrictEqual(readWeightInput('   '), { status: 'empty' })

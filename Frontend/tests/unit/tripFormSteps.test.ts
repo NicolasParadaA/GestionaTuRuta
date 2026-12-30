@@ -54,6 +54,48 @@ test('the first invalid save field decides the responsible step and focus target
   )
 })
 
+test('categorías y descripciones de gastos y abonos deciden el paso y foco en orden', () => {
+  const base = {
+    freightInvalid: false,
+    weightInvalid: false,
+    fuelLitersInvalidIds: [],
+  }
+  assert.deepEqual(
+    firstInvalidTripFieldOf({
+      ...base,
+      expenseCategoryInvalidIds: ['gasto-1'],
+      otherDescriptionExpenseIds: ['gasto-2'],
+      advanceCategoryInvalidIds: ['abono-1'],
+      otherDescriptionAdvanceIds: ['abono-2'],
+    }),
+    { step: 'expenses', elementId: 'gasto-1-category' },
+  )
+  assert.deepEqual(
+    firstInvalidTripFieldOf({
+      ...base,
+      otherDescriptionExpenseIds: ['gasto-2'],
+      advanceCategoryInvalidIds: ['abono-1'],
+      otherDescriptionAdvanceIds: ['abono-2'],
+    }),
+    { step: 'expenses', elementId: 'gasto-2-concept' },
+  )
+  assert.deepEqual(
+    firstInvalidTripFieldOf({
+      ...base,
+      advanceCategoryInvalidIds: ['abono-1'],
+      otherDescriptionAdvanceIds: ['abono-2'],
+    }),
+    { step: 'advances', elementId: 'abono-1-category' },
+  )
+  assert.deepEqual(
+    firstInvalidTripFieldOf({
+      ...base,
+      otherDescriptionAdvanceIds: ['abono-2'],
+    }),
+    { step: 'advances', elementId: 'abono-2-concept' },
+  )
+})
+
 test('a blocked finish points to the first missing field step', () => {
   assert.deepEqual(
     firstFinishTripBlockerFieldOf({

@@ -1,6 +1,7 @@
 import { deepStrictEqual, strictEqual } from 'node:assert'
 import { test } from 'node:test'
 import { normalizeExpenseCategory } from '../../src/features/fletes/domain/expense'
+import * as freightProfitModule from '../../src/features/fletes/domain/freightProfit'
 import {
   freightProfitLabels,
   freightProfitOf,
@@ -119,6 +120,41 @@ test('readFreightValueInput clasifica vacío, válido, inválido y negativo en e
   deepStrictEqual(readFreightValueInput('0'), { status: 'valid', value: 0 })
   deepStrictEqual(readFreightValueInput('-100'), { status: 'negative' })
   deepStrictEqual(readFreightValueInput('abc'), { status: 'invalid' })
+})
+
+test('formatFreightValueInput agrupa miles CLP al escribir y conserva inválidos y negativos', () => {
+  const format = freightProfitModule.formatFreightValueInput
+  strictEqual(format(''), '')
+  strictEqual(format('   '), '')
+  strictEqual(format('999'), '999')
+  strictEqual(format('1000'), '1.000')
+  strictEqual(format('1.0000'), '10.000')
+  strictEqual(format('10.0000'), '100.000')
+  strictEqual(format('100.0000'), '1.000.000')
+  strictEqual(format('1234567'), '1.234.567')
+  strictEqual(format('1.000.000'), '1.000.000')
+  strictEqual(format('0001234'), '1.234')
+  strictEqual(format('1.234,5'), '1.234,5')
+  strictEqual(format('-100'), '-100')
+  strictEqual(format('abc'), 'abc')
+  strictEqual(format('1.234.56'), '1.234.56')
+  deepStrictEqual(readFreightValueInput(format('1000')), { status: 'valid', value: 1000 })
+  deepStrictEqual(readFreightValueInput(format('1234567')), {
+    status: 'valid',
+    value: 1234567,
+  })
+})
+
+test('formatFreightValueInputWithCaret conserva el cursor al editar al final o en el medio', () => {
+  const withCaret = freightProfitModule.formatFreightValueInputWithCaret
+  deepStrictEqual(withCaret('1000', 4), { value: '1.000', caret: 5 })
+  deepStrictEqual(withCaret('1.0000', 6), { value: '10.000', caret: 6 })
+  deepStrictEqual(withCaret('1000', 1), { value: '1.000', caret: 1 })
+  deepStrictEqual(withCaret('1000', 2), { value: '1.000', caret: 3 })
+  deepStrictEqual(withCaret('1234567', 3), { value: '1.234.567', caret: 4 })
+  deepStrictEqual(withCaret('1000', null), { value: '1.000', caret: null })
+  deepStrictEqual(withCaret('-100', 4), { value: '-100', caret: 4 })
+  deepStrictEqual(withCaret('1.000.000', 5), { value: '1.000.000', caret: 5 })
 })
 
 test('monthlyProfitChartOf agrupa por fecha de entrega del mes y excluye valores faltantes', () => {

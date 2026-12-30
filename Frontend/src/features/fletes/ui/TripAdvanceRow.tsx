@@ -2,8 +2,22 @@ import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
 import { effectiveDateOf, formatShortDate } from '../../../shared/lib/date'
 import { formatDecimal, parseDecimal } from '../../../shared/lib/number'
-import type { Advance } from '../domain/advance'
-import { conceptLimit } from './fieldLimits'
+import {
+  advanceCategories,
+  advanceCategoryErrorOf,
+  advanceCategoryPlaceholder,
+  normalizeAdvanceCategory,
+  otherAdvanceDescriptionErrorOf,
+  otherAdvanceDescriptionMaxLength,
+  type Advance,
+} from '../domain/advance'
+import { expenseCategoryLabels } from '../domain/expenseCategories'
+import { expenseSelectClass } from './ExpenseFields'
+
+const condensedSelectClass =
+  'min-h-10 w-full min-w-0 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100'
+
+const descriptionHint = 'De 1 a 120 caracteres.'
 
 type Props = {
   advance: Advance
@@ -19,7 +33,7 @@ type Props = {
   readOnly?: boolean
 }
 
-/** Una fila de abonos: fecha de solo lectura, concepto y monto, con el grupo y su eliminar. */
+/** Una fila de abonos: fecha de solo lectura, categoría, descripción de Otros y monto. */
 export function TripAdvanceRow({
   advance,
   tripDate,
@@ -35,13 +49,16 @@ export function TripAdvanceRow({
   const dateLabel = formatShortDate(effectiveDateOf(advance.date, tripDate))
   const desktopTitle =
     dateLabel === '' ? `Abono ${position}` : `Abono ${position} · ${dateLabel}`
+  const categoryValue = advance.category ?? ''
+  const categoryError = advanceCategoryErrorOf(advance)
+  const isOther = advance.category === 'other'
+  const descriptionError = isOther ? otherAdvanceDescriptionErrorOf(advance) : null
 
   return (
     <fieldset
       aria-label={`Abono ${position}`}
       className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 lg:gap-2 lg:p-2"
     >
-
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-gray-600">
           {isDesktop ? desktopTitle : `Abono ${position}`}
@@ -64,18 +81,76 @@ export function TripAdvanceRow({
 
       {isDesktop ? (
         <div className="grid gap-2">
+          <div className="grid gap-1">
+            <select
+              id={`${advance.id}-category`}
+              aria-label="Categoría del abono"
+              className={condensedSelectClass}
+              value={categoryValue}
+              disabled={readOnly}
+              aria-invalid={categoryError !== null ? true : undefined}
+              aria-describedby={
+                categoryError !== null ? `${advance.id}-category-error` : undefined
+              }
+              onChange={(event) =>
+                update({ category: normalizeAdvanceCategory(event.currentTarget.value) })
+              }
+            >
+              <option value="" disabled>
+                {advanceCategoryPlaceholder}
+              </option>
+              {advanceCategories.map((category) => (
+                <option key={category} value={category}>
+                  {expenseCategoryLabels[category]}
+                </option>
+              ))}
+            </select>
+            {categoryError !== null && (
+              <p
+                id={`${advance.id}-category-error`}
+                role="alert"
+                className="text-xs font-medium text-red-600"
+              >
+                {categoryError}
+              </p>
+            )}
+          </div>
+
+          {isOther && (
+            <div className="grid gap-1">
+              <InputText
+                id={`${advance.id}-concept`}
+                aria-label="Descripción del abono Otros"
+                className="min-h-10 w-full min-w-0"
+                type="text"
+                maxLength={otherAdvanceDescriptionMaxLength}
+                spellCheck={false}
+                placeholder="Descripción"
+                value={advance.concept}
+                required
+                aria-required="true"
+                aria-invalid={descriptionError !== null ? true : undefined}
+                aria-describedby={
+                  descriptionError !== null ? `${advance.id}-concept-error` : undefined
+                }
+                disabled={readOnly}
+                onChange={(event) => update({ concept: event.currentTarget.value })}
+              />
+              <p className="text-xs text-gray-500">{descriptionHint}</p>
+              {descriptionError !== null && (
+                <p
+                  id={`${advance.id}-concept-error`}
+                  role="alert"
+                  className="text-xs font-medium text-red-600"
+                >
+                  {descriptionError}
+                </p>
+              )}
+            </div>
+          )}
+
           <InputText
-            aria-label="Concepto del abono"
-            className="min-h-10 w-full min-w-0"
-            type="text"
-            maxLength={conceptLimit}
-            spellCheck={false}
-            placeholder="Concepto"
-            defaultValue={advance.concept}
-            disabled={readOnly}
-            onChange={(event) => update({ concept: event.currentTarget.value })}
-          />
-          <InputText
+            id={`${advance.id}-amount`}
             aria-label="Monto recibido"
             className="min-h-10 w-full min-w-0"
             type="text"
@@ -107,24 +182,80 @@ export function TripAdvanceRow({
 
           <div className="grid gap-2">
             <label
-              htmlFor={`${advance.id}-concept`}
+              htmlFor={`${advance.id}-category`}
               className="text-xs leading-none font-medium text-gray-900"
             >
-              Concepto
+              Categoría del abono
             </label>
-            <InputText
-              id={`${advance.id}-concept`}
-              aria-label="Concepto del abono"
-              className="h-12 w-full min-w-0"
-              type="text"
-              maxLength={conceptLimit}
-              spellCheck={false}
-              placeholder="Ej.: peaje y petróleo"
-              defaultValue={advance.concept}
+            <select
+              id={`${advance.id}-category`}
+              className={expenseSelectClass}
+              value={categoryValue}
               disabled={readOnly}
-              onChange={(event) => update({ concept: event.currentTarget.value })}
-            />
+              aria-invalid={categoryError !== null ? true : undefined}
+              aria-describedby={
+                categoryError !== null ? `${advance.id}-category-error` : undefined
+              }
+              onChange={(event) =>
+                update({ category: normalizeAdvanceCategory(event.currentTarget.value) })
+              }
+            >
+              <option value="" disabled>
+                {advanceCategoryPlaceholder}
+              </option>
+              {advanceCategories.map((category) => (
+                <option key={category} value={category}>
+                  {expenseCategoryLabels[category]}
+                </option>
+              ))}
+            </select>
+            {categoryError !== null && (
+              <p
+                id={`${advance.id}-category-error`}
+                role="alert"
+                className="text-xs font-medium text-red-600"
+              >
+                {categoryError}
+              </p>
+            )}
           </div>
+
+          {isOther && (
+            <div className="col-span-full grid gap-2">
+              <label
+                htmlFor={`${advance.id}-concept`}
+                className="text-xs leading-none font-medium text-gray-900"
+              >
+                Descripción del abono Otros
+              </label>
+              <InputText
+                id={`${advance.id}-concept`}
+                className="h-12 w-full min-w-0"
+                type="text"
+                maxLength={otherAdvanceDescriptionMaxLength}
+                placeholder="Describe el abono"
+                value={advance.concept}
+                required
+                aria-required="true"
+                aria-invalid={descriptionError !== null ? true : undefined}
+                aria-describedby={
+                  descriptionError !== null ? `${advance.id}-concept-error` : undefined
+                }
+                disabled={readOnly}
+                onChange={(event) => update({ concept: event.currentTarget.value })}
+              />
+              <p className="text-xs text-gray-500">{descriptionHint}</p>
+              {descriptionError !== null && (
+                <p
+                  id={`${advance.id}-concept-error`}
+                  role="alert"
+                  className="text-xs font-medium text-red-600"
+                >
+                  {descriptionError}
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="col-span-full grid gap-2">
             <label

@@ -79,7 +79,10 @@ test('tripFilterEmptyMessageOf usa el mensaje genérico para los filtros vigente
 
 test('draftMissingOf devuelve fuel-and-expenses sin combustible ni gasto con contenido', () => {
   const trip = sampleTrip({ id: 'flete-1', fuelLoads: [sampleFuelLoad()] })
-  strictEqual(draftMissingOf(trip, [sampleExpense({ tripId: 'flete-1' })]), 'fuel-and-expenses')
+  strictEqual(
+    draftMissingOf(trip, [sampleExpense({ tripId: 'flete-1', category: null })]),
+    'fuel-and-expenses',
+  )
 })
 
 test('draftMissingOf devuelve fuel cuando hay gasto del flete pero no combustible', () => {

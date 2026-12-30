@@ -122,6 +122,14 @@ const parseTrip = (value: unknown): Trip | null => {
             date: textOf(advance, 'date'),
             concept: textOf(advance, 'concept'),
             amount: numberOrNull(advance, 'amount'),
+            category:
+              advance['category'] === 'toll' ||
+              advance['category'] === 'parts' ||
+              advance['category'] === 'food' ||
+              advance['category'] === 'fares' ||
+              advance['category'] === 'other'
+                ? (advance['category'] as NonNullable<Trip['advances'][number]['category']>)
+                : null,
           }
         })
         .filter((advance): advance is NonNullable<typeof advance> => advance !== null)

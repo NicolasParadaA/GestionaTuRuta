@@ -14,7 +14,7 @@ import {
   logoutSyncRemainingMessageOf,
   pendingLogoutChangesTextOf,
 } from '../../src/features/auth/ui/logoutMessages'
-import { sampleFuelLoad, sampleTrip } from './fixtures'
+import { sampleAdvance, sampleExpense, sampleFuelLoad, sampleTrip } from './fixtures'
 
 const baseOperation = (patch: Partial<OutboxOperation> = {}): OutboxOperation => ({
   opId: 'op-1',
@@ -240,6 +240,143 @@ test('el conflicto de crédito compara el estado local Pagado contra el servidor
   strictEqual(creditDiff.server, 'Pendiente')
   ok(presentation.entityName.includes('G-1'))
   ok(presentation.reasonText.includes('servidor'))
+})
+
+test('el conflicto de flete ignora cargas y abonos placeholder vacíos y tolera categoría nula', () => {
+  const local = sampleTrip({
+    id: 'trip-1',
+    origin: 'Maipú',
+    destination: 'Rancagua',
+    fuelLoads: [
+      sampleFuelLoad(),
+      sampleFuelLoad({ id: 'carga', amount: 1000, paymentMethod: 'cash', liters: 10 }),
+    ],
+    advances: [
+      sampleAdvance({ category: null }),
+      sampleAdvance({ id: 'abono', category: 'toll', concept: 'Peaje', amount: 5000 }),
+    ],
+  })
+  const server = sampleTrip({
+    id: 'trip-1',
+    origin: 'Maipú',
+    destination: 'Rancagua',
+    fuelLoads: [
+      sampleFuelLoad({ id: 'carga', amount: 1000, paymentMethod: 'cash', liters: 10 }),
+    ],
+    advances: [
+      sampleAdvance({ id: 'abono', category: 'toll', concept: 'Peaje', amount: 5000 }),
+    ],
+  })
+  const conflict: OfflineConflict = {
+    conflictId: 'op-1',
+    accountId: 'user-a',
+    operation: baseOperation({
+      kind: 'trip.update',
+      entityId: 'trip-1',
+      payload: { trip: local },
+      expectedAfterState: local,
+    }),
+    reason: 'base-mismatch',
+    serverState: server,
+    serverVersion: 'v2',
+    serverSnapshotHash: 'hash',
+    detectedAt: '2026-12-10T12:00:00.000Z',
+    message: null,
+  }
+  const presentation = conflictPresentationOf(conflict, 0, 1)
+  strictEqual(
+    presentation.differences.some(
+      (diff) => diff.label === 'Cargas de combustible' || diff.label === 'Abonos',
+    ),
+    false,
+  )
+
+  const legacyLocal = sampleTrip({
+    ...local,
+    advances: [
+      sampleAdvance({ id: 'legado', category: null, concept: 'Peaje', amount: 5000 }),
+    ],
+  })
+  const legacyConflict: OfflineConflict = {
+    ...conflict,
+    operation: baseOperation({
+      kind: 'trip.update',
+      entityId: 'trip-1',
+      payload: { trip: legacyLocal },
+      expectedAfterState: legacyLocal,
+    }),
+    serverState: sampleTrip({ ...server, advances: [] }),
+  }
+  const legacyPresentation = conflictPresentationOf(legacyConflict, 0, 1)
+  const advanceDiff = legacyPresentation.differences.find((diff) => diff.label === 'Abonos')
+  ok(advanceDiff !== undefined)
+  strictEqual(advanceDiff.local, '1 abono · $5.000')
+  strictEqual(advanceDiff.server, '0 abonos · $0')
+})
+
+test('el conflicto de gastos ignora el placeholder vacío y tolera categoría nula', () => {
+  const empty = sampleExpense({
+    id: 'vacio',
+    tripId: 'trip-1',
+    date: '',
+    concept: '',
+    amount: null,
+    category: null,
+  })
+  const valid = sampleExpense({
+    id: 'g1',
+    tripId: 'trip-1',
+    date: '2026-12-10',
+    concept: 'Peaje',
+    amount: 1000,
+    category: 'toll',
+  })
+  const local = [empty, valid]
+  const conflict: OfflineConflict = {
+    conflictId: 'op-expenses',
+    accountId: 'user-a',
+    operation: baseOperation({
+      kind: 'trip-expenses.replace',
+      entityId: 'trip-1',
+      payload: { expenses: local },
+      expectedAfterState: local,
+    }),
+    reason: 'base-mismatch',
+    serverState: [valid],
+    serverVersion: 'v2',
+    serverSnapshotHash: 'hash',
+    detectedAt: '2026-12-10T12:00:00.000Z',
+    message: null,
+  }
+  const presentation = conflictPresentationOf(conflict, 0, 1)
+  strictEqual(presentation.localSummary, '1 gasto · $1.000')
+  strictEqual(presentation.serverSummary, '1 gasto · $1.000')
+  deepStrictEqual(presentation.differences, [])
+
+  const legacy = sampleExpense({
+    id: 'g2',
+    tripId: 'trip-1',
+    date: '2026-12-10',
+    concept: 'Peaje sin categoría',
+    amount: 2000,
+    category: null,
+  })
+  const legacyConflict: OfflineConflict = {
+    ...conflict,
+    operation: baseOperation({
+      kind: 'trip-expenses.replace',
+      entityId: 'trip-1',
+      payload: { expenses: [legacy] },
+      expectedAfterState: [legacy],
+    }),
+    serverState: [],
+  }
+  const legacyPresentation = conflictPresentationOf(legacyConflict, 0, 1)
+  ok(legacyPresentation.localSummary.includes('1 gasto'))
+  const legacyDiff = legacyPresentation.differences.find((diff) => diff.label === 'Cantidad de gastos')
+  ok(legacyDiff !== undefined)
+  strictEqual(legacyDiff.local, '1')
+  strictEqual(legacyDiff.server, '0')
 })
 
 test('los textos de cierre bloqueado explican los cambios pendientes sin descartarlos', () => {

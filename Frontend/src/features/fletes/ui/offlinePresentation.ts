@@ -5,6 +5,7 @@ import type {
   OutboxOperationKind,
 } from '../../../shared/offline'
 import { formatDecimal, formatMoney, formatWeight } from '../../../shared/lib/number'
+import { expenseCategoryPlaceholder } from '../domain/expense'
 import { expenseCategoryLabels } from '../domain/expenseCategories'
 
 export type OfflineBannerKind =
@@ -320,10 +321,36 @@ const summarizeTrip = (trip: Record<string, unknown>): string => {
 const totalAmountOf = (items: readonly Record<string, unknown>[]): number =>
   items.reduce((sum, item) => sum + (finiteNumber(item.amount) ?? 0), 0)
 
+const isRealCategoryValue = (value: unknown): boolean =>
+  textOf(value) !== '' && textOf(value) !== expenseCategoryPlaceholder
+
+const hasFuelLoadContent = (load: Record<string, unknown>): boolean =>
+  textOf(load.fuelDate) !== '' ||
+  textOf(load.fuelGuide) !== '' ||
+  finiteNumber(load.odometer) !== null ||
+  finiteNumber(load.liters) !== null ||
+  finiteNumber(load.amount) !== null ||
+  load.paymentMethod === 'cash' ||
+  load.paymentMethod === 'shell' ||
+  load.paymentMethod === 'copec'
+
+const hasAdvanceContent = (advance: Record<string, unknown>): boolean =>
+  textOf(advance.date) !== '' ||
+  textOf(advance.concept) !== '' ||
+  finiteNumber(advance.amount) !== null ||
+  isRealCategoryValue(advance.category)
+
+const hasExpenseContent = (expense: Record<string, unknown>): boolean =>
+  textOf(expense.date) !== '' ||
+  textOf(expense.concept) !== '' ||
+  finiteNumber(expense.amount) !== null ||
+  isRealCategoryValue(expense.category)
+
 const summarizeExpenses = (expenses: readonly Record<string, unknown>[]): string => {
-  const count = expenses.length
+  const contentful = expenses.filter(hasExpenseContent)
+  const count = contentful.length
   return `${count} ${count === 1 ? 'gasto' : 'gastos'} · ${formatMoney(
-    totalAmountOf(expenses),
+    totalAmountOf(contentful),
   )}`
 }
 
@@ -331,7 +358,7 @@ const fuelLoadsOfTrip = (trip: Record<string, unknown> | null): Record<string, u
   trip === null ? [] : (asRecordArray(trip.fuelLoads) ?? [])
 
 const formatFuelLoads = (value: unknown): string => {
-  const loads = asRecordArray(value) ?? []
+  const loads = (asRecordArray(value) ?? []).filter(hasFuelLoadContent)
   const count = loads.length
   const liters = loads.reduce((sum, load) => sum + (finiteNumber(load.liters) ?? 0), 0)
   const amount = totalAmountOf(loads)
@@ -341,7 +368,7 @@ const formatFuelLoads = (value: unknown): string => {
 }
 
 const formatAdvances = (value: unknown): string => {
-  const advances = asRecordArray(value) ?? []
+  const advances = (asRecordArray(value) ?? []).filter(hasAdvanceContent)
   const count = advances.length
   return `${count} ${count === 1 ? 'abono' : 'abonos'} · ${formatMoney(
     totalAmountOf(advances),
@@ -350,12 +377,13 @@ const formatAdvances = (value: unknown): string => {
 
 const expenseCategoryTextOf = (value: unknown): string => {
   const category = textOf(value)
+  if (category === '' || category === expenseCategoryPlaceholder) return 'Gasto'
   if (category in expenseCategoryLabels) {
     return expenseCategoryLabels[
       category as keyof typeof expenseCategoryLabels
     ]
   }
-  return category === '' ? 'Gasto' : category
+  return category
 }
 
 const formatExpenseItem = (expense: Record<string, unknown>): string => {
@@ -574,8 +602,8 @@ const appendExpenseDifferences = (
   const localExpenses = asExpenseArray(localState)
   const serverExpenses = asExpenseArray(serverState)
   if (localExpenses === null && serverExpenses === null) return
-  const localList = localExpenses ?? []
-  const serverList = serverExpenses ?? []
+  const localList = (localExpenses ?? []).filter(hasExpenseContent)
+  const serverList = (serverExpenses ?? []).filter(hasExpenseContent)
 
   pushDifference(
     differences,

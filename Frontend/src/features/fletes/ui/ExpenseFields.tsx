@@ -3,7 +3,9 @@ import { effectiveDateOf, formatShortDate } from '../../../shared/lib/date'
 import { formatDecimal, parseDecimal } from '../../../shared/lib/number'
 import {
   expenseCategories,
-  normalizeExpenseCategory,
+  expenseCategoryErrorOf,
+  expenseCategoryPlaceholder,
+  isExpenseCategory,
   otherExpenseDescriptionErrorOf,
   otherExpenseDescriptionFallback,
   otherExpenseDescriptionMaxLength,
@@ -83,6 +85,11 @@ function OtherDescriptionField({
         onChange={(event) => onChange({ ...expense, concept: event.currentTarget.value })}
       />
       <p className="text-xs text-gray-500">De 1 a 120 caracteres.</p>
+      {error !== null && (
+        <p role="alert" className="text-xs font-medium text-red-600">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -107,6 +114,9 @@ export function ExpenseFields({
 }: Props) {
   /** Reemplaza un dato del gasto de esta fila y deja los demás como están. */
   const update = (patch: Partial<Expense>) => onChange({ ...expense, ...patch })
+  const categoryError = expenseCategoryErrorOf(expense)
+  const categorySelectValue =
+    expense.category !== null && isExpenseCategory(expense.category) ? expense.category : ''
 
   if (variant === 'trip-mobile') {
     const dateLabel = formatShortDate(effectiveDateOf(expense.date, tripDate))
@@ -159,18 +169,33 @@ export function ExpenseFields({
           <select
             id={`${expense.id}-category`}
             className={expenseSelectClass}
-            value={expense.category}
+            value={categorySelectValue}
             disabled={readOnly}
-            onChange={(event) =>
-              update({ category: normalizeExpenseCategory(event.currentTarget.value) })
-            }
+            aria-invalid={categoryError !== null ? true : undefined}
+            aria-describedby={categoryError !== null ? `${expense.id}-category-error` : undefined}
+            onChange={(event) => {
+              const value = event.currentTarget.value
+              update({ category: isExpenseCategory(value) ? value : null })
+            }}
           >
+            <option value="" disabled>
+              {expenseCategoryPlaceholder}
+            </option>
             {expenseCategories.map((category) => (
               <option key={category} value={category}>
                 {expenseCategoryLabels[category]}
               </option>
             ))}
           </select>
+          {categoryError !== null && (
+            <p
+              id={`${expense.id}-category-error`}
+              role="alert"
+              className="text-xs font-medium text-red-600"
+            >
+              {categoryError}
+            </p>
+          )}
         </div>
 
         {expense.category === 'other' && (
@@ -235,18 +260,33 @@ export function ExpenseFields({
             <select
               id={`${expense.id}-category`}
               className={condensedSelectClass}
-              value={expense.category}
+              value={categorySelectValue}
               disabled={readOnly}
-              onChange={(event) =>
-                update({ category: normalizeExpenseCategory(event.currentTarget.value) })
-              }
+              aria-invalid={categoryError !== null ? true : undefined}
+              aria-describedby={categoryError !== null ? `${expense.id}-category-error` : undefined}
+              onChange={(event) => {
+                const value = event.currentTarget.value
+                update({ category: isExpenseCategory(value) ? value : null })
+              }}
             >
+              <option value="" disabled>
+                {expenseCategoryPlaceholder}
+              </option>
               {expenseCategories.map((category) => (
                 <option key={category} value={category}>
                   {expenseCategoryLabels[category]}
                 </option>
               ))}
             </select>
+            {categoryError !== null && (
+              <p
+                id={`${expense.id}-category-error`}
+                role="alert"
+                className="text-xs font-medium text-red-600"
+              >
+                {categoryError}
+              </p>
+            )}
           </div>
           <div className="flex min-h-10 items-center gap-2 self-end">
             <input
@@ -307,18 +347,33 @@ export function ExpenseFields({
         <select
           id={`${expense.id}-category`}
           className={expenseSelectClass}
-          value={expense.category}
+          value={categorySelectValue}
           disabled={readOnly}
-          onChange={(event) =>
-            update({ category: normalizeExpenseCategory(event.currentTarget.value) })
-          }
+          aria-invalid={categoryError !== null ? true : undefined}
+          aria-describedby={categoryError !== null ? `${expense.id}-category-error` : undefined}
+          onChange={(event) => {
+            const value = event.currentTarget.value
+            update({ category: isExpenseCategory(value) ? value : null })
+          }}
         >
+          <option value="" disabled>
+            {expenseCategoryPlaceholder}
+          </option>
           {expenseCategories.map((category) => (
             <option key={category} value={category}>
               {expenseCategoryLabels[category]}
             </option>
           ))}
         </select>
+        {categoryError !== null && (
+          <p
+            id={`${expense.id}-category-error`}
+            role="alert"
+            className="text-xs font-medium text-red-600"
+          >
+            {categoryError}
+          </p>
+        )}
       </div>
 
       {expense.category === 'other' && (

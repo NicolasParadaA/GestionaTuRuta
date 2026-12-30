@@ -4,6 +4,7 @@ import { Dialog } from 'primereact/dialog'
 import { Spinner } from '../../../shared/ui/LoadingSpinner'
 import { formatDate } from '../../../shared/lib/date'
 import {
+  expenseCategoryErrorOf,
   isContentfulExpense,
   otherExpenseDescriptionErrorOf,
   type Expense,
@@ -99,6 +100,13 @@ export function ExpenseDialog({
     }
     if (effectiveDraft.tripId === '') {
       setSubmitError('Selecciona un flete para guardar el gasto.')
+      return
+    }
+    const categoryError = expenseCategoryErrorOf(effectiveDraft)
+    if (categoryError !== null) {
+      setSubmitError(categoryError)
+      const field = document.getElementById(`${effectiveDraft.id}-category`)
+      if (field instanceof HTMLElement) field.focus()
       return
     }
     const descriptionError = otherExpenseDescriptionErrorOf(effectiveDraft)
