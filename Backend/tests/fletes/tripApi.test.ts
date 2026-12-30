@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
+import { sql } from 'drizzle-orm'
 import { createApp } from '../../src/app.js'
 import {
   ExpenseTripConflictError,
@@ -63,7 +64,24 @@ const SECOND_FIXTURE: TripRecord = {
   date: '2026-03-15',
 }
 
-async function setupApi(t: TestContext): Promise<string> {
+type FuelLoadFixture = TripRecord['fuelLoads'][number]
+
+function makeFuelLoad(overrides: Partial<FuelLoadFixture> = {}): FuelLoadFixture {
+  return {
+    id: 'carga-1',
+    odometer: 100,
+    liters: 10,
+    amount: 1000,
+    paymentMethod: 'shell',
+    fuelDate: '2026-03-14',
+    fuelGuide: 'G-001',
+    creditPaid: false,
+    creditPaidAt: null,
+    ...overrides,
+  }
+}
+
+async function setupApiWithDatabase(t: TestContext) {
   const testDatabase = await createTestDatabase('test_fletes_api')
   const server = await startTestServer(createApp(testDatabase.database))
   await installTestSession(t, server.baseUrl)
@@ -73,7 +91,11 @@ async function setupApi(t: TestContext): Promise<string> {
     await testDatabase.drop()
   })
 
-  return server.baseUrl
+  return { baseUrl: server.baseUrl, database: testDatabase.database }
+}
+
+async function setupApi(t: TestContext): Promise<string> {
+  return (await setupApiWithDatabase(t)).baseUrl
 }
 
 test('la API HTTP crea y lista fletes y rechaza un flete inválido sin guardarlo', async (t) => {
@@ -175,8 +197,22 @@ test('la API rechaza como viaje inválido un body sin Content-Type JSON', async 
 test('la API POST /trips es idempotente con el mismo id y contenido, y rechaza contenido distinto con 409 sin escribir', async (t) => {
   const baseUrl = await setupApi(t)
   const fuelLoads = [
-    { id: 'carga-1', odometer: 104300, liters: 35, amount: 48000, paymentMethod: 'cash' },
-    { id: 'carga-2', odometer: null, liters: 10, amount: null, paymentMethod: 'shell' },
+    makeFuelLoad({
+      id: 'carga-1',
+      odometer: 104300,
+      liters: 35,
+      amount: 48000,
+      paymentMethod: 'cash',
+      fuelGuide: 'G-001',
+    }),
+    makeFuelLoad({
+      id: 'carga-2',
+      odometer: null,
+      liters: 10,
+      amount: null,
+      paymentMethod: 'shell',
+      fuelGuide: 'G-002',
+    }),
   ]
   const advances = [
     { id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 },
@@ -204,6 +240,27 @@ test('la API POST /trips es idempotente con el mismo id y contenido, y rechaza c
     core,
     { ...trip, notes: 'Contenido distinto' },
     { ...trip, fuelLoads: [...fuelLoads].reverse() },
+    {
+      ...trip,
+      fuelLoads: [
+        { ...fuelLoads[0], fuelDate: '2026-03-13' },
+        fuelLoads[1],
+      ],
+    },
+    {
+      ...trip,
+      fuelLoads: [
+        { ...fuelLoads[0], fuelGuide: 'G-003' },
+        fuelLoads[1],
+      ],
+    },
+    {
+      ...trip,
+      fuelLoads: [
+        { ...fuelLoads[0], creditPaid: true, creditPaidAt: '2026-03-15T10:00:00.000Z' },
+        fuelLoads[1],
+      ],
+    },
     {
       ...trip,
       advances: [{ ...advances[0], amount: 46000 }],
@@ -597,9 +654,30 @@ test('la API actualiza un flete existente y rechaza inválidos o inexistentes si
 test('la API crea, lista y obtiene un flete con cargas de combustible en orden', async (t) => {
   const baseUrl = await setupApi(t)
   const fuelLoads = [
-    { id: 'carga-3', odometer: 104300.5, liters: 35.5, amount: 48000, paymentMethod: null },
-    { id: 'carga-1', odometer: null, liters: 10, amount: null, paymentMethod: null },
-    { id: 'carga-2', odometer: 104400, liters: null, amount: null, paymentMethod: null },
+    makeFuelLoad({
+      id: 'carga-3',
+      odometer: 104300.5,
+      liters: 35.5,
+      amount: 48000,
+      paymentMethod: 'shell',
+      fuelGuide: 'G-003',
+    }),
+    makeFuelLoad({
+      id: 'carga-1',
+      odometer: null,
+      liters: 10,
+      amount: null,
+      paymentMethod: 'cash',
+      fuelGuide: 'G-001',
+    }),
+    makeFuelLoad({
+      id: 'carga-2',
+      odometer: 104400,
+      liters: null,
+      amount: null,
+      paymentMethod: 'copec',
+      fuelGuide: 'G-002',
+    }),
   ]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-con-cargas', fuelLoads }
 
@@ -632,8 +710,22 @@ test('la API crea, lista y obtiene un flete con cargas de combustible en orden',
 test('la API reemplaza cargas al actualizar, preserva las existentes sin fuelLoads y las vacía con []', async (t) => {
   const baseUrl = await setupApi(t)
   const initialLoads = [
-    { id: 'carga-a', odometer: 104300, liters: 35, amount: 48000, paymentMethod: null },
-    { id: 'carga-b', odometer: null, liters: 10, amount: null, paymentMethod: null },
+    makeFuelLoad({
+      id: 'carga-a',
+      odometer: 104300,
+      liters: 35,
+      amount: 48000,
+      paymentMethod: 'shell',
+      fuelGuide: 'G-A',
+    }),
+    makeFuelLoad({
+      id: 'carga-b',
+      odometer: null,
+      liters: 10,
+      amount: null,
+      paymentMethod: 'cash',
+      fuelGuide: 'G-B',
+    }),
   ]
 
   const createdResponse = await fetch(`${baseUrl}/trips`, {
@@ -645,8 +737,22 @@ test('la API reemplaza cargas al actualizar, preserva las existentes sin fuelLoa
 
   const { id: _id, fuelLoads: _fuelLoads, advances: _advances, ...core } = FIXTURE
   const replacement = [
-    { id: 'carga-c', odometer: 104500, liters: 20, amount: 30000, paymentMethod: null },
-    { id: 'carga-a', odometer: 104600, liters: null, amount: null, paymentMethod: null },
+    makeFuelLoad({
+      id: 'carga-c',
+      odometer: 104500,
+      liters: 20,
+      amount: 30000,
+      paymentMethod: 'copec',
+      fuelGuide: 'G-C',
+    }),
+    makeFuelLoad({
+      id: 'carga-a',
+      odometer: 104600,
+      liters: null,
+      amount: null,
+      paymentMethod: 'cash',
+      fuelGuide: 'G-A',
+    }),
   ]
 
   const replacedResponse = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, {
@@ -691,7 +797,16 @@ test('la API reemplaza cargas al actualizar, preserva las existentes sin fuelLoa
 
 test('la API rechaza cargas inválidas y fletes inexistentes sin modificar datos', async (t) => {
   const baseUrl = await setupApi(t)
-  const validLoads = [{ id: 'carga-1', odometer: 104300, liters: 35, amount: 48000, paymentMethod: null }]
+  const validLoads = [
+    makeFuelLoad({
+      id: 'carga-1',
+      odometer: 104300,
+      liters: 35,
+      amount: 48000,
+      paymentMethod: 'cash',
+      fuelGuide: 'G-VALID',
+    }),
+  ]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-cargas-validas', fuelLoads: validLoads }
 
   const createdResponse = await fetch(`${baseUrl}/trips`, {
@@ -1020,7 +1135,9 @@ test('el manejador central traduce TripAlreadyExistsError a 409 y TripNotFoundEr
 
 test('la API rechaza ids duplicados en fuelLoads y advances con 400 sin modificar datos', async (t) => {
   const baseUrl = await setupApi(t)
-  const fuelLoads = [{ id: 'carga-1', odometer: 100, liters: 10, amount: 1000, paymentMethod: null }]
+  const fuelLoads = [
+    makeFuelLoad({ id: 'carga-1', odometer: 100, liters: 10, amount: 1000 }),
+  ]
   const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 500 }]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-duplicados', fuelLoads, advances }
 
@@ -1122,7 +1239,16 @@ test('la API mantiene 500 para errores no JSON y no toca la base ante JSON malfo
 
 test('la API termina y reabre un flete de forma idempotente y valida body e inexistente', async (t) => {
   const baseUrl = await setupApi(t)
-  const fuelLoads = [{ id: 'carga-fin', odometer: 100, liters: 10, amount: 1000, paymentMethod: 'cash' }]
+  const fuelLoads = [
+    makeFuelLoad({
+      id: 'carga-fin',
+      odometer: 100,
+      liters: 10,
+      amount: 1000,
+      paymentMethod: 'cash',
+      fuelGuide: 'G-FIN',
+    }),
+  ]
   const advances = [{ id: 'abono-fin', date: '2026-03-14', concept: 'Peaje', amount: 500 }]
   const trip: TripRecord = { ...FIXTURE, id: 'flete-finish', fuelLoads, advances }
 
@@ -1272,4 +1398,459 @@ test('la API bloquea PUT /trips/:id con 409 mientras el flete está terminado y 
     ...FIXTURE,
     notes: 'Reabierto y editado',
   })
+})
+
+
+test('la API valida los campos nuevos de carga: método, fecha no futura, guía y carga vacía', async (t) => {
+  const baseUrl = await setupApi(t)
+  const tomorrowDate = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`)
+  tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1)
+  const tomorrow = tomorrowDate.toISOString().slice(0, 10)
+
+  const invalidLoads = [
+    makeFuelLoad({ paymentMethod: null }),
+    makeFuelLoad({ fuelDate: null }),
+    makeFuelLoad({ fuelDate: '2026-02-31' }),
+    makeFuelLoad({ fuelDate: tomorrow }),
+    makeFuelLoad({ fuelGuide: null }),
+    makeFuelLoad({ fuelGuide: '   ' }),
+    makeFuelLoad({ fuelGuide: 'g'.repeat(41) }),
+    {
+      id: 'carga-sin-metodo',
+      odometer: 100,
+      liters: 10,
+      amount: 1000,
+    },
+  ]
+  for (const load of invalidLoads) {
+    const response = await fetch(`${baseUrl}/trips`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...FIXTURE, id: 'flete-carga-invalida', fuelLoads: [load] }),
+    })
+    assert.equal(response.status, 400)
+    assert.deepStrictEqual(await response.json(), {
+      error: { message: 'Invalid trip' },
+    })
+  }
+
+  const emptyLoad = {
+    id: 'carga-vacia',
+    odometer: null,
+    liters: null,
+    amount: null,
+    paymentMethod: null,
+    fuelDate: null,
+    fuelGuide: null,
+    creditPaid: false,
+    creditPaidAt: null,
+  }
+  const accepted = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...FIXTURE, id: 'flete-carga-vacia', fuelLoads: [emptyLoad] }),
+  })
+  assert.equal(accepted.status, 201)
+  assert.deepStrictEqual(((await accepted.json()) as TripRecord).fuelLoads, [emptyLoad])
+
+  const trimmed = makeFuelLoad({ fuelGuide: '  G-TRIM  ' })
+  const trimmedResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...FIXTURE, id: 'flete-carga-trim', fuelLoads: [trimmed] }),
+  })
+  assert.equal(trimmedResponse.status, 201)
+  assert.equal(
+    ((await trimmedResponse.json()) as TripRecord).fuelLoads[0]?.fuelGuide,
+    'G-TRIM',
+  )
+
+  const listed = (await (await fetch(`${baseUrl}/trips`)).json()) as TripRecord[]
+  assert.deepStrictEqual(
+    listed.map((trip) => trip.id).sort(),
+    ['flete-carga-trim', 'flete-carga-vacia'],
+  )
+})
+
+test('la API responde 409 con FUEL_GUIDE_DUPLICATE ante guías repetidas por flete y permite la misma guía en otro flete', async (t) => {
+  const baseUrl = await setupApi(t)
+  const duplicateBody = {
+    ...FIXTURE,
+    id: 'flete-guia-duplicada',
+    fuelLoads: [
+      makeFuelLoad({ id: 'carga-1', fuelGuide: 'G-001' }),
+      makeFuelLoad({ id: 'carga-2', fuelGuide: '  g-001  ' }),
+    ],
+  }
+  const duplicateResponse = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(duplicateBody),
+  })
+  assert.equal(duplicateResponse.status, 409)
+  assert.deepStrictEqual(await duplicateResponse.json(), {
+    error: {
+      code: 'FUEL_GUIDE_DUPLICATE',
+      message: 'Fuel guide must be unique within a trip',
+    },
+  })
+  assert.deepStrictEqual(await (await fetch(`${baseUrl}/trips`)).json(), [])
+
+  const trip: TripRecord = {
+    ...FIXTURE,
+    id: 'flete-guia-unica',
+    fuelLoads: [makeFuelLoad({ fuelGuide: 'G-001' })],
+  }
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/trips`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(trip),
+      })
+    ).status,
+    201,
+  )
+  const otherTrip: TripRecord = {
+    ...FIXTURE,
+    id: 'flete-guia-otro',
+    updatedAt: '2026-03-15T10:00:00.000Z',
+    fuelLoads: [makeFuelLoad({ fuelGuide: 'g-001' })],
+  }
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/trips`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(otherTrip),
+      })
+    ).status,
+    201,
+  )
+
+  const { id: _id, ...updateBody } = trip
+  const duplicateUpdate = await fetch(`${baseUrl}/trips/${trip.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...updateBody,
+      notes: 'No debe guardarse',
+      fuelLoads: [
+        makeFuelLoad({ id: 'carga-1', fuelGuide: 'G-DUP' }),
+        makeFuelLoad({ id: 'carga-2', fuelGuide: 'g-dup' }),
+      ],
+    }),
+  })
+  assert.equal(duplicateUpdate.status, 409)
+  assert.deepStrictEqual(await duplicateUpdate.json(), {
+    error: {
+      code: 'FUEL_GUIDE_DUPLICATE',
+      message: 'Fuel guide must be unique within a trip',
+    },
+  })
+  const unchanged = (await (await fetch(`${baseUrl}/trips/${trip.id}`)).json()) as TripRecord
+  assert.deepStrictEqual(unchanged, trip)
+})
+
+test('la API exige método, fecha y guía al terminar cargas con contenido y permite cargas vacías', async (t) => {
+  const { baseUrl, database } = await setupApiWithDatabase(t)
+
+  for (const [caseId, column, expectedMessage] of [
+    [
+      'flete-finish-sin-metodo',
+      'payment_method',
+      'Fuel load payment method is required',
+    ],
+    ['flete-finish-sin-fecha', 'fuel_date', 'Fuel load date is required'],
+    ['flete-finish-sin-guia', 'fuel_guide', 'Fuel load guide is required'],
+  ] as const) {
+    const trip: TripRecord = { ...FIXTURE, id: caseId, fuelLoads: [makeFuelLoad()] }
+    const created = await fetch(`${baseUrl}/trips`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(trip),
+    })
+    assert.equal(created.status, 201)
+    await database.execute(
+      sql`UPDATE fuel_loads SET ${sql.identifier(column)} = NULL WHERE trip_id = ${caseId}`,
+    )
+
+    const rejected = await fetch(`${baseUrl}/trips/${caseId}/finished`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ finished: true }),
+    })
+    assert.equal(rejected.status, 400)
+    assert.deepStrictEqual(await rejected.json(), {
+      error: { message: expectedMessage },
+    })
+    assert.equal(
+      ((await (await fetch(`${baseUrl}/trips/${caseId}`)).json()) as TripRecord).finished,
+      false,
+    )
+  }
+
+  const emptyLoad = {
+    id: 'carga-vacia-fin',
+    odometer: null,
+    liters: null,
+    amount: null,
+    paymentMethod: null,
+    fuelDate: null,
+    fuelGuide: null,
+    creditPaid: false,
+    creditPaidAt: null,
+  }
+  const emptyTrip: TripRecord = {
+    ...FIXTURE,
+    id: 'flete-finish-carga-vacia',
+    fuelLoads: [emptyLoad],
+  }
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/trips`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(emptyTrip),
+      })
+    ).status,
+    201,
+  )
+  const finished = await fetch(`${baseUrl}/trips/${emptyTrip.id}/finished`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finished: true }),
+  })
+  assert.equal(finished.status, 200)
+  assert.equal(((await finished.json()) as TripRecord).finished, true)
+
+  const reopened = await fetch(`${baseUrl}/trips/${emptyTrip.id}/finished`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finished: false }),
+  })
+  assert.equal(reopened.status, 200)
+  assert.deepStrictEqual(await reopened.json(), emptyTrip)
+})
+
+test('la API alterna Pagado en cargas de crédito, conserva la fecha al repetir y permite fletes terminados', async (t) => {
+  const baseUrl = await setupApi(t)
+  const shellLoad = makeFuelLoad({
+    id: 'carga-shell',
+    paymentMethod: 'shell',
+    fuelGuide: 'G-SHELL',
+  })
+  const copecLoad = makeFuelLoad({
+    id: 'carga-copec',
+    paymentMethod: 'copec',
+    fuelGuide: 'G-COPEC',
+  })
+  const cashLoad = makeFuelLoad({
+    id: 'carga-cash',
+    paymentMethod: 'cash',
+    fuelGuide: 'G-CASH',
+  })
+  const trip: TripRecord = {
+    ...FIXTURE,
+    id: 'flete-creditos',
+    fuelLoads: [shellLoad, copecLoad, cashLoad],
+  }
+  const created = await fetch(`${baseUrl}/trips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(trip),
+  })
+  assert.equal(created.status, 201)
+
+  const finish = await fetch(`${baseUrl}/trips/${trip.id}/finished`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finished: true }),
+  })
+  assert.equal(finish.status, 200)
+  const finishedTrip = (await finish.json()) as TripRecord
+
+  const paidAt = '2026-03-15T10:00:00.000Z'
+  const paidResponse = await fetch(
+    `${baseUrl}/trips/${trip.id}/fuel-loads/${shellLoad.id}/credit`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paid: true, paidAt }),
+    },
+  )
+  assert.equal(paidResponse.status, 200)
+  const paidTrip = (await paidResponse.json()) as TripRecord
+  assert.deepStrictEqual(paidTrip, {
+    ...finishedTrip,
+    fuelLoads: [
+      { ...shellLoad, creditPaid: true, creditPaidAt: paidAt },
+      copecLoad,
+      cashLoad,
+    ],
+  })
+
+  const idempotentResponse = await fetch(
+    `${baseUrl}/trips/${trip.id}/fuel-loads/${shellLoad.id}/credit`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paid: true, paidAt: '2026-03-16T10:00:00.000Z' }),
+    },
+  )
+  assert.equal(idempotentResponse.status, 200)
+  const idempotentTrip = (await idempotentResponse.json()) as TripRecord
+  assert.equal(idempotentTrip.fuelLoads[0]?.creditPaidAt, paidAt)
+
+  const copecPaid = await fetch(
+    `${baseUrl}/trips/${trip.id}/fuel-loads/${copecLoad.id}/credit`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paid: true, paidAt }),
+    },
+  )
+  assert.equal(copecPaid.status, 200)
+  assert.equal(((await copecPaid.json()) as TripRecord).fuelLoads[1]?.creditPaid, true)
+
+  const pendingResponse = await fetch(
+    `${baseUrl}/trips/${trip.id}/fuel-loads/${shellLoad.id}/credit`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paid: false, paidAt: null }),
+    },
+  )
+  assert.equal(pendingResponse.status, 200)
+  const pendingTrip = (await pendingResponse.json()) as TripRecord
+  assert.equal(pendingTrip.fuelLoads[0]?.creditPaid, false)
+  assert.equal(pendingTrip.fuelLoads[0]?.creditPaidAt, null)
+  assert.equal(pendingTrip.finished, true)
+
+  const stillFinishedUpdate = await fetch(`${baseUrl}/trips/${trip.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...FIXTURE, notes: 'Bloqueado' }),
+  })
+  assert.equal(stillFinishedUpdate.status, 409)
+
+  const cashRejected = await fetch(
+    `${baseUrl}/trips/${trip.id}/fuel-loads/${cashLoad.id}/credit`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paid: true, paidAt }),
+    },
+  )
+  assert.equal(cashRejected.status, 409)
+  assert.deepStrictEqual(await cashRejected.json(), {
+    error: {
+      code: 'FUEL_LOAD_NOT_CREDIT_METHOD',
+      message: 'Fuel load payment method does not support credit',
+    },
+  })
+
+  for (const [body, status] of [
+    [{ paid: true }, 400],
+    [{ paid: true, paidAt: 'no-es-iso' }, 400],
+    [{ paid: true, paidAt: null }, 400],
+    [{ paid: 'true', paidAt }, 400],
+    [{}, 400],
+  ] as const) {
+    const invalid = await fetch(
+      `${baseUrl}/trips/${trip.id}/fuel-loads/${shellLoad.id}/credit`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    )
+    assert.equal(invalid.status, status)
+    assert.deepStrictEqual(await invalid.json(), {
+      error: { code: 'INVALID_FUEL_CREDIT', message: 'Invalid fuel credit' },
+    })
+  }
+
+  const missingLoad = await fetch(
+    `${baseUrl}/trips/${trip.id}/fuel-loads/carga-inexistente/credit`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paid: true, paidAt }),
+    },
+  )
+  assert.equal(missingLoad.status, 404)
+  assert.deepStrictEqual(await missingLoad.json(), {
+    error: { message: 'Fuel load not found' },
+  })
+
+  const missingTrip = await fetch(
+    `${baseUrl}/trips/flete-inexistente/fuel-loads/${shellLoad.id}/credit`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paid: true, paidAt }),
+    },
+  )
+  assert.equal(missingTrip.status, 404)
+  assert.deepStrictEqual(await missingTrip.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  const fetched = (await (await fetch(`${baseUrl}/trips/${trip.id}`)).json()) as TripRecord
+  assert.deepStrictEqual(fetched, pendingTrip)
+})
+
+test('el endpoint de crédito responde 404 en fletes en papelera y conserva el estado Pagado al restaurar', async (t) => {
+  const baseUrl = await setupApi(t)
+  const load = makeFuelLoad({ paymentMethod: 'copec', fuelGuide: 'G-TRASH' })
+  const trip: TripRecord = { ...FIXTURE, id: 'flete-credito-trash', fuelLoads: [load] }
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/trips`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(trip),
+      })
+    ).status,
+    201,
+  )
+  const paidAt = '2026-03-15T10:00:00.000Z'
+  const paid = await fetch(`${baseUrl}/trips/${trip.id}/fuel-loads/${load.id}/credit`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paid: true, paidAt }),
+  })
+  assert.equal(paid.status, 200)
+
+  const deleted = await fetch(`${baseUrl}/trips/${trip.id}`, { method: 'DELETE' })
+  assert.equal(deleted.status, 204)
+
+  const blocked = await fetch(`${baseUrl}/trips/${trip.id}/fuel-loads/${load.id}/credit`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paid: false }),
+  })
+  assert.equal(blocked.status, 404)
+  assert.deepStrictEqual(await blocked.json(), {
+    error: { message: 'Trip not found' },
+  })
+
+  const trash = (await (await fetch(`${baseUrl}/trips/trash`)).json()) as TripRecord[]
+  assert.equal(trash[0]?.fuelLoads[0]?.creditPaid, true)
+  assert.equal(trash[0]?.fuelLoads[0]?.creditPaidAt, paidAt)
+
+  const restored = await fetch(`${baseUrl}/trips/${trip.id}/restore`, { method: 'POST' })
+  assert.equal(restored.status, 200)
+  const restoredTrip = (await restored.json()) as TripRecord
+  assert.equal(restoredTrip.fuelLoads[0]?.creditPaid, true)
+  assert.equal(restoredTrip.fuelLoads[0]?.creditPaidAt, paidAt)
+
+  const pending = await fetch(`${baseUrl}/trips/${trip.id}/fuel-loads/${load.id}/credit`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paid: false }),
+  })
+  assert.equal(pending.status, 200)
+  assert.equal(((await pending.json()) as TripRecord).fuelLoads[0]?.creditPaid, false)
 })

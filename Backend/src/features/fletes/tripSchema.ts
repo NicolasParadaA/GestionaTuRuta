@@ -1,4 +1,14 @@
-import { boolean, doublePrecision, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import {
+  boolean,
+  doublePrecision,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 import { authUsers } from '../auth/index.js'
 import type { FuelPaymentMethod } from './validation.js'
 
@@ -43,7 +53,10 @@ export const trips = pgTable(
  * es el identificador del cliente, único dentro del viaje: por eso la clave
  * primaria es la pareja (`trip_id`, `id`). Los tres valores admiten `null`
  * mientras la carga esté incompleta. `payment_method` es nullable para cargas
- * históricas y usa los ids canónicos de `FuelPaymentMethod`.
+ * históricas y usa los ids canónicos de `FuelPaymentMethod`. `fuel_date` y
+ * `fuel_guide` también admiten NULL histórico; la guía es única por flete sin
+ * distinguir mayúsculas ni espacios exteriores. `credit_paid` y `credit_paid_at`
+ * guardan el estado de pago de los créditos Shell/Copec.
  */
 export const fuelLoads = pgTable(
   'fuel_loads',
@@ -57,10 +70,23 @@ export const fuelLoads = pgTable(
     liters: doublePrecision('liters'),
     amount: doublePrecision('amount'),
     paymentMethod: text('payment_method').$type<FuelPaymentMethod>(),
+    fuelDate: text('fuel_date'),
+    fuelGuide: text('fuel_guide'),
+    creditPaid: boolean('credit_paid').notNull().default(false),
+    creditPaidAt: text('credit_paid_at'),
   },
   (table) => [
     primaryKey({ columns: [table.tripId, table.id] }),
     index('fuel_loads_trip_id_position_idx').on(table.tripId, table.position),
+    index('fuel_loads_credit_idx').on(
+      table.tripId,
+      table.paymentMethod,
+      table.creditPaid,
+      table.fuelDate,
+    ),
+    uniqueIndex('fuel_loads_trip_id_fuel_guide_unique_idx')
+      .on(table.tripId, sql`lower(btrim(${table.fuelGuide}))`)
+      .where(sql`${table.fuelGuide} is not null`),
   ],
 )
 

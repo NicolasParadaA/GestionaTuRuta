@@ -234,21 +234,34 @@ test('fuelLoads es opcional y conserva el orden de las cargas con datos completo
   const parsedWithoutFuelLoads = parseOk(EMPTY_TRIP)
   assert.equal('fuelLoads' in parsedWithoutFuelLoads, false)
 
-  const fuelLoads = [
-    { id: 'carga-1', odometer: 104300.5, liters: 35.5, amount: 48000, paymentMethod: 'cash' },
-    { id: 'carga-2', odometer: null, liters: 10, amount: null, paymentMethod: null },
-    { id: 'carga-3', odometer: null, liters: null, amount: null },
-  ]
+  const completeLoad = {
+    id: 'carga-1',
+    odometer: 104300.5,
+    liters: 35.5,
+    amount: 48000,
+    paymentMethod: 'cash',
+    fuelDate: '2026-03-14',
+    fuelGuide: '  G-001  ',
+    creditPaid: false,
+    creditPaidAt: null,
+  }
+  const emptyLoad = { id: 'carga-2', odometer: null, liters: null, amount: null }
   const expectedFuelLoads = [
-    fuelLoads[0],
-    fuelLoads[1],
-    { ...fuelLoads[2], paymentMethod: null },
+    { ...completeLoad, fuelGuide: 'G-001' },
+    {
+      ...emptyLoad,
+      paymentMethod: null,
+      fuelDate: null,
+      fuelGuide: null,
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ]
   const parsed = parseOk({
     ...EMPTY_TRIP,
     fuelLoads: [
-      { ...fuelLoads[0], unknownNestedKey: 'ignorar' },
-      ...fuelLoads.slice(1),
+      { ...completeLoad, unknownNestedKey: 'ignorar' },
+      emptyLoad,
     ],
   })
 
@@ -261,14 +274,30 @@ test('acepta fuelLoads vacío', () => {
   assert.deepStrictEqual(parsed.fuelLoads, [])
 })
 
-test('paymentMethod acepta los ids canónicos, null y ausente como null y rechaza etiquetas u otros valores', () => {
-  for (const paymentMethod of ['cash', 'shell', 'copec', null]) {
+test('paymentMethod acepta los ids canónicos en cargas con contenido, null en cargas vacías y rechaza etiquetas u otros valores', () => {
+  for (const paymentMethod of ['cash', 'shell', 'copec']) {
     const parsed = parseOk({
       ...EMPTY_TRIP,
-      fuelLoads: [{ id: 'carga-1', odometer: null, liters: null, amount: null, paymentMethod }],
+      fuelLoads: [
+        {
+          id: 'carga-1',
+          odometer: null,
+          liters: null,
+          amount: null,
+          paymentMethod,
+          fuelDate: '2026-03-14',
+          fuelGuide: 'G-001',
+        },
+      ],
     })
     assert.equal(parsed.fuelLoads?.[0]?.paymentMethod, paymentMethod)
   }
+
+  const nullEmpty = parseOk({
+    ...EMPTY_TRIP,
+    fuelLoads: [{ id: 'carga-1', odometer: null, liters: null, amount: null, paymentMethod: null }],
+  })
+  assert.equal(nullEmpty.fuelLoads?.[0]?.paymentMethod, null)
 
   const omitted = parseOk({
     ...EMPTY_TRIP,
@@ -279,13 +308,146 @@ test('paymentMethod acepta los ids canónicos, null y ausente como null y rechaz
   for (const paymentMethod of ['Efectivo', 'Shell', 'Copec', 'efectivo', '', 1, true]) {
     assertRejected({
       ...EMPTY_TRIP,
-      fuelLoads: [{ id: 'carga-1', odometer: null, liters: null, amount: null, paymentMethod }],
+      fuelLoads: [
+        {
+          id: 'carga-1',
+          odometer: null,
+          liters: null,
+          amount: null,
+          paymentMethod,
+          fuelDate: '2026-03-14',
+          fuelGuide: 'G-001',
+        },
+      ],
     })
   }
 })
 
+test('una carga con contenido exige método, fecha real no futura y guía recortada de 1 a 40 caracteres', () => {
+  const baseLoad = {
+    id: 'carga-1',
+    odometer: 100,
+    liters: 10,
+    amount: 1000,
+    paymentMethod: 'shell',
+    fuelDate: '2026-03-14',
+    fuelGuide: 'G-001',
+  }
+  const parsed = parseOk({ ...EMPTY_TRIP, fuelLoads: [baseLoad] })
+  assert.deepStrictEqual(parsed.fuelLoads?.[0], {
+    ...baseLoad,
+    creditPaid: false,
+    creditPaidAt: null,
+  })
+
+  const today = new Date().toISOString().slice(0, 10)
+  const tomorrowDate = new Date(`${today}T00:00:00.000Z`)
+  tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1)
+  const tomorrow = tomorrowDate.toISOString().slice(0, 10)
+  assert.equal(
+    parseOk({ ...EMPTY_TRIP, fuelLoads: [{ ...baseLoad, fuelDate: today }] }).fuelLoads?.[0]
+      ?.fuelDate,
+    today,
+  )
+
+  const guideAtLimit = 'g'.repeat(40)
+  assert.equal(
+    parseOk({
+      ...EMPTY_TRIP,
+      fuelLoads: [{ ...baseLoad, fuelGuide: `  ${guideAtLimit}  ` }],
+    }).fuelLoads?.[0]?.fuelGuide,
+    guideAtLimit,
+  )
+
+  for (const load of [
+    { ...baseLoad, paymentMethod: null },
+    { ...baseLoad, fuelDate: null },
+    { ...baseLoad, fuelDate: '' },
+    { ...baseLoad, fuelDate: '2026-02-31' },
+    { ...baseLoad, fuelDate: tomorrow },
+    { ...baseLoad, fuelGuide: null },
+    { ...baseLoad, fuelGuide: '' },
+    { ...baseLoad, fuelGuide: '   ' },
+    { ...baseLoad, fuelGuide: 'g'.repeat(41) },
+    { id: 'carga-1', odometer: null, liters: 10, amount: null, paymentMethod: null },
+    { id: 'carga-1', odometer: null, liters: null, amount: null, paymentMethod: 'shell' },
+    {
+      id: 'carga-1',
+      odometer: null,
+      liters: null,
+      amount: null,
+      paymentMethod: 'shell',
+      fuelDate: '2026-03-14',
+    },
+  ]) {
+    assertRejected({ ...EMPTY_TRIP, fuelLoads: [load] })
+  }
+
+  const emptyLoad = { id: 'carga-vacia', odometer: null, liters: null, amount: null }
+  assert.deepStrictEqual(
+    parseOk({ ...EMPTY_TRIP, fuelLoads: [emptyLoad] }).fuelLoads?.[0],
+    {
+      ...emptyLoad,
+      paymentMethod: null,
+      fuelDate: null,
+      fuelGuide: null,
+      creditPaid: false,
+      creditPaidAt: null,
+    },
+  )
+})
+
+test('creditPaid y creditPaidAt se validan y conservan en el alta y la actualización', () => {
+  const baseLoad = {
+    id: 'carga-credito',
+    odometer: 100,
+    liters: 10,
+    amount: 1000,
+    paymentMethod: 'shell',
+    fuelDate: '2026-03-14',
+    fuelGuide: 'G-CREDITO',
+  }
+  const paidAt = '2026-03-15T12:30:00.000Z'
+  const paid = parseOk({
+    ...EMPTY_TRIP,
+    fuelLoads: [{ ...baseLoad, creditPaid: true, creditPaidAt: paidAt }],
+  })
+  assert.equal(paid.fuelLoads?.[0]?.creditPaid, true)
+  assert.equal(paid.fuelLoads?.[0]?.creditPaidAt, paidAt)
+
+  for (const creditPaidAt of ['', 'no-es-fecha', '2026-02-31T10:00:00.000Z', 123]) {
+    assertRejected({
+      ...EMPTY_TRIP,
+      fuelLoads: [{ ...baseLoad, creditPaid: true, creditPaidAt }],
+    })
+  }
+  assertRejected({
+    ...EMPTY_TRIP,
+    fuelLoads: [{ ...baseLoad, creditPaid: 'true' }],
+  })
+
+  const { id: _id, ...withoutId } = EMPTY_TRIP
+  const update = tripUpdateInputSchema.safeParse({
+    ...withoutId,
+    fuelLoads: [baseLoad],
+  })
+  if (!update.success) {
+    assert.fail(`expected accepted update: ${JSON.stringify(update.error.issues)}`)
+  }
+  assert.equal('creditPaid' in (update.data.fuelLoads?.[0] ?? {}), false)
+  assert.equal('creditPaidAt' in (update.data.fuelLoads?.[0] ?? {}), false)
+})
+
 test('rechaza una carga de combustible inválida', () => {
-  const validLoad = { id: 'carga-1', odometer: 100, liters: 10, amount: 1000 }
+  const validLoad = {
+    id: 'carga-1',
+    odometer: 100,
+    liters: 10,
+    amount: 1000,
+    paymentMethod: 'cash',
+    fuelDate: '2026-03-14',
+    fuelGuide: 'G-001',
+  }
 
   for (const load of [
     { ...validLoad, id: '' },
@@ -311,6 +473,26 @@ test('rechaza una carga de combustible inválida', () => {
 
   assertRejected({ ...EMPTY_TRIP, fuelLoads: 'no-es-lista' })
   assertRejected({ ...EMPTY_TRIP, fuelLoads: [null] })
+})
+
+test('el schema de entrada acepta guías repetidas para que el conflicto se resuelva con 409 en la API', () => {
+  const load = {
+    id: 'carga-1',
+    odometer: 100,
+    liters: 10,
+    amount: 1000,
+    paymentMethod: 'shell',
+    fuelDate: '2026-03-14',
+    fuelGuide: 'G-001',
+  }
+  const parsed = parseOk({
+    ...EMPTY_TRIP,
+    fuelLoads: [
+      load,
+      { ...load, id: 'carga-2', fuelGuide: '  g-001  ' },
+    ],
+  })
+  assert.equal(parsed.fuelLoads?.length, 2)
 })
 
 test('advances es opcional y conserva el orden de los abonos con fechas y montos incompletos', () => {
@@ -432,14 +614,25 @@ test('la entrada de actualización aplica las mismas reglas del núcleo que el a
 test('la entrada de actualización acepta fuelLoads opcional y lo valida', () => {
   const { id: _id, ...withoutId } = EMPTY_TRIP
   const fuelLoads = [
-    { id: 'carga-1', odometer: null, liters: 12.5, amount: null, paymentMethod: 'shell' },
+    {
+      id: 'carga-1',
+      odometer: null,
+      liters: 12.5,
+      amount: null,
+      paymentMethod: 'shell',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-001',
+    },
   ]
 
   const parsed = tripUpdateInputSchema.safeParse({ ...withoutId, fuelLoads })
   if (!parsed.success) {
     assert.fail(`expected accepted update: ${JSON.stringify(parsed.error.issues)}`)
   }
-  assert.deepStrictEqual(parsed.data, { ...withoutId, fuelLoads })
+  assert.deepStrictEqual(parsed.data, {
+    ...withoutId,
+    fuelLoads: [{ ...fuelLoads[0], fuelDate: '2026-03-14', fuelGuide: 'G-001' }],
+  })
 
   assert.equal(
     tripUpdateInputSchema.safeParse({ ...withoutId, fuelLoads: [{ id: '', odometer: null, liters: null, amount: null }] }).success,
@@ -564,8 +757,24 @@ test('fuelLoads y advances aceptan hasta 500 elementos y rechazan 501', () => {
 
 test('rechaza ids duplicados en fuelLoads o advances en alta y actualización', () => {
   const duplicateFuelLoads = [
-    { id: 'carga-1', odometer: 100, liters: 10, amount: 1000 },
-    { id: 'carga-1', odometer: 200, liters: 20, amount: 2000 },
+    {
+      id: 'carga-1',
+      odometer: 100,
+      liters: 10,
+      amount: 1000,
+      paymentMethod: 'shell',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-001',
+    },
+    {
+      id: 'carga-1',
+      odometer: 200,
+      liters: 20,
+      amount: 2000,
+      paymentMethod: 'shell',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-002',
+    },
   ]
   const duplicateAdvances = [
     { id: 'abono-1', date: '', concept: 'Peaje', amount: 100 },

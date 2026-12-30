@@ -8,9 +8,9 @@ import type { ExpenseCategoryValue } from './expenseCategories.js'
  * `id` es la identidad global del cliente y la clave primaria; `trip_id` no tiene
  * clave foránea contra `trips` para conservar el comportamiento tolerante actual (un
  * gasto puede apuntar a un flete ausente o borrado). El orden de la lista completa se
- * conserva con `position`. Las categorías vigentes son `toll`, `parts`, `food` y `other`;
- * `fuel` solo puede existir como marca legada en filas antiguas. `concept` se conserva
- * como texto legado y no se destruye al migrar.
+ * conserva con `position`. Las categorías vigentes son `toll`, `parts`, `food`, `fares` y
+ * `other`; `fuel` solo puede existir como marca legada en filas antiguas. `concept` se
+ * conserva como texto legado y no se destruye al migrar.
  */
 export const expenses = pgTable(
   'expenses',

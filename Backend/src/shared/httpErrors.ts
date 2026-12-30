@@ -6,6 +6,7 @@ import { logUnhandledRequestError } from './logging.js'
 export interface ErrorResponse {
   error: {
     message: string
+    code?: string
   }
 }
 

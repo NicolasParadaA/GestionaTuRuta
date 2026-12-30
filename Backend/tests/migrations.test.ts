@@ -39,7 +39,7 @@ test('runMigrations aplica las migraciones Drizzle de forma idempotente en un es
 
   await runMigrations(client, undefined, schema)
   const firstCount = await migrationCount(client, schema)
-  assert.equal(firstCount, 14)
+  assert.equal(firstCount, 15)
 
   const authColumns = (await client.unsafe(
     `SELECT table_name, column_name, is_nullable FROM information_schema.columns
@@ -192,6 +192,28 @@ test('runMigrations aplica las migraciones Drizzle de forma idempotente en un es
     { table_name: 'fuel_loads', column_name: 'payment_method', is_nullable: 'YES' },
   ])
 
+  const fuelCreditColumns = [
+    ...((await client.unsafe(
+      `SELECT table_name, column_name, is_nullable, column_default
+         FROM information_schema.columns
+        WHERE table_schema = $1 AND table_name = 'fuel_loads'
+          AND column_name IN ('fuel_date', 'fuel_guide', 'credit_paid', 'credit_paid_at')
+        ORDER BY column_name`,
+      [schema],
+    )) as unknown as Array<{
+      table_name: string
+      column_name: string
+      is_nullable: string
+      column_default: string | null
+    }>),
+  ]
+  assert.deepStrictEqual(fuelCreditColumns, [
+    { table_name: 'fuel_loads', column_name: 'credit_paid', is_nullable: 'NO', column_default: 'false' },
+    { table_name: 'fuel_loads', column_name: 'credit_paid_at', is_nullable: 'YES', column_default: null },
+    { table_name: 'fuel_loads', column_name: 'fuel_date', is_nullable: 'YES', column_default: null },
+    { table_name: 'fuel_loads', column_name: 'fuel_guide', is_nullable: 'YES', column_default: null },
+  ])
+
   const expectedIndexes = [
     'expenses_trip_id_position_idx',
     'fuel_loads_trip_id_position_idx',
@@ -199,6 +221,7 @@ test('runMigrations aplica las migraciones Drizzle de forma idempotente en un es
     'expenses_position_idx',
     'trips_user_id_idx',
     'expenses_user_id_idx',
+    'fuel_loads_credit_idx',
   ]
   const indexRows = (await client.unsafe(
     `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = $1`,
@@ -231,6 +254,7 @@ test('las migraciones crean los índices aditivos no únicos de fletes y gastos'
     'expenses_position_idx',
     'trips_user_id_idx',
     'expenses_user_id_idx',
+    'fuel_loads_credit_idx',
   ]
   const result = await testDatabase.database.execute(sql`
     SELECT indexname, indexdef
@@ -251,6 +275,10 @@ test('las migraciones crean los índices aditivos no únicos de fletes y gastos'
   assert.match(byName.get('expenses_position_idx') ?? '', /\("?position"?\)/)
   assert.match(byName.get('trips_user_id_idx') ?? '', /\("?user_id"?\)/)
   assert.match(byName.get('expenses_user_id_idx') ?? '', /\("?user_id"?\)/)
+  assert.match(
+    byName.get('fuel_loads_credit_idx') ?? '',
+    /\("?trip_id"?, "?payment_method"?, "?credit_paid"?, "?fuel_date"?\)/,
+  )
 })
 
 test('runMigrations recupera índices concurrentes ya creados o inválidos tras un fallo parcial', async (t: TestContext) => {
@@ -386,7 +414,7 @@ test('las migraciones adoptan filas existentes con un dueño provisional y 0009 
      VALUES ('legacy-expense', 'legacy-trip', 0, '', '', NULL, 'other', false)`,
   )
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 14)
+  assert.equal(await migrationCount(client, schema), 15)
   assert.equal(await rowCount('trips'), 1)
   assert.equal(await rowCount('expenses'), 1)
   assert.equal(await rowCount('fuel_loads'), 1)
@@ -534,7 +562,7 @@ test('0011 agrega payment_method y convierte el gasto legado de combustible sin 
   )
 
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 14)
+  assert.equal(await migrationCount(client, schema), 15)
 
   const loads = (await client.unsafe(
     `SELECT "id", "position", "odometer", "liters", "amount", "payment_method"
@@ -583,7 +611,7 @@ test('0011 agrega payment_method y convierte el gasto legado de combustible sin 
   ])
 
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 14)
+  assert.equal(await migrationCount(client, schema), 15)
   const loadCount = (await client.unsafe(
     `SELECT count(*)::int AS count FROM "fuel_loads"`,
   )) as unknown as Array<{ count?: unknown }>
@@ -649,7 +677,7 @@ test('0013 normaliza categorías desconocidas, conserva conceptos y fuel legado,
   )
 
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 14)
+  assert.equal(await migrationCount(client, schema), 15)
 
   const rows = (await client.unsafe(
     `SELECT "id", "concept", "category" FROM "expenses" ORDER BY "id"`,
@@ -668,9 +696,160 @@ test('0013 normaliza categorías desconocidas, conserva conceptos y fuel legado,
   )
 
   await runMigrations(client, undefined, schema)
-  assert.equal(await migrationCount(client, schema), 14)
+  assert.equal(await migrationCount(client, schema), 15)
   const unchanged = (await client.unsafe(
     `SELECT "id", "concept", "category" FROM "expenses" ORDER BY "id"`,
   )) as unknown as Array<{ id: string; concept: string; category: string }>
   assert.deepStrictEqual([...unchanged], rows.map((row) => ({ ...row })))
+})
+
+
+test('0014 agrega campos de crédito sobre fuel_loads, guía única por flete y fares en el catálogo de gastos', async (t: TestContext) => {
+  loadLocalEnv()
+  const databaseEnv = parseDatabaseEnv({ ...process.env, NODE_ENV: 'test' })
+  const schema = `test_migrate_0014_${randomUUID().replaceAll('-', '')}`
+  const client = createDatabaseClient(databaseEnv, { max: 1, onnotice: () => {} })
+  const preFolder = mkdtempSync(join(tmpdir(), 'gestion-rutas-pre0014-'))
+
+  t.after(async () => {
+    rmSync(preFolder, { recursive: true, force: true })
+    try {
+      await client.unsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`)
+    } finally {
+      await client.end({ timeout: 5 })
+    }
+  })
+
+  const journal = JSON.parse(
+    readFileSync(new URL('../drizzle/meta/_journal.json', import.meta.url), 'utf8'),
+  ) as {
+    version: string
+    dialect: string
+    entries: Array<{ idx: number; version: string; when: number; tag: string; breakpoints: boolean }>
+  }
+  const entries = journal.entries.filter((entry) => entry.idx < 14)
+  mkdirSync(join(preFolder, 'meta'), { recursive: true })
+  writeFileSync(
+    join(preFolder, 'meta', '_journal.json'),
+    JSON.stringify({ ...journal, entries }),
+  )
+  for (const entry of entries) {
+    const fileName = `${entry.tag}.sql`
+    writeFileSync(
+      join(preFolder, fileName),
+      readFileSync(new URL(`../drizzle/${fileName}`, import.meta.url)),
+    )
+  }
+
+  await client.unsafe(`CREATE SCHEMA "${schema}"`)
+  await client.unsafe(`SET search_path TO "${schema}"`)
+  await runMigrations(client, preFolder, schema)
+  assert.equal(await migrationCount(client, schema), 14)
+
+  await client.unsafe(
+    `INSERT INTO "auth_users" ("id", "name", "email", "email_verified", "role")
+     VALUES ('owner-1', 'Conductor', 'owner-1@example.test', true, 'user')`,
+  )
+  await client.unsafe(
+    `INSERT INTO "trips" ("id", "updated_at", "date", "guide", "origin", "destination", "product", "departure", "arrival", "notes", "user_id")
+     VALUES
+       ('trip-1', '2026-01-01T00:00:00.000Z', '2026-01-01', '', '', '', '', '', '', '', 'owner-1'),
+       ('trip-2', '2026-01-01T00:00:00.000Z', '2026-01-01', '', '', '', '', '', '', '', 'owner-1')`,
+  )
+  await client.unsafe(
+    `INSERT INTO "fuel_loads" ("trip_id", "id", "position", "odometer", "liters", "amount", "payment_method")
+     VALUES ('trip-1', 'legacy-load', 0, 1000, 10, 50000, NULL)`,
+  )
+  await client.unsafe(
+    `INSERT INTO "expenses" ("id", "trip_id", "position", "date", "concept", "amount", "category", "needs_review", "user_id")
+     VALUES
+       ('legacy-fuel', 'trip-1', 0, '', 'Petroleo', 1000, 'fuel', false, 'owner-1'),
+       ('legacy-other', 'trip-1', 1, '', '', 2000, 'other', false, 'owner-1')`,
+  )
+
+  await runMigrations(client, undefined, schema)
+  assert.equal(await migrationCount(client, schema), 15)
+
+  const legacyLoads = (await client.unsafe(
+    `SELECT "fuel_date", "fuel_guide", "credit_paid", "credit_paid_at"
+       FROM "fuel_loads" WHERE "trip_id" = 'trip-1' AND "id" = 'legacy-load'`,
+  )) as unknown as Array<{
+    fuel_date: string | null
+    fuel_guide: string | null
+    credit_paid: boolean
+    credit_paid_at: string | null
+  }>
+  assert.deepStrictEqual([...legacyLoads], [
+    { fuel_date: null, fuel_guide: null, credit_paid: false, credit_paid_at: null },
+  ])
+
+  await client.unsafe(
+    `INSERT INTO "expenses" ("id", "trip_id", "position", "date", "concept", "amount", "category", "needs_review", "user_id")
+     VALUES ('fares-row', 'trip-1', 2, '', 'Pasajes', 3000, 'fares', false, 'owner-1')`,
+  )
+  await assert.rejects(() =>
+    client.unsafe(
+      `INSERT INTO "expenses" ("id", "trip_id", "position", "date", "concept", "amount", "category", "needs_review", "user_id")
+       VALUES ('invalid-category', 'trip-1', 3, '', 'X', 1, 'invalida', false, 'owner-1')`,
+    ),
+  )
+  const expenseRows = (await client.unsafe(
+    `SELECT "id", "category" FROM "expenses" ORDER BY "id"`,
+  )) as unknown as Array<{ id: string; category: string }>
+  assert.deepStrictEqual([...expenseRows], [
+    { id: 'fares-row', category: 'fares' },
+    { id: 'legacy-fuel', category: 'fuel' },
+    { id: 'legacy-other', category: 'other' },
+  ])
+
+  await client.unsafe(
+    `INSERT INTO "fuel_loads" ("trip_id", "id", "position", "fuel_date", "fuel_guide", "payment_method", "credit_paid")
+     VALUES
+       ('trip-1', 'guide-a', 1, '2026-03-14', 'G-001', 'shell', true),
+       ('trip-1', 'null-guide', 2, NULL, NULL, NULL, false),
+       ('trip-1', 'null-guide-2', 3, NULL, NULL, NULL, false),
+       ('trip-2', 'other-trip-guide', 0, '2026-03-14', 'g-001', 'copec', false)`,
+  )
+  await assert.rejects(() =>
+    client.unsafe(
+      `INSERT INTO "fuel_loads" ("trip_id", "id", "position", "fuel_guide")
+       VALUES ('trip-1', 'duplicate-guide', 4, '  g-001  ')`,
+    ),
+  )
+
+  const indexes = (await client.unsafe(
+    `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = $1`,
+    [schema],
+  )) as unknown as Array<{ indexname: string; indexdef: string }>
+  const indexByName = new Map(indexes.map((row) => [row.indexname, row.indexdef]))
+  assert.match(
+    indexByName.get('fuel_loads_trip_id_fuel_guide_unique_idx') ?? '',
+    /UNIQUE INDEX/,
+  )
+  assert.match(
+    indexByName.get('fuel_loads_trip_id_fuel_guide_unique_idx') ?? '',
+    /lower\(btrim\(\(?fuel_guide/,
+  )
+  assert.equal(
+    (indexByName.get('fuel_loads_credit_idx') ?? '').includes('UNIQUE'),
+    false,
+  )
+
+  const migrationSql = readFileSync(new URL('../drizzle/0014_add_fuel_credit_expense_categories.sql', import.meta.url), 'utf8')
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    for (const chunk of migrationSql.split('--> statement-breakpoint')) {
+      const statement = chunk.trim()
+      if (statement !== '') await client.unsafe(statement)
+    }
+  }
+  assert.equal(await migrationCount(client, schema), 15)
+  const preservedLoads = (await client.unsafe(
+    `SELECT "id", "fuel_guide", "credit_paid" FROM "fuel_loads" WHERE "trip_id" = 'trip-1' ORDER BY "position"`,
+  )) as unknown as Array<{ id: string; fuel_guide: string | null; credit_paid: boolean }>
+  assert.deepStrictEqual([...preservedLoads], [
+    { id: 'legacy-load', fuel_guide: null, credit_paid: false },
+    { id: 'guide-a', fuel_guide: 'G-001', credit_paid: true },
+    { id: 'null-guide', fuel_guide: null, credit_paid: false },
+    { id: 'null-guide-2', fuel_guide: null, credit_paid: false },
+  ])
 })

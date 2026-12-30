@@ -74,7 +74,7 @@ const TRIP_A_2: ExpenseRecord = {
   date: '',
   concept: '',
   amount: null,
-  category: 'other',
+  category: 'toll',
   needsReview: true,
 }
 
@@ -578,4 +578,83 @@ test('listExpenses ordena por position y desempata por id de forma estable', asy
       ['gasto-a', 'gasto-b'],
     )
   }
+})
+
+
+test('listExpenses conserva legibles las filas históricas other con concept vacío sin reescribirlas', async (t) => {
+  const testDatabase = await createTestDatabase('test_gastos')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  await seedTrip(testDatabase.database, 'flete-a', false)
+  await testDatabase.database.insert(expenses).values({
+    id: 'gasto-other-historico',
+    tripId: 'flete-a',
+    position: 0,
+    date: '2026-03-14',
+    concept: '',
+    amount: 500,
+    category: 'other',
+    needsReview: false,
+    userId: OWNER,
+  })
+
+  assert.deepStrictEqual(await listExpenses(testDatabase.database, OWNER), [
+    {
+      id: 'gasto-other-historico',
+      tripId: 'flete-a',
+      date: '2026-03-14',
+      concept: '',
+      amount: 500,
+      category: 'other',
+      needsReview: false,
+    },
+  ])
+  const stored = await testDatabase.database.select().from(expenses)
+  assert.equal(stored[0]?.concept, '')
+})
+
+test('replaceAll y replaceForTrip aceptan fares y guardan el concept recortado', async (t) => {
+  const testDatabase = await createTestDatabase('test_gastos')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  await seedTrip(testDatabase.database, 'flete-a', false)
+  await seedTrip(testDatabase.database, 'flete-b', false)
+
+  const otherTrip = {
+    ...GENERAL,
+    id: 'gasto-otro-trim',
+    concept: '  Almuerzo  ',
+    category: 'other' as const,
+  }
+  const faresExpense = {
+    ...TRIP_B_1,
+    id: 'gasto-pasajes',
+    concept: '  Pasajes  ',
+    category: 'fares' as const,
+  }
+  const saved = await replaceAllExpenses(testDatabase.database, OWNER, [otherTrip, faresExpense])
+  assert.deepStrictEqual(saved, [
+    { ...otherTrip, concept: 'Almuerzo' },
+    { ...faresExpense, concept: 'Pasajes' },
+  ])
+
+  const tripResult = await replaceForTripExpenses(testDatabase.database, OWNER, 'flete-a', [
+    { ...TRIP_A_1, id: 'gasto-pasaje-flete', category: 'fares', concept: '  Peaje  ' },
+  ])
+  assert.deepStrictEqual(tripResult, [
+    { ...otherTrip, concept: 'Almuerzo' },
+    { ...faresExpense, concept: 'Pasajes' },
+    {
+      ...TRIP_A_1,
+      id: 'gasto-pasaje-flete',
+      category: 'fares',
+      concept: 'Peaje',
+    },
+  ])
 })

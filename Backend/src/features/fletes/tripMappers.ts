@@ -8,6 +8,26 @@ export type FuelLoadRecord = {
   liters: number | null
   amount: number | null
   paymentMethod: FuelPaymentMethod | null
+  fuelDate: string | null
+  fuelGuide: string | null
+  creditPaid: boolean
+  creditPaidAt: string | null
+}
+
+/**
+ * Carga aceptada en escrituras de flete. Los campos nuevos son opcionales para
+ * conservar el estado de pago existente por id en actualizaciones.
+ */
+export type FuelLoadWriteInput = {
+  id: string
+  odometer: number | null
+  liters: number | null
+  amount: number | null
+  paymentMethod: FuelPaymentMethod | null
+  fuelDate?: string | null | undefined
+  fuelGuide?: string | null | undefined
+  creditPaid?: boolean | undefined
+  creditPaidAt?: string | null | undefined
 }
 
 /** Un abono tal como lo expone la API, sin `tripId` ni `position`. */
@@ -29,7 +49,18 @@ type AdvanceRow = typeof advances.$inferSelect
 export type TripRow = typeof trips.$inferSelect
 
 export function toFuelLoad(
-  row: Pick<FuelLoadRow, 'id' | 'odometer' | 'liters' | 'amount' | 'paymentMethod'>,
+  row: Pick<
+    FuelLoadRow,
+    | 'id'
+    | 'odometer'
+    | 'liters'
+    | 'amount'
+    | 'paymentMethod'
+    | 'fuelDate'
+    | 'fuelGuide'
+    | 'creditPaid'
+    | 'creditPaidAt'
+  >,
 ): FuelLoadRecord {
   return {
     id: row.id,
@@ -37,6 +68,10 @@ export function toFuelLoad(
     liters: row.liters,
     amount: row.amount,
     paymentMethod: row.paymentMethod,
+    fuelDate: row.fuelDate,
+    fuelGuide: row.fuelGuide,
+    creditPaid: row.creditPaid,
+    creditPaidAt: row.creditPaidAt,
   }
 }
 

@@ -8,7 +8,7 @@ export type ChildRowsQueryDatabase = Pick<PostgresJsDatabase, 'select' | 'insert
 export async function insertFuelLoads(
   database: ChildRowsQueryDatabase,
   tripId: string,
-  loads: FuelLoadRecord[],
+  loads: readonly FuelLoadRecord[],
 ): Promise<FuelLoadRecord[]> {
   if (loads.length === 0) return []
 
@@ -34,6 +34,10 @@ export async function readTripFuelLoads(
       liters: fuelLoads.liters,
       amount: fuelLoads.amount,
       paymentMethod: fuelLoads.paymentMethod,
+      fuelDate: fuelLoads.fuelDate,
+      fuelGuide: fuelLoads.fuelGuide,
+      creditPaid: fuelLoads.creditPaid,
+      creditPaidAt: fuelLoads.creditPaidAt,
     })
     .from(fuelLoads)
     .innerJoin(trips, eq(fuelLoads.tripId, trips.id))
@@ -55,6 +59,10 @@ export async function readAllFuelLoads(
       liters: fuelLoads.liters,
       amount: fuelLoads.amount,
       paymentMethod: fuelLoads.paymentMethod,
+      fuelDate: fuelLoads.fuelDate,
+      fuelGuide: fuelLoads.fuelGuide,
+      creditPaid: fuelLoads.creditPaid,
+      creditPaidAt: fuelLoads.creditPaidAt,
     })
     .from(fuelLoads)
     .innerJoin(trips, eq(fuelLoads.tripId, trips.id))
@@ -77,7 +85,7 @@ export async function readAllFuelLoads(
 export async function insertAdvances(
   database: ChildRowsQueryDatabase,
   tripId: string,
-  advanceRows: AdvanceRecord[],
+  advanceRows: readonly AdvanceRecord[],
 ): Promise<AdvanceRecord[]> {
   if (advanceRows.length === 0) return []
 

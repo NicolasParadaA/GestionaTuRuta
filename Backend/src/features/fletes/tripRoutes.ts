@@ -2,6 +2,7 @@ import { Router } from 'express'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { authenticatedUserId } from '../auth/index.js'
 import {
+  fuelCreditInputSchema,
   tripFinishedInputSchema,
   tripInputSchema,
   tripUpdateInputSchema,
@@ -10,6 +11,7 @@ import {
   createTrip,
   getTripById,
   listTrips,
+  setFuelLoadCredit,
   setTripFinished,
   updateTrip,
 } from './tripRepository.js'
@@ -21,7 +23,11 @@ import {
 } from './tripTrashRepository.js'
 
 const INVALID_TRIP_BODY = { error: { message: 'Invalid trip' } }
+const INVALID_FUEL_CREDIT_BODY = {
+  error: { code: 'INVALID_FUEL_CREDIT', message: 'Invalid fuel credit' },
+}
 const TRIP_NOT_FOUND_BODY = { error: { message: 'Trip not found' } }
+const FUEL_LOAD_NOT_FOUND_BODY = { error: { message: 'Fuel load not found' } }
 const TRIP_NOT_IN_TRASH_BODY = { error: { message: 'Trip is not in trash' } }
 
 /**
@@ -98,6 +104,34 @@ export function createTripRouter(database: PostgresJsDatabase): Router {
     }
 
     res.status(204).end()
+  })
+
+  router.put('/:tripId/fuel-loads/:loadId/credit', async (req, res) => {
+    const parsed = fuelCreditInputSchema.safeParse(req.body)
+
+    if (!parsed.success) {
+      res.status(400).json(INVALID_FUEL_CREDIT_BODY)
+      return
+    }
+
+    const result = await setFuelLoadCredit(
+      database,
+      authenticatedUserId(res),
+      req.params.tripId,
+      req.params.loadId,
+      parsed.data,
+    )
+
+    if (result.status === 'trip_not_found') {
+      res.status(404).json(TRIP_NOT_FOUND_BODY)
+      return
+    }
+    if (result.status === 'load_not_found') {
+      res.status(404).json(FUEL_LOAD_NOT_FOUND_BODY)
+      return
+    }
+
+    res.status(200).json(result.trip)
   })
 
   router.put('/:id/finished', async (req, res) => {

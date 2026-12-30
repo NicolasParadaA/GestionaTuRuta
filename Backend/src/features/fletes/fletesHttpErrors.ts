@@ -1,10 +1,14 @@
 import type { MappedHttpError } from '../../shared/httpErrors.js'
 import {
   ExpenseTripConflictError,
+  FuelGuideDuplicateError,
+  FuelLoadNotCreditMethodError,
   TripAlreadyExistsError,
   TripDeliveryDateRequiredError,
   TripFinishedError,
   TripFreightValueRequiredError,
+  TripFuelDateRequiredError,
+  TripFuelGuideRequiredError,
   TripFuelPaymentMethodRequiredError,
   TripNotFoundError,
 } from './domainErrors.js'
@@ -20,6 +24,24 @@ const TRIP_FREIGHT_VALUE_REQUIRED_BODY = {
 }
 const TRIP_FUEL_PAYMENT_METHOD_REQUIRED_BODY = {
   error: { message: 'Fuel load payment method is required' },
+}
+const TRIP_FUEL_DATE_REQUIRED_BODY = {
+  error: { message: 'Fuel load date is required' },
+}
+const TRIP_FUEL_GUIDE_REQUIRED_BODY = {
+  error: { message: 'Fuel load guide is required' },
+}
+const FUEL_GUIDE_DUPLICATE_BODY = {
+  error: {
+    code: 'FUEL_GUIDE_DUPLICATE',
+    message: 'Fuel guide must be unique within a trip',
+  },
+}
+const FUEL_LOAD_NOT_CREDIT_METHOD_BODY = {
+  error: {
+    code: 'FUEL_LOAD_NOT_CREDIT_METHOD',
+    message: 'Fuel load payment method does not support credit',
+  },
 }
 const EXPENSE_TRIP_CONFLICT_BODY = {
   error: { message: 'Expense id belongs to another trip' },
@@ -41,6 +63,18 @@ export function mapFletesHttpError(error: unknown): MappedHttpError | null {
   }
   if (error instanceof TripFuelPaymentMethodRequiredError) {
     return { status: 400, body: TRIP_FUEL_PAYMENT_METHOD_REQUIRED_BODY }
+  }
+  if (error instanceof TripFuelDateRequiredError) {
+    return { status: 400, body: TRIP_FUEL_DATE_REQUIRED_BODY }
+  }
+  if (error instanceof TripFuelGuideRequiredError) {
+    return { status: 400, body: TRIP_FUEL_GUIDE_REQUIRED_BODY }
+  }
+  if (error instanceof FuelGuideDuplicateError) {
+    return { status: 409, body: FUEL_GUIDE_DUPLICATE_BODY }
+  }
+  if (error instanceof FuelLoadNotCreditMethodError) {
+    return { status: 409, body: FUEL_LOAD_NOT_CREDIT_METHOD_BODY }
   }
   if (error instanceof TripNotFoundError) {
     return { status: 404, body: TRIP_NOT_FOUND_BODY }

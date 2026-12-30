@@ -52,7 +52,7 @@ function normalizeExpense(
     id: expense.id,
     tripId,
     date: expense.date,
-    concept: expense.concept ?? existingConcept,
+    concept: (expense.concept ?? existingConcept).trim(),
     amount: expense.amount,
     category: expense.category,
     needsReview: expense.needsReview,

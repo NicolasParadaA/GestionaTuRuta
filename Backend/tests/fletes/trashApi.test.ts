@@ -44,7 +44,17 @@ const FIXTURE: TripRecord = {
   endOdometer: 104518.75,
   finished: false,
   fuelLoads: [
-    { id: 'carga-1', odometer: 104300, liters: 35, amount: 48000, paymentMethod: null },
+    {
+      id: 'carga-1',
+      odometer: 104300,
+      liters: 35,
+      amount: 48000,
+      paymentMethod: 'shell',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-TRASH-1',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ],
   advances: [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }],
   departure: '08:15',
@@ -760,3 +770,42 @@ const FIXTURE_CORE = {
   arrival: '13:40',
   notes: 'Descarga en playa 3',
 }
+
+
+test('el estado de pago de créditos se oculta con el flete en papelera y vuelve al restaurar', async (t) => {
+  const { baseUrl } = await setupApi(t)
+  const paidAt = '2026-03-15T10:00:00.000Z'
+
+  assert.equal((await postTrip(baseUrl, FIXTURE)).status, 201)
+  const paid = await fetch(`${baseUrl}/trips/${FIXTURE.id}/fuel-loads/carga-1/credit`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paid: true, paidAt }),
+  })
+  assert.equal(paid.status, 200)
+
+  const deleted = await fetch(`${baseUrl}/trips/${FIXTURE.id}`, { method: 'DELETE' })
+  assert.equal(deleted.status, 204)
+
+  const active = await fetch(`${baseUrl}/trips/${FIXTURE.id}`)
+  assert.equal(active.status, 404)
+  const listedActive = await fetch(`${baseUrl}/trips`)
+  assert.deepStrictEqual(await listedActive.json(), [])
+
+  const trashResponse = await fetch(`${baseUrl}/trips/trash`)
+  assert.equal(trashResponse.status, 200)
+  const trash = (await trashResponse.json()) as Array<{
+    id: string
+    fuelLoads: Array<{ id: string; creditPaid: boolean; creditPaidAt: string | null }>
+  }>
+  assert.equal(trash[0]?.fuelLoads[0]?.creditPaid, true)
+  assert.equal(trash[0]?.fuelLoads[0]?.creditPaidAt, paidAt)
+
+  const restored = await fetch(`${baseUrl}/trips/${FIXTURE.id}/restore`, { method: 'POST' })
+  assert.equal(restored.status, 200)
+  const restoredTrip = (await restored.json()) as {
+    fuelLoads: Array<{ creditPaid: boolean; creditPaidAt: string | null }>
+  }
+  assert.equal(restoredTrip.fuelLoads[0]?.creditPaid, true)
+  assert.equal(restoredTrip.fuelLoads[0]?.creditPaidAt, paidAt)
+})

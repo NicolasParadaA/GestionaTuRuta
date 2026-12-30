@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { sql } from 'drizzle-orm'
-import { TripAlreadyExistsError, TripFinishedError } from '../../src/features/fletes/domainErrors.js'
+import {
+  FuelGuideDuplicateError,
+  FuelLoadNotCreditMethodError,
+  TripAlreadyExistsError,
+  TripFinishedError,
+} from '../../src/features/fletes/domainErrors.js'
 import {
   createTrip,
   getTripById,
   listTrips,
   saveTrip,
+  setFuelLoadCredit,
   setTripFinished,
   updateTrip,
 } from '../../src/features/fletes/tripRepository.js'
@@ -137,9 +143,39 @@ test('el repositorio guarda, lista y reemplaza cargas de combustible en orden', 
   })
 
   const fuelLoads = [
-    { id: 'carga-c', odometer: 104300.5, liters: 35.5, amount: 48000, paymentMethod: null },
-    { id: 'carga-a', odometer: null, liters: 10, amount: null, paymentMethod: null },
-    { id: 'carga-b', odometer: 104400, liters: null, amount: 25000, paymentMethod: null },
+    {
+      id: 'carga-c',
+      odometer: 104300.5,
+      liters: 35.5,
+      amount: 48000,
+      paymentMethod: 'shell',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-003',
+      creditPaid: true,
+      creditPaidAt: '2026-03-15T10:00:00.000Z',
+    },
+    {
+      id: 'carga-a',
+      odometer: null,
+      liters: 10,
+      amount: null,
+      paymentMethod: 'cash',
+      fuelDate: '2026-03-13',
+      fuelGuide: 'G-001',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
+    {
+      id: 'carga-b',
+      odometer: 104400,
+      liters: null,
+      amount: 25000,
+      paymentMethod: 'copec',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-002',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ]
   const expectedSaved: TripRecord = { ...FIXTURE, fuelLoads }
 
@@ -149,8 +185,28 @@ test('el repositorio guarda, lista y reemplaza cargas de combustible en orden', 
   assert.deepStrictEqual(await listTrips(testDatabase.database, OWNER), [expectedSaved])
 
   const replacement = [
-    { id: 'carga-b', odometer: 104450, liters: 20, amount: 30000, paymentMethod: null },
-    { id: 'carga-d', odometer: null, liters: null, amount: null, paymentMethod: null },
+    {
+      id: 'carga-b',
+      odometer: 104450,
+      liters: 20,
+      amount: 30000,
+      paymentMethod: 'copec',
+      fuelDate: '2026-03-16',
+      fuelGuide: 'G-020',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
+    {
+      id: 'carga-d',
+      odometer: null,
+      liters: null,
+      amount: null,
+      paymentMethod: null,
+      fuelDate: null,
+      fuelGuide: null,
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ]
   const updatedFields = {
     updatedAt: '2026-03-15T12:00:00.000Z',
@@ -308,7 +364,19 @@ test('updateTrip permite reemplazar solo cargas o abonos sin campos del núcleo'
   const before = await getTripById(testDatabase.database, OWNER, FIXTURE.id)
   assert.ok(before !== null)
 
-  const loads = [{ id: 'carga-solo', odometer: 100, liters: 10, amount: 1000, paymentMethod: null }]
+  const loads = [
+    {
+      id: 'carga-solo',
+      odometer: 100,
+      liters: 10,
+      amount: 1000,
+      paymentMethod: 'cash',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-SOLO',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
+  ]
   const childOnly = { fuelLoads: loads } as unknown as Parameters<typeof updateTrip>[3]
   const updated = await updateTrip(testDatabase.database, OWNER, FIXTURE.id, childOnly)
   assert.deepStrictEqual(updated, { ...before, fuelLoads: loads })
@@ -337,7 +405,17 @@ test('el repositorio no crea cargas ni abonos al actualizar un flete inexistente
     departure: FIXTURE.departure,
     arrival: FIXTURE.arrival,
     notes: FIXTURE.notes,
-    fuelLoads: [{ id: 'carga-huerfana', odometer: 100, liters: 10, amount: 1000 }],
+    fuelLoads: [
+      {
+        id: 'carga-huerfana',
+        odometer: 100,
+        liters: 10,
+        amount: 1000,
+        paymentMethod: 'cash',
+        fuelDate: '2026-03-14',
+        fuelGuide: 'G-HUERFANA',
+      },
+    ],
     advances: [{ id: 'abono-huerfano', date: '', concept: '', amount: null }],
   })
 
@@ -440,7 +518,17 @@ test('el repositorio persiste paymentMethod y rechaza terminar con una carga sin
   })
 
   const fuelLoads = [
-    { id: 'carga-sin-metodo', odometer: 104300, liters: 35, amount: 48000, paymentMethod: null },
+    {
+      id: 'carga-sin-metodo',
+      odometer: 104300,
+      liters: 35,
+      amount: 48000,
+      paymentMethod: null,
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-METODO',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ]
   const saved = await saveTrip(testDatabase.database, OWNER, {
     ...FIXTURE_CORE,
@@ -457,7 +545,17 @@ test('el repositorio persiste paymentMethod y rechaza terminar con una carga sin
   assert.equal((await getTripById(testDatabase.database, OWNER, 'flete-metodo'))?.finished, false)
 
   const withMethod = [
-    { id: 'carga-sin-metodo', odometer: 104300, liters: 35, amount: 48000, paymentMethod: 'shell' },
+    {
+      id: 'carga-sin-metodo',
+      odometer: 104300,
+      liters: 35,
+      amount: 48000,
+      paymentMethod: 'shell',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-METODO',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ]
   const { id: _id, ...core } = FIXTURE_CORE
   await updateTrip(testDatabase.database, OWNER, 'flete-metodo', {
@@ -477,7 +575,17 @@ test('terminar de nuevo un flete histórico ya terminado no exige método ni fec
   })
 
   const loads = [
-    { id: 'carga-historica', odometer: null, liters: null, amount: 587103, paymentMethod: null },
+    {
+      id: 'carga-historica',
+      odometer: null,
+      liters: null,
+      amount: 587103,
+      paymentMethod: null,
+      fuelDate: null,
+      fuelGuide: null,
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ]
   await createTrip(testDatabase.database, OWNER, {
     ...FIXTURE_CORE,
@@ -542,8 +650,28 @@ test('createTrip es idempotente con el mismo contenido y rechaza distinto sin es
   })
 
   const fuelLoads = [
-    { id: 'carga-1', odometer: 104300, liters: 35, amount: 48000, paymentMethod: 'cash' },
-    { id: 'carga-2', odometer: null, liters: 10, amount: null, paymentMethod: 'shell' },
+    {
+      id: 'carga-1',
+      odometer: 104300,
+      liters: 35,
+      amount: 48000,
+      paymentMethod: 'cash',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-001',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
+    {
+      id: 'carga-2',
+      odometer: null,
+      liters: 10,
+      amount: null,
+      paymentMethod: 'shell',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-002',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ]
   const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }]
   const input = { ...FIXTURE_CORE, fuelLoads, advances }
@@ -563,6 +691,9 @@ test('createTrip es idempotente con el mismo contenido y rechaza distinto sin es
     { ...input, notes: 'Contenido distinto' },
     { ...input, fuelLoads: [...fuelLoads].reverse() },
     { ...input, fuelLoads: [{ ...fuelLoads[0], paymentMethod: 'copec' }, fuelLoads[1]] },
+    { ...input, fuelLoads: [{ ...fuelLoads[0], fuelDate: '2026-03-13' }, fuelLoads[1]] },
+    { ...input, fuelLoads: [{ ...fuelLoads[0], fuelGuide: 'G-003' }, fuelLoads[1]] },
+    { ...input, fuelLoads: [{ ...fuelLoads[0], creditPaid: true, creditPaidAt: '2026-03-15T10:00:00.000Z' }, fuelLoads[1]] },
     { ...input, fuelLoads: [{ ...fuelLoads[0], odometer: 104301 }, fuelLoads[1]] },
     { ...input, advances: [{ ...advances[0], amount: 46000 }] },
   ]
@@ -590,7 +721,19 @@ test('createTrip concurrente con el mismo id no duplica el flete ni sus hijos', 
     await testDatabase.drop()
   })
 
-  const fuelLoads = [{ id: 'carga-1', odometer: 104300, liters: 35, amount: 48000, paymentMethod: null }]
+  const fuelLoads = [
+    {
+      id: 'carga-1',
+      odometer: 104300,
+      liters: 35,
+      amount: 48000,
+      paymentMethod: 'cash',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-001',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
+  ]
   const advances = [{ id: 'abono-1', date: '2026-03-14', concept: 'Peaje', amount: 45000 }]
   const input = { ...FIXTURE_CORE, fuelLoads, advances }
   const expected: TripRecord = { ...FIXTURE, fuelLoads, advances }
@@ -643,4 +786,333 @@ test('updateTrip rechaza un flete terminado y reabrir restaura la edición', asy
     notes: 'Reabierto y editado',
   })
   assert.deepStrictEqual(reopened, { ...FIXTURE, notes: 'Reabierto y editado' })
+})
+
+
+test('el repositorio rechaza guías duplicadas por flete sin distinguir mayúsculas ni espacios y permite la misma guía en otro flete', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes_guides')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const baseLoad = {
+    id: 'carga-1',
+    odometer: 100,
+    liters: 10,
+    amount: 1000,
+    paymentMethod: 'shell',
+    fuelDate: '2026-03-14',
+    fuelGuide: '  G-001  ',
+    creditPaid: false,
+    creditPaidAt: null,
+  }
+  await assert.rejects(
+    createTrip(testDatabase.database, OWNER, {
+      ...FIXTURE_CORE,
+      fuelLoads: [baseLoad, { ...baseLoad, id: 'carga-2', fuelGuide: 'g-001' }],
+    }),
+    (error: unknown) =>
+      error instanceof FuelGuideDuplicateError &&
+      error.message === 'Fuel guide must be unique within a trip',
+  )
+  assert.deepStrictEqual(await listTrips(testDatabase.database, OWNER), [])
+
+  const saved = await saveTrip(testDatabase.database, OWNER, {
+    ...FIXTURE_CORE,
+    id: 'flete-guias-1',
+    fuelLoads: [baseLoad, { ...baseLoad, id: 'carga-2', fuelGuide: 'G-002' }],
+  })
+  assert.deepStrictEqual(
+    saved.fuelLoads.map((load) => load.fuelGuide),
+    ['G-001', 'G-002'],
+  )
+
+  const otherTrip = await saveTrip(testDatabase.database, OWNER, {
+    ...FIXTURE_CORE,
+    id: 'flete-guias-2',
+    fuelLoads: [{ ...baseLoad, fuelGuide: 'g-001' }],
+  })
+  assert.equal(otherTrip.fuelLoads[0]?.fuelGuide, 'g-001')
+
+  await assert.rejects(
+    updateTrip(testDatabase.database, OWNER, 'flete-guias-1', {
+      updatedAt: FIXTURE_CORE.updatedAt,
+      date: FIXTURE_CORE.date,
+      guide: FIXTURE_CORE.guide,
+      origin: FIXTURE_CORE.origin,
+      destination: FIXTURE_CORE.destination,
+      product: FIXTURE_CORE.product,
+      weight: FIXTURE_CORE.weight,
+      startOdometer: FIXTURE_CORE.startOdometer,
+      endOdometer: FIXTURE_CORE.endOdometer,
+      departure: FIXTURE_CORE.departure,
+      arrival: FIXTURE_CORE.arrival,
+      notes: FIXTURE_CORE.notes,
+      fuelLoads: [
+        { ...baseLoad, fuelGuide: 'G-001' },
+        { ...baseLoad, id: 'carga-2', fuelGuide: ' g-001 ' },
+      ],
+    }),
+    (error: unknown) => error instanceof FuelGuideDuplicateError,
+  )
+  assert.deepStrictEqual(
+    (await getTripById(testDatabase.database, OWNER, 'flete-guias-1'))?.fuelLoads.map(
+      (load) => load.fuelGuide,
+    ),
+    ['G-001', 'G-002'],
+  )
+})
+
+test('updateTrip conserva creditPaid y creditPaidAt por id cuando se omiten y conserva Pagado al pasar a efectivo', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes_credit_preserve')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const paidAt = '2026-03-15T10:00:00.000Z'
+  const loads = [
+    {
+      id: 'carga-credito',
+      odometer: 100,
+      liters: 10,
+      amount: 1000,
+      paymentMethod: 'shell',
+      fuelDate: '2026-03-14',
+      fuelGuide: 'G-001',
+      creditPaid: true,
+      creditPaidAt: paidAt,
+    },
+  ]
+  await saveTrip(testDatabase.database, OWNER, {
+    ...FIXTURE_CORE,
+    id: 'flete-credito',
+    fuelLoads: loads,
+  })
+
+  const { id: _id, ...core } = FIXTURE_CORE
+  const omittedPaid = await updateTrip(testDatabase.database, OWNER, 'flete-credito', {
+    ...core,
+    updatedAt: '2026-03-15T12:00:00.000Z',
+    notes: 'Actualizado sin campos de pago',
+    fuelLoads: [
+      {
+        id: 'carga-credito',
+        odometer: 120,
+        liters: 12,
+        amount: 1200,
+        paymentMethod: 'shell',
+        fuelDate: '2026-03-14',
+        fuelGuide: 'G-001',
+      },
+    ],
+  })
+  assert.equal(omittedPaid?.fuelLoads[0]?.creditPaid, true)
+  assert.equal(omittedPaid?.fuelLoads[0]?.creditPaidAt, paidAt)
+  assert.equal(omittedPaid?.fuelLoads[0]?.amount, 1200)
+
+  const switchedToCash = await updateTrip(testDatabase.database, OWNER, 'flete-credito', {
+    ...core,
+    updatedAt: '2026-03-15T12:01:00.000Z',
+    fuelLoads: [
+      {
+        id: 'carga-credito',
+        odometer: 120,
+        liters: 12,
+        amount: 1200,
+        paymentMethod: 'cash',
+        fuelDate: '2026-03-14',
+        fuelGuide: 'G-001',
+      },
+    ],
+  })
+  assert.equal(switchedToCash?.fuelLoads[0]?.paymentMethod, 'cash')
+  assert.equal(switchedToCash?.fuelLoads[0]?.creditPaid, true)
+  assert.equal(switchedToCash?.fuelLoads[0]?.creditPaidAt, paidAt)
+
+  const cleared = await updateTrip(testDatabase.database, OWNER, 'flete-credito', {
+    ...core,
+    updatedAt: '2026-03-15T12:02:00.000Z',
+    fuelLoads: [
+      {
+        id: 'carga-credito',
+        odometer: 120,
+        liters: 12,
+        amount: 1200,
+        paymentMethod: 'shell',
+        fuelDate: '2026-03-14',
+        fuelGuide: 'G-001',
+        creditPaid: false,
+      },
+    ],
+  })
+  assert.equal(cleared?.fuelLoads[0]?.creditPaid, false)
+  assert.equal(cleared?.fuelLoads[0]?.creditPaidAt, null)
+})
+
+test('terminar exige fecha y guía en cada carga con contenido y permite cargas vacías', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes_finish_fuel')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const baseLoad = {
+    id: 'carga-finish',
+    odometer: 100,
+    liters: 10,
+    amount: 1000,
+    paymentMethod: 'shell',
+    fuelDate: '2026-03-14',
+    fuelGuide: 'G-FINISH',
+    creditPaid: false,
+    creditPaidAt: null,
+  }
+
+  await saveTrip(testDatabase.database, OWNER, {
+    ...FIXTURE_CORE,
+    id: 'flete-sin-fecha-carga',
+    fuelLoads: [{ ...baseLoad, fuelDate: null }],
+  })
+  await assert.rejects(
+    setTripFinished(testDatabase.database, OWNER, 'flete-sin-fecha-carga', true),
+    (error: unknown) =>
+      error instanceof Error && error.message === 'Fuel load date is required',
+  )
+
+  await saveTrip(testDatabase.database, OWNER, {
+    ...FIXTURE_CORE,
+    id: 'flete-sin-guia-carga',
+    fuelLoads: [{ ...baseLoad, fuelGuide: null }],
+  })
+  await assert.rejects(
+    setTripFinished(testDatabase.database, OWNER, 'flete-sin-guia-carga', true),
+    (error: unknown) =>
+      error instanceof Error && error.message === 'Fuel load guide is required',
+  )
+
+  await saveTrip(testDatabase.database, OWNER, {
+    ...FIXTURE_CORE,
+    id: 'flete-con-carga-vacia',
+    fuelLoads: [
+      {
+        id: 'carga-vacia',
+        odometer: null,
+        liters: null,
+        amount: null,
+        paymentMethod: null,
+        fuelDate: null,
+        fuelGuide: null,
+        creditPaid: false,
+        creditPaidAt: null,
+      },
+    ],
+  })
+  const finished = await setTripFinished(
+    testDatabase.database,
+    OWNER,
+    'flete-con-carga-vacia',
+    true,
+  )
+  assert.equal(finished?.finished, true)
+})
+
+test('setFuelLoadCredit alterna Pagado solo en métodos de crédito, incluso terminado, y es idempotente', async (t) => {
+  const testDatabase = await createTestDatabase('test_fletes_credit_endpoint_repo')
+
+  t.after(async () => {
+    await testDatabase.drop()
+  })
+
+  const baseLoad = {
+    id: 'carga-shell',
+    odometer: 100,
+    liters: 10,
+    amount: 1000,
+    paymentMethod: 'shell',
+    fuelDate: '2026-03-14',
+    fuelGuide: 'G-CREDIT',
+    creditPaid: false,
+    creditPaidAt: null,
+  }
+  await saveTrip(testDatabase.database, OWNER, {
+    ...FIXTURE_CORE,
+    id: 'flete-credit-repo',
+    fuelLoads: [
+      baseLoad,
+      {
+        ...baseLoad,
+        id: 'carga-efectivo',
+        fuelGuide: 'G-CASH',
+        paymentMethod: 'cash',
+      },
+    ],
+  })
+  await setTripFinished(testDatabase.database, OWNER, 'flete-credit-repo', true)
+
+  const firstPaidAt = '2026-03-15T10:00:00.000Z'
+  const paid = await setFuelLoadCredit(
+    testDatabase.database,
+    OWNER,
+    'flete-credit-repo',
+    'carga-shell',
+    { paid: true, paidAt: firstPaidAt },
+  )
+  assert.equal(paid.status, 'updated')
+  if (paid.status === 'updated') {
+    assert.equal(paid.trip.finished, true)
+    assert.equal(paid.trip.fuelLoads[0]?.creditPaid, true)
+    assert.equal(paid.trip.fuelLoads[0]?.creditPaidAt, firstPaidAt)
+  }
+
+  const retried = await setFuelLoadCredit(
+    testDatabase.database,
+    OWNER,
+    'flete-credit-repo',
+    'carga-shell',
+    { paid: true, paidAt: '2026-03-16T10:00:00.000Z' },
+  )
+  assert.equal(retried.status, 'updated')
+  if (retried.status === 'updated') {
+    assert.equal(retried.trip.fuelLoads[0]?.creditPaidAt, firstPaidAt)
+  }
+
+  const pending = await setFuelLoadCredit(
+    testDatabase.database,
+    OWNER,
+    'flete-credit-repo',
+    'carga-shell',
+    { paid: false },
+  )
+  assert.equal(pending.status, 'updated')
+  if (pending.status === 'updated') {
+    assert.equal(pending.trip.fuelLoads[0]?.creditPaid, false)
+    assert.equal(pending.trip.fuelLoads[0]?.creditPaidAt, null)
+  }
+
+  await assert.rejects(
+    setFuelLoadCredit(testDatabase.database, OWNER, 'flete-credit-repo', 'carga-efectivo', {
+      paid: true,
+      paidAt: '2026-03-15T10:00:00.000Z',
+    }),
+    (error: unknown) => error instanceof FuelLoadNotCreditMethodError,
+  )
+  assert.deepStrictEqual(
+    await setFuelLoadCredit(
+      testDatabase.database,
+      OWNER,
+      'flete-credit-repo',
+      'carga-inexistente',
+      { paid: true, paidAt: '2026-03-15T10:00:00.000Z' },
+    ),
+    { status: 'load_not_found' },
+  )
+  assert.deepStrictEqual(
+    await setFuelLoadCredit(testDatabase.database, OWNER, 'flete-inexistente', 'carga-shell', {
+      paid: true,
+      paidAt: '2026-03-15T10:00:00.000Z',
+    }),
+    { status: 'trip_not_found' },
+  )
 })

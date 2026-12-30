@@ -12,9 +12,13 @@ export const FUEL_LOADS_MAX = 500
 export const ADVANCES_MAX = 500
 export const EXPENSES_MAX = 5000
 export const REMOVED_EXPENSES_MAX = 5000
+/** Tope de la guía de una carga de combustible. */
+export const FUEL_GUIDE_LIMIT = 40
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+const ISO_TIMESTAMP_PATTERN =
+  /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
 
 /** `''` o una fecha de calendario real en formato `YYYY-MM-DD`. */
 export function isDateOrEmpty(value: string): boolean {
@@ -24,6 +28,23 @@ export function isDateOrEmpty(value: string): boolean {
   const parsed = new Date(`${value}T00:00:00.000Z`)
 
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
+/** Fecha de calendario real en formato `YYYY-MM-DD`, sin admitir vacío. */
+export function isRealDate(value: string): boolean {
+  return value !== '' && isDateOrEmpty(value)
+}
+
+/** Fecha real que no es posterior al día actual (UTC). */
+export function isNotFutureDate(value: string): boolean {
+  return isRealDate(value) && value <= new Date().toISOString().slice(0, 10)
+}
+
+/** Timestamp ISO 8601 con fecha y hora reales. */
+export function isIsoTimestamp(value: string): boolean {
+  if (!ISO_TIMESTAMP_PATTERN.test(value)) return false
+  if (!isRealDate(value.slice(0, 10))) return false
+  return !Number.isNaN(Date.parse(value))
 }
 
 /** `''` o una hora en formato `HH:MM`. */
@@ -40,6 +61,44 @@ export const timeInputSchema = z.string().refine(isTimeOrEmpty, { message: 'Inva
 /** Canonical ids for fuel payment methods; UI labels live on the frontend. */
 export const fuelPaymentMethodSchema = z.enum(['cash', 'shell', 'copec'])
 export type FuelPaymentMethod = z.infer<typeof fuelPaymentMethodSchema>
+
+/** Recorta la guía y convierte vacío/ausente en `null` para conservar NULL histórico. */
+export function normalizeFuelGuide(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return trimmed === '' ? null : trimmed
+}
+
+/** Clave de unicidad de la guía: recortada, sin distinguir mayúsculas. */
+export function fuelGuideKey(value: string | null | undefined): string | null {
+  const normalized = normalizeFuelGuide(value)
+  return normalized === null ? null : normalized.toLowerCase()
+}
+
+export type FuelLoadContentFields = {
+  odometer: number | null
+  liters: number | null
+  amount: number | null
+  paymentMethod: FuelPaymentMethod | null
+  fuelDate?: string | null | undefined
+  fuelGuide?: string | null | undefined
+  creditPaid?: boolean | undefined
+  creditPaidAt?: string | null | undefined
+}
+
+/** Una carga vacía (solo id y valores en null) no exige datos ni bloquea terminar. */
+export function isContentfulFuelLoad(load: FuelLoadContentFields): boolean {
+  return (
+    load.odometer !== null ||
+    load.liters !== null ||
+    load.amount !== null ||
+    load.paymentMethod !== null ||
+    (load.fuelDate !== null && load.fuelDate !== undefined && load.fuelDate !== '') ||
+    normalizeFuelGuide(load.fuelGuide) !== null ||
+    load.creditPaid === true ||
+    (load.creditPaidAt !== null && load.creditPaidAt !== undefined && load.creditPaidAt !== '')
+  )
+}
 
 /** Rechaza ids repetidos dentro de una lista anidada (cargas o abonos). */
 export function refineUniqueIds(

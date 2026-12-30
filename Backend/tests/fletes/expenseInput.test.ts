@@ -4,6 +4,7 @@ import {
   expenseInputSchema,
   replaceAllExpensesInputSchema,
   replaceTripExpensesInputSchema,
+  tripExpenseInputSchema,
 } from '../../src/features/fletes/expenseInput.js'
 
 const VALID_EXPENSE = {
@@ -44,13 +45,13 @@ test('needsReview por defecto es false y conserva true cuando llega', () => {
   assertRejected({ ...VALID_EXPENSE, needsReview: null })
 })
 
-test('acepta textos, fechas y montos vacíos del dominio', () => {
+test('acepta textos, fechas y montos vacíos del dominio en categorías distintas de other', () => {
   const parsed = parseOk({
     ...VALID_EXPENSE,
     date: '',
     concept: '',
     amount: null,
-    category: 'other',
+    category: 'toll',
     needsReview: false,
   })
   assert.equal(parsed.date, '')
@@ -94,15 +95,55 @@ test('date admite vacío o fecha real y rechaza fechas inválidas', () => {
   }
 })
 
-test('concept legado es opcional, admite hasta 120 caracteres y rechaza más o no string', () => {
+test('concept es opcional en categorías distintas de other, admite hasta 120 caracteres y se recorta', () => {
   const { concept: _concept, ...withoutConcept } = VALID_EXPENSE
   assert.equal(parseOk(withoutConcept).concept, undefined)
 
   const atLimit = 'a'.repeat(120)
   assert.equal(parseOk({ ...VALID_EXPENSE, concept: atLimit }).concept, atLimit)
+  assert.equal(parseOk({ ...VALID_EXPENSE, concept: '  Peaje  ' }).concept, 'Peaje')
   assertRejected({ ...VALID_EXPENSE, concept: 'a'.repeat(121) })
   assertRejected({ ...VALID_EXPENSE, concept: 123 })
   assertRejected({ ...VALID_EXPENSE, concept: null })
+
+  for (const category of ['toll', 'parts', 'food', 'fares', 'fuel']) {
+    const { concept: _concept, ...payload } = VALID_EXPENSE
+    assert.equal(parseOk({ ...payload, category }).concept, undefined)
+  }
+})
+
+test('other exige concept no vacío de 1 a 120 caracteres recortado en ambos schemas de gasto', () => {
+  const other = { ...VALID_EXPENSE, category: 'other', concept: '  Almuerzo  ' }
+  assert.equal(parseOk(other).concept, 'Almuerzo')
+  assert.equal(parseOk({ ...other, concept: 'a'.repeat(120) }).concept, 'a'.repeat(120))
+
+  const missing = { ...VALID_EXPENSE, category: 'other' }
+  delete (missing as Record<string, unknown>).concept
+  for (const invalid of [
+    missing,
+    { ...VALID_EXPENSE, category: 'other', concept: '' },
+    { ...VALID_EXPENSE, category: 'other', concept: '   ' },
+    { ...VALID_EXPENSE, category: 'other', concept: 'a'.repeat(121) },
+  ]) {
+    assert.equal(expenseInputSchema.safeParse(invalid).success, false)
+    assert.equal(tripExpenseInputSchema.safeParse(invalid).success, false)
+  }
+})
+
+test('el schema de gasto de flete también exige concept para other', () => {
+  const { tripId: _tripId, concept: _concept, ...base } = VALID_EXPENSE
+  assert.equal(
+    tripExpenseInputSchema.safeParse({ ...base, category: 'other', concept: 'Peaje' }).success,
+    true,
+  )
+  assert.equal(
+    tripExpenseInputSchema.safeParse({ ...base, category: 'other', concept: '   ' }).success,
+    false,
+  )
+  assert.equal(
+    tripExpenseInputSchema.safeParse({ ...base, category: 'other' }).success,
+    false,
+  )
 })
 
 test('amount admite null, cero y positivos y rechaza negativos y no finitos', () => {
@@ -120,9 +161,10 @@ test('amount admite null, cero y positivos y rechaza negativos y no finitos', ()
   }
 })
 
-test('category admite el catálogo vigente y fuel legado, y rechaza otros valores', () => {
-  for (const category of ['toll', 'parts', 'food', 'other', 'fuel']) {
-    assert.equal(parseOk({ ...VALID_EXPENSE, category }).category, category)
+test('category admite el catálogo vigente, fares y fuel legado, y rechaza otros valores', () => {
+  for (const category of ['toll', 'parts', 'food', 'fares', 'other', 'fuel']) {
+    const concept = category === 'other' ? 'Otros' : VALID_EXPENSE.concept
+    assert.equal(parseOk({ ...VALID_EXPENSE, category, concept }).category, category)
   }
 
   for (const category of ['Fuel', 'Combustible', '', 'peaje', 'maintenance', null, 1]) {

@@ -47,3 +47,33 @@ export class TripFuelPaymentMethodRequiredError extends Error {
     this.name = 'TripFuelPaymentMethodRequiredError'
   }
 }
+
+export class TripFuelDateRequiredError extends Error {
+  constructor() {
+    super('Fuel load date is required')
+    this.name = 'TripFuelDateRequiredError'
+  }
+}
+
+export class TripFuelGuideRequiredError extends Error {
+  constructor() {
+    super('Fuel load guide is required')
+    this.name = 'TripFuelGuideRequiredError'
+  }
+}
+
+export class FuelGuideDuplicateError extends Error {
+  constructor() {
+    super('Fuel guide must be unique within a trip')
+    this.name = 'FuelGuideDuplicateError'
+  }
+}
+
+export class FuelLoadNotCreditMethodError extends Error {
+  readonly code = 'FUEL_LOAD_NOT_CREDIT_METHOD'
+
+  constructor() {
+    super('Fuel load payment method does not support credit')
+    this.name = 'FuelLoadNotCreditMethodError'
+  }
+}

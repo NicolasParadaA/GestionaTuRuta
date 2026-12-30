@@ -202,6 +202,18 @@ test('cada usuario parte de listas vacías, descarta userId del payload y no ve 
     body: TRIP_NOT_FOUND,
   })
   rejected.push({
+    response: await apiFetch(
+      baseUrl,
+      cookieB,
+      `/trips/${tripA.id}/fuel-loads/carga-ajena/credit`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ paid: true, paidAt: '2026-03-15T10:00:00.000Z' }),
+      },
+    ),
+    body: TRIP_NOT_FOUND,
+  })
+  rejected.push({
     response: await apiFetch(baseUrl, cookieB, `/trips/${tripA.id}`, { method: 'DELETE' }),
     body: TRIP_NOT_FOUND,
   })
@@ -579,7 +591,19 @@ test('purgeExpiredTrash limpia la papelera vencida de todos los usuarios y conse
   ): Promise<ExpenseRecord> => {
     await saveTrip(database, ownerId, {
       ...makeTrip(id),
-      fuelLoads: [{ id: `${id}-carga`, odometer: 100, liters: 10, amount: 1000 }],
+      fuelLoads: [
+        {
+          id: `${id}-carga`,
+          odometer: 100,
+          liters: 10,
+          amount: 1000,
+          paymentMethod: 'shell',
+          fuelDate: '2026-03-14',
+          fuelGuide: `G-${id}`,
+          creditPaid: false,
+          creditPaidAt: null,
+        },
+      ],
       advances: [{ id: `${id}-abono`, date: '2026-03-14', concept: 'Peaje', amount: 500 }],
     })
     const expense = makeExpense(`${id}-gasto`, id)
@@ -638,4 +662,70 @@ test('purgeExpiredTrash limpia la papelera vencida de todos los usuarios y conse
       'flete-b-reciente-gasto',
     ],
   )
+})
+
+
+test('el estado Pagado de créditos queda aislado por dueño y por flete', async (t) => {
+  const { baseUrl, database, cookieA, cookieB } = await setupIsolation(t)
+  const paidAt = '2026-03-15T10:00:00.000Z'
+  const load = {
+    id: 'carga-credito-a',
+    odometer: 100,
+    liters: 10,
+    amount: 1000,
+    paymentMethod: 'shell',
+    fuelDate: '2026-03-14',
+    fuelGuide: 'G-CREDIT-A',
+    creditPaid: false,
+    creditPaidAt: null,
+  }
+  const tripA = makeTrip('flete-credito-a', { fuelLoads: [load] })
+  const tripB = makeTrip('flete-credito-b')
+  await createTrip(baseUrl, cookieA, tripA)
+  await createTrip(baseUrl, cookieB, tripB)
+
+  const foreign = await apiFetch(
+    baseUrl,
+    cookieB,
+    `/trips/${tripA.id}/fuel-loads/${load.id}/credit`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ paid: true, paidAt }),
+    },
+  )
+  assert.equal(foreign.status, 404)
+  assert.deepStrictEqual(await foreign.json(), TRIP_NOT_FOUND)
+
+  const wrongTrip = await apiFetch(
+    baseUrl,
+    cookieB,
+    `/trips/${tripB.id}/fuel-loads/${load.id}/credit`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ paid: true, paidAt }),
+    },
+  )
+  assert.equal(wrongTrip.status, 404)
+  assert.deepStrictEqual(await wrongTrip.json(), {
+    error: { message: 'Fuel load not found' },
+  })
+
+  assert.deepStrictEqual(await listTripsJson(baseUrl, cookieA), [tripA])
+  const paid = await apiFetch(
+    baseUrl,
+    cookieA,
+    `/trips/${tripA.id}/fuel-loads/${load.id}/credit`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ paid: true, paidAt }),
+    },
+  )
+  assert.equal(paid.status, 200)
+  const paidTrip = (await paid.json()) as TripRecord
+  assert.equal(paidTrip.fuelLoads[0]?.creditPaid, true)
+  assert.equal(paidTrip.fuelLoads[0]?.creditPaidAt, paidAt)
+  assert.deepStrictEqual(await listTripsJson(baseUrl, cookieB), [tripB])
+
+  const stored = await database.select().from(fuelLoads)
+  assert.equal(stored.find((row) => row.id === load.id)?.creditPaid, true)
 })

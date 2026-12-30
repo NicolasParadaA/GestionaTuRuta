@@ -1,12 +1,12 @@
 /**
  * Static catalog of expense categories accepted by the API.
  *
- * `toll` (peajes), `parts` (repuestos), `food` (alimentación) and `other` (otros) are the
- * selectable categories in the UI. `fuel` is a legacy marker accepted on input so an existing
- * row can be resubmitted unchanged; unknown stored values fall back to `other` so legacy data
- * stays readable without losing the preserved `concept` text.
+ * `toll` (peajes), `parts` (repuestos), `food` (alimentación), `fares` (pasajes) and `other`
+ * (otros) are the selectable categories in the UI. `fuel` is a legacy marker accepted on
+ * input so an existing row can be resubmitted unchanged; unknown stored values fall back to
+ * `other` so legacy data stays readable without losing the preserved `concept` text.
  */
-export const EXPENSE_CATEGORIES = ['toll', 'parts', 'food', 'other'] as const
+export const EXPENSE_CATEGORIES = ['toll', 'parts', 'food', 'fares', 'other'] as const
 
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
 

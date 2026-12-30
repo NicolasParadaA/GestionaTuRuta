@@ -1,9 +1,13 @@
 export {
   ExpenseTripConflictError,
+  FuelGuideDuplicateError,
+  FuelLoadNotCreditMethodError,
   TripAlreadyExistsError,
   TripDeliveryDateRequiredError,
   TripFinishedError,
   TripFreightValueRequiredError,
+  TripFuelDateRequiredError,
+  TripFuelGuideRequiredError,
   TripFuelPaymentMethodRequiredError,
   TripNotFoundError,
 } from './domainErrors.js'

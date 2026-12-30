@@ -34,7 +34,7 @@ const TRIP_A_2: ExpenseRecord = {
   date: '',
   concept: '',
   amount: null,
-  category: 'other',
+  category: 'toll',
   needsReview: true,
 }
 
@@ -599,5 +599,105 @@ test('PUT /expenses rechaza con 409 gastos que tocan un flete terminado y reabri
     updatedGeneral,
     { ...TRIP_A_1, concept: 'Reabierto' },
     updatedTripB,
+  ])
+})
+
+
+test('PUT /expenses acepta fares, recorta concept y exige descripción 1-120 para other en ambas rutas', async (t) => {
+  const baseUrl = await setupApi(t)
+  await seedTrip(baseUrl, 'flete-a')
+  await seedTrip(baseUrl, 'flete-b')
+
+  const other = {
+    ...GENERAL,
+    id: 'gasto-otro',
+    concept: '  Almuerzo  ',
+    category: 'other',
+  }
+  const fares = {
+    ...TRIP_A_1,
+    id: 'gasto-pasajes',
+    concept: '  Pasajes  ',
+    category: 'fares',
+  }
+  const putResponse = await putJson(baseUrl, '/expenses', { expenses: [other, fares] })
+  assert.equal(putResponse.status, 200)
+  assert.deepStrictEqual(await putResponse.json(), [
+    { ...other, concept: 'Almuerzo' },
+    { ...fares, concept: 'Pasajes' },
+  ])
+
+  const invalidOtherBodies = [
+    { ...GENERAL, category: 'other', concept: '' },
+    { ...GENERAL, category: 'other', concept: '   ' },
+    { ...GENERAL, category: 'other', concept: 'a'.repeat(121) },
+    (() => {
+      const { concept: _concept, ...withoutConcept } = GENERAL
+      return { ...withoutConcept, category: 'other' }
+    })(),
+  ]
+  for (const invalid of invalidOtherBodies) {
+    const invalidAll = await putJson(baseUrl, '/expenses', { expenses: [invalid] })
+    assert.equal(invalidAll.status, 400)
+    assert.deepStrictEqual(await invalidAll.json(), INVALID_EXPENSE_BODY)
+
+    const invalidTrip = await putJson(baseUrl, '/trips/flete-a/expenses', {
+      expenses: [invalid],
+    })
+    assert.equal(invalidTrip.status, 400)
+    assert.deepStrictEqual(await invalidTrip.json(), INVALID_EXPENSE_BODY)
+  }
+
+  const afterInvalid = await fetch(`${baseUrl}/expenses`)
+  assert.deepStrictEqual(await afterInvalid.json(), [
+    { ...other, concept: 'Almuerzo' },
+    { ...fares, concept: 'Pasajes' },
+  ])
+
+  const tripResponse = await putJson(baseUrl, '/trips/flete-a/expenses', {
+    expenses: [
+      { ...TRIP_A_1, id: 'gasto-pasaje-trip', category: 'fares', concept: '  Pasajes  ' },
+    ],
+  })
+  assert.equal(tripResponse.status, 200)
+  const tripExpenses = (await tripResponse.json()) as ExpenseRecord[]
+  assert.deepStrictEqual(
+    tripExpenses.find((expense) => expense.id === 'gasto-pasaje-trip'),
+    { ...TRIP_A_1, id: 'gasto-pasaje-trip', category: 'fares', concept: 'Pasajes' },
+  )
+})
+
+test('GET /expenses expone sin error filas históricas other con concept vacío', async (t) => {
+  const testDatabase = await createTestDatabase('test_gastos_historico')
+  const server = await startTestServer(createApp(testDatabase.database))
+  await installTestSession(t, server.baseUrl)
+  t.after(async () => {
+    await server.close()
+    await testDatabase.drop()
+  })
+
+  await seedTrip(server.baseUrl, 'flete-a')
+  const tripResponse = await fetch(`${server.baseUrl}/trips/flete-a`)
+  assert.equal(tripResponse.status, 200)
+
+  const { db } = { db: testDatabase.database }
+  const { sql } = await import('drizzle-orm')
+  await db.execute(sql`
+    INSERT INTO expenses (id, trip_id, position, date, concept, amount, category, needs_review, user_id)
+    VALUES ('gasto-otro-historico', 'flete-a', 0, '2026-03-14', '', 500, 'other', false, ${(await import('../support/auth.js')).TEST_AUTH_USER_ID})
+  `)
+
+  const response = await fetch(`${server.baseUrl}/expenses`)
+  assert.equal(response.status, 200)
+  assert.deepStrictEqual(await response.json(), [
+    {
+      id: 'gasto-otro-historico',
+      tripId: 'flete-a',
+      date: '2026-03-14',
+      concept: '',
+      amount: 500,
+      category: 'other',
+      needsReview: false,
+    },
   ])
 })
