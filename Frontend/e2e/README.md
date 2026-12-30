@@ -161,8 +161,9 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   (`payment-method.spec.ts`), required real non-future load date and unique 1–40-character guide
   in UI/API (`guide-date.spec.ts`), efficiency UI, liters precision and validation, seeding fuel
   loads through the API; `advances/` splits CRUD and validation/edge cases, with the disabled
-  preselected `Selecciona una categoría` placeholder, the same catalog as expenses, required
-  description for `Otros`, save blocking and API persistence; `trip-expenses/` splits CRUD and
+  preselected `Selecciona una categoría` placeholder, the advance catalog with expense categories
+  plus `Combustible (efectivo)` (`fuel`), required description for `Otros`, save blocking and API
+  persistence; `trip-expenses/` splits CRUD and
   validation, seeds the trip through the API and verifies expenses persisted by
   `PUT /trips/:id/expenses`.
 - **Expenses (`expenses/`)**: `summary.spec.ts` (monthly summary excluding Shell/Copec credit
