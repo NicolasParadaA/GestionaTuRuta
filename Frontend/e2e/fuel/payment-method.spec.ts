@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures'
+import { expect, test, type Page } from '../fixtures'
 import {
   fuelLoadGroup,
   mainRows,
@@ -14,9 +14,48 @@ import {
  * S8 — método de pago de las cargas de combustible.
  *
  * Cubre el selector con las etiquetas exactas, el bloqueo de Terminar mientras falte método o el
- * cambio no esté guardado, el borrador con método null, el aviso `Datos faltantes` de una carga
- * histórica/migrada y el fin exitoso cuando todas las cargas ya tienen método.
+ * cambio no esté guardado, el rechazo al guardar una carga nueva sin método, el aviso `Datos
+ * faltantes` de una carga histórica/migrada y el fin exitoso cuando todas las cargas ya tienen
+ * método. Los históricos con método `null` se sirven por intercepción de lectura porque la API
+ * actual ya no acepta crear o guardar cargas con contenido y método nulo.
  */
+
+/** Reescribe las lecturas de fletes para simular una carga histórica con método nulo. */
+async function serveLegacyNullMethod(page: Page, loadId: string): Promise<void> {
+  const rewriteTrip = (value: unknown): unknown => {
+    if (typeof value !== 'object' || value === null) return value
+    const trip = value as Record<string, unknown>
+    if (!Array.isArray(trip['fuelLoads'])) return value
+    return {
+      ...trip,
+      fuelLoads: trip['fuelLoads'].map((raw) => {
+        if (typeof raw !== 'object' || raw === null) return raw
+        const load = raw as Record<string, unknown>
+        return load['id'] === loadId ? { ...load, paymentMethod: null } : raw
+      }),
+    }
+  }
+
+  await page.route('**/trips', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue()
+      return
+    }
+    const response = await route.fetch()
+    const payload: unknown = await response.json()
+    const rewritten = Array.isArray(payload) ? payload.map(rewriteTrip) : payload
+    await route.fulfill({ response, json: rewritten })
+  })
+
+  await page.route('**/trips/*', async (route) => {
+    if (route.request().method() !== 'GET' || route.request().url().includes('/fuel-loads/')) {
+      await route.continue()
+      return
+    }
+    const response = await route.fetch()
+    await route.fulfill({ response, json: rewriteTrip(await response.json()) })
+  })
+}
 
 test('el selector usa las etiquetas exactas y Terminar se bloquea si una carga no tiene método', async ({
   page,
@@ -33,7 +72,7 @@ test('el selector usa las etiquetas exactas y Terminar se bloquea si una carga n
       destination: 'Rancagua',
       product: 'Asfalto',
       fuelLoads: [
-        { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: null },
+        { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: 'cash' },
       ],
     }),
   ])
@@ -47,9 +86,10 @@ test('el selector usa las etiquetas exactas y Terminar se bloquea si una carga n
   await expect(method.locator('option')).toHaveText([
     'Falta especificar',
     'Efectivo',
-    'Shell',
-    'Copec',
+    'Shell (crédito)',
+    'Copec (crédito)',
   ])
+  await method.selectOption({ label: 'Falta especificar' })
   await expect(method).toHaveValue('')
   await expect(method).toHaveAttribute('aria-invalid', 'true')
 
@@ -68,11 +108,11 @@ test('el selector usa las etiquetas exactas y Terminar se bloquea si una carga n
   await expect(finishDialog).toBeHidden()
 })
 
-test('guardar avance permite una carga con método null y la API conserva el borrador', async ({
+test('guardar avance rechaza una carga con método nulo y conserva el valor guardado', async ({
   page,
   request,
 }) => {
-  const tripId = 'flete-metodo-borrador'
+  const tripId = 'flete-metodo-rechazado'
   await seedApiTripsWithExpenses(page, request, [
     seedTrip({
       id: tripId,
@@ -83,28 +123,33 @@ test('guardar avance permite una carga con método null y la API conserva el bor
       destination: 'Rancagua',
       product: 'Asfalto',
       fuelLoads: [
-        { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: null },
+        { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: 'cash' },
       ],
     }),
   ])
 
   await openTripEditor(page, tripId)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
-  await saveTripAndReturnToList(page)
+  await selectTripTab(page, 'Combustible y odómetro')
+  await fuelLoadGroup(page, 1)
+    .getByLabel('Método de pago', { exact: true })
+    .selectOption({ label: 'Falta especificar' })
 
-  const row = mainRows(page).filter({ hasText: 'Maipú → Rancagua' })
-  await expect(row).toHaveCount(1)
-  await openTripCard(row)
-  await expect(mainRows(page).filter({ hasText: 'Falta especificar' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Guardar avance' }).click()
+  await expect(page).toHaveURL(`/fletes/${tripId}/editar`)
+  await expect(page.getByRole('alert')).toContainText(
+    'No pudimos guardar el flete. Tus datos siguen en pantalla; inténtalo de nuevo.',
+  )
+
   const stored = (await (await request.get(`/trips/${tripId}`)).json()) as {
     finished: boolean
     fuelLoads: readonly { paymentMethod: string | null }[]
   }
   expect(stored.finished).toBe(false)
-  expect(stored.fuelLoads[0]?.paymentMethod).toBeNull()
+  expect(stored.fuelLoads[0]?.paymentMethod).toBe('cash')
 })
 
-test('cambiar el método sin guardar bloquea Terminar y al guardar Shell permite terminar el flete', async ({
+test('cambiar el método sin guardar bloquea Terminar y al guardar Shell (crédito) permite terminar el flete', async ({
   page,
   request,
 }) => {
@@ -119,7 +164,7 @@ test('cambiar el método sin guardar bloquea Terminar y al guardar Shell permite
       destination: 'Rancagua',
       product: 'Asfalto',
       fuelLoads: [
-        { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: null },
+        { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: 'cash' },
       ],
     }),
   ])
@@ -129,7 +174,7 @@ test('cambiar el método sin guardar bloquea Terminar y al guardar Shell permite
   await selectTripTab(page, 'Combustible y odómetro')
   await fuelLoadGroup(page, 1)
     .getByLabel('Método de pago', { exact: true })
-    .selectOption({ label: 'Shell' })
+    .selectOption({ label: 'Shell (crédito)' })
 
   // Cambiar el método sin guardar todavía no permite terminar con el valor anterior.
   await page.getByRole('button', { name: 'Terminar flete', exact: true }).click()
@@ -175,11 +220,12 @@ test('una carga histórica sin método muestra Falta especificar y el aviso de D
           odometer: null,
           liters: null,
           amount: 587103,
-          paymentMethod: null,
+          paymentMethod: 'cash',
         },
       ],
     }),
   ])
+  await serveLegacyNullMethod(page, 'legacy-expense-legacy-petroleo')
 
   await page.goto('/fletes')
   const row = mainRows(page).filter({ hasText: 'Valparaíso → Santiago' })

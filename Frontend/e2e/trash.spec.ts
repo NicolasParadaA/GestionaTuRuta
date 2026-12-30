@@ -28,7 +28,16 @@ function tripWithInternalData(overrides: Record<string, unknown> = {}) {
     origin: 'Maipú',
     destination: 'Rancagua',
     product: 'Asfalto',
-    fuelLoads: [{ id: 'carga-papelera', odometer: 1000, liters: 20, amount: 48000 }],
+    fuelLoads: [
+      { id: 'carga-papelera', odometer: 1000, liters: 20, amount: 48000 },
+      {
+        id: 'carga-papelera-credito',
+        odometer: 1200,
+        liters: 15,
+        amount: 20000,
+        paymentMethod: 'shell',
+      },
+    ],
     advances: [{ id: 'abono-papelera', date: '2026-12-14', concept: 'Peaje', amount: 45000 }],
     ...overrides,
   })
@@ -134,6 +143,8 @@ test('la papelera muestra el flete eliminado con su tiempo y su resumen interno 
   await expect(card).toContainText('Combustible')
   await expect(card).toContainText('$48.000')
   await expect(card).toContainText('1 carga')
+  await expect(card).not.toContainText('$68.000')
+  await expect(card).not.toContainText('2 cargas')
   await expect(card).toContainText('Abonos')
   await expect(card).toContainText('$45.000')
   await expect(card).toContainText('1 abono')

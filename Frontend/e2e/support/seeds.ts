@@ -6,6 +6,10 @@ export type SeedFuelLoad = {
   liters: number | null
   amount: number | null
   paymentMethod?: SeedFuelPaymentMethod | null
+  fuelDate?: string | null
+  fuelGuide?: string | null
+  creditPaid?: boolean
+  creditPaidAt?: string | null
 }
 
 export type SeedAdvance = {
@@ -21,7 +25,7 @@ export type SeedExpense = {
   date: string
   concept: string
   amount: number | null
-  category: 'toll' | 'parts' | 'food' | 'other'
+  category: 'toll' | 'parts' | 'food' | 'fares' | 'other'
   needsReview: boolean
 }
 
@@ -71,9 +75,12 @@ export function seedTrip(overrides: Partial<SeedTrip> = {}): SeedTrip {
   }
 }
 
-/** Un gasto guardado con los campos nuevos de S8. */
+/** Descripción por defecto de un gasto «Otros» sembrado sin descripción explícita. */
+export const defaultSeedOtherExpenseDescription = 'Descripción del gasto Otros'
+
+/** Un gasto guardado con los campos nuevos de S8 y S12. */
 export function seedExpense(overrides: Partial<SeedExpense> = {}): SeedExpense {
-  return {
+  const base: SeedExpense = {
     id: 'gasto',
     tripId: 'flete',
     date: '',
@@ -83,5 +90,13 @@ export function seedExpense(overrides: Partial<SeedExpense> = {}): SeedExpense {
     needsReview: false,
     ...overrides,
   }
+  if (
+    base.category === 'other' &&
+    base.concept.trim() === '' &&
+    overrides.concept === undefined
+  ) {
+    return { ...base, concept: defaultSeedOtherExpenseDescription }
+  }
+  return base
 }
 

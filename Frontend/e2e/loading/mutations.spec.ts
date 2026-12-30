@@ -108,7 +108,7 @@ test('si falla el guardado de gastos de un alta, el reintento actualiza el flete
       if (failExpenses) {
         failExpenses = false
         await route.fulfill({
-          status: 500,
+          status: 400,
           contentType: 'application/json',
           body: JSON.stringify({ error: { message: 'fallo simulado' } }),
         })
@@ -241,7 +241,7 @@ test('si guardar un flete falla, el formulario conserva los valores y permite re
     if (route.request().method() === 'PUT' && failNextUpdate) {
       failNextUpdate = false
       await route.fulfill({
-        status: 500,
+        status: 400,
         contentType: 'application/json',
         body: JSON.stringify({ error: 'fallo simulado' }),
       })
@@ -396,7 +396,7 @@ test('si guardar un gasto falla, el diálogo muestra el aviso, sigue abierto y l
       if (failNextPut) {
         failNextPut = false
         await route.fulfill({
-          status: 500,
+          status: 400,
           contentType: 'application/json',
           body: JSON.stringify({ error: 'fallo simulado' }),
         })
@@ -524,7 +524,7 @@ test('si eliminar un gasto falla, el diálogo muestra el aviso, sigue abierto y 
       if (failNextPut) {
         failNextPut = false
         await route.fulfill({
-          status: 500,
+          status: 400,
           contentType: 'application/json',
           body: JSON.stringify({ error: { message: 'fallo simulado' } }),
         })
@@ -602,7 +602,7 @@ test('si terminar un flete falla, el editor muestra el aviso, mantiene el diálo
       if (failFinish) {
         failFinish = false
         await route.fulfill({
-          status: 500,
+          status: 400,
           contentType: 'application/json',
           body: JSON.stringify({ error: { message: 'fallo simulado' } }),
         })
@@ -666,7 +666,7 @@ test('si reabrir un flete falla, el editor muestra el aviso y conserva el estado
       if (failReopen) {
         failReopen = false
         await route.fulfill({
-          status: 500,
+          status: 400,
           contentType: 'application/json',
           body: JSON.stringify({ error: { message: 'fallo simulado' } }),
         })
@@ -705,10 +705,14 @@ test('un alta cuya respuesta se pierde se reintenta sin duplicar el flete', asyn
 }) => {
   await installClock(page)
   let postCount = 0
+  const postedIds: string[] = []
   let loseFirstResponse = true
+  const syncReadGate = deferredGate()
   await page.route(/\/trips$/, async (route) => {
     if (route.request().method() === 'POST') {
       postCount += 1
+      const payload = route.request().postDataJSON() as { id: string }
+      postedIds.push(payload.id)
       if (loseFirstResponse) {
         loseFirstResponse = false
         await route.fetch()
@@ -718,6 +722,10 @@ test('un alta cuya respuesta se pierde se reintenta sin duplicar el flete', asyn
     }
     await route.continue()
   })
+  await page.route(/\/trips\/[^/]+$/, async (route) => {
+    if (route.request().method() === 'GET') await syncReadGate.promise
+    await route.continue()
+  })
 
   await page.goto('/fletes/nuevo')
   await page.getByLabel('Origen', { exact: true }).fill('Maipú')
@@ -725,26 +733,33 @@ test('un alta cuya respuesta se pierde se reintenta sin duplicar el flete', asyn
   const save = page.getByRole('button', { name: 'Guardar avance' })
   await save.click()
 
-  await expect(save).toBeEnabled()
-  await expect(page).toHaveURL('/fletes/nuevo')
-  const alert = page.getByRole('alert')
-  await expect(alert).toBeVisible()
-  await expect(alert).toHaveText(
-    'No pudimos guardar el flete. Tus datos siguen en pantalla; inténtalo de nuevo.',
-  )
-  await expect(page.getByLabel('Origen', { exact: true })).toHaveValue('Maipú')
-  await expect(page.getByLabel('Destino', { exact: true })).toHaveValue('Rancagua')
-  expect(postCount).toBe(1)
-
-  await save.click()
+  // La respuesta perdida se resuelve como guardado optimista local con su cola pendiente.
   await expect(page).toHaveURL('/fletes')
   await expect(page.getByRole('alert')).toHaveCount(0)
-  await expect(mainRows(page)).toHaveCount(1)
-  expect(postCount).toBe(2)
+  const rows = mainRows(page)
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Maipú → Rancagua')
+  await expect(rows.first()).toContainText('Pendiente de sincronizar')
+  expect(postCount).toBe(1)
+  expect(postedIds).toHaveLength(1)
+
+  const afterCreate = await request.get('/trips')
+  expect(afterCreate.status()).toBe(200)
+  expect((await afterCreate.json()) as unknown[]).toHaveLength(1)
+
+  // Al reanudar la sincronización se reconoce el alta ya aplicada y no se duplica.
+  syncReadGate.release()
+  await expect(rows.first()).not.toContainText('Pendiente de sincronizar')
+  await expect(
+    page.getByRole('status').filter({ hasText: 'pendiente de sincronizar' }),
+  ).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Conflicto de sincronización' })).toHaveCount(0)
 
   const storedResponse = await request.get('/trips')
   expect(storedResponse.status()).toBe(200)
   const stored = (await storedResponse.json()) as Array<{ destination: string }>
   expect(stored).toHaveLength(1)
   expect(stored[0]?.destination).toBe('Rancagua')
+  expect(new Set(postedIds).size).toBe(1)
+  expect(postCount).toBeGreaterThanOrEqual(1)
 })

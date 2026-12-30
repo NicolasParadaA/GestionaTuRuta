@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures'
 import {
   fuelLoadGroup,
   seedApiTripsWithExpenses,
+  seedFuelDate,
   seedTrip,
   selectTripTab,
 } from '../support'
@@ -34,7 +35,17 @@ test('mostrar «carga incompleta» cuando las cargas completas suman cero litros
     fuelLoads: readonly { id: string; liters: number | null }[]
   }
   expect(stored.fuelLoads).toEqual([
-    { id: 'carga-cero-litros', odometer: 120100, liters: 0, amount: 95000, paymentMethod: null },
+    {
+      id: 'carga-cero-litros',
+      odometer: 120100,
+      liters: 0,
+      amount: 95000,
+      paymentMethod: 'cash',
+      fuelDate: seedFuelDate,
+      fuelGuide: 'E2E-1',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ])
 
   await page.goto(`/fletes/${tripWithZeroLiters.id}/editar`)

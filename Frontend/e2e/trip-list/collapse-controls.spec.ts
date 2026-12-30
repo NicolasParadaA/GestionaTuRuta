@@ -528,7 +528,7 @@ test('las acciones masivas no aparecen al cargar, con error o con un filtro sin 
   await page.route('**/trips', async (route) => {
     if (route.request().method() === 'GET' && route.request().url().endsWith('/trips')) {
       await route.fulfill({
-        status: 500,
+        status: 400,
         contentType: 'application/json',
         body: JSON.stringify({ error: { message: 'fallo simulado' } }),
       })

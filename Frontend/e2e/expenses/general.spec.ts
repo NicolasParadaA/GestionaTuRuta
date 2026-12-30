@@ -28,10 +28,11 @@ test('el modal exige un flete y ya no ofrece Combustible, y la API rechaza gasto
   await expect(dialog.getByLabel('Flete', { exact: true })).toHaveValue('flete-a')
   await expect(
     dialog.getByLabel('Categoría del gasto', { exact: true }).locator('option'),
-  ).toHaveText(['Peajes', 'Repuestos', 'Alimentación', 'Otros'])
+  ).toHaveText(['Peajes', 'Repuestos', 'Alimentación', 'Pasajes', 'Otros'])
 
   await dialog.getByLabel('Fecha del gasto', { exact: true }).fill('2026-12-10')
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('4000')
+  await dialog.getByLabel('Descripción del gasto Otros', { exact: true }).fill('Estacionamiento')
   await dialog.getByRole('button', { name: 'Guardar gasto' }).click()
   await expect(dialog).toBeHidden()
 

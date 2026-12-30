@@ -128,13 +128,12 @@ test('los filtros combinables recortan lista, totales y litros, y Limpiar filtro
   const detail = page.getByRole('region', { name: 'Detalle de gastos' })
   const pager = page.getByRole('group', { name: 'Paginación de Movimientos registrados' })
 
-  // Por defecto se muestra el mes calendario actual completo; los demás períodos y los sin fecha
-  // quedan fuera hasta cambiar o limpiar el rango. La copia de la pantalla lo documenta. En
-  // escritorio el listado muestra 6 filas por página, así que los 5 movimientos del mes caben
-  // completos y el paginador no aparece.
-  await expect(rows).toHaveCount(5)
+  // Por defecto se muestra el mes calendario actual completo; los demás períodos, los sin fecha y
+  // las cargas de crédito quedan fuera. La copia de la pantalla lo documenta. En escritorio el
+  // listado muestra 6 filas por página, así que los 4 movimientos del mes caben completos.
+  await expect(rows).toHaveCount(4)
   await expect(pager).toHaveCount(0)
-  await expect(detail.getByText('5 registros', { exact: true })).toBeVisible()
+  await expect(detail.getByText('4 registros', { exact: true })).toBeVisible()
   await expect(from).toHaveValue('2026-12-01')
   await expect(to).toHaveValue('2026-12-31')
   await expect(
@@ -150,23 +149,29 @@ test('los filtros combinables recortan lista, totales y litros, y Limpiar filtro
     ),
   ).toBeVisible()
   await expect(clear).toBeDisabled()
-  await expect(rows.getByText('Diésel', { exact: true })).toHaveCount(2)
+  await expect(rows.getByText('Diésel', { exact: true })).toHaveCount(1)
   await expect(rows.getByText('Peajes', { exact: true })).toHaveCount(1)
   await expect(rows.getByText('Alimentación', { exact: true })).toBeVisible()
+  await expect(rows.filter({ hasText: 'Shell (crédito)' })).toHaveCount(0)
+  await expect(rows.filter({ hasText: 'Copec (crédito)' })).toHaveCount(0)
 
+  await expect(method.locator('option')).toHaveText([
+    'Todos los métodos',
+    'Efectivo',
+    'Falta especificar',
+  ])
   await expect(summary.getByText('Total gastado este mes', { exact: true })).toBeVisible()
-  await expect(summary.getByText('$119.900', { exact: true })).toBeVisible()
+  await expect(summary.getByText('$89.900', { exact: true })).toBeVisible()
   await expect(summary.getByText('Abonos recibidos: $100.000', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Combustible (100 L)', { exact: true })).toBeVisible()
-  await expect(summary.getByText('$80.000', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Combustible (60 L)', { exact: true })).toBeVisible()
+  await expect(summary.getByText('$50.000', { exact: true })).toBeVisible()
   await expect(summary.getByText('Gastos por categoría', { exact: true })).toBeVisible()
   await expect(summary.getByText('$39.900', { exact: true })).toBeVisible()
 
-  // Rango inclusivo 01-12 al 10-12: entran el borde del 01-12 y el del 10-12; sale el 12-12.
-  // El filtro vuelve a la primera página y con 4 resultados el paginador permanece oculto.
+  // Rango inclusivo 01-12 al 10-12: entran la carga en efectivo y gastos de ambos bordes; sale el 12-12.
   await from.fill('2026-12-01')
   await to.fill('2026-12-10')
-  await expect(rows).toHaveCount(4)
+  await expect(rows).toHaveCount(3)
   await expect(pager).toHaveCount(0)
   await expect(rows.getByText('Alimentación', { exact: true })).toHaveCount(0)
   await expect(
@@ -176,24 +181,32 @@ test('los filtros combinables recortan lista, totales y litros, y Limpiar filtro
     name: 'Resumen de gastos filtrados',
   })
   await expect(filteredSummary.getByText('Total gastado con filtros', { exact: true })).toBeVisible()
-  await expect(filteredSummary.getByText('$110.400', { exact: true })).toBeVisible()
-  await expect(filteredSummary.getByText('Combustible (100 L)', { exact: true })).toBeVisible()
-  await expect(filteredSummary.getByText('$30.400', { exact: true })).toBeVisible()
+  await expect(filteredSummary.getByText('$80.400', { exact: true })).toBeVisible()
+  await expect(filteredSummary.getByText('Combustible (60 L)', { exact: true })).toBeVisible()
+  await expect(filteredSummary.getByText('$50.000', { exact: true })).toBeVisible()
   await expect(clear).toBeEnabled()
 
-  // Se combina con el método de pago: solo la carga Shell del rango, con sus litros y totales.
-  await method.selectOption({ label: 'Shell' })
+  // Se combina con el método de pago: solo la carga en efectivo del rango.
+  await method.selectOption({ label: 'Efectivo' })
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('Diésel')
-  await expect(rows.first()).toContainText('Shell')
-  await expect(filteredSummary.getByText('$30.000', { exact: true }).first()).toBeVisible()
-  await expect(filteredSummary.getByText('Combustible (40 L)', { exact: true })).toBeVisible()
+  await expect(rows.first()).toContainText('Efectivo')
+  await expect(filteredSummary.getByText('$50.000', { exact: true }).first()).toBeVisible()
+  await expect(filteredSummary.getByText('Combustible (60 L)', { exact: true })).toBeVisible()
   await expect(filteredSummary.getByText('Abonos recibidos: $100.000', { exact: true })).toBeVisible()
 
-  // Se combina con texto: «combustible» encuentra la categoría; «peaje» con Shell no hay.
+  // Se combina con texto: «combustible» encuentra la categoría; «peaje» con Efectivo no hay.
   await query.fill('combustible')
   await expect(rows).toHaveCount(1)
   await query.fill('peaje')
+  await expect(rows).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveText(
+    'No hay movimientos que coincidan con este filtro.',
+  )
+
+  // «Falta especificar» no ofrece cargas de crédito y aquí no hay cargas sin método.
+  await clear.click()
+  await method.selectOption({ label: 'Falta especificar' })
   await expect(rows).toHaveCount(0)
   await expect(page.getByRole('status')).toHaveText(
     'No hay movimientos que coincidan con este filtro.',
@@ -206,11 +219,11 @@ test('los filtros combinables recortan lista, totales y litros, y Limpiar filtro
   await expect(query).toHaveValue('')
   await expect(method).toHaveValue('all')
   await expect(clear).toBeDisabled()
-  await expect(rows).toHaveCount(5)
+  await expect(rows).toHaveCount(4)
   await expect(pager).toHaveCount(0)
-  await expect(detail.getByText('5 registros', { exact: true })).toBeVisible()
-  await expect(summary.getByText('$119.900', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Combustible (100 L)', { exact: true })).toBeVisible()
+  await expect(detail.getByText('4 registros', { exact: true })).toBeVisible()
+  await expect(summary.getByText('$89.900', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Combustible (60 L)', { exact: true })).toBeVisible()
 })
 
 test('el rango usa la fecha de entrega, incluye ambos bordes y sin rango lista también los sin fecha', async ({
@@ -229,46 +242,45 @@ test('el rango usa la fecha de entrega, incluye ambos bordes y sin rango lista t
   const detail = page.getByRole('region', { name: 'Detalle de gastos' })
   const pager = page.getByRole('group', { name: 'Paginación de Movimientos registrados' })
 
-  // Solo el 10-12: las cargas y el peaje que hereda la entrega del flete A.
+  // Solo el 10-12: la carga en efectivo y el peaje que hereda la entrega del flete A.
   await from.fill('2026-12-10')
   await to.fill('2026-12-10')
-  await expect(rows).toHaveCount(3)
+  await expect(rows).toHaveCount(2)
   await expect(pager).toHaveCount(0)
   await expect(rows.getByText('Peajes', { exact: true })).toBeVisible()
   await expect(rows.getByText('Repuestos', { exact: true })).toHaveCount(0)
   await expect(rows.getByText('Alimentación', { exact: true })).toHaveCount(0)
-  await expect(summary.getByText('$98.400', { exact: true })).toBeVisible()
+  await expect(summary.getByText('$68.400', { exact: true })).toBeVisible()
   await expect(summary.getByText('Abonos recibidos: $0', { exact: true })).toBeVisible()
 
-  // Solo el 30-11: es la entrega del flete B, no su fecha de inicio del 12-12.
+  // Solo el 30-11: es la entrega del flete B; su carga Copec de crédito queda excluida.
   await from.fill('2026-11-30')
   await to.fill('2026-11-30')
-  await expect(rows).toHaveCount(2)
+  await expect(rows).toHaveCount(1)
   await expect(rows.getByText('Peajes', { exact: true })).toBeVisible()
-  await expect(rows.first()).toContainText('Copec')
-  await expect(summary.getByText('$97.000', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Combustible (200 L)', { exact: true })).toBeVisible()
+  await expect(rows.filter({ hasText: 'Copec' })).toHaveCount(0)
+  const totalSpent = summary
+    .getByText('Total gastado con filtros', { exact: true })
+    .locator('..')
+  await expect(totalSpent.getByText('$7.000', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Combustible (0 L)', { exact: true })).toBeVisible()
   await expect(summary.getByText('Abonos recibidos: $70.000', { exact: true })).toBeVisible()
 
-  // Sin rango se listan todos los movimientos, también los sin fecha de entrega.
+  // Sin rango se listan todos los movimientos con fecha, también los sin fecha de entrega, pero
+  // nunca las cargas de crédito. Son 6 movimientos y caben en una página de escritorio.
   await from.fill('')
   await to.fill('')
   await expect(
     page.getByText('Mostrando todos los movimientos.', { exact: true }),
   ).toBeVisible()
   await expect(rows).toHaveCount(6)
-  await expect(pager).toBeVisible()
-  await expect(detail.getByText('8 registros', { exact: true })).toBeVisible()
-  await expect(summary.getByText('$217.900', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Combustible (800 L)', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Abonos recibidos: $170.000', { exact: true })).toBeVisible()
-
-  // La página 2 tiene los otros 2 movimientos; los totales siguen mirando los 8 filtrados.
-  await pager.getByRole('button', { name: 'Página siguiente' }).click()
-  await expect(rows).toHaveCount(2)
-  await expect(detail.getByText('8 registros', { exact: true })).toBeVisible()
-  await expect(summary.getByText('$217.900', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Combustible (800 L)', { exact: true })).toBeVisible()
+  await expect(pager).toHaveCount(0)
+  await expect(detail.getByText('6 registros', { exact: true })).toBeVisible()
+  await expect(rows.getByText('Diésel', { exact: true })).toHaveCount(2)
+  await expect(rows.filter({ hasText: 'Shell (crédito)' })).toHaveCount(0)
+  await expect(rows.filter({ hasText: 'Copec (crédito)' })).toHaveCount(0)
+  await expect(summary.getByText('$97.900', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Combustible (560 L)', { exact: true })).toBeVisible()
   await expect(summary.getByText('Abonos recibidos: $170.000', { exact: true })).toBeVisible()
 })
 

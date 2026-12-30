@@ -9,7 +9,13 @@ import { boxOf } from './support'
  * una columna.
  */
 
-const destinations = ['Menú inicio', 'Ver mis fletes', 'Ver mis gastos', 'Utilidad'] as const
+const destinations = [
+  'Menú inicio',
+  'Ver mis fletes',
+  'Ver mis gastos',
+  'Créditos',
+  'Utilidad',
+] as const
 
 test('en escritorio la navegación vive en la barra superior y el editor muestra pasos', async ({
   page,

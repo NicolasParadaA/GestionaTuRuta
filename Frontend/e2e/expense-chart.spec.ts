@@ -9,9 +9,11 @@ import {
 /**
  * T13 (S12): gráfica de gastos del mes actual en Inicio.
  *
- * Cubre combustible agrupado por método (`Efectivo`, `Shell`, `Copec` y `Falta especificar`),
- * `Peajes`, `Otros` y total del mes; la exclusión de meses anteriores y movimientos sin fecha;
- * el estado vacío explícito; y la visibilidad en móvil (390) y escritorio (1440).
+ * Cubre combustible agrupado por método (`Efectivo` y `Falta especificar`), la exclusión total de
+ * las cargas de crédito (`Shell (crédito)` y `Copec (crédito)`), `Peajes`, `Otros` y total del
+ * mes; la exclusión de meses anteriores y movimientos sin fecha; el estado vacío explícito; y la
+ * visibilidad en móvil (390) y escritorio (1440). La carga histórica sin método se sirve por
+ * intercepción de lectura porque la API actual ya no acepta cargas nuevas con método nulo.
  */
 
 const expenseChart = (page: Page) =>
@@ -40,7 +42,7 @@ const currentMonthSeeds = () => ({
           odometer: 101500,
           liters: 10,
           amount: 15000,
-          paymentMethod: null,
+          paymentMethod: 'cash',
         },
       ],
     }),
@@ -101,28 +103,57 @@ const currentMonthSeeds = () => ({
   ],
 })
 
-test('Inicio muestra en móvil la gráfica de gastos del mes con métodos, Peajes/Otros y total, excluyendo otros meses y Sin fecha', async ({
+/** Sirve la lectura de fletes con una carga histórica de método nulo sin cambiar la API. */
+async function serveHistoricalMissingMethod(page: Page, loadId: string): Promise<void> {
+  await page.route('**/trips', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue()
+      return
+    }
+    const response = await route.fetch()
+    const payload: unknown = await response.json()
+    if (!Array.isArray(payload)) {
+      await route.fulfill({ response, json: payload })
+      return
+    }
+    const rewritten = payload.map((trip) => {
+      if (typeof trip !== 'object' || trip === null) return trip
+      const record = trip as Record<string, unknown>
+      if (!Array.isArray(record['fuelLoads'])) return trip
+      return {
+        ...record,
+        fuelLoads: record['fuelLoads'].map((raw) => {
+          if (typeof raw !== 'object' || raw === null) return raw
+          const load = raw as Record<string, unknown>
+          return load['id'] === loadId ? { ...load, paymentMethod: null } : raw
+        }),
+      }
+    })
+    await route.fulfill({ response, json: rewritten })
+  })
+}
+
+test('Inicio muestra en móvil la gráfica de gastos del mes con métodos y categorías, excluyendo créditos, otros meses y Sin fecha', async ({
   page,
   request,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const seeds = currentMonthSeeds()
   await seedApiTripsWithExpenses(page, request, seeds.trips, seeds.expenses)
+  await serveHistoricalMissingMethod(page, 'carga-sin-metodo')
   await page.goto('/')
 
   const chart = expenseChart(page)
   await expect(chart).toBeVisible()
   await expect(chart.getByRole('heading', { level: 2, name: 'Gastos del mes' })).toBeVisible()
   await expect(chart.getByText('Total del mes', { exact: true })).toBeVisible()
-  await expect(chart.getByText('$87.000', { exact: true })).toBeVisible()
+  await expect(chart.getByText('$57.000', { exact: true })).toBeVisible()
 
   const list = chart.getByRole('list', { name: 'Gastos del mes por categoría' })
-  await expect(list.getByRole('listitem')).toHaveCount(6)
+  await expect(list.getByRole('listitem')).toHaveCount(4)
 
   const buckets = [
     ['Efectivo', '$30.000'],
-    ['Shell', '$20.000'],
-    ['Copec', '$10.000'],
     ['Falta especificar', '$15.000'],
     ['Peajes', '$5.000'],
     ['Otros', '$7.000'],
@@ -139,10 +170,14 @@ test('Inicio muestra en móvil la gráfica de gastos del mes con métodos, Peaje
     'style',
     /width: 100%/,
   )
-  await expect(listItemWith(page, 'Shell').locator('[aria-hidden="true"] > div')).toHaveAttribute(
-    'style',
-    /width: 67%/,
-  )
+  await expect(
+    listItemWith(page, 'Falta especificar').locator('[aria-hidden="true"] > div'),
+  ).toHaveAttribute('style', /width: 50%/)
+  // Las cargas de crédito no participan de la gráfica de Inicio.
+  await expect(chart).not.toContainText('Shell')
+  await expect(chart).not.toContainText('Copec')
+  await expect(chart).not.toContainText('$20.000')
+  await expect(chart).not.toContainText('$10.000')
 
   // Noviembre y los movimientos sin fecha no participan del mes actual.
   await expect(chart).not.toContainText('$99.999')
@@ -234,15 +269,13 @@ test('Inicio muestra la gráfica de gastos del mes en escritorio con las barras 
   const chart = expenseChart(page)
   await expect(chart).toBeVisible()
   await expect(chart.getByText('Total del mes', { exact: true })).toBeVisible()
-  await expect(chart.getByText('$105.000', { exact: true })).toBeVisible()
+  await expect(chart.getByText('$65.000', { exact: true })).toBeVisible()
   await expect(
     chart.getByRole('list', { name: 'Gastos del mes por categoría' }).getByRole('listitem'),
-  ).toHaveCount(5)
+  ).toHaveCount(3)
 
   for (const [label, amount] of [
     ['Efectivo', '$50.000'],
-    ['Shell', '$25.000'],
-    ['Copec', '$15.000'],
     ['Peajes', '$10.000'],
     ['Otros', '$5.000'],
   ] as const) {
@@ -254,6 +287,10 @@ test('Inicio muestra la gráfica de gastos del mes en escritorio con las barras 
       /width: \d+%/,
     )
   }
+  await expect(chart).not.toContainText('Shell')
+  await expect(chart).not.toContainText('Copec')
+  await expect(chart).not.toContainText('$25.000')
+  await expect(chart).not.toContainText('$15.000')
 
   const chartBox = await boxOf(chart)
   expect(chartBox.x).toBeGreaterThan(0)

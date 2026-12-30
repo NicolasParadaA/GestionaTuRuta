@@ -155,6 +155,11 @@ test('al pasar a Combustible se conservan los odómetros escritos y el foco de l
   await expect(startOdometer).toHaveValue('120000')
   await expect(endOdometer).toHaveValue('120500')
 
+  const load = page.getByRole('group', { name: 'Carga 1', exact: true })
+  await load.getByLabel('Fecha de carga', { exact: true }).fill('2026-12-14')
+  await load.getByLabel('Número de guía', { exact: true }).fill('E2E-1')
+  await load.getByLabel('Método de pago', { exact: true }).selectOption({ label: 'Efectivo' })
+
   await main(page).getByRole('button', { name: 'Guardar avance' }).first().click()
   await expect(page).toHaveURL('/fletes')
 
@@ -171,12 +176,26 @@ test('al pasar a Combustible se conservan los odómetros escritos y el foco de l
       liters: number | null
       amount: number | null
       paymentMethod: string | null
+      fuelDate: string | null
+      fuelGuide: string | null
+      creditPaid: boolean
+      creditPaidAt: string | null
     }[]
   }>
   expect(stored).toHaveLength(1)
   expect(stored[0]?.startOdometer).toBe(120000)
   expect(stored[0]?.endOdometer).toBe(120500)
   expect(stored[0]?.fuelLoads).toEqual([
-    { id: expect.any(String), odometer: 120100, liters: null, amount: null, paymentMethod: null },
+    {
+      id: expect.any(String),
+      odometer: 120100,
+      liters: null,
+      amount: null,
+      paymentMethod: 'cash',
+      fuelDate: '2026-12-14',
+      fuelGuide: 'E2E-1',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ])
 })

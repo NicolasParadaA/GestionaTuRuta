@@ -3,14 +3,17 @@ import { advanceGroup, expenseGroup, fuelLoadGroup } from './recordRows'
 
 export type AdvanceFields = { concept: string; amount: string }
 export type ExpenseFields = {
-  category: 'Peajes' | 'Repuestos' | 'Alimentación' | 'Otros'
+  category: 'Peajes' | 'Repuestos' | 'Alimentación' | 'Pasajes' | 'Otros'
   amount: string
+  description?: string
 }
 export type FuelLoadFields = {
   odometer: string
   liters: string
   amount: string
-  paymentMethod?: 'Efectivo' | 'Shell' | 'Copec'
+  paymentMethod?: 'Efectivo' | 'Shell (crédito)' | 'Copec (crédito)' | 'Falta especificar'
+  fuelDate?: string
+  fuelGuide?: string
 }
 
 export type TripEditorStep =
@@ -71,6 +74,11 @@ export async function fillExpense(
     .getByLabel('Categoría del gasto', { exact: true })
     .selectOption({ label: fields.category })
   await group.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(fields.amount)
+  if (fields.category === 'Otros') {
+    await group
+      .getByLabel('Descripción del gasto Otros', { exact: true })
+      .fill(fields.description ?? 'Detalle del gasto Otros')
+  }
 }
 
 /** Agrega y completa la primera carga de combustible. */
@@ -84,11 +92,15 @@ export async function fillFuelLoad(
   await group.getByLabel('Odómetro carga', { exact: true }).fill(load.odometer)
   await group.getByLabel('Litros', { exact: true }).fill(load.liters)
   await group.getByLabel('Monto (CLP)', { exact: true }).fill(load.amount)
-  if (load.paymentMethod !== undefined) {
-    await group
-      .getByLabel('Método de pago', { exact: true })
-      .selectOption({ label: load.paymentMethod })
-  }
+  await group
+    .getByLabel('Fecha de carga', { exact: true })
+    .fill(load.fuelDate ?? '2026-05-14')
+  await group
+    .getByLabel('Número de guía', { exact: true })
+    .fill(load.fuelGuide ?? `E2E-${position}`)
+  await group
+    .getByLabel('Método de pago', { exact: true })
+    .selectOption({ label: load.paymentMethod ?? 'Efectivo' })
 }
 
 /** Abre el editor directo de un flete sembrado, sin pasar por «Mis fletes». */

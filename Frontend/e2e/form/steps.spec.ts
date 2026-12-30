@@ -179,6 +179,9 @@ test('los paneles inactivos siguen montados, conservan lo escrito y no son alcan
   await load.getByLabel('Odómetro carga (km)', { exact: true }).fill('120100')
   await load.getByLabel('Litros', { exact: true }).fill('80')
   await load.getByLabel('Monto de combustible (CLP)', { exact: true }).fill('95000')
+  await load.getByLabel('Fecha de carga', { exact: true }).fill('2026-12-14')
+  await load.getByLabel('Número de guía', { exact: true }).fill('E2E-1')
+  await load.getByLabel('Método de pago', { exact: true }).selectOption({ label: 'Efectivo' })
 
   await selectTripStep(page, 'Gastos del flete')
   const expense = page.getByRole('group', { name: 'Gasto 1', exact: true })
@@ -347,7 +350,7 @@ test('un bloqueo de término mueve al paso del primer dato faltante', async ({ p
       destination: 'Rancagua',
       product: 'Asfalto',
       fuelLoads: [
-        { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: null },
+        { id: 'carga-1', odometer: 120100, liters: 80, amount: 95000, paymentMethod: 'cash' },
       ],
       advances: [{ id: 'abono-1', date: '2026-12-14', concept: 'Abono', amount: 150000 }],
     }),
@@ -364,6 +367,11 @@ test('un bloqueo de término mueve al paso del primer dato faltante', async ({ p
   ])
 
   await page.goto('/fletes/flete-sin-metodo/editar')
+  await selectTripStep(page, 'Combustible y odómetro')
+  await page
+    .getByRole('group', { name: 'Carga 1', exact: true })
+    .getByLabel('Método de pago', { exact: true })
+    .selectOption({ label: 'Falta especificar' })
   await selectTripStep(page, 'Gastos del flete')
   await page.getByRole('button', { name: 'Terminar flete', exact: true }).click()
   const fuelDialog = page.getByRole('dialog', { name: '¿Terminar este flete?' })

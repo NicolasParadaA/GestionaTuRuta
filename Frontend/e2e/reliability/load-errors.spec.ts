@@ -90,7 +90,7 @@ test('Inicio muestra el error de carga, conserva sus acciones y reintenta solo l
   await expect(retry).toHaveAttribute('aria-busy', 'true')
   await expect(retry.locator('i.pi-spinner')).toBeVisible()
   await expect(alert.getByRole('heading', { name: 'No pudimos cargar el inicio' })).toBeVisible()
-  expect(tripsGets).toBe(2)
+  await expect.poll(() => tripsGets).toBe(2)
   expect(expensesGets).toBe(1)
 
   releaseRetry()
@@ -255,7 +255,7 @@ test('Mis gastos no muestra el resumen en cero ni el estado vacío ante un fallo
   await expect(retry).toBeDisabled()
   await expect(retry).toHaveAttribute('aria-busy', 'true')
   await expect(retry.locator('i.pi-spinner')).toBeVisible()
-  expect(expensesGets).toBe(2)
+  await expect.poll(() => expensesGets).toBe(2)
   expect(tripsGets).toBe(1)
 
   releaseRetry()

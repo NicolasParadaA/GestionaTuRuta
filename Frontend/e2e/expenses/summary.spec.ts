@@ -116,20 +116,28 @@ test('el resumen mensual calcula cargas, gastos, abonos y bordes del mes calenda
   const summary = page.getByRole('complementary', { name: 'Resumen mensual' })
   await expect(summary).toBeVisible()
 
-  // Cargas de diciembre: 138.000 + 7.600 = 145.600; litros 80 + 40 + 15 = 135 L.
+  // Cargas de diciembre computables: 95.000 + 7.600 = 102.600; litros 80 + 15 = 95 L.
+  // La carga Shell de crédito (43.000 / 40 L) queda excluida del resumen.
   // Gastos por categoría del mes: 18.400 (hereda 10-12) + 9.500 = 27.900.
-  // Total gastado: 145.600 + 27.900 = 173.500 (las cargas no se duplican como gasto).
+  // Total gastado: 102.600 + 27.900 = 130.500 (las cargas no se duplican como gasto).
   // Abonos de fletes de diciembre: 300.000 + 130.000 + 50.000 = 480.000.
   await expect(summary.getByText('Total gastado este mes', { exact: true })).toBeVisible()
-  await expect(summary.getByText('$173.500', { exact: true })).toBeVisible()
+  await expect(summary.getByText('$130.500', { exact: true })).toBeVisible()
   await expect(summary.getByText('Abonos recibidos: $480.000', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Combustible (135 L)', { exact: true })).toBeVisible()
-  await expect(summary.getByText('$145.600', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Combustible (95 L)', { exact: true })).toBeVisible()
+  await expect(summary.getByText('$102.600', { exact: true })).toBeVisible()
   await expect(summary.getByText('Gastos por categoría', { exact: true })).toBeVisible()
   await expect(summary.getByText('$27.900', { exact: true })).toBeVisible()
 
-  // Los bordes excluidos no contaminan los importes del mes.
-  for (const excluded of ['$999.999', '$888.888', '$430.000', 'Combustible (250 L)']) {
+  // Los bordes excluidos y la carga de crédito no contaminan los importes del mes.
+  for (const excluded of [
+    '$999.999',
+    '$888.888',
+    '$430.000',
+    '$43.000',
+    'Combustible (135 L)',
+    'Combustible (250 L)',
+  ]) {
     await expect(summary.getByText(excluded, { exact: true })).toHaveCount(0)
   }
 
@@ -176,9 +184,10 @@ test('el agregado de litros de Mis gastos usa el mes actual y redondea una sola 
   const summary = page.getByRole('complementary', { name: 'Resumen mensual' })
   await expect(summary).toBeVisible()
 
-  // Suma cruda 325.000,4 + 250,4 = 325.250,8 → un solo redondeo a 325.251 → 325.251 L.
-  // Redondear carga por carga daría 325.250 L; el flete de noviembre no entra sin filtros.
-  await expect(summary.getByText('Combustible (325.251 L)', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Combustible (325.250 L)', { exact: true })).toHaveCount(0)
+  // La carga Shell de crédito (250,4 L) no suma; queda 325.000,4 L, que redondea a 325.000 L.
+  // El flete de noviembre con Copec de crédito tampoco entra sin filtros.
+  await expect(summary.getByText('Combustible (325.000 L)', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Combustible (325.001 L)', { exact: true })).toHaveCount(0)
+  await expect(summary.getByText('Combustible (325.251 L)', { exact: true })).toHaveCount(0)
   await expect(summary.getByText('Combustible (1.325.249 L)', { exact: true })).toHaveCount(0)
 })

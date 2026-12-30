@@ -64,6 +64,11 @@ test('los filtros combinables recortan la lista, se combinan y Limpiar filtros v
   await expect(to).toHaveValue('2026-12-31')
   await expect(query).toHaveValue('')
   await expect(method).toHaveValue('all')
+  await expect(method.locator('option')).toHaveText([
+    'Todos los métodos',
+    'Efectivo',
+    'Falta especificar',
+  ])
   await expect(clear).toBeDisabled()
 
   await query.fill('Peaje')
@@ -81,7 +86,7 @@ test('los filtros combinables recortan la lista, se combinan y Limpiar filtros v
   await expect(rows.first()).toContainText('Diésel')
   await expect(rows.first()).toContainText('Efectivo')
 
-  await method.selectOption({ label: 'Copec' })
+  await method.selectOption({ label: 'Falta especificar' })
   await expect(rows).toHaveCount(0)
   await expect(page.getByRole('status')).toHaveText(
     'No hay movimientos que coincidan con este filtro.',
@@ -153,7 +158,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
         origin: 'Valparaíso',
         destination: 'Santiago',
         fuelLoads: [
-          { id: 'carga-b', odometer: 120200, liters: 40, amount: 43000, paymentMethod: 'copec' },
+          { id: 'carga-b', odometer: 120200, liters: 40, amount: 43000, paymentMethod: 'cash' },
         ],
       }),
       seedTrip({
@@ -222,7 +227,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
   const fuelB = rows.nth(3)
   await expect(fuelB.getByText('Diésel', { exact: true })).toBeVisible()
   await expect(
-    fuelB.getByText('05-12-2026 · Valparaíso → Santiago · 40 L · Copec', { exact: true }),
+    fuelB.getByText('05-12-2026 · Valparaíso → Santiago · 40 L · Efectivo', { exact: true }),
   ).toBeVisible()
   await expect(fuelB.getByText('$43.000', { exact: true })).toBeVisible()
 
@@ -236,7 +241,7 @@ test('los movimientos se ordenan por fecha y muestran título, metadatos, iconos
     rows.nth(2).getByText('10-12 · Santiago → Temuco · Por revisar', { exact: true }),
   ).toBeVisible()
   await expect(
-    rows.nth(3).getByText('05-12 · Valparaíso → Santiago · 40 L · Copec', { exact: true }),
+    rows.nth(3).getByText('05-12 · Valparaíso → Santiago · 40 L · Efectivo', { exact: true }),
   ).toBeVisible()
 })
 
@@ -249,7 +254,7 @@ test('una fila de combustible abre el flete asociado con teclado', async ({ page
       origin: 'Santiago',
       destination: 'Temuco',
       fuelLoads: [
-        { id: 'carga-a', odometer: 120100, liters: 95, amount: 102600, paymentMethod: 'shell' },
+        { id: 'carga-a', odometer: 120100, liters: 95, amount: 102600, paymentMethod: 'cash' },
       ],
     }),
   ])

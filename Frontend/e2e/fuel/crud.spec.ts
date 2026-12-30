@@ -4,6 +4,7 @@ import {
   fillFuelLoad,
   fuelLoadGroup,
   seedApiTripsWithExpenses,
+  seedFuelDate,
   seedTrip,
   selectTripTab,
 } from '../support'
@@ -14,6 +15,10 @@ type StoredFuelLoad = {
   liters: number | null
   amount: number | null
   paymentMethod: 'cash' | 'shell' | 'copec' | null
+  fuelDate: string | null
+  fuelGuide: string | null
+  creditPaid: boolean
+  creditPaidAt: string | null
 }
 
 type StoredTrip = {
@@ -83,8 +88,28 @@ test('agregar dos cargas de combustible y conservar ambas al reabrir el flete', 
   expect(stored.date).toBe('2026-05-14')
   expect(stored.destination).toBe('Rancagua')
   expect(stored.fuelLoads).toEqual([
-    { id: expect.any(String), odometer: 120100, liters: 80, amount: 95000, paymentMethod: null },
-    { id: expect.any(String), odometer: 120500, liters: 120, amount: 140000, paymentMethod: null },
+    {
+      id: expect.any(String),
+      odometer: 120100,
+      liters: 80,
+      amount: 95000,
+      paymentMethod: 'cash',
+      fuelDate: '2026-05-14',
+      fuelGuide: 'E2E-1',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
+    {
+      id: expect.any(String),
+      odometer: 120500,
+      liters: 120,
+      amount: 140000,
+      paymentMethod: 'cash',
+      fuelDate: '2026-05-14',
+      fuelGuide: 'E2E-2',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ])
 
   await page.goto(`/fletes/${trip.id}/editar`)
@@ -120,6 +145,9 @@ test('guardar una carga incompleta y verla al reabrir el flete', async ({ page, 
   const completed = fuelLoadGroup(page, 1)
   await completed.getByLabel('Odómetro carga', { exact: true }).fill('120100')
   await completed.getByLabel('Litros', { exact: true }).fill('80')
+  await completed.getByLabel('Fecha de carga', { exact: true }).fill('2026-05-14')
+  await completed.getByLabel('Número de guía', { exact: true }).fill('E2E-1')
+  await completed.getByLabel('Método de pago', { exact: true }).selectOption({ label: 'Efectivo' })
 
   await page.getByRole('button', { name: 'Guardar avance' }).click()
   await expect(page).toHaveURL('/fletes')
@@ -128,7 +156,17 @@ test('guardar una carga incompleta y verla al reabrir el flete', async ({ page, 
   expect(stored.date).toBe('2026-05-14')
   expect(stored.destination).toBe('Rancagua')
   expect(stored.fuelLoads).toEqual([
-    { id: expect.any(String), odometer: 120100, liters: 80, amount: null, paymentMethod: null },
+    {
+      id: expect.any(String),
+      odometer: 120100,
+      liters: 80,
+      amount: null,
+      paymentMethod: 'cash',
+      fuelDate: '2026-05-14',
+      fuelGuide: 'E2E-1',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ])
 
   await page.goto(`/fletes/${trip.id}/editar`)
@@ -202,7 +240,17 @@ test('mostrar en el editor las cargas de combustible de la API y su rendimiento'
 
   const stored = await storedTrip(request, trip.id)
   expect(stored.fuelLoads).toEqual([
-    { id: 'carga-api', odometer: 120100, liters: 300, amount: 280000, paymentMethod: null },
+    {
+      id: 'carga-api',
+      odometer: 120100,
+      liters: 300,
+      amount: 280000,
+      paymentMethod: 'cash',
+      fuelDate: seedFuelDate,
+      fuelGuide: 'E2E-1',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ])
 })
 
@@ -279,7 +327,17 @@ test('eliminar una carga de combustible con confirmación', async ({ page, reque
   expect(stored.startOdometer).toBe(120000)
   expect(stored.endOdometer).toBe(120600)
   expect(stored.fuelLoads).toEqual([
-    { id: 'carga-eliminar-2', odometer: 120400, liters: 200, amount: 190000, paymentMethod: null },
+    {
+      id: 'carga-eliminar-2',
+      odometer: 120400,
+      liters: 200,
+      amount: 190000,
+      paymentMethod: 'cash',
+      fuelDate: seedFuelDate,
+      fuelGuide: 'E2E-2',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ])
 
   // La carga eliminada dejó de persistirse en la API y no vuelve al reabrir el editor.

@@ -3,6 +3,7 @@ import {
   expandFuel,
   fuelLoadGroup,
   seedApiTripsWithExpenses,
+  seedFuelDate,
   seedTrip,
   selectTripTab,
 } from '../support'
@@ -13,6 +14,10 @@ type StoredFuelLoad = {
   liters: number | null
   amount: number | null
   paymentMethod: 'cash' | 'shell' | 'copec' | null
+  fuelDate: string | null
+  fuelGuide: string | null
+  creditPaid: boolean
+  creditPaidAt: string | null
 }
 
 type StoredTrip = {
@@ -73,6 +78,9 @@ test('crear un flete con litros con coma, guardar el valor crudo y conservarlo a
 
   const load = fuelLoadGroup(page, 1)
   await load.getByLabel('Litros', { exact: true }).fill('325,25')
+  await load.getByLabel('Fecha de carga', { exact: true }).fill('2026-05-14')
+  await load.getByLabel('Número de guía', { exact: true }).fill('E2E-1')
+  await load.getByLabel('Método de pago', { exact: true }).selectOption({ label: 'Efectivo' })
   const editor = page.getByRole('region', { name: 'Nuevo flete' })
   await expect(editor.getByLabel('Total de litros', { exact: true })).toHaveText('325,25 L')
 
@@ -86,7 +94,17 @@ test('crear un flete con litros con coma, guardar el valor crudo y conservarlo a
   const tripId = trips[0]?.id ?? ''
   const stored = await storedTrip(request, tripId)
   expect(stored.fuelLoads).toEqual([
-    { id: expect.any(String), odometer: null, liters: 325.25, amount: null, paymentMethod: null },
+    {
+      id: expect.any(String),
+      odometer: null,
+      liters: 325.25,
+      amount: null,
+      paymentMethod: 'cash',
+      fuelDate: '2026-05-14',
+      fuelGuide: 'E2E-1',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ])
 
   await page.goto(`/fletes/${tripId}/editar`)
@@ -127,7 +145,17 @@ test('preservar el valor crudo guardado aunque la pantalla muestre dos decimales
 
   const stored = await storedTrip(request, trip.id)
   expect(stored.fuelLoads).toEqual([
-    { id: 'carga-cruda', odometer: 120100, liters: 325.125, amount: 280000, paymentMethod: null },
+    {
+      id: 'carga-cruda',
+      odometer: 120100,
+      liters: 325.125,
+      amount: 280000,
+      paymentMethod: 'cash',
+      fuelDate: seedFuelDate,
+      fuelGuide: 'E2E-1',
+      creditPaid: false,
+      creditPaidAt: null,
+    },
   ])
 })
 

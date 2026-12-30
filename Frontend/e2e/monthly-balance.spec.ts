@@ -83,15 +83,17 @@ test('Inicio muestra el saldo del mes actual con arrastre y conserva el contenid
   await expect(balance).toBeVisible()
   await expect(balance.getByRole('heading', { level: 2, name: 'Saldo del mes' })).toBeVisible()
 
-  // Noviembre dejó $60.000 de sobrante; diciembre suma $215.000 en abonos y $75.000 en gastos.
+  // Noviembre dejó $60.000 de sobrante; diciembre suma $215.000 en abonos y $25.000 en gastos
+  // (la carga Shell de crédito no participa del saldo).
   await expect(balance.getByText('Saldo inicial', { exact: true })).toBeVisible()
   await expect(balance.getByText('$60.000', { exact: true })).toBeVisible()
   await expect(balance.getByText('Abonos', { exact: true })).toBeVisible()
   await expect(balance.getByText('$215.000', { exact: true })).toBeVisible()
   await expect(balance.getByText('Gastos', { exact: true })).toBeVisible()
-  await expect(balance.getByText('$75.000', { exact: true })).toBeVisible()
+  await expect(balance.getByText('$25.000', { exact: true })).toBeVisible()
+  await expect(balance).not.toContainText('$75.000')
   await expect(balance.getByText('Saldo final', { exact: true })).toBeVisible()
-  await expect(balance.getByText('$200.000', { exact: true })).toBeVisible()
+  await expect(balance.getByText('$250.000', { exact: true })).toBeVisible()
 })
 
 test('Mis gastos muestra el detalle del saldo con déficit arrastrado en rojo y formato -$', async ({
@@ -253,13 +255,15 @@ test('Mis gastos recalcula el saldo con el rango Desde/Hasta y deja fuera los mo
   const from = filters.getByLabel('Desde', { exact: true })
   const to = filters.getByLabel('Hasta', { exact: true })
 
-  // Mes por defecto: noviembre dejó $50.000 de arrastre; diciembre cierra en $70.000.
+  // Mes por defecto: noviembre dejó $50.000 de arrastre; diciembre suma $30.000 en abonos y no
+  // suma la carga Copec de crédito, así que cierra en $80.000.
   const decemberBalance = page.getByRole('complementary', { name: 'Saldo del mes' })
   await expect(decemberBalance).toBeVisible()
   await expect(decemberBalance.getByText('$50.000', { exact: true })).toBeVisible()
   await expect(decemberBalance.getByText('$30.000', { exact: true })).toBeVisible()
-  await expect(decemberBalance.getByText('$10.000', { exact: true })).toBeVisible()
-  await expect(decemberBalance.getByText('$70.000', { exact: true })).toBeVisible()
+  await expect(decemberBalance.getByText('$0', { exact: true })).toBeVisible()
+  await expect(decemberBalance).not.toContainText('$10.000')
+  await expect(decemberBalance.getByText('$80.000', { exact: true })).toBeVisible()
   await expect(decemberBalance).not.toContainText('$88.888')
   await expect(decemberBalance).not.toContainText('$99.999')
   await expect(decemberBalance).not.toContainText('$77.777')
@@ -275,14 +279,17 @@ test('Mis gastos recalcula el saldo con el rango Desde/Hasta y deja fuera los mo
   await expect(novemberBalance.getByText('$50.000', { exact: true })).toBeVisible()
 
   // Sin rango se incluyen todos los movimientos con fecha, pero nunca los Sin fecha.
+  // Los gastos con fecha son $20.000 del flete de octubre + $10.000 de peaje + $25.000 de
+  // noviembre = $55.000; la carga Copec de crédito de diciembre queda fuera.
   await from.fill('')
   await to.fill('')
   const allDatesBalance = page.getByRole('complementary', { name: 'Saldo del período' })
   await expect(allDatesBalance).toBeVisible()
   await expect(allDatesBalance.getByText('$0', { exact: true })).toBeVisible()
   await expect(allDatesBalance.getByText('$135.000', { exact: true })).toBeVisible()
-  await expect(allDatesBalance.getByText('$65.000', { exact: true })).toBeVisible()
-  await expect(allDatesBalance.getByText('$70.000', { exact: true })).toBeVisible()
+  await expect(allDatesBalance.getByText('$55.000', { exact: true })).toBeVisible()
+  await expect(allDatesBalance.getByText('$80.000', { exact: true })).toBeVisible()
+  await expect(allDatesBalance).not.toContainText('$65.000')
   await expect(allDatesBalance).not.toContainText('$88.888')
   await expect(allDatesBalance).not.toContainText('$99.999')
   await expect(allDatesBalance).not.toContainText('$77.777')

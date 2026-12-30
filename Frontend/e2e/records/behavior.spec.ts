@@ -54,6 +54,9 @@ test('el total de cada sección se actualiza al agregar y quitar filas', async (
   await main(page).getByRole('button', { name: 'Agregar otro gasto', exact: true }).click()
   const second = group(page, 'Gasto 2')
   await second.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Otros' })
+  await second
+    .getByLabel('Descripción del gasto Otros', { exact: true })
+    .fill('Detalle del gasto Otros')
   await second.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('12000')
   await expect(expensesCard.getByText('$16.000', { exact: true })).toBeVisible()
 

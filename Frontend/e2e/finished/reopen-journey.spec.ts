@@ -99,7 +99,7 @@ test('recorrido completo: terminado → reabrir rojo editable → guardar cambio
     if (route.request().method() === 'PUT' && failReopen) {
       failReopen = false
       await route.fulfill({
-        status: 500,
+        status: 400,
         contentType: 'application/json',
         body: JSON.stringify({ error: { message: 'fallo simulado' } }),
       })
@@ -237,7 +237,7 @@ test('si terminar falla tras guardar, el flete sigue rojo y editable, conserva l
     if (route.request().method() === 'PUT' && failFinish) {
       failFinish = false
       await route.fulfill({
-        status: 500,
+        status: 400,
         contentType: 'application/json',
         body: JSON.stringify({ error: { message: 'fallo simulado' } }),
       })

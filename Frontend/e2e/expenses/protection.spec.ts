@@ -120,10 +120,15 @@ test('un gasto de flete terminado queda bloqueado con explicación y no se puede
     openDialog.getByRole('button', { name: 'Eliminar gasto', exact: true }),
   ).toBeEnabled()
   await openDialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Otros' })
+  await openDialog
+    .getByLabel('Descripción del gasto Otros', { exact: true })
+    .fill('Detalle del gasto Otros')
   await openDialog.getByRole('button', { name: 'Guardar cambios', exact: true }).click()
   await expect(openDialog).toBeHidden()
   await expect(mainRows(page).filter({ hasText: 'Alimentación' })).toHaveCount(0)
-  await expect(mainRows(page).filter({ hasText: 'Otros' })).toHaveCount(1)
+  await expect(
+    mainRows(page).filter({ hasText: 'Detalle del gasto Otros' }),
+  ).toHaveCount(1)
 
   // Un gasto de otro flete abierto sigue editable; su selector no ofrece el flete terminado.
   const open2Dialog = await openEditExpense(page, 'Repuestos')
@@ -136,10 +141,15 @@ test('un gasto de flete terminado queda bloqueado con explicación y no se puede
     'Flete del 11 de diciembre de 2026',
   ])
   await open2Dialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Otros' })
+  await open2Dialog
+    .getByLabel('Descripción del gasto Otros', { exact: true })
+    .fill('Detalle del gasto Otros')
   await open2Dialog.getByRole('button', { name: 'Guardar cambios', exact: true }).click()
   await expect(open2Dialog).toBeHidden()
   await expect(mainRows(page).filter({ hasText: 'Repuestos' })).toHaveCount(0)
-  await expect(mainRows(page).filter({ hasText: 'Otros' })).toHaveCount(2)
+  await expect(
+    mainRows(page).filter({ hasText: 'Detalle del gasto Otros' }),
+  ).toHaveCount(2)
 
   // Tampoco un gasto nuevo puede asignarse a un flete terminado.
   const createDialog = await openCreateExpense(page)

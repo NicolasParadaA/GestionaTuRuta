@@ -6,3 +6,8 @@ export * from './recordRows'
 export * from './seeds'
 export * from './storageSeeds'
 export * from './tripEditor'
+export {
+  normalizeSeedFuelLoads,
+  seedFuelDate,
+  seedFuelGuideFor,
+} from '../apiTrips'

@@ -28,6 +28,9 @@ const legacyTripId = 'flete-local'
 /** Cómo se nombra ese flete en el selector del gasto: por su fecha, no por su identidad. */
 const tripOption = 'Flete del 14 de junio de 2026'
 
+/** Descripción con la que el helper completa un gasto «Otros» cuando no se indica otra. */
+const otherDescription = 'Detalle del gasto Otros'
+
 /** El gasto que se repite: un peaje, con su monto en pesos. */
 const expense = { date: '2026-06-14', category: 'Otros', amount: '4000' } as const
 
@@ -63,7 +66,7 @@ test('anotar un gasto en un flete y verlo al reabrir Mis gastos', async ({ page,
   await createExpense(page, { ...expense, tripOption })
 
   // El selector ya no ofrece «Sin flete»: el gasto pertenece a un flete.
-  const dialog = await openEditExpense(page, expense.category)
+  const dialog = await openEditExpense(page, otherDescription)
   await expect(dialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([tripOption])
   await expect(dialog.getByLabel('Flete', { exact: true })).toHaveValue(tripId)
   await expect(dialog.getByLabel('Fecha del gasto', { exact: true })).toHaveValue(expense.date)
@@ -79,7 +82,7 @@ test('anotar un gasto en un flete y verlo al reabrir Mis gastos', async ({ page,
     'la pantalla ya no está vacía',
   ).toHaveCount(0)
   const row = mainRows(page).first()
-  await expect(row.getByText(expense.category, { exact: true })).toBeVisible()
+  await expect(row.getByText(otherDescription, { exact: true })).toBeVisible()
   await expect(row.getByText('14-06-2026 · Rancagua', { exact: true })).toBeVisible()
   await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
 })
@@ -105,7 +108,7 @@ test('crear un gasto con flete por defecto conserva los defaults y no guarda fil
   await expect(dialog.getByLabel('Flete', { exact: true })).toHaveValue('flete-a')
   await expect(
     dialog.getByLabel('Categoría del gasto', { exact: true }).locator('option'),
-  ).toHaveText(['Peajes', 'Repuestos', 'Alimentación', 'Otros'])
+  ).toHaveText(['Peajes', 'Repuestos', 'Alimentación', 'Pasajes', 'Otros'])
   await expect(dialog.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
   await expect(dialog.getByLabel('Por revisar', { exact: true })).not.toBeChecked()
 
@@ -140,7 +143,7 @@ test('crear un gasto con flete por defecto conserva los defaults y no guarda fil
   const rows = mainRows(page)
   await expect(rows).toHaveCount(1)
   const row = rows.first()
-  await expect(row.getByText('Otros', { exact: true })).toBeVisible()
+  await expect(row.getByText(otherDescription, { exact: true })).toBeVisible()
   await expect(row.getByText('14-12', { exact: true })).toBeVisible()
   await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
   await expect(row.locator('i.pi-receipt')).toBeVisible()
@@ -148,12 +151,15 @@ test('crear un gasto con flete por defecto conserva los defaults y no guarda fil
   // Al reabrir persiste con categoría `other`, sin revisión y con el flete elegido.
   await page.reload()
   await expect(mainRows(page)).toHaveCount(1)
-  const edit = await openEditExpense(page, 'Otros')
+  const edit = await openEditExpense(page, otherDescription)
   await expect(edit.getByLabel('Flete', { exact: true })).toHaveValue('flete-a')
   await expect(edit.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
   await expect(edit.getByLabel('Por revisar', { exact: true })).not.toBeChecked()
   await expect(edit.getByLabel('Fecha del gasto', { exact: true })).toHaveValue('2026-12-14')
   await expect(edit.getByLabel('Monto del gasto (CLP)', { exact: true })).toHaveValue('4.000')
+  await expect(edit.getByLabel('Descripción del gasto Otros', { exact: true })).toHaveValue(
+    otherDescription,
+  )
 })
 
 test('asignarle un flete y verlo también en el editor de ese flete', async ({ page, request }) => {
@@ -166,6 +172,9 @@ test('asignarle un flete y verlo también en el editor de ese flete', async ({ p
   await dialog.getByLabel('Fecha del gasto', { exact: true }).fill(expense.date)
   await dialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: expense.category })
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(expense.amount)
+  await dialog
+    .getByLabel('Descripción del gasto Otros', { exact: true })
+    .fill(otherDescription)
 
   // El selector solo nombra el flete sembrado por su fecha y lo deja elegido por defecto.
   await expect(dialog.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([tripOption])
@@ -176,11 +185,11 @@ test('asignarle un flete y verlo también en el editor de ese flete', async ({ p
   // Sigue en la lista, ahora con la ruta de su flete.
   await expect(mainRows(page)).toHaveCount(1)
   const row = mainRows(page).first()
-  await expect(row.getByText(expense.category, { exact: true })).toBeVisible()
+  await expect(row.getByText(otherDescription, { exact: true })).toBeVisible()
   await expect(row.getByText('14-06-2026 · Rancagua', { exact: true })).toBeVisible()
   await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
 
-  const edit = await openEditExpense(page, expense.category)
+  const edit = await openEditExpense(page, otherDescription)
   await expect(
     edit.getByLabel('Flete', { exact: true }).locator('option:checked'),
     'el gasto quedó asignado al flete',
@@ -196,6 +205,9 @@ test('asignarle un flete y verlo también en el editor de ese flete', async ({ p
   const group = expenseGroup(page, 1)
   await expect(group.getByText('Gasto 1 · 14-06-2026', { exact: true })).toBeVisible()
   await expect(group.getByLabel('Categoría del gasto', { exact: true })).toHaveValue('other')
+  await expect(group.getByLabel('Descripción del gasto Otros', { exact: true })).toHaveValue(
+    otherDescription,
+  )
   await expect(group.getByLabel('Monto del gasto', { exact: true })).toHaveValue('4.000')
 })
 
@@ -224,7 +236,7 @@ test('reasignar un gasto a otro flete lo mueve del editor anterior al nuevo', as
     amount: expense.amount,
     tripOption,
   })
-  const edit = await openEditExpense(page, expense.category)
+  const edit = await openEditExpense(page, otherDescription)
   await expect(edit.getByLabel('Flete', { exact: true }).locator('option')).toHaveText([
     tripOption,
     otherTripOption,
@@ -236,7 +248,7 @@ test('reasignar un gasto a otro flete lo mueve del editor anterior al nuevo', as
   await page.reload()
   await expect(mainRows(page), 'el gasto no se borró').toHaveCount(1)
   const row = mainRows(page).first()
-  await expect(row.getByText(expense.category, { exact: true })).toBeVisible()
+  await expect(row.getByText(otherDescription, { exact: true })).toBeVisible()
   await expect(row.getByText('15-06-2026 · Talca', { exact: true })).toBeVisible()
   await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
 
@@ -350,7 +362,7 @@ test('eliminar un gasto pregunta antes y solo confirma lo que corresponde', asyn
   await expect(confirmation).toBeHidden()
   await expect(mainRows(page), 'el gasto confirmado sale de la lista').toHaveCount(1)
   await expect(
-    mainRows(page).first().getByText(expense.category, { exact: true }),
+    mainRows(page).first().getByText(otherDescription, { exact: true }),
     'el otro gasto sigue en la lista',
   ).toBeVisible()
 
@@ -358,7 +370,7 @@ test('eliminar un gasto pregunta antes y solo confirma lo que corresponde', asyn
   await page.reload()
   await expect(mainRows(page), 'el gasto borrado no vuelve al reabrir').toHaveCount(1)
   const row = mainRows(page).first()
-  await expect(row.getByText(expense.category, { exact: true })).toBeVisible()
+  await expect(row.getByText(otherDescription, { exact: true })).toBeVisible()
   await expect(row.getByText('14-06-2026', { exact: true })).toBeVisible()
   await expect(row.getByText('$4.000', { exact: true })).toBeVisible()
 })
@@ -370,7 +382,7 @@ test('borrar un gasto recién guardado en la misma sesión lo borra de verdad', 
   await page.goto('/gastos')
   await createExpense(page, expense)
 
-  const edit = await openEditExpense(page, expense.category)
+  const edit = await openEditExpense(page, otherDescription)
   await edit.getByRole('button', { name: 'Eliminar gasto' }).click()
   await expect(edit).toBeHidden()
   const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Otros»?' })

@@ -5,6 +5,7 @@ export type ExpenseDialogFields = {
   date?: string
   category: string
   amount: string
+  description?: string
   tripOption?: string
   needsReview?: boolean
 }
@@ -40,6 +41,11 @@ export async function createExpense(page: Page, fields: ExpenseDialogFields): Pr
     .getByLabel('Categoría del gasto', { exact: true })
     .selectOption({ label: fields.category })
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill(fields.amount)
+  if (fields.category === 'Otros') {
+    await dialog
+      .getByLabel('Descripción del gasto Otros', { exact: true })
+      .fill(fields.description ?? 'Detalle del gasto Otros')
+  }
   if (fields.tripOption !== undefined) {
     await dialog.getByLabel('Flete', { exact: true }).selectOption({ label: fields.tripOption })
   }

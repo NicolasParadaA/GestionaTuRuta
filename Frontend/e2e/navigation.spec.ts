@@ -14,7 +14,7 @@ test('la barra de navegación conserva sus destinos, incluye Ver mis fletes y ya
 
   const nav = page.getByRole('navigation', { name: 'Navegación principal' })
   await expect(nav).toBeVisible()
-  await expect(nav.getByRole('link')).toHaveCount(4)
+  await expect(nav.getByRole('link')).toHaveCount(5)
   await expect(nav.getByRole('link', { name: 'Nuevo flete', exact: true })).toHaveCount(0)
   await expect(nav.getByRole('link', { name: 'Ver mis fletes', exact: true })).toBeVisible()
 
@@ -22,6 +22,7 @@ test('la barra de navegación conserva sus destinos, incluye Ver mis fletes y ya
     ['Menú inicio', 'pi-home'],
     ['Ver mis fletes', 'pi-truck'],
     ['Ver mis gastos', 'pi-receipt'],
+    ['Créditos', 'pi-credit-card'],
     ['Utilidad', 'pi-chart-line'],
   ] as const) {
     const link = nav.getByRole('link', { name, exact: true })
@@ -51,6 +52,13 @@ test('la barra de navegación conserva sus destinos, incluye Ver mis fletes y ya
   await nav.getByRole('link', { name: 'Ver mis gastos' }).click()
   await expect(page).toHaveURL('/gastos')
   await expect(nav.getByRole('link', { name: 'Ver mis gastos' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+
+  await nav.getByRole('link', { name: 'Créditos' }).click()
+  await expect(page).toHaveURL('/creditos')
+  await expect(nav.getByRole('link', { name: 'Créditos' })).toHaveAttribute(
     'aria-current',
     'page',
   )

@@ -118,7 +118,7 @@ test('si falla la carga del flete muestra un error de carga con reintento en vez
   await expect(page.getByRole('heading', { name: 'No encontramos ese flete' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Editar flete' })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Reintentar', exact: true }).click()
+  await page.getByRole('alert').getByRole('button', { name: 'Reintentar', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
   await expect(page.getByLabel('Origen', { exact: true })).toHaveValue('Maipú')
 })
@@ -158,7 +158,7 @@ test('si falla la carga de gastos del editor muestra el error de carga y permite
   ).toBeVisible()
   await expect(page.getByRole('heading', { name: 'No encontramos ese flete' })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Reintentar', exact: true }).click()
+  await page.getByRole('alert').getByRole('button', { name: 'Reintentar', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar flete')
   await expect(page.getByLabel('Destino', { exact: true })).toHaveValue('Rancagua')
 })

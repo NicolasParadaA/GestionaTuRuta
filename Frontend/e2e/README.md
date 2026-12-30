@@ -60,16 +60,20 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **267 tests across 68 spec files**. Pure domain rules live separately
+The E2E suite currently has **285 tests across 72 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
   `GET /trips`; `fixtures.ts` resets the worker E2E API per test (`POST /__e2e/reset`), logs in
   through real `POST /auth/login` and seeds API requests with the worker schema header.
   `apiTrips.ts` seeds trips with their fuel loads and advances through the API, and
-  `apiExpenses.ts` seeds expenses through `PUT /expenses`. The shared `seedApiTripsWithExpenses`
-  helper seeds trips first and, only when the expenses argument is supplied, expenses before
-  installing the fixed clock; `trashTripViaApi` soft-deletes a seeded trip for trash specs.
+  `apiExpenses.ts` seeds expenses through `PUT /expenses`. `normalizeSeedFuelLoads` fills valid
+  defaults (`paymentMethod: 'cash'`, `fuelDate`, unique `fuelGuide`, `creditPaid: false`,
+  `creditPaidAt: null`) only when fields are absent, preserving explicit `null`/`''` for error
+  cases; `seedExpense` defaults an `other` expense without `concept` to a valid description. The
+  shared `seedApiTripsWithExpenses` helper seeds trips first and, only when the expenses argument
+  is supplied, expenses before installing the fixed clock; `trashTripViaApi` soft-deletes a seeded
+  trip for trash specs.
 - **Login and session (`auth/`)**: `auth.spec.ts` covers the unauthenticated redirect with return
   path, wrong credentials, pending spinner, successful login and reload persistence, the Home
   greeting using the `/auth/me` `name`, logout only on Inicio with confirmation/cancel and
@@ -103,15 +107,17 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   offline/network timeout copy with recovery, and a rejected lazy route chunk showing the
   «No pudimos cargar la pantalla» error with retry/reload recovery.
 - **Trash and 30-day retention (`trash.spec.ts`)**: cancel/confirm deleting a trip from «Mis fletes»,
-  immediate removal from «Mis fletes» and «Mis gastos», the «Papelera» screen with retained summary,
-  deletion time and 30-day retention notice, restore returning the trip and its expense, permanent
-  delete with confirmation, mobile/desktop access and 48 px touch targets.
+  immediate removal from «Mis fletes» and «Mis gastos», the «Papelera» screen with retained summary
+  excluding Shell/Copec credit loads, deletion time and 30-day retention notice, restore returning
+  the trip and its expense, permanent delete with confirmation, mobile/desktop access and 48 px
+  touch targets.
 - **Finished trips (`finished/`), delivery date and expense protection**: `delivery-date.spec.ts` covers the `Fecha de entrega` field, draft saves without it, persistence and invalid-date rejection, finish blocked/allowed in UI and API, and the red missing-field alert on cards and editor; `freight-profit.spec.ts` covers `Valor del flete` with its prompt, draft save empty/zero, the `Falta especificar` alert, finish blocked/allowed with a saved value, the CLP profit breakdown on cards/editor and the Home current-month profit chart by delivery date excluding missing values; `finished/list.spec.ts` covers the red «Sin terminar» / green «Terminado» indicators, date ordering per screen, separation of pending and finished trips, and «Seguir editando» on unfinished trips but not finished ones; `finished/screens.spec.ts` covers pending-only `/fletes`, the absent `Completados` chip, exact `Ver fletes terminados` navigation, finished-only `/fletes/terminados`, read-only finished editor/reopen/delete, scoped Home/list counts, empty states, and back fallbacks for the finished screen and editor; `finished/reopen-journey.spec.ts` covers the isolated reopen lifecycle (cancel/error/retry, red editable state, editing and saving fields/expenses across reload, finishing with unsaved changes, failed finish preserving edits, edge statuses with arrival or missing fields, legacy open arrival not `Completado`, API `finished`/409 lock, and trash/restore returning only to finished); `finished/editor.spec.ts` covers finish/reopen confirmations, read-only finished editing, cache refresh and API 409 lock; `expenses/protection.spec.ts` covers blocked editing/deleting of expenses assigned to finished trips while general and unfinished-trip expenses stay editable.
 - **Shell, navigation and original trip flows**: `navigation.spec.ts` and `desktop-layout.spec.ts`
-  cover the desktop top bar with «Ver mis fletes» and without «Nuevo flete» (Home action cards remain the
-  entry points), desktop PrimeIcons next to each navigation label with accessible names unchanged,
-  skip link, mobile/desktop headers, the step-slider editor columns and 48 px
-  mobile actions; `back-navigation.spec.ts` covers the PrimeReact «Volver atrás» button and the
+  cover the five-destination desktop top bar (`Menú inicio`, `Ver mis fletes`, `Ver mis gastos`,
+  `Créditos`, `Utilidad`, plus admin-only `Usuarios`) and mobile «Créditos» access without
+  «Nuevo flete» (Home action cards remain the entry points), desktop PrimeIcons next to each
+  navigation label with accessible names unchanged, skip link, mobile/desktop headers, the
+  step-slider editor columns and 48 px mobile actions; `back-navigation.spec.ts` covers the PrimeReact «Volver atrás» button and the
   editor's return path on mobile and desktop;
   `new-trip.spec.ts` covers Inicio → Nuevo flete and the nine fields; `trip-persist.spec.ts`
   covers the critical create → reload flow; `trip-open.spec.ts`, `trip-edit.spec.ts`,
@@ -139,27 +145,58 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   native button/Accordion Enter/Space with visible focus and 48 px target, independent links and
   delete without double toggles, and no bulk control in empty, filtered-empty, loading or error
   states).
-- **Fuel, advances and trip expenses**: `fuel/` splits CRUD, payment method draft/terminate
-  rules with historical missing-data warnings, efficiency UI, liters precision and validation
-  and seeds fuel loads through the API; `advances/` splits CRUD and validation/edge cases and
-  seeds advances through the API; `trip-expenses/` splits CRUD and validation, seeds the trip
-  through the API and verifies expenses persisted by `PUT /trips/:id/expenses`.
-- **Expenses (`expenses/`)**: `summary.spec.ts` (monthly summary, calendar boundaries and
-  aggregate liters as es-CL integer thousands rounded once), `filters.spec.ts` (S10: filters open
-  on the current calendar month and document it in page copy; combinable inclusive date range,
-  category and payment method, filtered totals/liters, «Limpiar filtros», no-results
-  state, delivery-date basis, trashed/finished and per-user ownership),
-  `monthly-balance.spec.ts` (S11: current-month balance in Home, detailed balance with positive
-  carryover and negative carryover in red with `-$...` formatting, active Desde/Hasta range
-  recalculation and exclusion of `Sin fecha` movements), `movements.spec.ts` (combinable filter controls, ordering, metadata, keyboard), `movements-pagination.spec.ts` (S22/S25: 6 rows per page on desktop filling the available column height without extra scroll and 4 on mobile, with PrimeReact Paginator, filtered totals and summary stable across pages, filter reset, deletion clamp, scroll to top, mobile 390/320 and 48 px targets), `crud.spec.ts`
-  (create/edit/delete and reassigning trips), `general.spec.ts` (S8: no general expenses or
+- **Fuel, advances and trip expenses**: `fuel/` covers CRUD, the four payment-method options
+  (`Falta especificar`, `Efectivo`, `Shell (crédito)`, `Copec (crédito)`) and draft/terminate
+  blocking rules including legacy null-method loads served through read interception
+  (`payment-method.spec.ts`), required real non-future load date and unique 1–40-character guide
+  in UI/API (`guide-date.spec.ts`), efficiency UI, liters precision and validation, seeding fuel
+  loads through the API; `advances/` splits CRUD and validation/edge cases and seeds advances
+  through the API; `trip-expenses/` splits CRUD and validation, seeds the trip through the API
+  and verifies expenses persisted by `PUT /trips/:id/expenses`.
+- **Expenses (`expenses/`)**: `summary.spec.ts` (monthly summary excluding Shell/Copec credit
+  loads, calendar boundaries and aggregate liters as es-CL integer thousands rounded once),
+  `filters.spec.ts` (S10: filters open on the current calendar month and document it in page
+  copy; combinable inclusive date range, category and payment method with only `Todos los
+  métodos`, `Efectivo` and `Falta especificar`, credit loads excluded from rows/totals,
+  «Limpiar filtros», no-results state, delivery-date basis, trashed/finished and per-user
+  ownership), `monthly-balance.spec.ts` (S11: current-month balance in Home, detailed balance
+  with positive carryover and negative carryover in red with `-$...` formatting, active
+  Desde/Hasta range recalculation, exclusion of `Sin fecha` movements and credit loads),
+  `movements.spec.ts` (combinable filter controls, ordering, metadata, keyboard, `Efectivo`
+  method, credit exclusion), `movements-pagination.spec.ts` (S22/S25: 6 rows per page on desktop
+  filling the available column height without extra scroll and 4 on mobile, with PrimeReact
+  Paginator, filtered totals and summary stable across pages, filter reset, deletion clamp,
+  scroll to top, mobile 390/320 and 48 px targets), `crud.spec.ts` (create/edit/delete,
+  reassigning trips, `Pasajes` category), `general.spec.ts` (S8: no general expenses or
   Combustible category for new data; API rejects them), `validation.spec.ts` (completeness,
-  limits, effective dates) and `layout.spec.ts` (mobile/desktop headers, filters and 48 px).
+  limits, effective dates), `pasajes-otros-description.spec.ts` (`Pasajes` saves/searches as
+  `fares`; `Otros` requires a trimmed 1–120-character description with exact error, legacy blank
+  `Sin descripción`, API 400 on blank `other` `concept`, and editor/trip-save validation) and
+  `layout.spec.ts` (mobile/desktop headers, filters and 48 px).
+- **Créditos (`credits/credits.spec.ts`)**: mobile Home link to `/creditos`; total general and
+  Pendiente/Pagado summary with four active credit articles ordered by fuel date descending;
+  finished trips included and cash/trashed loads excluded; article fields, edit link and payment
+  action; status filters, guide/trip search, empty state and 4-per-page pagination; paid/pending
+  confirmation dialogs with reversible ISO `creditPaidAt`, API persistence and finished-trip
+  payment; legacy credit without date/guide shown as `Falta completar` and regularized from the
+  trip editor.
+- **Offline and sync (`offline/offline.spec.ts`)**: distinct offline amber vs server red banners
+  and retry/clear behavior; credit change queued offline with `Pendiente de sincronizar` badge,
+  pending banner and server still unpaid until reconnect; conflict queue pause dialog with local
+  vs server destination/credit differences and `Reintentar`/`Descartar local`/`Recargar servidor`
+  outcomes; cold start offline with cached session rendering local data without `/trips`
+  requests; blocked logout with pending changes and sync-to-close; 401 during sync redirecting to
+  `/login` with expired-session notice while preserving the queued credit and completing it after
+  re-login. The production-only service worker is not registered in dev/E2E; specs simulate
+  offline/network failures with Playwright context `setOffline`, route aborts and status
+  interceptions.
 - **Home, form and records**: `home/summary.spec.ts` (counters, latest draft),
   `home/layout.spec.ts` (dynamic session greeting, no truck/plate placeholders, mobile/desktop
   layout and current-month balance) and `expense-chart.spec.ts` (S12: Home current-month expense
-  chart with fuel by method including `Falta especificar`, `Peajes`, `Otros` and month total;
-  previous-month and undated exclusions, explicit empty state, and mobile/desktop visibility);
+  chart with fuel by method including `Falta especificar`, `Peajes`, `Otros` and month total,
+  excluding Shell/Copec credit loads and their buckets; legacy missing-method load served through
+  read interception; previous-month and undated exclusions, explicit empty state, and
+  mobile/desktop visibility);
   `utility-chart.spec.ts` (monthly summary prominence, freight-value pie partition, hover,
   keyboard legend and mobile tap, selected-month refresh, empty and signed-loss states),
   `utility-chart-labels.spec.ts` (S16: permanent percentage labels inside their matching slice
@@ -188,6 +225,12 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
 Product criteria and decisions live in the root `plan.md`, `backlog.md` and
 `odd/tasks/penpot-parity.md`.
 
+**Manual production check:** because `/sw.js` registers only in a production build, the E2E suite
+cannot exercise the real service worker cache. To validate shell/asset caching and cold-start
+navigation offline, run `npm run build` and preview/serve `Frontend/dist` over localhost, load the
+app online once, switch the browser offline and reload; API/auth requests must remain
+network-only while the shell still loads.
+
 ## Pure domain and backend tests
 
 Frontend domain rules are tested without a browser using the built-in Node test runner through
@@ -200,7 +243,8 @@ npm run test:unit
 
 These tests live in `Frontend/tests/unit/` and cover derived trip status, balance, fuel efficiency,
 monthly summary, monthly expense chart, ordering/effective dates, expense categories, unified
-movements, expense filters and filtered summary, and number/date helpers. Backend schema and API rules run against temporary PostgreSQL schemas:
+movements, expense filters and filtered summary, credits, fuel date/guide/credit rules, offline
+connection/outbox/sync/conflict logic and number/date helpers. Backend schema and API rules run against temporary PostgreSQL schemas:
 
 ```bash
 cd Backend
@@ -225,7 +269,11 @@ npm test
 - **Seed with the API and builders first.** Use `seedTripsViaApi`, `seedExpensesViaApi`,
   `seedApiTripsWithExpenses`, `seedTrip`, `seedExpense` and `installClock` from `support/`.
   Expenses are persisted through `PUT /expenses` or `PUT /trips/:id/expenses`, never seeded as the
-  source of truth in `localStorage`. Keep genuinely test-specific data local.
+  source of truth in `localStorage`. Fuel seeds are normalized with valid date/guide/method/credit
+  defaults unless a test deliberately supplies an invalid value; legacy UI states that the API
+  rejects (null method, overlong guide, missing date/guide, blank `other` concept) are served
+  through controlled `GET` interception instead of posting invalid contentful data. Keep
+  genuinely test-specific data local.
 - **Old browser data is deleted on startup.** `storage-cleanup.spec.ts` is the only test that
   seeds the four old `localStorage` keys; it seeds them directly before load, verifies they are
   `null` afterward, that an unrelated key survives, and that the API-backed UI still works. No

@@ -240,10 +240,15 @@ test('crear, editar y eliminar un gasto actualiza la caché de Mis gastos e Inic
   await expect(page).toHaveURL('/gastos')
   dialog = await openEditExpense(page, 'Peajes')
   await dialog.getByLabel('Categoría del gasto', { exact: true }).selectOption({ label: 'Otros' })
+  await dialog
+    .getByLabel('Descripción del gasto Otros', { exact: true })
+    .fill('Detalle del gasto Otros')
   await dialog.getByLabel('Monto del gasto (CLP)', { exact: true }).fill('5000')
   await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(dialog).toBeHidden()
-  await expect(mainRows(page).filter({ hasText: 'Otros' })).toHaveCount(1)
+  await expect(
+    mainRows(page).filter({ hasText: 'Detalle del gasto Otros' }),
+  ).toHaveCount(1)
 
   await nav(page).getByRole('link', { name: 'Menú inicio' }).click()
   await expect(page).toHaveURL('/')
@@ -253,7 +258,7 @@ test('crear, editar y eliminar un gasto actualiza la caché de Mis gastos e Inic
 
   await nav(page).getByRole('link', { name: 'Ver mis gastos' }).click()
   await expect(page).toHaveURL('/gastos')
-  dialog = await openEditExpense(page, 'Otros')
+  dialog = await openEditExpense(page, 'Detalle del gasto Otros')
   await dialog.getByRole('button', { name: 'Eliminar gasto' }).click()
   const confirmation = page.getByRole('dialog', { name: '¿Eliminar gasto «Otros»?' })
   await confirmation.getByRole('button', { name: 'Sí, eliminar gasto' }).click()

@@ -80,6 +80,7 @@ test('los límites y validaciones conservan el texto tecleado y no crean montos 
     'Peajes',
     'Repuestos',
     'Alimentación',
+    'Pasajes',
     'Otros',
   ])
   await category.selectOption({ label: 'Alimentación' })

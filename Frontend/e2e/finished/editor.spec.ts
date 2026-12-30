@@ -208,7 +208,7 @@ test('si terminar falla, el editor conserva lo escrito y el estado sin terminar'
     if (route.request().method() === 'PUT' && failFinish) {
       failFinish = false
       await route.fulfill({
-        status: 500,
+        status: 400,
         contentType: 'application/json',
         body: JSON.stringify({ error: { message: 'fallo simulado' } }),
       })
@@ -261,7 +261,7 @@ test('si reabrir falla, el flete sigue terminado y bloqueado sin perder sus dato
     if (route.request().method() === 'PUT' && failReopen) {
       failReopen = false
       await route.fulfill({
-        status: 500,
+        status: 400,
         contentType: 'application/json',
         body: JSON.stringify({ error: { message: 'fallo simulado' } }),
       })

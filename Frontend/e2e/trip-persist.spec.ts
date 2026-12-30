@@ -62,7 +62,7 @@ test('si el alta funciona pero fallan sus gastos, el reintento actualiza con un 
     if (route.request().method() === 'PUT' && failExpenses) {
       failExpenses = false
       await route.fulfill({
-        status: 500,
+        status: 400,
         contentType: 'application/json',
         body: JSON.stringify({ error: { message: 'fallo simulado' } }),
       })
