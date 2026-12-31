@@ -381,3 +381,48 @@ test('ambas pantallas muestran un Divider de PrimeReact como separador visible',
   expect(finishedBox.width).toBeGreaterThan(0)
   expect(finishedBox.height).toBeGreaterThan(0)
 })
+
+test('al abrir un flete desde la página 3 y volver con la flecha atrás, el paginador conserva la página 3', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seedApiTripsWithExpenses(
+    page,
+    request,
+    Array.from({ length: 9 }, (_, index) =>
+      seedTrip({
+        id: `pagina-${index + 1}`,
+        date: `2026-12-0${9 - index}`,
+        origin: `Pagina${index + 1}`,
+        destination: 'Norte',
+        product: 'Asfalto',
+      }),
+    ),
+  )
+  await page.goto('/fletes')
+
+  const section = unfinishedSection(page)
+  const pager = section.getByRole('group', { name: 'Paginación de Sin terminar' })
+  await pager.getByRole('button', { name: 'Página 3', exact: true }).click()
+  await expect(pager.getByRole('button', { name: 'Página 3', exact: true })).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+  await expect(routeLinks(section.locator('article'))).toHaveText(['Pagina9 → Norte'])
+
+  await section.getByRole('link', { name: 'Abrir flete Pagina9 → Norte', exact: true }).click()
+  await expect(page).toHaveURL('/fletes/pagina-9/editar')
+  await page.getByRole('main').getByRole('button', { name: 'Volver atrás' }).click()
+
+  await expect(page).toHaveURL('/fletes')
+  const returnedSection = unfinishedSection(page)
+  const returnedPager = returnedSection.getByRole('group', {
+    name: 'Paginación de Sin terminar',
+  })
+  await expect(returnedPager.getByRole('button', { name: 'Página 3', exact: true })).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+  await expect(routeLinks(returnedSection.locator('article'))).toHaveText(['Pagina9 → Norte'])
+})

@@ -47,6 +47,30 @@ import { countLabelOf } from './display'
 
 type TripListScope = 'unfinished' | 'finished'
 
+/** Clave de sesión de la última página visitada en cada pantalla de fletes. */
+const pageStorageKeyOf = (scope: TripListScope): string =>
+  `gestiona-tu-ruta:fletes:pagina:${scope}`
+
+/** Lee la página recordada de la pantalla; sin almacenamiento disponible empieza en la primera. */
+const rememberedPageOf = (scope: TripListScope): number => {
+  try {
+    const raw = window.sessionStorage.getItem(pageStorageKeyOf(scope))
+    if (raw === null) return 0
+    const page = Number(raw)
+    return Number.isInteger(page) && page >= 0 ? page : 0
+  } catch {
+    return 0
+  }
+}
+
+const rememberPageOf = (scope: TripListScope, page: number): void => {
+  try {
+    window.sessionStorage.setItem(pageStorageKeyOf(scope), String(page))
+  } catch {
+    // Si el navegador bloquea el almacenamiento, la lista sigue funcionando sin recordar la página.
+  }
+}
+
 /** Subtítulo dinámico de escritorio con el período local en es-CL y los fletes de ese mes. */
 const desktopSubtitleOf = (count: number): string =>
   `${countLabelOf(count, 'flete registrado', 'fletes registrados')} en ${formatMonthYearLower()}.`
@@ -71,11 +95,12 @@ export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope
   // tarjeta mantiene su estado aunque cambie el filtro o la página.
   const [expandedTripIds, setExpandedTripIds] = useState<ReadonlySet<string>>(() => new Set())
   // Cada pantalla tiene una sola sección y una sola página; cambiar el filtro la reinicia.
+  // La última página visitada se recuerda por ámbito para sobrevivir la ida al editor y la vuelta.
   const filterKey: TripFilter = scope === 'finished' ? 'all' : filter
-  const [pageState, setPageState] = useState<{ filter: TripFilter; page: number }>({
+  const [pageState, setPageState] = useState<{ filter: TripFilter; page: number }>(() => ({
     filter: filterKey,
-    page: 0,
-  })
+    page: rememberedPageOf(scope),
+  }))
   const { trashTrip } = useTrashCommands()
   const [deletingTripId, setDeletingTripId] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -112,8 +137,13 @@ export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope
     { dated: activeSection.dated, undated: activeSection.undated },
     tripListPageClamped(requestedPage, sectionTotal),
   )
-  if (pageState.filter !== filterKey || pageState.page !== page.page) {
+  const pageResolved = !loading && !loadError.failed
+  if (
+    pageResolved &&
+    (pageState.filter !== filterKey || pageState.page !== page.page)
+  ) {
     setPageState({ filter: filterKey, page: page.page })
+    rememberPageOf(scope, page.page)
   }
   const visibleTripIds = page.items.map((trip) => trip.id)
   const currentMonthCount = useMemo(
@@ -360,7 +390,10 @@ export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope
                   sectionKey={activeSection.key}
                   title={activeSection.title}
                   page={page}
-                  onPageChange={(nextPage) => setPageState({ filter: filterKey, page: nextPage })}
+                  onPageChange={(nextPage) => {
+                    setPageState({ filter: filterKey, page: nextPage })
+                    rememberPageOf(scope, nextPage)
+                  }}
                   renderRow={renderRow}
                 />
               )}

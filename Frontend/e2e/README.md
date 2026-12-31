@@ -60,7 +60,7 @@ Chromium is the only browser configured. Install the binary once with
 
 ## Suites
 
-The E2E suite currently has **295 tests across 74 spec files**. Pure domain rules live separately
+The E2E suite currently has **296 tests across 74 spec files**. Pure domain rules live separately
 in fast unit tests (see below), and backend validation/API rules live in `Backend/tests`.
 
 - **API harness and Historia 1 backend**: `api-harness.spec.ts` checks the isolated empty
@@ -138,7 +138,8 @@ in fast unit tests (see below), and backend validation/API rules live in `Backen
   desktop subtitle), `layout.spec.ts` (desktop header with Papelera and no Nuevo flete CTA, and
   48 px mobile header/Papelera without local fletes tabs), `pagination-accordion.spec.ts` (S3:
   on each separate screen at most 4 `article` cards per page with its own PrimeReact Paginator,
-  pagination returning to the top of the screen, filter reset/count clamp, default-collapsed
+  pagination returning to the top of the screen, remembered page per screen after opening a trip
+  and returning with «Volver atrás», filter reset/count clamp, default-collapsed
   controlled Accordion with explicit open to inspect details, 48 px targets, and PrimeReact Divider
   visible in each screen's section), and
   `collapse-controls.spec.ts` (S11/S12: all cards start collapsed with no persisted state, card
