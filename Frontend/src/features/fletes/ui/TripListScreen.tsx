@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { LoadErrorState } from '../../../shared/ui/LoadErrorState'
 import { LoadingState } from '../../../shared/ui/LoadingSpinner'
@@ -143,8 +143,11 @@ export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope
     (pageState.filter !== filterKey || pageState.page !== page.page)
   ) {
     setPageState({ filter: filterKey, page: page.page })
-    rememberPageOf(scope, page.page)
   }
+  useEffect(() => {
+    if (!pageResolved) return
+    rememberPageOf(scope, page.page)
+  }, [pageResolved, scope, page.page])
   const visibleTripIds = page.items.map((trip) => trip.id)
   const currentMonthCount = useMemo(
     () => tripsInCurrentMonthOf(scopedTrips),
@@ -392,7 +395,6 @@ export function TripListScreen({ scope = 'unfinished' }: { scope?: TripListScope
                   page={page}
                   onPageChange={(nextPage) => {
                     setPageState({ filter: filterKey, page: nextPage })
-                    rememberPageOf(scope, nextPage)
                   }}
                   renderRow={renderRow}
                 />
