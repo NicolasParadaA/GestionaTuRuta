@@ -3,318 +3,543 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sistema de diseño · Material Design 3 · Mi cuaderno de ruta</title>
+<title>Sistema de diseño · GestionaTuRuta</title>
 <style>
-  :root {
-    color-scheme: light;
-    --md-primary: #326859; --md-on-primary: #ffffff;
-    --md-primary-container: #b5eedb; --md-on-primary-container: #002019;
-    --md-secondary: #4b635b; --md-on-secondary: #ffffff;
-    --md-secondary-container: #cde9de; --md-on-secondary-container: #072019;
-    --md-tertiary: #416277; --md-on-tertiary: #ffffff;
-    --md-tertiary-container: #c5e7ff; --md-on-tertiary-container: #001e2d;
-    --md-error: #ba1a1a; --md-on-error: #ffffff;
-    --md-error-container: #ffdad6; --md-on-error-container: #410002;
-    --md-warning: #825500; --md-on-warning: #ffffff;
-    --md-warning-container: #ffddb2; --md-on-warning-container: #291800;
-
-    --md-surface: #fbfdfa; --md-on-surface: #191c1b; --md-surface-dim: #d8dbd8;
-    --md-surface-container-lowest: #ffffff; --md-surface-container-low: #f2f4f1;
-    --md-surface-container: #eceeeb; --md-surface-container-high: #e6e9e6;
-    --md-surface-container-highest: #e1e3e0;
-    --md-on-surface-variant: #3f4945; --md-surface-variant: #dbe5df;
-    --md-outline: #6f7975; --md-outline-variant: #bfc9c4;
-    --md-inverse-surface: #2e312f; --md-inverse-on-surface: #eff1ee; --md-inverse-primary: #9ad2bf;
-    --md-scrim: #000000;
-
-    --md-font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --md-typescale-display-small: 36px/44px; --md-typescale-headline-large: 32px/40px;
-    --md-typescale-headline-medium: 28px/36px; --md-typescale-headline-small: 24px/32px;
-    --md-typescale-title-large: 22px/28px; --md-typescale-title-medium: 16px/24px;
-    --md-typescale-title-small: 14px/20px; --md-typescale-body-large: 16px/24px;
-    --md-typescale-body-medium: 14px/20px; --md-typescale-body-small: 12px/16px;
-    --md-typescale-label-large: 14px/20px; --md-typescale-label-medium: 12px/16px;
-    --md-typescale-label-small: 11px/16px;
-
-    --md-shape-none: 0; --md-shape-xs: 4px; --md-shape-sm: 8px; --md-shape-md: 12px;
-    --md-shape-lg: 16px; --md-shape-xl: 28px; --md-shape-full: 9999px;
-
-    --md-elevation-0: none;
-    --md-elevation-1: 0 1px 2px rgb(0 0 0/.30), 0 1px 3px 1px rgb(0 0 0/.15);
-    --md-elevation-2: 0 1px 2px rgb(0 0 0/.30), 0 2px 6px 2px rgb(0 0 0/.15);
-    --md-elevation-3: 0 1px 3px rgb(0 0 0/.30), 0 4px 8px 3px rgb(0 0 0/.15);
-    --md-elevation-4: 0 2px 3px rgb(0 0 0/.30), 0 6px 10px 4px rgb(0 0 0/.15);
-    --md-elevation-5: 0 4px 4px rgb(0 0 0/.30), 0 8px 12px 6px rgb(0 0 0/.15);
-
-    --md-space-1: 4px; --md-space-2: 8px; --md-space-3: 12px;
-    --md-space-4: 16px; --md-space-6: 24px; --md-space-8: 32px; --md-space-12: 48px;
-  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--md-surface-dim); color: var(--md-on-surface); font-family: var(--md-font-family); }
-  .sheet { width: 1440px; min-height: 900px; margin: 0 auto; padding: var(--md-space-12) 56px 72px; background: var(--md-surface); }
-  .masthead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--md-space-8); padding-bottom: var(--md-space-6); border-bottom: 1px solid var(--md-outline-variant); }
-  .masthead h1 { margin: 0; font-size: 32px; line-height: 40px; font-weight: 400; }
-  .masthead p { margin: 0; max-width: 60ch; color: var(--md-on-surface-variant); font-size: 14px; line-height: 20px; }
-  h2 { margin: var(--md-space-12) 0 var(--md-space-4); font-size: 22px; line-height: 28px; font-weight: 400; }
-  h3 { margin: var(--md-space-6) 0 var(--md-space-3); font-size: 14px; line-height: 20px; font-weight: 500; color: var(--md-on-surface-variant); text-transform: uppercase; letter-spacing: .08em; }
-  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-  .grid { display: grid; gap: var(--md-space-3); }
+  body {
+    margin: 0;
+    background: #E5E7EB;
+    color: #111827;
+    font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .sheet {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 40px 32px 64px;
+    background: #F9FAFB;
+    min-height: 100vh;
+  }
+  .masthead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #E5E7EB;
+  }
+  h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+  h2 { margin: 36px 0 12px; font-size: 20px; line-height: 1.3; font-weight: 700; }
+  h3 { margin: 20px 0 8px; font-size: 14px; line-height: 1.3; font-weight: 700; }
+  p { margin: 0; color: #4B5563; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: #374151;
+  }
+  .meta { font-size: 12px; color: #6B7280; text-align: right; }
+  .lead { max-width: 82ch; font-size: 14px; }
+  .note { margin-top: 8px; max-width: 90ch; font-size: 12px; color: #6B7280; }
+  .panel {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .panel-lg { border-radius: 12px; padding: 24px; }
+  .stack { display: grid; gap: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .grid { display: grid; gap: 12px; }
+  .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .swatch { border: 1px solid var(--md-outline-variant); border-radius: var(--md-shape-md); overflow: hidden; background: var(--md-surface-container-lowest); }
-  .chip-color { height: 56px; }
-  .swatch dl { margin: 0; padding: 10px 12px; }
-  .swatch dt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 16px; color: var(--md-on-surface); overflow-wrap: anywhere; }
-  .swatch dd { margin: 2px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 16px; color: var(--md-on-surface-variant); }
-  .type-row { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--md-space-6); align-items: baseline; padding: var(--md-space-3) 0; border-bottom: 1px solid var(--md-outline-variant); }
-  .type-row code { color: var(--md-on-surface-variant); }
-  .shape-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--md-space-3); }
-  .shape { display: grid; place-items: center; height: 96px; background: var(--md-primary-container); color: var(--md-on-primary-container); border: 1px solid var(--md-outline-variant); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-  .elev { display: grid; place-items: center; height: 96px; border-radius: var(--md-shape-md); background: var(--md-surface-container-lowest); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--md-on-surface-variant); }
-  .space-row { display: grid; gap: var(--md-space-2); }
-  .space-bar { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--md-space-3); align-items: center; }
-  .space-bar span:first-child { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--md-on-surface-variant); }
-  .space-bar span:last-child { display: block; height: 12px; background: var(--md-primary); border-radius: var(--md-shape-xs); }
-  .panel { border: 1px solid var(--md-outline-variant); border-radius: var(--md-shape-md); background: var(--md-surface-container-lowest); padding: var(--md-space-6); }
-  .bar { display: flex; flex-wrap: wrap; gap: var(--md-space-2); align-items: center; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--md-space-2); min-height: 40px; padding: 0 var(--md-space-6); border: 1px solid transparent; border-radius: var(--md-shape-full); font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; }
-  .btn-filled { background: var(--md-primary); color: var(--md-on-primary); }
-  .btn-tonal { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
-  .btn-outlined { background: transparent; border-color: var(--md-outline); color: var(--md-primary); }
-  .btn-text { background: transparent; color: var(--md-primary); padding-inline: var(--md-space-3); }
-  .btn-error { background: var(--md-error); color: var(--md-on-error); }
-  .fab { display: inline-flex; align-items: center; gap: var(--md-space-2); min-height: 56px; padding: 0 var(--md-space-6); border: 0; border-radius: var(--md-shape-lg); background: var(--md-primary); color: var(--md-on-primary); box-shadow: var(--md-elevation-3); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
-  .field { display: grid; gap: var(--md-space-1); min-width: 260px; }
-  .field-label { order: -1; color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; font-weight: 500; padding-left: var(--md-space-3); }
-  .field input { height: 56px; padding: 0 var(--md-space-4); border: 1px solid var(--md-outline); border-radius: var(--md-shape-xs); background: var(--md-surface-container-lowest); color: var(--md-on-surface); font-family: inherit; font-size: 16px; }
-  .field input:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 1px; border-color: var(--md-primary); }
-  .field.error input { border: 2px solid var(--md-error); }
-  .field .support { color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; padding-left: var(--md-space-4); }
-  .field.error .support { color: var(--md-error); }
-  .card-elevated { border-radius: var(--md-shape-md); background: var(--md-surface-container-lowest); box-shadow: var(--md-elevation-1); padding: var(--md-space-4); }
-  .card-filled { border-radius: var(--md-shape-md); background: var(--md-surface-container-highest); padding: var(--md-space-4); }
-  .card-outlined { border-radius: var(--md-shape-md); border: 1px solid var(--md-outline-variant); padding: var(--md-space-4); }
-  .badge { display: inline-block; border-radius: var(--md-shape-xs); padding: 2px var(--md-space-2); font-size: 12px; line-height: 16px; font-weight: 500; }
-  .badge-pending { background: var(--md-warning-container); color: var(--md-on-warning-container); }
-  .badge-done { background: var(--md-primary-container); color: var(--md-on-primary-container); }
-  .navbar { display: inline-grid; grid-template-columns: repeat(3, 112px); gap: var(--md-space-2); padding: var(--md-space-3) var(--md-space-4); border-radius: var(--md-shape-md); background: var(--md-surface-container-high); box-shadow: var(--md-elevation-3); }
-  .navbar a { display: grid; justify-items: center; gap: var(--md-space-1); padding: var(--md-space-2) 0; color: var(--md-on-surface-variant); text-decoration: none; font-size: 12px; line-height: 16px; font-weight: 500; }
-  .navbar .pill { display: grid; place-items: center; width: 64px; height: 32px; border-radius: var(--md-shape-full); }
-  .navbar a[aria-current="page"] { color: var(--md-on-surface); }
-  .navbar a[aria-current="page"] .pill { background: var(--md-primary-container); color: var(--md-on-primary-container); }
-  .rail { display: inline-grid; gap: var(--md-space-2); width: 96px; padding: var(--md-space-4) var(--md-space-2); border-radius: var(--md-shape-md); background: var(--md-surface-container); }
-  .rail a { display: grid; justify-items: center; gap: var(--md-space-1); padding: var(--md-space-2) 0; color: var(--md-on-surface-variant); text-decoration: none; font-size: 12px; line-height: 16px; font-weight: 500; text-align: center; }
-  .rail .pill { display: grid; place-items: center; width: 56px; height: 32px; border-radius: var(--md-shape-full); }
-  .rail a[aria-current="page"] { color: var(--md-on-surface); }
-  .rail a[aria-current="page"] .pill { background: var(--md-primary-container); color: var(--md-on-primary-container); }
-  .dialog { width: 360px; border-radius: var(--md-shape-xl); background: var(--md-surface-container-high); box-shadow: var(--md-elevation-5); padding: var(--md-space-6); }
-  .dialog h4 { margin: 0 0 var(--md-space-3); font-size: 22px; line-height: 28px; font-weight: 400; }
-  .dialog p { margin: 0; font-size: 14px; line-height: 20px; color: var(--md-on-surface-variant); }
-  .dialog .actions { display: flex; justify-content: flex-end; gap: var(--md-space-2); margin-top: var(--md-space-6); }
-  .snackbar { display: inline-flex; align-items: center; gap: var(--md-space-4); max-width: 480px; padding: var(--md-space-4); border-radius: var(--md-shape-xs); background: var(--md-inverse-surface); color: var(--md-inverse-on-surface); box-shadow: var(--md-elevation-3); font-size: 14px; line-height: 20px; }
-  .snackbar strong { color: var(--md-inverse-primary); font-weight: 500; }
-  .chip { display: inline-flex; align-items: center; gap: var(--md-space-2); min-height: 32px; padding: 0 var(--md-space-3); border: 1px solid var(--md-outline); border-radius: var(--md-shape-sm); background: transparent; color: var(--md-on-surface-variant); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
-  .chip[aria-pressed="true"] { background: var(--md-secondary-container); border-color: transparent; color: var(--md-on-secondary-container); }
-  .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--md-space-6); align-items: start; }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  @media (max-width: 900px) {
+    .cols-2, .cols-3, .cols-4, .cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sheet { padding: 24px 16px 48px; }
+  }
+
+  /* Color */
+  .swatch { overflow: hidden; border: 1px solid #E5E7EB; border-radius: 8px; background: #FFFFFF; }
+  .swatch .chip-color { height: 48px; border-bottom: 1px solid #E5E7EB; }
+  .swatch dl { margin: 0; padding: 8px 10px; }
+  .swatch dt { font-size: 12px; font-weight: 600; color: #111827; }
+  .swatch dd { margin: 2px 0 0; font-size: 11px; color: #6B7280; overflow-wrap: anywhere; }
+  .swatch .use { margin-top: 4px; font-size: 11px; color: #4B5563; }
+
+  /* Typography */
+  .type-row {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 16px;
+    align-items: baseline;
+    padding: 10px 0;
+    border-bottom: 1px solid #E5E7EB;
+  }
+  .type-row:last-child { border-bottom: 0; }
+  .type-row code { color: #6B7280; }
+  .t-title-desktop { font-size: 24px; line-height: 1.3; font-weight: 600; }
+  .t-title-mobile { font-size: 20px; line-height: 1.3; font-weight: 600; }
+  .t-card-title { font-size: 16px; line-height: 1.4; font-weight: 600; }
+  .t-body { font-size: 14px; line-height: 1.45; color: #4B5563; }
+  .t-label { font-size: 14px; font-weight: 500; color: #111827; }
+  .t-meta { font-size: 12px; font-weight: 500; color: #6B7280; }
+  .t-amount { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .t-month { font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+  /* Controls */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    min-height: 64px;
+    padding: 0 24px;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+  }
+  .brand { font-size: 18px; font-weight: 700; white-space: nowrap; }
+  .nav { display: flex; flex-wrap: wrap; gap: 4px; }
+  .nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    color: #4B5563;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .nav a[aria-current="page"] { background: #EFF6FF; color: #1D4ED8; }
+  .nav .ico { width: 16px; height: 16px; display: inline-grid; place-items: center; font-size: 12px; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-primary { background: #2563EB; color: #FFFFFF; border-color: #2563EB; }
+  .btn-outlined { background: #FFFFFF; color: #1D4ED8; border-color: #D1D5DB; }
+  .btn-text { background: transparent; color: #4B5563; border-color: transparent; min-height: 40px; }
+  .btn-danger { background: #DC2626; color: #FFFFFF; border-color: #DC2626; }
+  .btn-sm { min-height: 32px; padding: 0 10px; font-size: 12px; }
+  .field { display: grid; gap: 6px; }
+  .field label { font-size: 12px; font-weight: 500; color: #111827; }
+  .field input, .field select, .field textarea {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 1px solid #D1D5DB;
+    border-radius: 6px;
+    background: #FFFFFF;
+    color: #111827;
+    font: inherit;
+  }
+  .field textarea { padding: 10px 12px; min-height: 80px; resize: vertical; }
+  .field .help { font-size: 12px; color: #6B7280; }
+  .field .error { font-size: 12px; color: #DC2626; }
+  .field .placeholder { color: #6B7280; }
+  .field-compact input, .field-compact select { min-height: 40px; }
+  .focus-ring { outline: 2px solid #2563EB; outline-offset: 2px; border-color: #2563EB !important; }
+
+  /* Badges / chips */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9999px;
+    padding: 2px 8px;
+    font-size: 12px;
+    line-height: 1.3;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .badge-draft { background: #E5E7EB; color: #374151; }
+  .badge-route { background: #EFF6FF; color: #1D4ED8; }
+  .badge-done { background: #F3F4F6; color: #4B5563; }
+  .badge-pending { background: #FFFBEB; color: #B45309; }
+  .badge-paid { background: #ECFDF5; color: #047857; }
+  .badge-sync { border: 1px solid #FDE68A; background: #FFFBEB; color: #92400E; }
+  .chip-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 9999px;
+    border: 1px solid #D1D5DB;
+    background: #FFFFFF;
+    color: #4B5563;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .chip[aria-pressed="true"] { background: #2563EB; border-color: #2563EB; color: #FFFFFF; }
+
+  /* Cards and blocks */
+  .trip-card { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 16px; }
+  .trip-card h4 { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
+  .trip-card .sub { margin: 2px 0 0; font-size: 14px; font-weight: 500; color: #4B5563; }
+  .trip-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .trip-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .trip-stats div { background: #F9FAFB; border-radius: 6px; padding: 8px; }
+  .trip-stats dt { font-size: 11px; font-weight: 500; color: #6B7280; }
+  .trip-stats dd { margin: 2px 0 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .nested { background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 8px; padding: 12px; }
+  .nested legend { padding: 0 4px; font-size: 12px; font-weight: 600; color: #4B5563; }
+  .empty { border: 1px dashed #D1D5DB; border-radius: 8px; background: #FFFFFF; padding: 20px; text-align: center; color: #4B5563; }
+
+  /* Step slider */
+  .slider { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 16px; }
+  .slider-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .slider-head p { font-size: 12px; font-weight: 500; color: #6B7280; font-variant-numeric: tabular-nums; }
+  .slider-controls { display: flex; gap: 8px; }
+  .slider-btn {
+    min-width: 48px; min-height: 48px; border: 1px solid #D1D5DB; border-radius: 6px;
+    background: #FFFFFF; color: #374151; font-size: 20px; line-height: 1;
+  }
+  .slider-track { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 2px; margin-top: 8px; scrollbar-width: none; }
+  .slider-track::-webkit-scrollbar { display: none; }
+  .step {
+    display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; min-height: 48px;
+    padding: 0 12px; border: 1px solid #D1D5DB; border-radius: 6px; background: #FFFFFF;
+    color: #374151; font-size: 14px; font-weight: 500; line-height: 1.2;
+  }
+  .step .num {
+    display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px;
+    border-radius: 9999px; background: #F3F4F6; color: #4B5563; font-size: 12px; font-weight: 600;
+  }
+  .step[aria-current="step"] { background: #2563EB; border-color: #2563EB; color: #FFFFFF; font-weight: 600; }
+  .step[aria-current="step"] .num { background: #1D4ED8; color: #FFFFFF; }
+  .progress { height: 4px; margin-top: 12px; border-radius: 9999px; background: #E5E7EB; overflow: hidden; }
+  .progress > span { display: block; width: 50%; height: 100%; background: #2563EB; border-radius: 9999px; }
+
+  /* Banners and alerts */
+  .banner { border-radius: 8px; border: 1px solid; padding: 10px 12px; font-size: 13px; }
+  .banner-amber { border-color: #FDE68A; background: #FFFBEB; color: #78350F; }
+  .banner-red { border-color: #FECACA; background: #FEF2F2; color: #7F1D1D; }
+  .banner-blue { border-color: #BFDBFE; background: #EFF6FF; color: #1E3A8A; }
+  .banner strong { font-weight: 600; }
+
+  /* Movements */
+  .movement-list { border: 1px solid #E5E7EB; border-radius: 6px; background: #FFFFFF; overflow: hidden; }
+  .movement { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; min-height: 64px; }
+  .movement + .movement { border-top: 1px solid #F3F4F6; }
+  .movement .left { display: flex; align-items: center; gap: 10px; }
+  .movement .icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9999px; background: #F9FAFB; color: #4B5563; font-size: 15px; }
+  .movement .title { font-weight: 600; font-size: 14px; }
+  .movement .meta { margin-top: 2px; font-size: 12px; color: #6B7280; }
+  .review { color: #B45309; font-size: 11px; font-weight: 500; margin-left: 6px; }
+  .amount { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* Dialog / summary */
+  .dialog { max-width: 420px; border: 1px solid #E5E7EB; border-radius: 12px; background: #FFFFFF; padding: 20px; }
+  .dialog h4 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+  .dialog .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .summary { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 6px; padding: 20px; }
+  .summary .label { font-size: 12px; font-weight: 500; color: #6B7280; }
+  .summary .big { margin-top: 4px; }
+  .summary .row-line { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #F3F4F6; }
+  .summary .row-line:last-child { border-bottom: 0; }
+  .summary .blue { color: #1D4ED8; }
+
+  @media (max-width: 720px) {
+    .type-row { grid-template-columns: 1fr; gap: 4px; }
+    .trip-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .topbar { padding: 12px; align-items: flex-start; flex-direction: column; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
-<div class="sheet">
-  <div class="masthead">
+<main class="sheet">
+  <header class="masthead">
     <div>
-      <h1>Sistema de diseño</h1>
-      <p>Material Design 3 para «Mi cuaderno de ruta». Roles generados con <code>@material/material-color-utilities@0.3.0</code> desde la semilla de marca <code>#2f6f5e</code>.</p>
+      <h1>Sistema de diseño · GestionaTuRuta</h1>
+      <p class="lead">Base nativa de React 19, Tailwind CSS v4 y PrimeReact 10 (Lara Light Blue + PrimeIcons), con Roboto servido localmente. Sin tokens MD3, sin <code>@theme</code> y sin variables de color propias: las pantallas usan valores nativos de Tailwind y componentes de PrimeReact.</p>
     </div>
-    <p><code>design/system.md</code> · 1440 × 900</p>
-  </div>
+    <p class="meta"><code>design/system.md</code><br>Referencia visual vigente</p>
+  </header>
 
-  <h2>Color · roles primarios</h2>
+  <h2>Color · valores nativos de Tailwind</h2>
   <div class="grid cols-4">
-    <div class="swatch"><div class="chip-color" style="background: var(--md-primary)"></div><dl><dt>--md-primary</dt><dd>#326859</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-primary)"></div><dl><dt>--md-on-primary</dt><dd>#ffffff</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-primary-container)"></div><dl><dt>--md-primary-container</dt><dd>#b5eedb</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-primary-container)"></div><dl><dt>--md-on-primary-container</dt><dd>#002019</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-secondary)"></div><dl><dt>--md-secondary</dt><dd>#4b635b</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-secondary)"></div><dl><dt>--md-on-secondary</dt><dd>#ffffff</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-secondary-container)"></div><dl><dt>--md-secondary-container</dt><dd>#cde9de</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-secondary-container)"></div><dl><dt>--md-on-secondary-container</dt><dd>#072019</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-tertiary)"></div><dl><dt>--md-tertiary</dt><dd>#416277</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-tertiary)"></div><dl><dt>--md-on-tertiary</dt><dd>#ffffff</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-tertiary-container)"></div><dl><dt>--md-tertiary-container</dt><dd>#c5e7ff</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-tertiary-container)"></div><dl><dt>--md-on-tertiary-container</dt><dd>#001e2d</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-error)"></div><dl><dt>--md-error</dt><dd>#ba1a1a</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-error)"></div><dl><dt>--md-on-error</dt><dd>#ffffff</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-error-container)"></div><dl><dt>--md-error-container</dt><dd>#ffdad6</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-error-container)"></div><dl><dt>--md-on-error-container</dt><dd>#410002</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-warning)"></div><dl><dt>--md-warning</dt><dd>#825500</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-warning)"></div><dl><dt>--md-on-warning</dt><dd>#ffffff</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-warning-container)"></div><dl><dt>--md-warning-container</dt><dd>#ffddb2</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-warning-container)"></div><dl><dt>--md-on-warning-container</dt><dd>#291800</dd></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#F9FAFB"></div><dl><dt><code>bg-gray-50</code></dt><dd>#F9FAFB</dd><div class="use">Fondo de la app y bloques anidados</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#FFFFFF"></div><dl><dt><code>bg-white</code></dt><dd>#FFFFFF</dd><div class="use">Tarjetas, encabezados, listas y campos</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#111827"></div><dl><dt><code>text-gray-900</code></dt><dd>#111827</dd><div class="use">Títulos, valores y etiquetas</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#4B5563"></div><dl><dt><code>text-gray-600</code></dt><dd>#4B5563</dd><div class="use">Ayudas, descripciones y metadatos</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#6B7280"></div><dl><dt><code>text-gray-500</code></dt><dd>#6B7280</dd><div class="use">Contadores, rótulos y leyendas</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#E5E7EB"></div><dl><dt><code>border-gray-200</code></dt><dd>#E5E7EB</dd><div class="use">Tarjetas, listas y divisores</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#D1D5DB"></div><dl><dt><code>border-gray-300</code></dt><dd>#D1D5DB</dd><div class="use">Inputs nativos y selects</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#2563EB"></div><dl><dt><code>bg-blue-600</code></dt><dd>#2563EB</dd><div class="use">Acción principal, paso activo y chips activos</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#1D4ED8"></div><dl><dt><code>text-blue-700</code></dt><dd>#1D4ED8</dd><div class="use">Destino activo y badge «En ruta»</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#EFF6FF"></div><dl><dt><code>bg-blue-50</code></dt><dd>#EFF6FF</dd><div class="use">Fondo de destino activo y «En ruta»</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#DBEAFE"></div><dl><dt><code>text-blue-100</code></dt><dd>#DBEAFE</dd><div class="use">Texto de ayuda sobre azul primario</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#FFFBEB"></div><dl><dt><code>bg-amber-50</code></dt><dd>#FFFBEB</dd><div class="use">Crédito pendiente y avisos ámbar</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#B45309"></div><dl><dt><code>text-amber-700</code></dt><dd>#B45309</dd><div class="use">Estado pendiente y marca «Por revisar»</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#ECFDF5"></div><dl><dt><code>bg-green-50</code></dt><dd>#ECFDF5</dd><div class="use">Crédito pagado</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#047857"></div><dl><dt><code>text-green-700</code></dt><dd>#047857</dd><div class="use">Texto de estado pagado</div></dl></div>
+    <div class="swatch"><div class="chip-color" style="background:#DC2626"></div><dl><dt><code>text-red-600</code></dt><dd>#DC2626</dd><div class="use">Saldo negativo y acciones destructivas</div></dl></div>
+  </div>
+  <p class="note">No se usan sombras en tarjetas ni superficies. El único <code>focus:shadow-md</code> es el enlace «Saltar al contenido». El peligro usa <code>severity="danger"</code> de PrimeReact.</p>
+
+  <h2>Tipografía · Roboto 400 / 500 / 700</h2>
+  <div class="panel">
+    <div class="type-row"><code>text-2xl font-semibold text-gray-900</code><span class="t-title-desktop">Mis fletes</span></div>
+    <div class="type-row"><code>text-xl font-semibold text-gray-900</code><span class="t-title-mobile">Nuevo flete</span></div>
+    <div class="type-row"><code>text-base font-semibold text-gray-900</code><span class="t-card-title">Completado · Puente Alto → Maipú</span></div>
+    <div class="type-row"><code>text-sm text-gray-600</code><span class="t-body">Revisa los datos que faltan en tus fletes en ruta.</span></div>
+    <div class="type-row"><code>text-sm font-medium text-gray-900</code><span class="t-label">Fecha de carga</span></div>
+    <div class="type-row"><code>text-xs font-medium text-gray-500</code><span class="t-meta">3 fletes · mayo de 2026</span></div>
+    <div class="type-row"><code>text-sm font-semibold tabular-nums</code><span class="t-amount">$1.250.000</span></div>
+    <div class="type-row"><code>text-3xl font-bold tracking-tight tabular-nums</code><span class="t-month">$ 840.500</span></div>
   </div>
 
-  <h2>Color · superficies</h2>
-  <div class="grid cols-4">
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface)"></div><dl><dt>--md-surface</dt><dd>#fbfdfa</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-surface)"></div><dl><dt>--md-on-surface</dt><dd>#191c1b</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-dim)"></div><dl><dt>--md-surface-dim</dt><dd>#d8dbd8</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-lowest)"></div><dl><dt>--md-surface-container-lowest</dt><dd>#ffffff</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-low)"></div><dl><dt>--md-surface-container-low</dt><dd>#f2f4f1</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container)"></div><dl><dt>--md-surface-container</dt><dd>#eceeeb</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-high)"></div><dl><dt>--md-surface-container-high</dt><dd>#e6e9e6</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-container-highest)"></div><dl><dt>--md-surface-container-highest</dt><dd>#e1e3e0</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-on-surface-variant)"></div><dl><dt>--md-on-surface-variant</dt><dd>#3f4945</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-surface-variant)"></div><dl><dt>--md-surface-variant</dt><dd>#dbe5df</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-outline)"></div><dl><dt>--md-outline</dt><dd>#6f7975</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-outline-variant)"></div><dl><dt>--md-outline-variant</dt><dd>#bfc9c4</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-surface)"></div><dl><dt>--md-inverse-surface</dt><dd>#2e312f</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-on-surface)"></div><dl><dt>--md-inverse-on-surface</dt><dd>#eff1ee</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-inverse-primary)"></div><dl><dt>--md-inverse-primary</dt><dd>#9ad2bf</dd></dl></div>
-    <div class="swatch"><div class="chip-color" style="background: var(--md-scrim)"></div><dl><dt>--md-scrim</dt><dd>#000000</dd></dl></div>
+  <h2>Shell · barra superior de escritorio</h2>
+  <div class="topbar" role="banner">
+    <span class="brand">GestionaTuRuta</span>
+    <nav class="nav" aria-label="Navegación principal">
+      <a href="#inicio"><span class="ico" aria-hidden="true">⌂</span>Menú inicio</a>
+      <a href="#fletes" aria-current="page"><span class="ico" aria-hidden="true">▤</span>Ver mis fletes</a>
+      <a href="#gastos"><span class="ico" aria-hidden="true">▦</span>Ver mis gastos</a>
+      <a href="#creditos"><span class="ico" aria-hidden="true">▭</span>Créditos</a>
+      <a href="#utilidad"><span class="ico" aria-hidden="true">↗</span>Utilidad</a>
+    </nav>
   </div>
+  <p class="note">Los iconos son decorativos (<code>aria-hidden="true"</code>); el nombre accesible es el texto del enlace. En escritorio se muestran los cinco destinos generales y «Usuarios» solo para administradores. «Nuevo flete» se abre desde Inicio, no desde la barra. En móvil cada pantalla muestra su encabezado blanco con borde inferior y un enlace de volver de 48 px cuando corresponde.</p>
 
-  <h2>Tipografía</h2>
-  <div class="type-row"><code>--md-typescale-display-small</code><span style="font-size:36px;line-height:44px">$ 40.000</span></div>
-  <div class="type-row"><code>--md-typescale-headline-large</code><span style="font-size:32px;line-height:40px">Mis fletes</span></div>
-  <div class="type-row"><code>--md-typescale-headline-medium</code><span style="font-size:28px;line-height:36px">Nuevo flete</span></div>
-  <div class="type-row"><code>--md-typescale-title-large</code><span style="font-size:22px;line-height:28px">¿Quieres eliminar este gasto?</span></div>
-  <div class="type-row"><code>--md-typescale-title-medium</code><span style="font-size:16px;line-height:24px;font-weight:500">Cono Sur → Rancagua</span></div>
-  <div class="type-row"><code>--md-typescale-title-small</code><span style="font-size:14px;line-height:20px;font-weight:500">Jueves 14 de mayo de 2026</span></div>
-  <div class="type-row"><code>--md-typescale-body-large</code><span style="font-size:16px;line-height:24px">Anota lo que sabes. Completa el resto en ruta.</span></div>
-  <div class="type-row"><code>--md-typescale-body-medium</code><span style="font-size:14px;line-height:20px">Salida 05:40 · Llegada 07:15 · Asfalto</span></div>
-  <div class="type-row"><code>--md-typescale-body-small</code><span style="font-size:12px;line-height:16px">Boceto con datos de ejemplo. No guarda información.</span></div>
-  <div class="type-row"><code>--md-typescale-label-large</code><span style="font-size:14px;line-height:20px;font-weight:500">Guardar avance</span></div>
-  <div class="type-row"><code>--md-typescale-label-medium</code><span style="font-size:12px;line-height:16px;font-weight:500">Por completar</span></div>
-  <div class="type-row"><code>--md-typescale-label-small</code><span style="font-size:11px;line-height:16px;font-weight:500">INICIO</span></div>
-
-  <h2>Forma</h2>
-  <div class="shape-row">
-    <div class="shape" style="border-radius: var(--md-shape-none)">none 0</div>
-    <div class="shape" style="border-radius: var(--md-shape-xs)">xs 4</div>
-    <div class="shape" style="border-radius: var(--md-shape-sm)">sm 8</div>
-    <div class="shape" style="border-radius: var(--md-shape-md)">md 12</div>
-    <div class="shape" style="border-radius: var(--md-shape-lg)">lg 16</div>
-    <div class="shape" style="border-radius: var(--md-shape-xl)">xl 28</div>
-    <div class="shape" style="border-radius: var(--md-shape-full)">full</div>
-  </div>
-
-  <div class="two-col" style="margin-top: var(--md-space-8)">
-    <div>
-      <h2 style="margin-top: 0">Elevación</h2>
-      <div class="grid cols-4">
-        <div class="elev" style="box-shadow: var(--md-elevation-0)">0</div>
-        <div class="elev" style="box-shadow: var(--md-elevation-1)">1</div>
-        <div class="elev" style="box-shadow: var(--md-elevation-2)">2</div>
-        <div class="elev" style="box-shadow: var(--md-elevation-3)">3</div>
-        <div class="elev" style="box-shadow: var(--md-elevation-4)">4</div>
-        <div class="elev" style="box-shadow: var(--md-elevation-5)">5</div>
+  <h2>Controles y campos</h2>
+  <div class="grid cols-2">
+    <div class="panel stack">
+      <div class="row">
+        <button class="btn btn-primary" type="button">Guardar avance</button>
+        <button class="btn btn-outlined" type="button">+ Agregar otro gasto</button>
+        <button class="btn btn-text" type="button">Volver atrás</button>
+        <button class="btn btn-danger" type="button">Eliminar</button>
       </div>
-    </div>
-    <div>
-      <h2 style="margin-top: 0">Espaciado</h2>
-      <div class="space-row">
-        <div class="space-bar"><span>--md-space-1 · 4px</span><span style="width: 4px"></span></div>
-        <div class="space-bar"><span>--md-space-2 · 8px</span><span style="width: 8px"></span></div>
-        <div class="space-bar"><span>--md-space-3 · 12px</span><span style="width: 12px"></span></div>
-        <div class="space-bar"><span>--md-space-4 · 16px</span><span style="width: 16px"></span></div>
-        <div class="space-bar"><span>--md-space-6 · 24px</span><span style="width: 24px"></span></div>
-        <div class="space-bar"><span>--md-space-8 · 32px</span><span style="width: 32px"></span></div>
-        <div class="space-bar"><span>--md-space-12 · 48px</span><span style="width: 48px"></span></div>
-      </div>
-    </div>
-  </div>
-
-  <h2>Componentes</h2>
-  <div class="two-col">
-    <div class="panel">
-      <h3 style="margin-top: 0">Botones</h3>
-      <div class="bar">
-        <button class="btn btn-filled" type="button">Guardar avance</button>
-        <button class="btn btn-tonal" type="button">Agregar otro gasto</button>
-        <button class="btn btn-outlined" type="button">Cancelar</button>
-        <button class="btn btn-text" type="button">Volver al inicio</button>
-        <button class="btn btn-error" type="button">Eliminar gasto</button>
-      </div>
-      <h3>Extended FAB</h3>
-      <div class="bar">
-        <button class="fab" type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Nuevo flete</button>
-      </div>
-      <h3>Chips</h3>
-      <div class="bar">
-        <button class="chip" type="button" aria-pressed="true">Terminados</button>
-        <button class="chip" type="button" aria-pressed="false">Por completar</button>
-        <button class="chip" type="button" aria-pressed="false">De esta semana</button>
-      </div>
-      <h3>Badges</h3>
-      <div class="bar">
-        <span class="badge badge-pending">Por completar</span>
-        <span class="badge badge-done">Terminado · ejemplo</span>
-      </div>
-    </div>
-    <div class="panel">
-      <h3 style="margin-top: 0">Campos de texto</h3>
-      <div class="bar" style="align-items: start">
+      <p class="note">Botones PrimeReact: primario por defecto, <code>outlined</code> para agregar, <code>text</code> para enlaces de acción y <code>severity="danger"</code> para eliminar. En móvil, <code>min-h-12</code> (48 px).</p>
+      <div class="grid cols-2">
         <div class="field">
-          <span class="field-label">N.º de guía</span>
-          <input type="text" value="1842" readonly>
-          <span class="support">Puedes dejarlo vacío</span>
+          <label for="valor">Valor del flete</label>
+          <input id="valor" value="$ 1.000.000" readonly class="focus-ring">
+          <span class="help">Formato CLP en vivo con puntos de miles.</span>
         </div>
         <div class="field">
-          <span class="field-label">Origen</span>
-          <input type="text" placeholder="Ej.: Maipú" readonly>
-          <span class="support">Maipú y Cono Sur son ejemplos</span>
+          <label for="categoria">Categoría</label>
+          <select id="categoria"><option>Selecciona una categoría</option><option>Peajes</option><option>Repuestos</option><option>Alimentación</option><option>Pasajes</option><option>Otros</option></select>
+          <span class="help">Opción deshabilitada y preseleccionada.</span>
+        </div>
+        <div class="field">
+          <label for="carga-fecha">Fecha de carga</label>
+          <input id="carga-fecha" type="date" value="2026-05-12">
+        </div>
+        <div class="field">
+          <label for="abono-categoria">Categoría del abono</label>
+          <select id="abono-categoria"><option>Combustible (efectivo)</option><option>Peajes</option><option>Repuestos</option><option>Alimentación</option><option>Pasajes</option><option>Otros</option></select>
+          <span class="help">Incluye «Combustible (efectivo)» además de las categorías de gasto.</span>
+        </div>
+        <div class="field">
+          <label for="otros">Descripción del gasto Otros</label>
+          <input id="otros" value="Lavado" aria-invalid="true" style="border-color:#DC2626">
+          <span class="error">De 1 a 120 caracteres.</span>
+        </div>
+        <div class="field">
+          <label for="metodo">Método de pago</label>
+          <select id="metodo"><option>Selecciona el método de pago</option><option>Efectivo</option><option>Shell (crédito)</option><option>Copec (crédito)</option></select>
+          <span class="help">Obligatorio en cada carga de combustible.</span>
         </div>
       </div>
-      <div class="bar" style="margin-top: var(--md-space-6); align-items: start">
-        <div class="field error">
-          <span class="field-label">Kilos (kg)</span>
-          <input type="text" value="28.0O0" readonly>
-          <span class="support">Usa solo números</span>
-        </div>
+    </div>
+    <div class="panel stack">
+      <h3>Objetivos táctiles y geometría</h3>
+      <div class="row">
+        <span class="badge badge-draft">En borrador</span>
+        <span class="badge badge-route">En ruta</span>
+        <span class="badge badge-done">Completado</span>
+        <span class="badge badge-pending">Pendiente</span>
+        <span class="badge badge-paid">Pagado</span>
+        <span class="badge badge-sync">Pendiente de sincronizar</span>
       </div>
-      <h3>Cards</h3>
-      <div class="grid" style="grid-template-columns: repeat(3, minmax(0,1fr))">
-        <div class="card-elevated"><strong style="font-size:16px;line-height:24px;font-weight:500">Elevated</strong><p style="margin:4px 0 0;font-size:14px;line-height:20px;color:var(--md-on-surface-variant)">Tarjeta de flete</p></div>
-        <div class="card-filled"><strong style="font-size:16px;line-height:24px;font-weight:500">Filled</strong><p style="margin:4px 0 0;font-size:14px;line-height:20px;color:var(--md-on-surface-variant)">Tarjeta de saldo</p></div>
-        <div class="card-outlined"><strong style="font-size:16px;line-height:24px;font-weight:500">Outlined</strong><p style="margin:4px 0 0;font-size:14px;line-height:20px;color:var(--md-on-surface-variant)">Bloque del editor</p></div>
+      <div class="row">
+        <div class="chip-group" role="group" aria-label="Filtrar fletes">
+          <button class="chip" aria-pressed="true" type="button">Todos</button>
+          <button class="chip" aria-pressed="false" type="button">En borrador</button>
+          <button class="chip" aria-pressed="false" type="button">En ruta</button>
+        </div>
+        <button class="btn btn-text" type="button">Ver fletes terminados</button>
+      </div>
+      <div class="row">
+        <span class="badge badge-sync">Pendiente de sincronizar</span>
+        <button class="btn btn-text btn-sm" type="button">Reintentar</button>
+      </div>
+      <p class="note"><strong>Radios:</strong> <code>rounded-md</code> (6 px) en controles, resumen, listas y bloques; <code>rounded-lg</code> (8 px) en bloques anidados; <code>rounded-xl</code> (12 px) en tarjetas; <code>rounded-full</code> en badges y chips. <strong>Desktop:</strong> <code>max-w-6xl px-6 py-8</code>, <code>TopBar h-16</code>; campos y acciones compactas de escritorio menores a 48 px.</p>
+      <div class="row">
+        <span class="badge badge-draft">48 px móvil</span>
+        <button class="btn btn-primary" type="button" style="min-width:120px">Guardar avance</button>
+        <button class="btn btn-outlined" type="button" style="min-width:120px">Cancelar</button>
       </div>
     </div>
   </div>
 
-  <div class="two-col" style="margin-top: var(--md-space-6)">
-    <div class="panel">
-      <h3 style="margin-top: 0">Navigation bar · móvil</h3>
-      <nav class="navbar" aria-label="Ejemplo de navigation bar">
-        <a href="#nav-home" aria-current="page"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></svg></span>Inicio</a>
-        <a href="#nav-new"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>Nuevo flete</a>
-        <a href="#nav-trips"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="11" height="12" rx="1.5"/><path d="M14 9h4l3 4v4h-7M3 17h1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></span>Mis fletes</a>
-      </nav>
-      <h3>Snackbar</h3>
-      <p class="snackbar" role="status">Boceto: no se guarda información. <strong>Entendido</strong></p>
-    </div>
-    <div class="panel" style="display: grid; grid-template-columns: 112px minmax(0,1fr); gap: var(--md-space-6); align-items: start">
-      <div>
-        <h3 style="margin-top: 0">Navigation rail</h3>
-        <nav class="rail" aria-label="Ejemplo de navigation rail">
-          <a href="#rail-home" aria-current="page"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></svg></span>Inicio</a>
-          <a href="#rail-new"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>Nuevo</a>
-          <a href="#rail-trips"><span class="pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="11" height="12" rx="1.5"/><path d="M14 9h4l3 4v4h-7M3 17h1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></span>Mis fletes</a>
-        </nav>
+  <h2>Slider de pasos del editor de flete</h2>
+  <div class="grid cols-2">
+    <div class="slider">
+      <div class="slider-head">
+        <p role="status">Paso 2 de 4</p>
+        <div class="slider-controls">
+          <button class="slider-btn" type="button" aria-label="Paso anterior">‹</button>
+          <button class="slider-btn" type="button" aria-label="Paso siguiente">›</button>
+        </div>
       </div>
-      <div>
-        <h3 style="margin-top: 0">Diálogo</h3>
-        <div class="dialog" role="group" aria-label="Ejemplo de diálogo">
-          <h4>¿Quieres eliminar este gasto?</h4>
-          <p>Gasto 2 · $ 12.000</p>
-          <p style="margin-top: var(--md-space-2)">Se quitará esta fila y lo que hayas escrito en ella. Este boceto no guarda información.</p>
-          <div class="actions">
-            <button class="btn btn-text" type="button">Cancelar</button>
-            <button class="btn btn-error" type="button">Eliminar</button>
+      <div class="slider-track" role="group" aria-label="Secciones del flete">
+        <button class="step" type="button"><span class="num" aria-hidden="true">1</span>Datos del flete</button>
+        <button class="step" type="button" aria-current="step"><span class="num" aria-hidden="true">2</span>Combustible y odómetro</button>
+        <button class="step" type="button"><span class="num" aria-hidden="true">3</span>Gastos del flete</button>
+        <button class="step" type="button"><span class="num" aria-hidden="true">4</span>Abonos del flete</button>
+      </div>
+      <div class="progress" aria-hidden="true"><span></span></div>
+      <p class="note" style="margin-top:12px">Indicador <code>role="status"</code>, controles de 48 px, pista desplazable en móvil y barra de progreso. El paso activo usa <code>bg-blue-600</code> y número <code>bg-blue-700</code>; el foco visible es un anillo azul distinto de la selección. Paneles inactivos quedan <code>inert</code> y <code>aria-hidden="true"</code>.</p>
+    </div>
+    <div class="panel-lg panel">
+      <div class="row" style="justify-content:space-between">
+        <h3 style="margin:0">Combustible y odómetro</h3>
+        <span class="badge badge-route">En ruta</span>
+      </div>
+      <div class="grid cols-2" style="margin-top:12px">
+        <div class="field"><label for="odom-i">Odómetro inicial (km)</label><input id="odom-i" value="184.320" readonly></div>
+        <div class="field"><label for="odom-f">Odómetro final (km)</label><input id="odom-f" value="184.875" readonly></div>
+      </div>
+      <p class="t-meta" style="margin-top:10px">Rendimiento 3,48 km/L</p>
+      <fieldset class="nested" style="margin-top:12px">
+        <legend>Carga 1</legend>
+        <div class="grid cols-3">
+          <div class="field field-compact"><label for="fc-fecha">Fecha de carga</label><input id="fc-fecha" value="12-05-2026" readonly></div>
+          <div class="field field-compact"><label for="fc-guia">Número de guía</label><input id="fc-guia" value="1842001" readonly></div>
+          <div class="field field-compact"><label for="fc-metodo">Método de pago</label><select id="fc-metodo"><option>Shell (crédito)</option></select></div>
+          <div class="field field-compact"><label for="fc-litros">Litros</label><input id="fc-litros" value="325,25" readonly></div>
+          <div class="field field-compact"><label for="fc-monto">Monto (CLP)</label><input id="fc-monto" value="$ 521.760" readonly></div>
+          <div class="field field-compact"><label for="fc-odom">Odómetro carga (km)</label><input id="fc-odom" value="184.500" readonly></div>
+        </div>
+      </fieldset>
+      <p class="note">Total de litros 325,25 L · En escritorio las filas de Gasto/Abono son compactas y muestran su total monetario en el encabezado; en móvil, <code>fieldset</code> y <code>legend</code> con nombres <code>Carga N</code>, <code>Gasto N</code> y <code>Abono N</code>.</p>
+    </div>
+  </div>
+
+  <h2>Tarjetas, créditos y movimientos</h2>
+  <div class="grid cols-2">
+    <div class="stack">
+      <h3>Tarjeta de flete</h3>
+      <article class="trip-card">
+        <div class="trip-row">
+          <div>
+            <h4>13-05-2026 · Guía G-2048</h4>
+            <p class="sub">Puente Alto → Maipú · Pasajes</p>
+          </div>
+          <div class="row">
+            <span class="badge badge-route">En ruta</span>
+            <span class="badge badge-draft">Sin terminar</span>
           </div>
         </div>
+        <dl class="trip-stats">
+          <div><dt>Flete</dt><dd>$840.000</dd></div>
+          <div><dt>Gastos</dt><dd>$182.000</dd></div>
+          <div><dt>Abonos</dt><dd>$315.481</dd></div>
+          <div><dt>Saldo</dt><dd>$657.519</dd></div>
+        </dl>
+        <p class="note" style="margin-top:10px">La fecha y la guía forman el título <code>h2</code>; el recorrido es un enlace <code>h3</code> al editor. La tarjeta usa <code>rounded-xl border-gray-200</code> y el detalle se controla con PrimeReact <code>Accordion</code>.</p>
+      </article>
+      <div class="grid cols-2">
+        <div class="summary">
+          <p class="label">Resumen de créditos</p>
+          <div class="row-line"><span>Total general</span><strong class="amount">$1.043.520</strong></div>
+          <div class="row-line"><span>Pendiente</span><strong class="amount" style="color:#B45309">$521.760</strong></div>
+          <div class="row-line"><span>Pagado</span><strong class="amount" style="color:#047857">$521.760</strong></div>
+        </div>
+        <div class="panel stack">
+          <div class="row" style="justify-content:space-between">
+            <strong>Crédito · Guía G-2048</strong>
+            <span class="badge badge-paid">Pagado</span>
+          </div>
+          <p class="t-meta">Pagado el 14-05-2026 09:12 · Shell (crédito)</p>
+          <p class="t-meta">Monto (CLP) $521.760</p>
+          <div class="row"><button class="btn btn-outlined btn-sm" type="button">Editar flete</button><button class="btn btn-text btn-sm" type="button">Volver a pendiente</button></div>
+        </div>
       </div>
     </div>
+    <div class="stack">
+      <h3>Movimientos registrados</h3>
+      <div class="movement-list">
+        <div class="movement">
+          <div class="left"><span class="icon" aria-hidden="true">▭</span><div><div class="title">Combustible</div><div class="meta">12-05 · 325,25 L · Shell (crédito)</div></div></div>
+          <span class="amount">—</span>
+        </div>
+        <div class="movement">
+          <div class="left"><span class="icon" aria-hidden="true">≋</span><div><div class="title">Peajes</div><div class="meta">13-05-2026 · Puente Alto → Maipú</div></div></div>
+          <span class="amount">$24.500</span>
+        </div>
+        <div class="movement">
+          <div class="left"><span class="icon" aria-hidden="true">✎</span><div><div class="title">Otros · Lavado</div><div class="meta">14-05-2026 · Ruta sur<span class="review">Por revisar</span></div></div></div>
+          <span class="amount">$8.000</span>
+        </div>
+      </div>
+      <p class="note">Las cargas de crédito Shell/Copec se excluyen de «Movimientos registrados», del resumen mensual y de saldos; solo aparecen en Créditos y en los gastos reales de Utilidad. «Por revisar» es una marca manual ámbar (<code>text-amber-700</code>) en movimientos y no altera totales ni filtros.</p>
+      <div class="empty">No hay créditos que coincidan con el filtro.</div>
+    </div>
   </div>
-</div>
+
+  <h2>Avisos, diálogo y resumen mensual</h2>
+  <div class="grid cols-3">
+    <div class="stack">
+      <div class="banner banner-amber" role="status"><strong>Sin conexión a internet.</strong> Los cambios se guardan en este dispositivo.</div>
+      <div class="banner banner-blue" role="status"><strong>2 cambios pendientes de sincronizar.</strong> <span style="text-decoration:underline">Reintentar</span></div>
+      <div class="banner banner-red" role="status"><strong>Problemas con el servidor de la app.</strong> Tu trabajo local está a salvo.</div>
+      <p class="note">Los avisos son <code>role="status"</code> con <code>aria-live="polite"</code>; los cambios pendientes se resuelven sin descartar la cola local.</p>
+    </div>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h4 id="confirm-title">¿Eliminar Gasto 2?</h4>
+      <p>Se eliminará este gasto del flete. Esta acción no se puede deshacer.</p>
+      <div class="actions">
+        <button class="btn btn-outlined" type="button">Cancelar</button>
+        <button class="btn btn-danger" type="button">Eliminar gasto</button>
+      </div>
+    </div>
+    <aside class="summary" aria-label="Resumen mensual">
+      <p class="label">Gastado en mayo de 2026</p>
+      <p class="t-month">$ 840.500</p>
+      <div class="row-line"><span>Abonos recibidos</span><strong class="amount blue">$ 315.481</strong></div>
+      <div class="row-line"><span>Combustible</span><strong class="amount">$ 498.000</strong></div>
+      <div class="row-line"><span>Peajes y otros gastos</span><strong class="amount">$ 342.500</strong></div>
+      <p class="note">El resumen muestra total gastado, abonos recibidos, combustible (litros y monto) y peajes/otros gastos; el período es local.</p>
+    </aside>
+  </div>
+
+  <h2>Accesibilidad y reglas de uso</h2>
+  <div class="panel">
+    <div class="grid cols-2">
+      <ul style="margin:0;padding-left:20px;color:#4B5563;line-height:1.7">
+        <li>Landmarks y nombres: <code>nav</code> «Navegación principal», un <code>h1</code> por pantalla, listas etiquetadas y <code>fieldset</code>/<code>legend</code> por fila.</li>
+        <li>Los enlaces de abrir flete conservan el nombre accesible «Abrir flete &lt;recorrido&gt;»; los accesos de Inicio usan <code>aria-labelledby</code>/<code>aria-describedby</code>.</li>
+        <li>El saldo negativo conserva el signo antes de <code>$</code> y el color <code>text-red-600</code>; positivos y cero son neutros.</li>
+        <li>Se respeta <code>prefers-reduced-motion</code> en el CSS base.</li>
+      </ul>
+      <ul style="margin:0;padding-left:20px;color:#4B5563;line-height:1.7">
+        <li>Objetivo táctil mínimo de 48 px en móvil: campos, botones de acción, enlaces de volver, controles de paso, chips y botones fijos.</li>
+        <li>El slider expone indicador <code>role="status"</code>, <code>aria-current="step"</code>, <code>aria-controls</code>/<code>aria-labelledby</code>, roving tabindex y flechas/Home/End.</li>
+        <li>La barra de conexión y los diálogos conservan foco, Escape y acciones de 48 px en móvil.</li>
+        <li>La identidad visible es el <code>username</code> de la sesión; «Cerrar sesión» vive solo en Inicio y pide confirmación.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note" style="margin-top:24px">Historia: esta hoja reemplaza al tablero Material Design 3 anterior. Los artboards de <code>design/trucker-notebook/</code> quedan como referencia funcional histórica; <code>design/system.md</code> y esta hoja son la referencia visual vigente junto con los tableros de Penpot actualizados.</p>
+</main>
 </body>
 </html>
