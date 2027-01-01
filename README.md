@@ -33,6 +33,10 @@ GestionaTuRuta reúne todo por viaje y lo convierte en saldos, totales y utilida
 - Administración de cuentas para el rol administrador, sin acceso a la flota de otros usuarios.
 - Interfaz en español de Chile y montos en pesos chilenos (CLP).
 
+## Identidad visual
+
+El logo definitivo es la propuesta 7, «Ruta de carga»: un pin de ruta vectorial con un camión en perspectiva y los detalles resueltos en negativo. Usa verde bosque `#047857` sobre fondos claros y `#6EE7B7` sobre fondos oscuros (`#0B1220`), con tinta `#0B1220` y nube `#F8FAFC` como neutros y variantes monocromas en tinta o blanco. Sin degradados ni sombras. La integración en la interfaz (favicon y cabecera) sigue pendiente.
+
 ## Stack
 
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, PrimeReact y TanStack Query.
